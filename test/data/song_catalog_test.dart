@@ -1474,6 +1474,36 @@ void main() {
       expect(again.byId(1)!.youTubeTarget.fullAlbum, isFalse);
     });
 
+    test(
+      'artists.showcase_hidden: a song is kept off the showcase when its '
+      'main or featured artist is marked, nothing without the column',
+      () async {
+        await loadSample();
+        expect(catalog.songs.any((s) => s.keptOffShowcase), isFalse);
+
+        final path = (await sync.localFile('music.db')).path;
+        final db = await databaseFactoryFfi.openDatabase(path);
+        await db.execute(
+          'ALTER TABLE artists ADD COLUMN showcase_hidden INTEGER NOT NULL '
+          'DEFAULT 0',
+        );
+        await db.rawUpdate(
+          'UPDATE artists SET showcase_hidden = 1 WHERE id IN (2, 4)',
+        );
+        await db.close();
+        final again = SongCatalog(sync);
+        addTearDown(again.dispose);
+        await again.ensureLoaded();
+        expect(
+          [
+            for (final song in again.songs)
+              if (song.keptOffShowcase) song.id,
+          ]..sort(),
+          [2, 3, 5],
+        );
+      },
+    );
+
     test('puts titles starting with the query first', () async {
       await loadSample();
       expect(catalog.search('california').map((s) => s.id).toList(), [5, 2]);

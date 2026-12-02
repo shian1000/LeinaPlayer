@@ -191,6 +191,7 @@ class CatalogSong {
     this.version,
     this.project,
     this.serverFile,
+    this.keptOffShowcase = false,
   }) : countries = [
          ...{
            for (final origin in origins)
@@ -253,6 +254,7 @@ class CatalogSong {
           : _videoIdOf(links.musicVideo),
       spotifyTrackId = song.spotifyTrackId,
       serverFile = song.serverFile,
+      keptOffShowcase = song.keptOffShowcase,
       youTubeTarget = song.youTubeTarget,
       userLinks = links,
       _fromMusicDb = song,
@@ -327,6 +329,11 @@ class CatalogSong {
   final SongKind kind;
 
   bool get isFullAlbum => kind == SongKind.fullAlbum;
+
+  /// One of its artists, main or featured, is marked `artists.showcase_hidden`: the owner keeps
+  /// it off the rows the phone fills by itself (`showcase.dart`); always false before music.db
+  /// has the column (hand-off `musicdatabase-showcase-artists.md`).
+  final bool keptOffShowcase;
 
   /// The countries its artists come from: the first part of each `artists.origin` ("Kraj -
   /// Region - Miasto"), for Wyszukaj's "Przeglądaj".
@@ -867,6 +874,13 @@ class SongCatalog extends ChangeNotifier {
         columns.contains('project_id') && _hasColumn(db, 'projects', 'name')
         ? '(SELECT p.name FROM projects p WHERE p.id = s.project_id)'
         : 'NULL';
+    final showcaseHidden = !_hasColumn(db, 'artists', 'showcase_hidden')
+        ? '0'
+        : tables.contains('additional_song_artists')
+        ? '(a.showcase_hidden = 1 OR EXISTS (SELECT 1 FROM additional_song_artists x '
+              'JOIN artists h ON h.id = x.artist_id '
+              'WHERE x.song_id = s.id AND h.showcase_hidden = 1))'
+        : '(a.showcase_hidden = 1)';
     final rows = db.select(
       '''
         SELECT s.id, s.title, s.album, s.year, s.language,
@@ -883,6 +897,7 @@ class SongCatalog extends ChangeNotifier {
                ${column('version_label')} AS version_label,
                ${column('version_of')} AS version_of,
                $project AS project,
+               $showcaseHidden AS showcase_hidden,
                ${covers ? 'c.name' : 'NULL'} AS covered_name,
                ${covers ? 'c.synonyms' : 'NULL'} AS covered_synonyms,
                ${covers && artistLatin != 'NULL' ? 'c.name_latin' : 'NULL'} AS covered_latin,
@@ -1012,6 +1027,7 @@ class SongCatalog extends ChangeNotifier {
       version: version,
       project: row['project'] as String?,
       serverFile: serverFile,
+      keptOffShowcase: row['showcase_hidden'] == 1,
     );
   }
 

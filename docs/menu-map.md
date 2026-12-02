@@ -250,6 +250,7 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
 
 - Category tabs at the top: "Wszystko" (30 random MusicDatabase songs, no full albums) and every mood (global,
   then own; 30 of its songs shuffled), and 🎲 "Wylosuj inne". Drawn again after a new music.db.
+  Every deck skips songs by artists kept off the showcase (`artists.showcase_hidden`, `showcase.dart`).
 - One card per song, swiped up for the next (vertical `PageView`): cover with ▶ (plays the
   category's songs from this one as a fragment — about a third in; nothing plays by itself),
   title, artist • album, tags (year, language, moods), "Fragment" and "Od początku". Beside it:
@@ -727,7 +728,8 @@ Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce")
   the listening stats over everything and music.db; each left out while it has nothing):
   Twoi najczęściej słuchani wykonawcy (round covers of their most played song **→ the artist's
   songs**), Albumy, do których wracasz (**→ the album's songs**), Nowe w bazie (music.db's 12
-  highest ids — MusicDatabase numbers songs as they're added), Twoje gatunki (the genres of
+  highest ids — MusicDatabase numbers songs as they're added —, skipping artists kept off the
+  showcase), Twoje gatunki (the genres of
   what was heard, most played first; before any plays the day's genres from Wyszukaj **→ the
   genre's songs**), Zapomniane (songs heard at least twice but not for 60 days). The old sample
   rows' `sample:…` ids left in a saved layout are passed over.

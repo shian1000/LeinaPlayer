@@ -282,7 +282,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   (`spotify_playlist.dart`), playlists found by search (`playlist_search.dart`), Biblioteka's
   folders (synced), sort order, filter chips and "last opened" (`library_folders.dart`), songs saved for
   later and liked songs (`saved_songs.dart`, synced item by item with `item_sync.dart`'s `ItemSync`
-  like the later links), songs hidden with "Ukryj utwór" (`hidden_songs.dart`), the song last played from each playlist, marked with a bookmark (`playlist_bookmarks.dart`, phone only), the last queries of song search (`search_history.dart`, phone only), dynamic playlists (`smart_playlists.dart`), Home's row layout
+  like the later links), songs hidden with "Ukryj utwór" (`hidden_songs.dart`), artists kept off Home's "Nowe w bazie" and Odkrywaj (`showcase.dart`, from music.db), the song last played from each playlist, marked with a bookmark (`playlist_bookmarks.dart`, phone only), the last queries of song search (`search_history.dart`, phone only), dynamic playlists (`smart_playlists.dart`), Home's row layout
   (`home_layout.dart`), the covers and texts Home's first cards and the mini player showed at the last start (`startup_covers.dart`) — all four phone only, syncing
 playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.sync`), moods
   (`moods.dart`: global ones from tag.db, the user's own synced like playlists), the queue's
@@ -349,6 +349,12 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
 - A new list the phone fills by itself from all of music.db (a radio, random picks, a browse
   category to play through) leaves out full albums (`CatalogSong.isFullAlbum`; `hitsWhere(…,
   fullAlbums: false)`); lists the user built or searched keep them (MusicDatabase's hand-off).
+- Home's "Nowe w bazie" and Odkrywaj (every deck, moods too) also leave out songs by artists
+  the owner keeps off the showcase (`artists.showcase_hidden`, `CatalogSong.keptOffShowcase`,
+  `showcase.dart`): MusicDatabase holds the word list and asks the owner per artist, the phone
+  has no list of its own — it's about what's on show, not censoring the database, so no other
+  list skips them (user's decision, 2026-12-02;
+  [hand-off](docs/handoffs/musicdatabase-showcase-artists.md)).
 - A YouTube video turned into a song (`SearchHit`) never takes the raw video title and channel:
   go through `parseYouTubeTrack()` — with `artistNamed: catalog.artistNamed` wherever names are
   stored or sent, else a fan channel stays the artist and "Artist: Title" isn't split — and the

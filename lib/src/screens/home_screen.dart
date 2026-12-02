@@ -20,6 +20,7 @@ import '../data/play_history.dart';
 import '../data/playlist_library.dart';
 import '../data/saved_songs.dart';
 import '../data/song_catalog.dart';
+import '../data/showcase.dart';
 import '../data/startup_covers.dart';
 import '../data/track_ref.dart';
 import '../data/youtube_library.dart';
@@ -406,10 +407,8 @@ class _HomeSection {
     switch (id) {
       case 'rec:newest':
         if (catalog.songs.isEmpty) return null;
-        // MusicDatabase numbers songs as they're added.
-        final newest = [...catalog.songs]..sort((a, b) => b.id.compareTo(a.id));
         final hits = [
-          for (final song in newest.take(_rowLimit))
+          for (final song in newestForShowcase(catalog.songs, _rowLimit))
             withPhoneYouTube(
               SearchHit.main(song, library.filesOf(song.id)),
               youTube,

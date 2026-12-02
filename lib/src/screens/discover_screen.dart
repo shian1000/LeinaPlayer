@@ -9,6 +9,7 @@ import '../data/moods.dart';
 import '../data/hidden_songs.dart';
 import '../data/language_codes.dart';
 import '../data/saved_songs.dart';
+import '../data/showcase.dart';
 import '../data/song_catalog.dart';
 import '../data/track_ref.dart';
 import '../data/youtube_library.dart';
@@ -70,16 +71,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final mood = moods.where((m) => m.key == _category).firstOrNull;
     if (mood != null) {
       return (moodHits(
-        mood,
-        catalog,
-        library,
-        youTube,
-      )..shuffle(random)).take(_deckSize).toList();
+            mood,
+            catalog,
+            library,
+            youTube,
+          ).where(fitForShowcase).toList()..shuffle(random))
+          .take(_deckSize)
+          .toList();
     }
-    final songs = [
-      for (final song in catalog.songs)
-        if (!song.isFullAlbum) song,
-    ];
+    final songs = discoverableSongs(catalog.songs);
     if (songs.isEmpty) return <SearchHit>[];
     final picked = <int>{};
     while (picked.length < min(_deckSize, songs.length)) {
