@@ -172,12 +172,23 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    the channel before anything else (`withoutEmoji()`: "ADHD – Dzieci Burzy z Salki ⚡🌩️ |
    LIVE" is "Dzieci Burzy z Salki"; with their variation selectors, skin tones and the joiners
    between them, never a letter of any script nor "©", "®", "™", "‼", "⁉" and arrows, which
-   Unicode also counts as pictographic); `requestTitleOfVideo()` drops them from stored titles too.
+   Unicode also counts as pictographic) — and block-letter art ("█▬█ █ ▀█▀", Unicode's block
+   elements and "▬", never the "┃" read as a pipe); `requestTitleOfVideo()` drops them from stored titles too.
+   The title's end loses junk over and over (`_stripJunkTail`): junk brackets, a release year
+   after a dash and the dash they leave ("Đurđevdan - (Audio 1994)", "Kalashnjikov - (audio) -
+   1995", "Bosanac -" — playlist of 2026-12-02). A collaborator glued before the title with a
+   dash ("Kayah - Bregovic -Byłam Różą": one to three capitalised words, " -" then a capital,
+   not a version marker or junk after it — `gluedCollaborator()`) joins an artist read from the
+   title as "feat." — "Kayah feat. Bregovic" still finds Kayah's song by name; a channel's own
+   upload keeps it. A "- Topic" channel's video title is the whole song title, dash and all ("В
+   Питере — пить" by "Ленинград - Topic").
    The same parse names unknown videos everywhere (search, links, song requests). ADR 0003.
    A track's stored title changes only by a re-import, so `SongRequest.of` asks for a YouTube
    track's title through `requestTitleOfVideo()` — the junk brackets and the credits after one
    cut as the parse now does — rather than asking MusicDatabase for "ゆらゆら（Official Music
-   Video）" stored before full-width brackets were read.
+   Video）" stored before full-width brackets were read — and without the junk at the title's
+   end (`_stripJunkTail`); a collaborator glued before a stored title goes to the artist as
+   "feat." when music.db knows the artist ("Kayah feat. Bregovic" — "Byłam Różą").
 3. Recognising the MusicDatabase song (`PlaylistLibrary.matchSong`): **by the video first** —
    music.db's `youtube_video_id`, then a video the phone matched earlier (`youtube_matches`) —
    then title + artist (`SongCatalog.findByVideoTitle` → `findByName`: exact, without feat. credits in the title or the artist, swapped; a "(Live)" only a live version — `local-library.md`).
@@ -190,7 +201,10 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    (".wmv"), a bare trailing "lyrics" / "official" or " - Video" (matching only —
    MusicDatabase never cuts a bare "lyrics" from a title). Last, the title's core and another
    Latin spelling of the names (`_byTitleCore` — `local-library.md`): "The Foggy Dew" is "Foggy
-   Dew", "Pigs (Three different Ones)" "Pigs", "Khrystyna Soloviy" "Христина Соловій". Stored
+   Dew", "Pigs (Three different Ones)" "Pigs", "Khrystyna Soloviy" "Христина Соловій"; also a
+   band named after the artist, an artist with a channel's "Official", spacing ("rokenrol"), a
+   title censored with "*" and names split at a title's dash (playlist of 2026-12-02 —
+   `local-library.md`). Stored
    tracks are re-matched by their stored title and artist (`playlistSongByName` →
    `findByName`), never re-parsed from the video title (not stored): a matching fix reaches
    them at once, a parser fix only by a re-import. An artist's comma-separated

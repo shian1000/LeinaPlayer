@@ -46,6 +46,25 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart`, `combined_search.
   database" were music.db songs) a "(Bonus track)" is dropped there too, as MusicDatabase does;
   on playlist "Ibis" (2026-11-11) a bonus track was a different recording (262 s vs 215 s), so
   such a track may be taken for the album one.
+- Playlist of 2026-12-02 (60 of 90 tracks "outside the database", most of them music.db songs)
+  added these after the exact steps (`_pastExactNames`, also `findByVideoTitle`'s tail):
+  with the exact title, a band named after the artist (`_byLeadArtist`: "Krzysztof Klenczon" is
+  "Krzysztof Klenczon I Trzy Korony", the part before the first "i / and / & / +" of the song's
+  artist's name, two words or more — "The Ball" stays apart from "The Ball & Chain") and an
+  artist followed by a channel's junk word (`_byNameWithJunk`: "Miki Matsubara Official "stay
+  with me"" is 松原みき by her Latin form; official / vevo / topic / channel, one song only —
+  Rainych's cover of the same title isn't hers). Then the cores, also with spaces left out for
+  eight letters or more (`_spacelessKey`: "rokenrol" is "rok en rol", same artist); a title
+  censored with "*" (`_byCensoredTitle`: "hu***y" is "Hujozy" — each run one letter or more,
+  only the artist's own songs, three letters not censored, one song only); last, names an older
+  import split at a title's dash (`_byJoinedNames`: "В Питере" — "пить" is Ленинград's "В Питере
+  — пить"; the song's title must have the spaced dash, one song only, and an artist music.db
+  knows must be credited by it). "〜", "～" and "/" between a title's parts are all a space once
+  normalized, so "真夜中のドア〜stay with me" already is "真夜中のドア/Stay With Me". An artist's
+  `artists.synonyms` ("Виктор Цой" on Кино) count as before. `titlesToMatch()` also drops
+  "(Full Ukrainian Version)" / "(Full Version)" (`readVersion` alone reads an `other` version),
+  a release year after a dash, block-letter art and a collaborator glued before the title
+  ("Bregovic -Byłam Różą", `gluedCollaborator`).
 - Versions (music.db's `songs.version_kind` / `version_label` / `version_of`, MusicDatabase's
   migration 0022 and ADR-0007) are rows of their own titled **without** the marker, so the
   normalized title alone would match the studio row and the live one alike. `findExact` asks

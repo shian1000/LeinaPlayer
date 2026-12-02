@@ -538,6 +538,119 @@ void main() {
     });
   });
 
+  group('the playlist of 2026-12-02', () {
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel);
+
+    test('a "- Topic" channel names the artist, its title is the whole '
+        'title, dash and all', () {
+      expect(p('В Питере — пить', 'Ленинград - Topic'), (
+        artist: 'Ленинград',
+        title: 'В Питере — пить',
+      ));
+    });
+
+    test('a release year, "(Audio 1994)" and the dash they leave go', () {
+      expect(p('Bijelo dugme - Đurđevdan - (Audio 1994)', 'x'), (
+        artist: 'Bijelo dugme',
+        title: 'Đurđevdan',
+      ));
+      expect(p('Goran Bregović - Kalashnjikov - (audio) - 1995', 'x'), (
+        artist: 'Goran Bregović',
+        title: 'Kalashnjikov',
+      ));
+      expect(p('Enes Begovic - Bosanac - (Audio 1991)', 'x'), (
+        artist: 'Enes Begovic',
+        title: 'Bosanac',
+      ));
+      expect(p('Enes Begovic - Bosanac (HQ) - 1991', 'x'), (
+        artist: 'Enes Begovic',
+        title: 'Bosanac',
+      ));
+      // A year that is the whole title, or not after a dash, stays.
+      expect(p('Smashing Pumpkins - 1979', 'x').title, '1979');
+      expect(p('Kult - Arahja 1987', 'x').title, 'Arahja 1987');
+      expect(
+        p('Kult - Arahja - (Live 1987)', 'x').title,
+        'Arahja - (Live 1987)',
+      );
+    });
+
+    test('block-letter art around the title goes', () {
+      expect(p('█▬█ █ ▀█▀ Bijelo dugme - Đurđevdan █▬█ █ ▀█▀', 'Balkan Hits'), (
+        artist: 'Bijelo dugme',
+        title: 'Đurđevdan',
+      ));
+      expect(
+        withoutEmoji('█▬█ █ ▀█▀ Bijelo dugme - Đurđevdan'),
+        'Bijelo dugme - Đurđevdan',
+      );
+      // "┃" (box drawing) is a pipe, not art.
+      expect(withoutEmoji('SILHOUETTE┃Cover'), 'SILHOUETTE┃Cover');
+    });
+
+    test(
+      'a collaborator glued before the title with a dash joins the artist',
+      () {
+        expect(p('Kayah - Bregovic -Byłam Różą', 'x'), (
+          artist: 'Kayah feat. Bregovic',
+          title: 'Byłam Różą',
+        ));
+        expect(gluedCollaborator('Bregovic -Byłam Różą'), (
+          guest: 'Bregovic',
+          title: 'Byłam Różą',
+        ));
+        // Not a version, junk, a spaced or a glued-left dash, a lowercase start or a long phrase.
+        for (final title in [
+          'Testosteron -Remix',
+          'Testosteron -Live',
+          'Testosteron -Official Video',
+          'Testosteron - Remix',
+          'Testosteron- Byłam',
+          'Testosteron -byłam',
+          'Ala ma kota i psa -Byłam',
+          'Byłam Różą',
+        ]) {
+          expect(gluedCollaborator(title), isNull, reason: title);
+        }
+        // A channel's upload names no artist in the title: nothing to join.
+        expect(p('Bregovic -Byłam Różą', 'Fan').artist, 'Fan');
+      },
+    );
+
+    test('stored titles: matched and asked for without the junk', () {
+      expect(titlesToMatch('Đurđevdan - (Audio 1994)').last, 'Đurđevdan');
+      expect(
+        titlesToMatch('Kalashnjikov - (audio) - 1995').last,
+        'Kalashnjikov',
+      );
+      expect(titlesToMatch('Bosanac -').last, 'Bosanac');
+      expect(titlesToMatch('Verujem ne verujem -').last, 'Verujem ne verujem');
+      expect(titlesToMatch('Bregovic -Byłam Różą').last, 'Byłam Różą');
+      expect(titlesToMatch('█▬█ █ ▀█▀ Đurđevdan █▬█ █ ▀█▀').last, 'Đurđevdan');
+      expect(
+        titlesToMatch('Дикі танці (Full Ukrainian Version)').last,
+        'Дикі танці',
+      );
+      expect(titlesToMatch('Дикі танці (Full Version)').last, 'Дикі танці');
+      expect(titlesToMatch('Дикі танці (Ukrainian Version)'), [
+        'Дикі танці (Ukrainian Version)',
+      ]);
+      expect(requestTitleOfVideo('Đurđevdan - (Audio 1994)'), 'Đurđevdan');
+      expect(
+        requestTitleOfVideo('Kalashnjikov - (audio) - 1995'),
+        'Kalashnjikov',
+      );
+      expect(requestTitleOfVideo('Bosanac -'), 'Bosanac');
+      expect(requestTitleOfVideo('Bosanac - (Audio 1991)'), 'Bosanac');
+      expect(requestTitleOfVideo('Verujem ne verujem -'), 'Verujem ne verujem');
+      expect(requestTitleOfVideo('Đurđevdan (HQ)'), 'Đurđevdan');
+      expect(requestTitleOfVideo('█▬█ █ ▀█▀ Đurđevdan █▬█ █ ▀█▀'), 'Đurđevdan');
+      expect(requestTitleOfVideo('Bosanac (Live)'), 'Bosanac (Live)');
+      expect(requestTitleOfVideo('1995'), '1995');
+    });
+  });
+
   test('titlesToMatch: junk a stored title still has, cut for matching', () {
     List<String> t(String title) => titlesToMatch(title);
     expect(t('I Follow Rivers (Original)').last, 'I Follow Rivers');

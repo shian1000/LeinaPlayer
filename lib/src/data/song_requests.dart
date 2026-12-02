@@ -24,7 +24,10 @@ class SongRequest {
   /// [artistNamed] (`SongCatalog.artistNamed`) gives music.db's name of an artist known by
   /// another name: a video's channel or a file's tag may be one of its `artists.synonyms`
   /// ("familyboombox" is "Бумбокс"), and the request then asks for the artist music.db has.
-  /// A video's title loses the junk an older import left in it ([requestTitleOfVideo]).
+  /// A video's title loses the junk an older import left in it ([requestTitleOfVideo]), and a
+  /// collaborator's name glued before it ("Bregovic -Byłam Różą" by Kayah — [gluedCollaborator])
+  /// goes to the artist as "feat." when music.db knows the artist: the request is "Kayah feat.
+  /// Bregovic" — "Byłam Różą".
   static SongRequest? of(
     SearchHit hit, {
     String? Function(String name)? artistNamed,
@@ -32,7 +35,7 @@ class SongRequest {
     if (hit.inMainDatabase || hit.title.trim().isEmpty) return null;
     final file = hit.onPhone ? hit.phoneFiles.first : null;
     final shown = file != null ? file.artist : hit.artistLabel;
-    final artist = shown == null || shown == unknownArtist
+    var artist = shown == null || shown == unknownArtist
         ? null
         : artistNamed?.call(shown) ?? shown;
     final videoId = hit.playlistVideoId ?? hit.youtubeVideoId;
@@ -41,10 +44,19 @@ class SongRequest {
         : videoId == null && hit.spotifyTrackId != null
         ? SongRequestSource.spotify
         : SongRequestSource.youtube;
+    var title = source == SongRequestSource.youtube
+        ? requestTitleOfVideo(hit.title)
+        : hit.title;
+    if (source == SongRequestSource.youtube &&
+        artist != null &&
+        artistNamed?.call(artist) != null) {
+      if (gluedCollaborator(title) case (:final guest, title: final rest)) {
+        artist = '$artist feat. $guest';
+        title = rest;
+      }
+    }
     return SongRequest(
-      title: source == SongRequestSource.youtube
-          ? requestTitleOfVideo(hit.title)
-          : hit.title,
+      title: title,
       artist: artist,
       source: source,
       album: hit.album,

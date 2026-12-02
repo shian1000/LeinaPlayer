@@ -34,6 +34,30 @@ void main() {
   SearchHit video(String title, String artist, String id) =>
       SearchHit.youTubeOnly(title: title, artistLabel: artist, videoId: id);
 
+  test('a stored video title from the playlist of 2026-12-02: junk at the end '
+      'goes, a glued collaborator joins a known artist as feat.', () {
+    String? artistNamed(String name) => const {
+      'kayah': 'Kayah',
+      'enes begovic': 'Enes Begović',
+    }[name.toLowerCase()];
+    final kayah = SongRequest.of(
+      video('Bregovic -Byłam Różą', 'Kayah', 'v1'),
+      artistNamed: artistNamed,
+    )!;
+    expect((kayah.artist, kayah.title), ('Kayah feat. Bregovic', 'Byłam Różą'));
+    final bosanac = SongRequest.of(
+      video('Bosanac - (Audio 1991)', 'Enes Begovic', 'v2'),
+      artistNamed: artistNamed,
+    )!;
+    expect((bosanac.artist, bosanac.title), ('Enes Begović', 'Bosanac'));
+    // A channel music.db doesn't know keeps the title as it is.
+    final fan = SongRequest.of(
+      video('Bregovic -Byłam Różą', 'Fan', 'v3'),
+      artistNamed: artistNamed,
+    )!;
+    expect((fan.artist, fan.title), ('Fan', 'Bregovic -Byłam Różą'));
+  });
+
   test('what a song outside music.db is asked as, by where it comes from', () {
     final fromVideo = SongRequest.of(video('Unseen', 'Elise Trouw', 'v1'))!;
     expect(fromVideo.source, SongRequestSource.youtube);

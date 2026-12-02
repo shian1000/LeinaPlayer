@@ -173,12 +173,15 @@ _readYouTubeTrack(
   String artist;
   String song;
   var fromChannel = false;
+  // The artist was read from the title, before a dash ("Kayah - Bregovic -Byłam Różą").
+  var fromTitle = false;
   if (topic.hasMatch(channel)) {
     artist = channel.replaceAll(topic, '').trim();
     song = title;
   } else if (_splitDoubleDash(title) case (final left, final right)) {
     artist = _withoutLabel(left, channel);
     song = right;
+    fromTitle = true;
   } else {
     final withoutChannel = _withoutChannelPart(title, channel);
     title = withoutChannel ?? title;
@@ -219,6 +222,7 @@ _readYouTubeTrack(
       } else {
         artist = split?.$1 ?? _channelArtist(channel, videoTitle, artistNamed);
         song = split?.$2 ?? title;
+        fromTitle = split != null;
       }
     }
   }
@@ -229,8 +233,13 @@ _readYouTubeTrack(
     song = song.substring(0, guest.start).trim();
   }
   song = stripTrailingJunkSuffix(
-    _stripJunkSuffix(song).replaceFirst(_trailingOfficial, ''),
+    _stripJunkTail(song).replaceFirst(_trailingOfficial, ''),
   ).replaceAll(_doubleQuotes, '').trim();
+  if (gluedCollaborator(song) case (:final guest, title: final rest)
+      when fromTitle) {
+    artist = '$artist feat. $guest';
+    song = rest;
+  }
   song = song.replaceFirstMapped(_quoted, (m) => m.group(1)!).trim();
   song = _withoutOriginalName(song);
   return (
@@ -296,17 +305,44 @@ String _withoutJunkBrackets(String title) {
 /// A playlist track's stored [title] cleaned as [parseYouTubeTrack] now cleans a video's, for
 /// what is asked of MusicDatabase ([SongRequest.of]): a track imported before a fix to the
 /// parser keeps its title until the next import ("ゆらゆら（Official Music Video）" from before
-/// full-width brackets were read), and the request shouldn't ask for the junk. Only the junk
-/// brackets and the credits after one go; [title] itself when nothing would be left.
+/// full-width brackets were read, "Đurđevdan - (Audio 1994)", "Bosanac -"), and the request
+/// shouldn't ask for the junk. Only the junk brackets, the credits after one and the junk at the
+/// end ([_stripJunkTail]) go; [title] itself when nothing would be left.
 String requestTitleOfVideo(String title) {
-  final cut = _withoutJunkBrackets(withoutEmoji(title))
-      .replaceAll(_spaces, ' ')
-      .trim();
+  final cut = _stripJunkTail(
+    _withoutJunkBrackets(withoutEmoji(title)).replaceAll(_spaces, ' '),
+  );
   return cut.isEmpty ? title : cut;
 }
 
+// "Bregovic -Byłam Różą": one to three capitalised words, a dash glued to what follows.
+final _gluedCollaborator = RegExp(
+  r"^(\p{Lu}[\p{L}.'’]*(?:\s+\p{Lu}[\p{L}.'’]*){0,2})\s+[-–—](?=\p{Lu})(.+)$",
+  unicode: true,
+);
+
+/// A collaborator's name glued before the title with a dash ("Bregovic -Byłam Różą" in "Kayah -
+/// Bregovic -Byłam Różą", the song of Kayah and Goran Bregović): the name and the title, or `null`
+/// for any other title — also when what follows the dash is a version's marker or upload junk
+/// ("Song -Remix", "Song -Official"), which isn't a title of its own.
+({String guest, String title})? gluedCollaborator(String title) {
+  final m = _gluedCollaborator.firstMatch(title.trim());
+  if (m == null) return null;
+  final guest = m.group(1)!.trim();
+  final rest = m.group(2)!.trim();
+  if (normalizeForSearch(rest).replaceAll(' ', '').length < 2 ||
+      versionKindOf(rest) != null ||
+      namesRelease(rest) ||
+      normalizeForSearch(rest.replaceAll(_junkOnlyWords, ' ')).isEmpty) {
+    return null;
+  }
+  return (guest: guest, title: rest);
+}
+
 /// [text] without emoji and pictographic symbols ("Dzieci Burzy z Salki ⚡🌩️", "Apokalipsa 🔥"),
-/// with the variation selectors, skin tones and joiners that belong to them; letters of any
+/// and block-letter art ("█▬█ █ ▀█▀ … █▬█ █ ▀█▀"; Unicode's block elements and "▬" only, so the
+/// "┃" read as a pipe stays), with the variation selectors, skin tones and joiners that belong
+/// to them; letters of any
 /// script and ordinary punctuation stay — "©", "®", "™", "‼", "⁉" and arrows too, which
 /// Unicode also counts as pictographic. A joiner (U+200D) goes only between two pictographs:
 /// some scripts need it between letters.
@@ -333,7 +369,9 @@ final _emoji = RegExp(
   '(?:$_pictograph(?:$_emojiModifier|\u{200D}$_pictograph)*'
   r'|[#*0-9]\u{FE0F}?\u{20E3}' // a keycap, "1️⃣"
   r'|[\u{1F1E6}-\u{1F1FF}]{1,2}' // a flag's regional indicators
-  r'|[\u{FE0E}\u{FE0F}])', // a selector left alone
+  r'|[\u{FE0E}\u{FE0F}]' // a selector left alone
+  // Block-letter art: "█▬█ █ ▀█▀" ("HIT") around a title.
+  r'|[\u{2580}-\u{259F}\u{25AC}]+)',
   unicode: true,
 );
 final _spaceInBracket = RegExp(r'([(\[【（［]) | (?=[)\]】）］])');
@@ -528,11 +566,14 @@ final _guestWord = RegExp(r'\s+gość\s+', caseSensitive: false);
 /// a year, "(Original)", "(Version II)", "[HD Upgrade]"; a doubled "((Videoclip))" and curly
 /// "{Official Music Video}" too), a producer's credit ([withoutProducerCredits]), a file's
 /// extension ("Courante.wmv" — MusicDatabase's `MEDIA_EXTENSION_RE`) and a trailing "lyrics" /
-/// "official" ("Fast Car Lyrics.") or " - Video". Version markers stay: "(Live)" still names
-/// only a live version. A guest's "gość X" reads as "feat. X". For matching only
+/// "official" ("Fast Car Lyrics.") or " - Video", a release year after a dash ("Kalashnjikov -
+/// (audio) - 1995"), "(Full Ukrainian Version)" (the song in its own language) and block-letter
+/// art ([withoutEmoji]). Version markers stay: "(Live)" still names only a live version. A
+/// guest's "gość X" reads as "feat. X". Last, a title with a collaborator glued before it
+/// ("Bregovic -Byłam Różą" — [gluedCollaborator]) is tried without the name. For matching only
 /// (`SongCatalog.findByName`): the stored title isn't changed.
 List<String> titlesToMatch(String title) {
-  var clean = title
+  var clean = _orIfEmpty(withoutEmoji(title), title)
       .replaceAllMapped(_curlyBracket, (m) => '(${m.group(1)!})')
       .replaceAllMapped(_doubledBracket, (m) => '(${m.group(1)!})')
       .replaceAll(_guestWord, ' feat. ')
@@ -549,6 +590,7 @@ List<String> titlesToMatch(String title) {
     final cut = next
         .replaceFirst(_matchingJunkSuffix, '')
         .replaceFirst(_dashedJunkWord, '')
+        .replaceFirst(_dashedYear, '')
         .trim()
         .replaceFirst(_leftoverSeparator, '')
         .trim();
@@ -560,6 +602,7 @@ List<String> titlesToMatch(String title) {
     title,
     stripTrailingJunkSuffix(title),
     if (clean.isNotEmpty) clean,
+    if (gluedCollaborator(clean) case (:final title, guest: _)) title,
   }.toList();
 }
 
@@ -570,8 +613,17 @@ bool _isMatchingJunk(String content) {
       _junkSuffixWords.hasMatch(inside) ||
       _uploadQuality.hasMatch(inside) ||
       _matchingJunkPhrases.contains(inside.toLowerCase()) ||
-      _videoVersion.hasMatch(inside);
+      _videoVersion.hasMatch(inside) ||
+      _fullVersion.hasMatch(inside);
 }
+
+// "(Full Ukrainian Version)", "(Full Version)": the whole song, in its own language — MusicDatabase
+// finds Ruslana's "Дикі танці" by it; [readVersion] alone reads an `other` version.
+final _fullVersion = RegExp(
+  r'^full(?:\s+\p{L}+)?\s+version$',
+  caseSensitive: false,
+  unicode: true,
+);
 
 /// [title]'s core, for the loosest match by name (`SongCatalog.findByName`, after every other
 /// step): normalized without its brackets, trailing junk ([stripTrailingJunkSuffix]), a leading
@@ -751,6 +803,27 @@ String _stripJunkSuffix(String title) {
       return result;
     }
     result = result.substring(0, match.start).trim();
+  }
+}
+
+// "Kalashnjikov - (audio) - 1995": a release year after a dash.
+final _dashedYear = RegExp(r'\s+[-–—]\s*(?:19|20)\d{2}$');
+// "Bosanac -": the dash a cut bracket left behind ("Bosanac - (Audio 1991)").
+final _danglingDash = RegExp(r'\s+[-–—]+$');
+
+/// [title] without the junk at its end, over and over: junk brackets ([_stripJunkSuffix]), a
+/// release year after a dash and the dash either leaves dangling — "Đurđevdan - (Audio 1994)"
+/// and "Kalashnjikov - (audio) - 1995" are "Đurđevdan" and "Kalashnjikov". Never empty for a
+/// non-empty [title]: what would leave nothing stays.
+String _stripJunkTail(String title) {
+  var result = title.trim();
+  while (true) {
+    final next = _stripJunkSuffix(result)
+        .replaceFirst(_dashedYear, '')
+        .replaceFirst(_danglingDash, '')
+        .trim();
+    if (next == result || next.isEmpty) return result;
+    result = next;
   }
 }
 

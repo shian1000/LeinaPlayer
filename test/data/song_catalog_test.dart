@@ -1214,6 +1214,178 @@ void main() {
       expect(found("Don't Tell Me Everything", 'The Ball'), isNull);
     });
 
+    test('the playlist of 2026-12-02: 60 of 90 tracks "outside the database" '
+        'that music.db had', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE artists ADD COLUMN name_latin VARCHAR');
+      await db.execute('ALTER TABLE songs ADD COLUMN title_latin VARCHAR');
+      await db.execute('ALTER TABLE songs ADD COLUMN other_titles TEXT');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_kind TEXT');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_label TEXT');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_of INTEGER');
+      await db.execute(
+        'ALTER TABLE songs ADD COLUMN covered_artist_id INTEGER',
+      );
+      for (final (id, name, synonyms, latin) in [
+        (1834, 'Električni orgazam', null, null),
+        (1915, 'Pidżama Porno', null, null),
+        (952, '松原みき', null, 'Miki Matsubara'),
+        (60, 'Rainych', null, null),
+        (1859, 'Krzysztof Klenczon I Trzy Korony', 'Trzy Korony', null),
+        (305, 'Ленинград', 'Шнуров', 'Leningrad'),
+        (1664, 'Руслана', null, 'Ruslana'),
+        (282, 'Кино', 'Виктор Цой', 'Kino'),
+        (61, '윤도현', null, null),
+        (3375, 'Kayah', null, null),
+        (1298, 'Goran Bregović', null, null),
+        (4201, 'Bajaga i Instruktori', 'Bajaga', null),
+        (62, 'Tom Petty and the Heartbreakers', null, null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+          'name_latin': latin,
+        });
+      }
+      for (final (id, title, artist, latin, cover, version) in [
+        (2812, 'Igra rok en rol cela Jugoslavija', 1834, null, null, null),
+        (2934, 'Bułgarskie Centrum Hujozy', 1915, null, null, null),
+        (2935, 'Bułgarskie Centrum Hejnału', 1915, null, null, null),
+        (2936, 'Bal u Wołodyjowskiego', 1915, null, null, null),
+        (
+          1320,
+          '真夜中のドア/Stay With Me',
+          952,
+          'Mayonaka no door/Stay With Me',
+          null,
+          null,
+        ),
+        (4026, '真夜中のドア〜stay with me', 60, null, 952, null),
+        (2849, '10 w skali Beauforta', 1859, null, null, null),
+        (427, 'В Питере — пить', 305, 'V Pitere — pit', null, null),
+        (2515, 'Дикі танці', 1664, 'Dyki tantsi', null, null),
+        (7133, 'Группа крови', 282, 'Gruppa krovi', null, null),
+        (1511, 'Группа крови', 61, null, null, null),
+        (7176, 'Byłam różą', 3375, null, null, null),
+        (7150, 'Verujem ne verujem', 4201, null, null, null),
+        (7151, 'Verujem ne verujem', 4201, null, null, 'live'),
+        (7152, 'Free Fallin', 62, null, null, null),
+        (7153, 'Rokenrol', 1834, null, null, null),
+        (7154, 'Ja i ty', 1834, null, null, null),
+        (7155, 'Кино — Пачка сигарет', 61, null, null, null),
+        (7156, 'Звезда по имени Солнце', 61, null, null, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'title_latin': latin,
+          'covered_artist_id': cover,
+          'version_kind': version,
+          'version_of': version == null ? null : 7150,
+        });
+      }
+      await db.rawInsert(
+        "INSERT INTO additional_song_artists VALUES (7176, 1298, 'main')",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+
+      int? found(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+      // 1. Spaced otherwise: "rokenrol" is "rok en rol", a long enough title only.
+      expect(
+        found('Električni orgazam', 'Igra rokenrol cela Jugoslavija'),
+        2812,
+      );
+      expect(found('Električni orgazam', 'Rok en rol'), 7153);
+      expect(found('Električni orgazam', 'Rok enrol'), 7153);
+      expect(found('Električni orgazam', 'Jaity'), isNull, reason: 'too short');
+      expect(
+        found('Pidżama Porno', 'Igra rokenrol cela Jugoslavija'),
+        isNull,
+        reason: 'another artist',
+      );
+      // 2. A title censored on YouTube, only among the artist's own songs.
+      expect(found('Pidżama Porno', 'Bułgarskie centrum hu***y'), 2934);
+      expect(
+        found('Pidżama Porno', 'Bułgarskie centrum h*'),
+        isNull,
+        reason: 'two songs fit',
+      );
+      expect(found('Pidżama Porno', 'Bal u W*********ego'), 2936);
+      expect(found('Kayah', 'Bułgarskie centrum hu***y'), isNull);
+      expect(found('Pidżama Porno', '***'), isNull);
+      expect(found('Pidżama Porno', 'B* *'), isNull, reason: 'too few letters');
+      // 3. "〜" and "/" between the title's parts read alike; a channel's
+      // "Official" after the artist's Latin name — not the cover by Rainych.
+      expect(found('松原みき', '真夜中のドア〜stay with me'), 1320);
+      expect(found('松原みき', '真夜中のドア～stay with me'), 1320);
+      expect(found('Miki Matsubara', '真夜中のドア〜stay with me'), 1320);
+      expect(
+        found('Miki Matsubara Official "stay with me"', '真夜中のドア〜stay with me'),
+        1320,
+      );
+      expect(found('Rainych', '真夜中のドア/Stay With Me'), 4026);
+      expect(
+        found('Miki Matsubara Fan "stay with me"', '真夜中のドア〜stay with me'),
+        isNull,
+        reason: 'no junk word after the name',
+      );
+      expect(
+        found('Miki Official', '真夜中のドア〜stay with me'),
+        isNull,
+        reason: 'not her whole name',
+      );
+      // 4. A band named after the artist.
+      expect(found('Krzysztof Klenczon', '10 w Skali Beauforta'), 2849);
+      expect(found('Bajaga', 'Verujem ne verujem'), 7150, reason: 'a synonym');
+      expect(found('Tom Petty', 'Free Fallin'), 7152);
+      expect(
+        found('Trzy Korony', '10 w Skali Beauforta'),
+        2849,
+        reason: 'a synonym, as before',
+      );
+      expect(found('Krzysztof', '10 w Skali Beauforta'), isNull);
+      expect(found('Krzysztof Klenczon', '11 w Skali Beauforta'), isNull);
+      expect(found('the Heartbreakers', 'Free Fallin'), isNull);
+      // 5. Names split at the dash of the song's title, by an older import.
+      expect(found('В Питере', 'пить'), 427);
+      expect(found('V Pitere', 'pit'), 427);
+      expect(found('Кино', 'пить'), isNull);
+      expect(
+        found('Кино', 'Пачка сигарет'),
+        isNull,
+        reason: 'a known artist the song doesn\'t credit',
+      );
+      expect(found('Кино Фан', 'Пачка сигарет'), isNull);
+      expect(found('Звезда', 'по имени Солнце'), isNull, reason: 'no dash');
+      // 6. Upload junk the stored titles kept.
+      expect(found('Bajaga i Instruktori', 'Verujem ne verujem -'), 7150);
+      expect(found('Kayah', 'Bregovic -Byłam Różą'), 7176);
+      expect(found('Goran Bregović', 'Byłam Różą'), 7176);
+      // 7. "(Full Ukrainian Version)": the song itself.
+      expect(found('Руслана', 'Дикі танці (Full Ukrainian Version)'), 2515);
+      expect(found('Руслана', 'Дикі танці (Live)'), isNull);
+      // The videos themselves, as an import reads them now.
+      int? byVideo(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+      expect(byVideo('В Питере — пить', 'Ленинград - Topic'), 427);
+      expect(byVideo('Kayah - Bregovic -Byłam Różą', 'Kayah'), 7176);
+      expect(byVideo('Krzysztof Klenczon - 10 w Skali Beauforta', 'x'), 2849);
+      expect(
+        byVideo('Električni orgazam - Igra rokenrol cela Jugoslavija', 'x'),
+        2812,
+      );
+      // An artist's synonym: Viktor Tsoi is Кино's.
+      expect(found('Виктор Цой', 'Группа Крови'), 7133);
+      expect(found('Kino', 'Gruppa Krovi'), 7133);
+      expect(found('Виктор Цой', 'Звезда по имени Солнце'), isNull);
+    });
+
     test(
       'without soundtrack_works only the albums say what a work is',
       () async {
