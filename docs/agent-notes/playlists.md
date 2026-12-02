@@ -133,7 +133,23 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    whose requests went to MusicDatabase as "PomplamooseMusic" / "OfficialClutch"). Topic
    channels keep their name as it is.
    "Renata Przemyk- ''Aniolek''" (the dash glued to the artist) splits too, and a title in quotes
-   loses them. An event's "`<event 2018> | <artist> | <song> | <channel>`" (`_splitEventPipes`,
+   loses them. Double quotes beside an artist mark the title (`_splitQuoted`): '"Refugee" - Tom
+   Petty & The Heartbreakers - DAMN THE TORPEDOES' (an album after it goes), 'Maciek Balcar
+   "Wojna" - oficjalny teledysk', 'Hiroshi Yoshimura "GREEN" (1986)' — the name before them one
+   to five words none starting with a small letter, and only brackets or " - junk" after them
+   ('Ballad of "Mack the Knife"' stays the channel's). A game's or film's compilation named first
+   goes ("Fifa 2000 Soundtrack - Gay Dad - Joy!"). A last " - `<channel>`" or " - `<channel>
+   <word>`" part is the channel naming itself ("… - BBC Arts" by BBC) and goes; in such a
+   video "`<Artist> play(s) <Title> using …`" reads as that artist and title ("Orkestra Obsolete
+   play Blue Monday using 1930s instruments"). A right part describing a cover the channel plays
+   — "Cover" with a guest after it, or starting with "Vintage" — makes the left part the title
+   and the channel the artist, the guest as feat. ("Black Hole Sun - Vintage Soundgarden Cover
+   ft. Haley Reinhart" by PostmodernJukebox), with "(Wham! cover)" when music.db knows the
+   covered artist before "Cover"; not when the left part is the channel or a known artist
+   ("Radiohead - Creep Cover"). "Hab ne Tante aus Marokko - Kinderlieder zum Mitsingen | Sing
+   Kinderlieder" by "Sing mit mir - Kinderlieder": a pipe part made of the channel's words is
+   the artist when the right of the dash starts with one of them and the left has none
+   (`_channelPipeArtist`). An event's "`<event 2018> | <artist> | <song> | <channel>`" (`_splitEventPipes`,
    MusicDatabase's `split_event_pipes()`) is that artist and song, not the event by the channel.
    A dash inside a bracket never splits ("Summer Paradise (Future Funk - Vaporwave - …)"), " -- "
    splits first (a label's "18.White House Records & Fisz -- Na sznurowadle - KODEX": track
@@ -170,8 +186,14 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    only, for files' tags), and each stored title also as `titlesToMatch()` cuts it: junk brackets
    but the edits ("(Radio Edit)" still keeps a title apart), "(Original)", "(Version II)" (a second
    music video — `readVersion` still reads it as an `other` version, tried first), a doubled
-   "((Videoclip))", "prod. X", a bare trailing "lyrics" / "official" (matching only —
-   MusicDatabase never cuts a bare "lyrics" from a title). An artist's comma-separated
+   "((Videoclip))", "{Official Music Video}", "[HD Upgrade]", "prod. X", a file's extension
+   (".wmv"), a bare trailing "lyrics" / "official" or " - Video" (matching only —
+   MusicDatabase never cuts a bare "lyrics" from a title). Last, the title's core and another
+   Latin spelling of the names (`_byTitleCore` — `local-library.md`): "The Foggy Dew" is "Foggy
+   Dew", "Pigs (Three different Ones)" "Pigs", "Khrystyna Soloviy" "Христина Соловій". Stored
+   tracks are re-matched by their stored title and artist (`playlistSongByName` →
+   `findByName`), never re-parsed from the video title (not stored): a matching fix reaches
+   them at once, a parser fix only by a re-import. An artist's comma-separated
    `artists.synonyms` count one by one: "Tiësto & KSHMR feat. Vassy" is #1439 by "DJ Tiesto"
    (synonyms "Tiesto, DJ TI¨STO") and KSHMR. An artist's name also matches with "&" / "+" read
    as "and" (`normalizeWithAnd`): "Florence and the Machine" is "Florence + the Machine", "The
@@ -329,8 +351,11 @@ with the playlist; see [`local-library.md`](local-library.md) for the queue.
 Tracks not recognised as MusicDatabase songs are listed by the playlist ⋮ › "Wyświetl utwory,
 których nie ma w bazie danych" (`missing_tracks_screen.dart`). Its "Poproś MusicDatabase o
 dodanie" asks for all of them at once through the outbox's song requests — the same
-`SongRequest.of` / `Outbox.requestSong` path as playing a song music.db doesn't have, so a song
-already asked for or rejected isn't asked again — and sends the outbox right away. Rejected
+`SongRequest.of` / `Outbox.requestSong` decision as playing a song music.db doesn't have, so a
+song already asked for or rejected isn't asked again — and sends the outbox right away. It goes
+as one `Outbox.requestSongs` batch: the request files are read once for the whole list and the
+new requests written into one file (one `requestSong` per track read every request file each
+time — 99 tracks took ~2.5 minutes on 2026-12-01). Rejected
 tracks (`rejected_song_requests`) are kept out of the screen's list and count, behind a line
 that unfolds them; the list and the button decide it with one helper (`_requestOf`), so they
 agree. A request

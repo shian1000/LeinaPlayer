@@ -676,6 +676,8 @@ class SongCatalog extends ChangeNotifier {
         _byEveryTitle = null;
         _byEveryMarkedTitle = null;
         _artistByName = null;
+        _titleCoreIndex = null;
+        _looseTitleCoreIndex = null;
         _byYouTubeId = null;
         _byId = null;
         _versionsByOriginal = null;
@@ -700,6 +702,8 @@ class SongCatalog extends ChangeNotifier {
       _byEveryTitle = null;
       _byEveryMarkedTitle = null;
       _artistByName = null;
+      _titleCoreIndex = null;
+      _looseTitleCoreIndex = null;
       _byYouTubeId = null;
       _byId = null;
       _versionsByOriginal = null;
@@ -1213,6 +1217,8 @@ class SongCatalog extends ChangeNotifier {
   Map<String, List<CatalogSong>>? _byEveryTitle;
   Map<String, List<CatalogSong>>? _byEveryMarkedTitle;
   Map<String, String?>? _artistByName;
+  Map<String, List<CatalogSong>>? _titleCoreIndex;
+  Map<String, List<CatalogSong>>? _looseTitleCoreIndex;
   Map<String, CatalogSong>? _byYouTubeId;
 
   /// The song this YouTube video is: the one music.db links to it, else the one music.db lists
@@ -1303,12 +1309,8 @@ class SongCatalog extends ChangeNotifier {
     String? project, {
     bool everyTitle = false,
   }) {
-    final normalizedArtist = normalizeForSearch(artist);
-    if (normalizedArtist.isEmpty) return null;
-    final withAnd = normalizeWithAnd(artist);
-    bool byArtist(CatalogSong s) =>
-        s._normalizedArtists.contains(normalizedArtist) ||
-        s._normalizedArtists.contains(withAnd);
+    if (normalizeForSearch(artist).isEmpty) return null;
+    final byArtist = _creditsArtist(artist);
     if (_titled(
           title,
           project,
@@ -1330,6 +1332,24 @@ class SongCatalog extends ChangeNotifier {
         )
         .firstOrNull;
   }
+
+  /// Whether a song credits [artist] by any name its artists go by, "&" read as "and" too, and
+  /// a leading "The" either side not counting ("Velvet Underground" is "The Velvet
+  /// Underground" — MusicDatabase's `name_key()`).
+  bool Function(CatalogSong song) _creditsArtist(String artist) {
+    final normalized = normalizeForSearch(artist);
+    final withAnd = normalizeWithAnd(artist);
+    final bare = _withoutThe(normalized);
+    return (s) =>
+        s._normalizedArtists.contains(normalized) ||
+        s._normalizedArtists.contains(withAnd) ||
+        s._normalizedArtists.any((name) => _withoutThe(name) == bare);
+  }
+
+  static String _withoutThe(String normalized) =>
+      normalized.startsWith('the ') && normalized.length > 4
+      ? normalized.substring(4)
+      : normalized;
 
   /// The songs [title] may name, in the order to try them — a lite version of MusicDatabase's
   /// rule for versions in `songs_for_entry()` (`src/utils/common/song_kinds.py`; ADR 0003): a
@@ -1416,15 +1436,17 @@ class SongCatalog extends ChangeNotifier {
   /// the artist ("Organek feat. Ralph Kaminski" is music.db's "Ørganek"), else read the other
   /// way round, for an upload titled "Title - Artist" ("skeletons - easy life" read as artist
   /// "skeletons"). A joined credit, "Dawid Podsiadło i Kaśka Sochacka", names the song crediting
-  /// each of them ([_byEveryArtist]). Any other marker still keeps a track apart: "(Bonus track)"
-  /// may be another recording, and "(Live)" names only a live version. A project the names
+  /// each of them ([_byEveryArtist]). A version's marker keeps a track apart: "(Live)" names
+  /// only a live version, never the studio song. A project the names
   /// say they're from ([readProject]: "Boys (Like a Version)", "Kaunas Acoustics : Liūdni
   /// slibinai") is cut out of them and names only that project's songs; names that say none
   /// never name a project's song — a lite version of MusicDatabase's `songs_for_entry(...,
   /// project)`, which doesn't guess either: a song of no project may be that recording not
   /// marked yet, and nothing in its names tells.
   /// Last, for an artist that is a film, game or anime ([_creditedToWork]): "Nana - Kuroi
-  /// Namida" is Anna Tsuchiya's song on "Nana OST".
+  /// Namida" is Anna Tsuchiya's song on "Nana OST". Then, loosest, by the titles' cores
+  /// ([_byTitleCore]: "The Foggy Dew" is "Foggy Dew", "Ill Ray (The King)" "Ill Ray") and by
+  /// another Latin spelling of the names ("Khrystyna Soloviy").
   /// A title with junk left in it ("… ending theme", "Bloom lyrics", "I Follow Rivers
   /// (Original)", "Czarne lustra prod. White House" — [titlesToMatch]) is also tried without it,
   /// after the title as it is: a playlist track keeps the title it was imported with.
@@ -1444,8 +1466,65 @@ class SongCatalog extends ChangeNotifier {
     for (final title in titles) {
       if (_creditedToWork(title, artist) case final song?) return song;
     }
+    return _byTitleCore(titles, artist);
+  }
+
+  /// [findByName]'s last step, a lite version of MusicDatabase's `find_song_loosely()` and its
+  /// artist lookup (`LocalSongMatcher.match_exact()`, `src/utils/discoveries/import_engine.py`):
+  /// the song of [artist] (or of it without a "feat." credit) one of whose titles has the core
+  /// ([titleCoreKey]) of one of [titles] — any bracket but a version's, a release's, a cover's
+  /// or a full album's dropped on both sides, "&" read as "and", a leading "The" not counting.
+  /// Else the same compared in loose Latin letters ([looseLatinKey]), the artist's every name
+  /// too: "Khrystyna Soloviy" is music.db's "Христина Соловій" (Latin form "Khrystyna Solovii"),
+  /// as MusicDatabase's artist lookup takes a name that similar. Only songs that aren't a
+  /// version, a project's or a full album, and nothing for names reading a project
+  /// ([readProject]) — those need the exact steps.
+  CatalogSong? _byTitleCore(List<String> titles, String artist) {
+    if (titles.any((title) => readProject(artist, title, _projects) != null)) {
+      return null;
+    }
+    final cores = {for (final title in titles) ?titleCoreKey(title)};
+    if (cores.isEmpty) return null;
+    final artists = {artist, ?withoutFeatCredits(artist)};
+    final byCore = _titleCoreIndex ??= _indexBy(_titleCoresOf);
+    for (final core in cores) {
+      for (final artist in artists) {
+        final credits = _creditsArtist(artist);
+        if (byCore[core]?.where(credits).firstOrNull case final song?) {
+          return song;
+        }
+      }
+    }
+    String looseArtist(String name) =>
+        looseLatinKey(_withoutThe(normalizeForSearch(name)));
+    final looseArtists = {for (final artist in artists) looseArtist(artist)}
+      ..remove('');
+    final byLooseCore = _looseTitleCoreIndex ??= _indexBy(
+      (song) => _titleCoresOf(song).map(looseLatinKey),
+    );
+    for (final core in cores) {
+      for (final song in byLooseCore[looseLatinKey(core)] ?? const []) {
+        if (song._normalizedArtists.any(
+          (name) => looseArtists.contains(looseArtist(name)),
+        )) {
+          return song;
+        }
+      }
+    }
     return null;
   }
+
+  static Iterable<String> _titleCoresOf(CatalogSong song) =>
+      song.version != null || song.project != null || song.isFullAlbum
+      ? const []
+      : [
+          for (final title in {
+            song.title,
+            ?song.titleLatin,
+            ...song.otherTitles,
+          })
+            ?titleCoreKey(title),
+        ];
 
   CatalogSong? _byArtistName(
     String title,
@@ -1500,7 +1579,8 @@ class SongCatalog extends ChangeNotifier {
         }
       }
     }
-    return _creditedToWork(parsed.title, parsed.artist);
+    return _creditedToWork(parsed.title, parsed.artist) ??
+        _byTitleCore(titlesToMatch(parsed.title), parsed.artist);
   }
 
   /// For names crediting a film, game or anime instead of who sings it — a listed work, one of

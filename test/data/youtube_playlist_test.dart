@@ -194,6 +194,136 @@ void main() {
     });
   });
 
+  group('the playlist "Download (2018.10)" (2026-12-01)', () {
+    ({String artist, String title}) p(
+      String title,
+      String channel, [
+      String? Function(String name)? artistNamed,
+    ]) => parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('a title in quotes beside its artist', () {
+      expect(
+        p(
+          '"Refugee" - Tom Petty & The Heartbreakers - DAMN THE TORPEDOES',
+          'Jaqueline Miles',
+        ),
+        (artist: 'Tom Petty & The Heartbreakers', title: 'Refugee'),
+      );
+      expect(p('"Refugee" - Tom Petty', 'x'), (
+        artist: 'Tom Petty',
+        title: 'Refugee',
+      ));
+      expect(p('Maciek Balcar "Wojna" - oficjalny teledysk', 'Maciek Balcar'), (
+        artist: 'Maciek Balcar',
+        title: 'Wojna',
+      ));
+      expect(p('Hiroshi Yoshimura "GREEN" (1986)', 'Cosmic Pickle'), (
+        artist: 'Hiroshi Yoshimura',
+        title: 'GREEN',
+      ));
+      // Not a name before the quotes, or more after them: as before.
+      expect(p('Ballad of "Mack the Knife"', 'x'), (
+        artist: 'x',
+        title: 'Ballad of Mack the Knife',
+      ));
+      expect(p('Dwayne "The Rock" Johnson - Face Off', 'x'), (
+        artist: 'Dwayne "The Rock" Johnson',
+        title: 'Face Off',
+      ));
+      expect(p('Kult - „Arahja”', 'Kult'), (artist: 'Kult', title: 'Arahja'));
+    });
+
+    test('a compilation named first', () {
+      expect(p('Fifa 2000 Soundtrack - Gay Dad - Joy!', 'Technotano'), (
+        artist: 'Gay Dad',
+        title: 'Joy!',
+      ));
+      expect(p('Tekken 5 OST - Moonlit Wilderness', 'x'), (
+        artist: 'Tekken 5 OST',
+        title: 'Moonlit Wilderness',
+      ));
+    });
+
+    test('the artist after a pipe, made of the channel\'s words', () {
+      expect(
+        p(
+          'Hab ne Tante aus Marokko - Kinderlieder zum Mitsingen | Sing '
+              'Kinderlieder',
+          'Sing mit mir - Kinderlieder',
+        ),
+        (artist: 'Sing Kinderlieder', title: 'Hab ne Tante aus Marokko'),
+      );
+      // A song title after the dash: the pipe is a label's suffix as before.
+      expect(
+        p(
+          'Dawid Podsiadło - Małomiasteczkowy | Sony Music',
+          'Sony Music Poland',
+        ),
+        (artist: 'Dawid Podsiadło', title: 'Małomiasteczkowy'),
+      );
+    });
+
+    test('a cover the channel plays, described after the dash', () {
+      expect(
+        p(
+          'Black Hole Sun - Vintage Soundgarden Cover ft. Haley Reinhart',
+          'PostmodernJukebox',
+        ),
+        (
+          artist: 'PostmodernJukebox feat. Haley Reinhart',
+          title: 'Black Hole Sun',
+        ),
+      );
+      expect(
+        p(
+          "Careless Whisper - Vintage 1930's Jazz Wham! Cover feat. Robyn "
+              'Adele Anderson & Dave Koz',
+          'PostmodernJukebox',
+          (name) => name == 'Wham!' ? 'Wham!' : null,
+        ),
+        (
+          artist: 'PostmodernJukebox feat. Robyn Adele Anderson & Dave Koz',
+          title: 'Careless Whisper (Wham! cover)',
+        ),
+      );
+      // "Artist - Title Cover" stays as it was.
+      expect(p('Radiohead - Creep Cover', 'Jan'), (
+        artist: 'Radiohead',
+        title: 'Creep Cover',
+      ));
+      expect(
+        p('Radiohead - Creep Cover ft. Ola', 'Jan', (name) {
+          return name == 'Radiohead' ? 'Radiohead' : null;
+        }),
+        (artist: 'Radiohead', title: 'Creep Cover ft. Ola'),
+      );
+    });
+
+    test('the channel naming itself at the end', () {
+      expect(
+        p(
+          'Orkestra Obsolete play Blue Monday using 1930s instruments - BBC '
+              'Arts',
+          'BBC',
+        ),
+        (artist: 'Orkestra Obsolete', title: 'Blue Monday'),
+      );
+      expect(p('Kayah - Testosteron - TVP Rozrywka', 'TVP'), (
+        artist: 'Kayah',
+        title: 'Testosteron',
+      ));
+      expect(p('Glow - Attic Ocean', 'Attic Ocean'), (
+        artist: 'Attic Ocean',
+        title: 'Glow',
+      ));
+      // Two words after the channel's name: a title.
+      expect(p('Kayah - TVP Big Hit Song', 'TVP'), (
+        artist: 'Kayah',
+        title: 'TVP Big Hit Song',
+      ));
+    });
+  });
+
   group('the playlist "Preuzeti (2018.05)"', () {
     String? artistNamed(String name) => const {
       'general woo': 'General Woo',
@@ -424,6 +554,35 @@ void main() {
     expect(t('Boję się (Live)'), ['Boję się (Live)']);
     expect(t('Boję się (Radio Edit)'), ['Boję się (Radio Edit)']);
     expect(t('Lyrics'), ['Lyrics']);
+    // Upload junk from the playlist "Download (2018.10)".
+    expect(t('platt opus.wmv').last, 'platt opus');
+    expect(t('Fast Car Lyrics.').last, 'Fast Car');
+    expect(t('Sing For Absolution - Video').last, 'Sing For Absolution');
+    expect(t('In The Air Tonight [HD Upgrade]').last, 'In The Air Tonight');
+    expect(t('MYRTLE {Official Music Video}').last, 'MYRTLE');
+    expect(t('Home Video'), ['Home Video'], reason: 'no separator before it');
+    expect(t('Wish You Were Here {Live}').last, 'Wish You Were Here (Live)');
+  });
+
+  test('titleCoreKey: the loosest key, none when a bracket keeps it apart', () {
+    expect(titleCoreKey('The Foggy Dew'), 'foggy dew');
+    expect(titleCoreKey('Sound & Color'), titleCoreKey('Sound And Color'));
+    expect(titleCoreKey('Ill Ray (The King)'), 'ill ray');
+    expect(titleCoreKey('Song (Remastered)'), 'song');
+    expect(titleCoreKey('Song (Bonus track)'), 'song');
+    expect(titleCoreKey('The'), 'the');
+    expect(titleCoreKey('I'), 'i');
+    for (final apart in [
+      'Song (Live)',
+      'Song (Acoustic)',
+      'Song (Cid Rim Remix)',
+      'Song - Live at Wembley',
+      'Song (Radio Edit)',
+      'Song (Radiohead cover)',
+      'Migration (Full Album)',
+    ]) {
+      expect(titleCoreKey(apart), isNull, reason: apart);
+    }
   });
 
   group('emoji', () {

@@ -213,20 +213,52 @@ class Outbox extends ChangeNotifier {
   /// artist and title, or the same YouTube video, isn't added again. Returns whether it was
   /// added now.
   Future<bool> requestSong(SongRequest song) => _write(
-    (db) async => db.insert(_songRequests, {
-      'title': song.title,
-      'artist': song.artist,
-      'album': song.album,
-      'year': song.year,
-      'duration_s': song.duration?.inSeconds,
-      'youtube_video_id': song.youtubeVideoId,
-      'spotify_track_id': song.spotifyTrackId,
-      'source': song.source.code,
-      'requested_at': _timestamp(_now()),
-    }),
+    (db) => _insertSongRequest(db, song),
     unless: () => _songRequested(song),
     table: _songRequests,
   );
+
+  /// [requestSong] for many songs at once ("Poproś MusicDatabase o dodanie"): the request files
+  /// are read once for the whole batch, not once per song — 99 tracks took ~2.5 minutes that
+  /// way —, and the new ones go into one request file. A song asked for earlier in [songs] counts
+  /// as asked already. Returns, for each of [songs] in order, whether it was added now.
+  Future<List<bool>> requestSongs(List<SongRequest> songs) => _inTurn(() async {
+    if (songs.isEmpty) return const <bool>[];
+    final asked = await _askedSongs();
+    final added = <bool>[];
+    for (final song in songs) {
+      added.add(!asked.has(song));
+      asked.add(song);
+    }
+    if (!added.contains(true)) return added;
+    final db = await _openRequest(_songRequests);
+    try {
+      await db.transaction((txn) async {
+        for (final (i, song) in songs.indexed) {
+          if (added[i]) await _insertSongRequest(txn, song);
+        }
+      });
+    } finally {
+      await db.close();
+    }
+    _waiting = (await pending()).length;
+    notifyListeners();
+    onReported?.call();
+    return added;
+  });
+
+  Future<void> _insertSongRequest(DatabaseExecutor db, SongRequest song) =>
+      db.insert(_songRequests, {
+        'title': song.title,
+        'artist': song.artist,
+        'album': song.album,
+        'year': song.year,
+        'duration_s': song.duration?.inSeconds,
+        'youtube_video_id': song.youtubeVideoId,
+        'spotify_track_id': song.spotifyTrackId,
+        'source': song.source.code,
+        'requested_at': _timestamp(_now()),
+      });
 
   /// The songs asked to be added in the requests waiting to be sent, in the order they were
   /// asked for.
@@ -1118,8 +1150,6 @@ class Outbox extends ChangeNotifier {
   }
 }
 
-/// How one [Outbox.send] went; [problem] (Polish, for display) says why something is still
-/// waiting, `null` when everything went.
 /// The songs asked for in the outbox's request files, by [SongRequest.key] and by video.
 class _AskedSongs {
   const _AskedSongs(this.keys, this.videos);
@@ -1130,8 +1160,15 @@ class _AskedSongs {
   bool has(SongRequest song) =>
       keys.contains(song.key) ||
       (song.youtubeVideoId != null && videos.contains(song.youtubeVideoId));
+
+  void add(SongRequest song) {
+    keys.add(song.key);
+    if (song.youtubeVideoId case final video?) videos.add(video);
+  }
 }
 
+/// How one [Outbox.send] went; [problem] (Polish, for display) says why something is still
+/// waiting, `null` when everything went.
 class OutboxSendResult {
   const OutboxSendResult({
     required this.sent,

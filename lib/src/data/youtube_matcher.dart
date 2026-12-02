@@ -279,6 +279,12 @@ String _loose(String normalized) {
   return text.replaceAll(_iRun, 'i');
 }
 
+/// [text] normalized in loose Latin letters ([_loose]), for `SongCatalog.findByName`'s last
+/// step: "Khrystyna Soloviy" and music.db's Latin form "Khrystyna Solovii" of "Христина Соловій"
+/// are one name — a lite stand-in for the similarity MusicDatabase's `find_matching_artist()`
+/// accepts such a spelling by.
+String looseLatinKey(String text) => _loose(_norm(text));
+
 String _collapsed(String normalized) => normalized.replaceAll(' ', '');
 
 bool _hasWord(String padded, String phrase) => padded.contains(' $phrase ');

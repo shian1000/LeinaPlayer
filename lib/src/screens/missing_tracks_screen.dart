@@ -197,8 +197,8 @@ class _MissingTracksScreenState extends State<MissingTracksScreen> {
 
 /// "Poproś MusicDatabase o dodanie": every track outside the database goes to the outbox as a
 /// song request, as playing it would ([SongRequest.of]; one already asked for or rejected by
-/// MusicDatabase's owner — [_requestOf] — isn't asked again, only counted), then the outbox is
-/// sent at once, like "Wyślij teraz". Shown only while some track not rejected is still to be
+/// MusicDatabase's owner — [_requestOf] — isn't asked again, only counted; all of them in one
+/// [Outbox.requestSongs]), then the outbox is sent at once, like "Wyślij teraz". Shown only while some track not rejected is still to be
 /// asked for ([Outbox.allSongsRequested], checked again whenever the outbox changes) — once all
 /// are in the outbox, waiting or sent, the screen opened again has no button.
 class _RequestMissingButton extends StatefulWidget {
@@ -262,17 +262,19 @@ class _RequestMissingButtonState extends State<_RequestMissingButton> {
     var unnamed = 0;
     String sent;
     try {
+      final requests = <SongRequest>[];
       for (final hit in widget.hits) {
         final (:request, rejected: isRejected) = _requestOf(hit, catalog);
         if (request == null) {
           unnamed++;
         } else if (isRejected) {
           rejected++;
-        } else if (await outbox.requestSong(request)) {
-          added++;
         } else {
-          asked++;
+          requests.add(request);
         }
+      }
+      for (final isNew in await outbox.requestSongs(requests)) {
+        isNew ? added++ : asked++;
       }
       if (sync == null || !sync.usesServer(SyncFeature.requests)) {
         sent = l10n.missingTracksScreenSendLater;

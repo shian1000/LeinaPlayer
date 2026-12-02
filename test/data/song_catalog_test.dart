@@ -664,6 +664,94 @@ void main() {
       expect(others(1), isEmpty);
     });
 
+    test('by name, loosely: the playlist "Download (2018.10)" (2026-12-01) — '
+        'a leading "The", "&", brackets and upload junk, another Latin '
+        'spelling; versions still apart', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE artists ADD COLUMN name_latin VARCHAR');
+      await db.execute('ALTER TABLE songs ADD COLUMN title_latin VARCHAR');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_kind TEXT');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_label TEXT');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_of INTEGER');
+      await db.rawInsert(
+        'INSERT INTO artists (id, name, synonyms, name_latin) VALUES '
+        "(20, 'The Young Dubliners', NULL, NULL), "
+        "(21, 'Alabama Shakes', NULL, NULL), "
+        "(22, 'The Velvet Underground', NULL, NULL), "
+        "(23, 'Kasabian', NULL, NULL), (24, 'Pink Floyd', NULL, NULL), "
+        "(25, 'Время и Стекло', NULL, 'Vremya i Steklo'), "
+        "(26, 'Platypus', NULL, NULL), (27, 'Nicolas de la Grotte', NULL, NULL), "
+        "(28, 'Tracy Chapman', NULL, NULL), (29, 'Muse', NULL, NULL), "
+        "(30, 'Phil Collins', NULL, NULL), (31, 'Kota the Friend', NULL, NULL), "
+        "(32, 'Христина Соловій', NULL, 'Khrystyna Solovii')",
+      );
+      await db.rawInsert(
+        'INSERT INTO songs (id, title, artist_id, title_latin, version_kind, '
+        'version_label, version_of) VALUES '
+        "(200, 'Foggy Dew', 20, NULL, NULL, NULL, NULL), "
+        "(201, 'Sound And Color', 21, NULL, NULL, NULL, NULL), "
+        "(202, 'Pale Blue Eyes', 22, NULL, NULL, NULL, NULL), "
+        "(203, 'Ill Ray', 23, NULL, NULL, NULL, NULL), "
+        "(204, 'Pigs', 24, NULL, NULL, NULL, NULL), "
+        "(205, 'До Зірок', 25, 'Do Zirok', NULL, NULL, NULL), "
+        "(206, 'Platt Opus', 26, NULL, NULL, NULL, NULL), "
+        "(207, 'Courante', 27, NULL, NULL, NULL, NULL), "
+        "(208, 'Fast Car', 28, NULL, NULL, NULL, NULL), "
+        "(209, 'Sing For Absolution', 29, NULL, NULL, NULL, NULL), "
+        "(210, 'In The Air Tonight', 30, NULL, NULL, NULL, NULL), "
+        "(211, 'Myrtle', 31, NULL, NULL, NULL, NULL), "
+        "(212, 'Тримай', 32, 'Trymai', NULL, NULL, NULL), "
+        "(213, 'Time', 24, NULL, NULL, NULL, NULL), "
+        "(214, 'Time', 24, NULL, 'live', NULL, 213), "
+        "(215, 'Wish You Were Here', 24, NULL, NULL, NULL, NULL), "
+        "(216, 'Money (Live)', 24, NULL, NULL, NULL, NULL)",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+
+      int? found(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+      expect(found('The Young Dubliners', 'The Foggy Dew'), 200);
+      expect(found('Alabama Shakes', 'Sound & Color'), 201);
+      expect(found('Velvet Underground', 'Pale Blue Eyes'), 202);
+      expect(found('Kasabian', 'Ill Ray (The King)'), 203);
+      expect(found('Pink Floyd', 'Pigs (Three different Ones)'), 204);
+      expect(found('Время и Стекло', 'До Зірок (OST Викрадена принцеса)'), 205);
+      expect(found('Platypus', 'platt opus.wmv'), 206);
+      expect(found('Nicolas de la Grotte', 'Courante.wmv'), 207);
+      expect(found('Tracy Chapman', 'Fast Car Lyrics.'), 208);
+      expect(found('Muse', 'Sing For Absolution - Video'), 209);
+      expect(found('Phil Collins', 'In The Air Tonight [HD Upgrade]'), 210);
+      expect(found('Kota the Friend', 'MYRTLE {Official Music Video}'), 211);
+      expect(found('Khrystyna Soloviy', 'Trymai'), 212);
+      // The other way round too: the song's title with "The", the track's without.
+      expect(found('Young Dubliners', 'Foggy Dew'), 200);
+
+      // Versions, edits and other songs stay apart.
+      expect(found('Pink Floyd', 'Time (Live)'), 214);
+      expect(found('Pink Floyd', 'Time'), 213);
+      expect(found('Pink Floyd', 'Wish You Were Here (Live)'), isNull);
+      expect(found('Pink Floyd', 'Wish You Were Here (Acoustic)'), isNull);
+      expect(found('Pink Floyd', 'Wish You Were Here (Remix)'), isNull);
+      expect(
+        found('Pink Floyd', 'Wish You Were Here - Live at Knebworth'),
+        isNull,
+      );
+      expect(found('Pink Floyd', 'Wish You Were Here (Radio Edit)'), isNull);
+      expect(found('Pink Floyd', 'Money'), isNull, reason: 'titled as live');
+      expect(found('Pink Floyd', 'Pigs on the Wing'), isNull);
+      expect(found('Kasabian', 'Pigs (Three different Ones)'), isNull);
+      expect(found('Khrystyna Soloviy', 'Trymai (Live)'), isNull);
+      expect(found('Khrystyna Solovyova', 'Trymai'), isNull);
+      // Found by a video's title too.
+      expect(
+        catalog.findByVideoTitle('Kasabian - Ill Ray (The King)', 'x')?.id,
+        203,
+      );
+    });
+
     test('no versions in a music.db from before them', () async {
       await loadSample();
       expect(catalog.songs.where((s) => s.version != null), isEmpty);

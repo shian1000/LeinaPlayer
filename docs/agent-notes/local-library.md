@@ -28,8 +28,24 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart`, `combined_search.
   wander), or the song's artists' names side by side with no separator ("Fisz Emade Tworzywo",
   the trio's channel, once an artist of its own in music.db before it was split — a re-import
   matching anew lost the old link), then artist and title swapped (fan uploads titled "Title -
-  Artist"). Other markers ("(Bonus track)", "(Live)") are never dropped: on playlist "Ibis"
-  (2026-11-11) the bonus track was a different recording (262 s vs 215 s).
+  Artist"). A version's marker ("(Live)") is never dropped. An artist matches with a leading
+  "The" either side not counting ("Velvet Underground" is "The Velvet Underground" —
+  MusicDatabase's `name_key()`).
+- Last of all (`SongCatalog._byTitleCore`, lite `find_song_loosely()` of MusicDatabase's
+  `LocalSongMatcher`): the song of that artist whose title has the same core (`titleCoreKey()`
+  in `youtube_playlist.dart`, lite `_title_core()`, on both sides): every bracket dropped,
+  trailing junk, a leading "The" and the words standing for "&" too — "The Foggy Dew" is "Foggy
+  Dew", "Sound & Color" "Sound And Color", "Ill Ray (The King)" "Ill Ray". A title with a
+  version's marker, a release that isn't upload junk ("(Radio Edit)"), a cover credit or "Full
+  Album" has no core, so it never meets the studio song this way; songs that are a version, a
+  project's or a full album aren't looked at, nor names reading a project. Then the same in
+  loose Latin letters (`looseLatinKey()`, the YouTube matcher's `_loose`), the artist's every
+  name too: "Khrystyna Soloviy" | "Trymai" is music.db's "Христина Соловій" (Latin form
+  "Khrystyna Solovii") | "Тримай" ("Trymai") — MusicDatabase's artist lookup takes a name that
+  similar. Since 2026-12-01 (playlist "Download (2018.10)": 69 of its 99 tracks "outside the
+  database" were music.db songs) a "(Bonus track)" is dropped there too, as MusicDatabase does;
+  on playlist "Ibis" (2026-11-11) a bonus track was a different recording (262 s vs 215 s), so
+  such a track may be taken for the album one.
 - Versions (music.db's `songs.version_kind` / `version_label` / `version_of`, MusicDatabase's
   migration 0022 and ADR-0007) are rows of their own titled **without** the marker, so the
   normalized title alone would match the studio row and the live one alike. `findExact` asks
@@ -64,7 +80,9 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart`, `combined_search.
   phrase stays) is cut by `parseYouTubeTrack`, and `findByName` tries a title without it after
   the title as it is — playlist tracks keep the title they were imported with. It also tries
   `titlesToMatch()`' deeper cut (junk brackets but the edits, "(Original)", "(Version II)",
-  "((Videoclip))", "prod. X", a bare trailing "lyrics" / "official" — matching only), and every
+  "((Videoclip))", "{Official Music Video}", "[HD Upgrade]", "prod. X", a file's extension
+  ("Courante.wmv", MusicDatabase's `MEDIA_EXTENSION_RE`), a bare trailing "lyrics" / "official"
+  ("Fast Car Lyrics.") or " - Video" — matching only), and every
   reading once more with the songs' `title_latin` / `other_titles` after their own titles
   ("Shunkan Sentimental" is "瞬間センチメンタル"; `findExact` itself stays own-title only).
   An artist synonym counts one by one from the comma-separated `artists.synonyms`.

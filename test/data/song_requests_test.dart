@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/combined_search.dart';
@@ -220,6 +221,51 @@ void main() {
     );
   });
 
+  test('a batch reads the request files once and writes one request file; '
+      'songs asked before or earlier in the batch count as asked', () async {
+    final counting = _CountingFactory(databaseFactoryFfi);
+    final outbox = Outbox(
+      storageRoot: () async => root,
+      factoryOverride: counting,
+      now: () => now,
+    );
+    await outbox.requestSong(
+      SongRequest.of(video('Unseen', 'Elise Trouw', 'v1'))!,
+    );
+    var reported = 0;
+    outbox.onReported = () => reported++;
+    final batch = [
+      for (var i = 0; i < 20; i++)
+        SongRequest.of(video('Song $i', 'Elise Trouw', 'b$i'))!,
+      // Asked before, by name and by video.
+      SongRequest.of(video('UNSEEN', 'elise trouw', 'v9'))!,
+      SongRequest.of(video('Other name', 'Someone', 'v1'))!,
+      // Twice in the batch.
+      SongRequest.of(video('Song 3', 'Elise Trouw', 'x3'))!,
+    ];
+    counting.opened.clear();
+    final added = await outbox.requestSongs(batch);
+
+    expect(added, [...List.filled(20, true), false, false, false]);
+    // The one waiting file read for what was asked, then opened once to write.
+    expect(counting.opened, hasLength(2));
+    expect(reported, 1);
+    expect(outbox.waiting, 1);
+    final [file] = await outbox.pending();
+    final db = await databaseFactoryFfi.openDatabase(file.path);
+    try {
+      expect(await db.query('song_requests'), hasLength(21));
+    } finally {
+      await db.close();
+    }
+
+    counting.opened.clear();
+    expect(await outbox.requestSongs(batch), List.filled(23, false));
+    expect(counting.opened, hasLength(1), reason: 'nothing new: read only');
+    expect(reported, 1);
+    expect(await outbox.requestSongs(const []), isEmpty);
+  });
+
   test('songs to add go into request files of their own', () async {
     final outbox = newOutbox();
     await outbox.reportDeadYouTubeLink(
@@ -274,4 +320,38 @@ void main() {
       expect(rejects(video('Chromatic', 'Elise Trouw', 'v3')), isFalse);
     },
   );
+}
+
+/// [databaseFactoryFfi] noting the path of every database opened through it.
+class _CountingFactory implements DatabaseFactory {
+  _CountingFactory(this._inner);
+
+  final DatabaseFactory _inner;
+  final opened = <String>[];
+
+  @override
+  Future<Database> openDatabase(String path, {OpenDatabaseOptions? options}) {
+    opened.add(path);
+    return _inner.openDatabase(path, options: options);
+  }
+
+  @override
+  Future<String> getDatabasesPath() => _inner.getDatabasesPath();
+
+  @override
+  Future<void> setDatabasesPath(String path) => _inner.setDatabasesPath(path);
+
+  @override
+  Future<void> deleteDatabase(String path) => _inner.deleteDatabase(path);
+
+  @override
+  Future<bool> databaseExists(String path) => _inner.databaseExists(path);
+
+  @override
+  Future<void> writeDatabaseBytes(String path, Uint8List bytes) =>
+      _inner.writeDatabaseBytes(path, bytes);
+
+  @override
+  Future<Uint8List> readDatabaseBytes(String path) =>
+      _inner.readDatabaseBytes(path);
 }
