@@ -241,6 +241,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Przeglądarka'), findsOneWidget);
     expect(find.text('Pytaj za każdym razem'), findsOneWidget);
+    await tester.tap(find.text('Linki z YouTube'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Inna aplikacja…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wybierz aplikację'), findsOneWidget);
+    expect(
+      find.text('Żadna aplikacja na telefonie nie otwiera tych linków.'),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Pytaj za każdym razem'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Otwieraj linki w Leina Player'),
       200,

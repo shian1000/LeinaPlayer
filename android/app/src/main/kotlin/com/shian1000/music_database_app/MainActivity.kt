@@ -150,12 +150,35 @@ private class LinksBridge(val messenger: BinaryMessenger, private val context: C
             "linkChoices" -> result.success(
                 LinkService.entries.associate { it.key to LinkTargets.choice(context, it).key },
             )
+            // The app picked for "Inna aplikacja…" per service: `{package, label}`, the label
+            // null when it's no longer installed.
+            "otherLinkApps" -> result.success(
+                LinkService.entries.mapNotNull { service ->
+                    LinkTargets.otherApp(context, service)?.let {
+                        service.key to mapOf(
+                            "package" to it,
+                            "label" to LinkTargets.appLabel(context, it),
+                        )
+                    }
+                }.toMap(),
+            )
+            "linkApps" -> {
+                val service = LinkService.entries
+                    .firstOrNull { it.key == call.argument<String>("service") }
+                if (service == null) {
+                    result.error("bad_args", "unknown service", null)
+                } else {
+                    result.success(LinkTargets.appsFor(context, service))
+                }
+            }
             "setLinkChoice" -> {
                 val service = LinkService.entries
                     .firstOrNull { it.key == call.argument<String>("service") }
                 if (service == null) {
                     result.error("bad_args", "unknown service", null)
                 } else {
+                    call.argument<String>("package")
+                        ?.let { LinkTargets.setOtherApp(context, service, it) }
                     LinkTargets.setChoice(
                         context,
                         service,

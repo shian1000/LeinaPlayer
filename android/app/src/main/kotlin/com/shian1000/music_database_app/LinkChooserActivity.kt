@@ -177,6 +177,8 @@ class LinkChooserActivity : Activity() {
             false
         }
         LinkChoice.APP -> LinkTargets.openInApp(this, uri, service.appPackage)
+        LinkChoice.OTHER ->
+            LinkTargets.openInApp(this, uri, LinkTargets.otherAppOrService(this, service))
         LinkChoice.BROWSER -> LinkTargets.openInBrowser(this, uri)
     }
 

@@ -1373,6 +1373,9 @@
     }
   },
   "linkSettingsScreenBrowser": "Przeglądarka",
+  "linkSettingsScreenOtherApp": "Inna aplikacja…",
+  "linkSettingsScreenOtherAppTitle": "Wybierz aplikację",
+  "linkSettingsScreenNoOtherApps": "Żadna aplikacja na telefonie nie otwiera tych linków.",
   "listeningChartsUnderAMinute": "< 1 min",
   "listeningChartsMinutes": "{minutes} min",
   "@listeningChartsMinutes": {

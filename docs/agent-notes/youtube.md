@@ -279,9 +279,13 @@ YouTube and Spotify links alike (Spotify's side: [`playlists.md`](playlists.md))
   `LinksBridge` hands Dart each link as `{url, play}` (`IncomingLink`, `LinkPlay`). Queued songs
   go through `queueSongs` (the "Dodano do kolejki" toast) and leave the app's screen as it was.
   A remembered Leina Player choice skips the question and plays now, as before.
-- Remembered choices (ask / leina / app / browser, per service) live in native
+- Remembered choices (ask / leina / app / browser / other, per service) live in native
   SharedPreferences `link_chooser`, read and set from Dart over the links channel
-  (`readLinkChoices` / `saveLinkChoice`; Ustawienia › Otwieranie linków). The sheet takes the
+  (`readLinkChoices` / `saveLinkChoice`; Ustawienia › Otwieranie linków). "other" is an app the
+  user picked there ("Inna aplikacja…", key `other_<service>`): `LinkTargets.appsFor` asks
+  Android which apps open a sample link of the service (the manifest's `<queries>` lists the
+  YouTube and Spotify hosts, else Android 11+ hides them); it's settings-only, not a row of the
+  sheet, and an app since uninstalled falls back to a browser like `openInApp` does. The sheet takes the
   app's theme: `main.dart` sends both themes' colours + `themeMode` (`setLinkChooserLook`) on
   every theme change; until the app has run once it uses a plain light/dark look.
 - "Zapisz na później" (supported links only) swaps the sheet to "Od kogo?" — people picked most

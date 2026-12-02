@@ -5,10 +5,12 @@ import '../data/incoming_links.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/scrolling_text.dart';
 
 /// "Ustawienia › Otwieranie linków": what a tapped YouTube or Spotify link does — the sheet
-/// asking each time (`LinkChooserActivity.kt`) or a remembered choice — and how to make the
-/// phone give these links to the app at all.
+/// asking each time (`LinkChooserActivity.kt`) or a remembered choice, incl. any app on the
+/// phone that opens such links ("Inna aplikacja…") — and how to make the phone give these links
+/// to the app at all.
 class LinkSettingsScreen extends StatefulWidget {
   const LinkSettingsScreen({super.key});
 
@@ -18,14 +20,24 @@ class LinkSettingsScreen extends StatefulWidget {
 
 class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
   Map<LinkService, LinkChoice>? _choices;
+  Map<LinkService, LinkApp> _otherApps = const {};
 
   @override
   void initState() {
     super.initState();
-    readLinkChoices().then((choices) {
-      if (mounted) setState(() => _choices = choices);
+    Future.wait([readLinkChoices(), readOtherLinkApps()]).then((loaded) {
+      if (!mounted) return;
+      setState(() {
+        _choices = loaded[0] as Map<LinkService, LinkChoice>;
+        _otherApps = loaded[1] as Map<LinkService, LinkApp>;
+      });
     });
   }
+
+  String _choiceLabel(LinkService service, LinkChoice choice) =>
+      choice == LinkChoice.other
+      ? _otherApps[service]?.label ?? l10n.linkSettingsScreenOtherApp
+      : linkChoiceLabel(service, choice);
 
   Future<void> _pick(LinkService service) async {
     final current = _choices?[service] ?? LinkChoice.ask;
@@ -36,7 +48,14 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
         children: [
           for (final choice in LinkChoice.values)
             ListTile(
-              title: Text(linkChoiceLabel(service, choice)),
+              title: Text(
+                choice == LinkChoice.other
+                    ? l10n.linkSettingsScreenOtherApp
+                    : linkChoiceLabel(service, choice),
+              ),
+              subtitle: choice == LinkChoice.other && current == choice
+                  ? Text(_choiceLabel(service, choice))
+                  : null,
               trailing: choice == current
                   ? Icon(Icons.check, color: context.palette.accent)
                   : null,
@@ -45,9 +64,55 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
         ],
       ),
     );
-    if (picked == null || picked == current) return;
+    if (picked == null) return;
+    if (picked == LinkChoice.other) {
+      final app = await _pickApp(service);
+      if (app == null) return;
+      await saveLinkChoice(service, picked, package: app.package);
+      if (mounted) {
+        setState(() {
+          _choices = {...?_choices, service: picked};
+          _otherApps = {..._otherApps, service: app};
+        });
+      }
+      return;
+    }
+    if (picked == current) return;
     await saveLinkChoice(service, picked);
     if (mounted) setState(() => _choices = {...?_choices, service: picked});
+  }
+
+  /// "Inna aplikacja…": the phone's apps that open [service]'s links.
+  Future<LinkApp?> _pickApp(LinkService service) async {
+    final apps = await linkAppsFor(service);
+    if (!mounted) return null;
+    final current = _choices?[service] == LinkChoice.other
+        ? _otherApps[service]?.package
+        : null;
+    return showDialog<LinkApp>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(l10n.linkSettingsScreenOtherAppTitle),
+        children: [
+          if (apps.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Text(l10n.linkSettingsScreenNoOtherApps),
+            ),
+          for (final app in apps)
+            ListTile(
+              leading: app.icon == null
+                  ? const Icon(Icons.apps)
+                  : Image.memory(app.icon!, width: 40, height: 40),
+              title: ScrollingText(app.label ?? app.package),
+              trailing: app.package == current
+                  ? Icon(Icons.check, color: context.palette.accent)
+                  : null,
+              onTap: () => Navigator.of(dialogContext).pop(app),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -83,7 +148,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
               ),
               title: Text(_linksFrom(service)),
               subtitle: Text(
-                linkChoiceLabel(service, choices?[service] ?? LinkChoice.ask),
+                _choiceLabel(service, choices?[service] ?? LinkChoice.ask),
               ),
               onTap: () => _pick(service),
             ),
@@ -122,4 +187,5 @@ String linkChoiceLabel(LinkService service, LinkChoice choice) =>
       LinkChoice.leina => appName,
       LinkChoice.app => l10n.linkSettingsScreenServiceApp(service.label),
       LinkChoice.browser => l10n.linkSettingsScreenBrowser,
+      LinkChoice.other => l10n.linkSettingsScreenOtherApp,
     };
