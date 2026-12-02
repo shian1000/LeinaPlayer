@@ -8,32 +8,30 @@ import '../data/youtube_search.dart';
 import '../l10n.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/playlist_picker.dart';
+import 'song_list_import_screen.dart';
 
-/// "Utwórz › Playlista": make a new, empty playlist or import one from YouTube or Spotify.
-Future<void> showPlaylistSheet(
-  BuildContext context, {
-  required String idPrefix,
-}) {
-  return showMenuSheet(
-    context,
-    idPrefix: idPrefix,
-    largeIcons: true,
-    entries: [
-      MenuSheetEntry(
-        Icons.add,
-        l10n.playlistImportCreateNew,
-        subtitle: l10n.playlistImportCreateNewSubtitle,
-        onTap: () => createEmptyPlaylist(context),
-      ),
-      MenuSheetEntry(
-        Icons.smart_display_outlined,
-        l10n.playlistImportImport,
-        subtitle: l10n.playlistImportImportSubtitle,
-        onTap: () => importPlaylist(context),
-      ),
-    ],
-  );
-}
+/// "Utwórz › Playlista", unfolded in place: make a new, empty playlist, import one from YouTube
+/// or Spotify, or read one from a file.
+List<MenuSheetEntry> playlistCreateEntries(BuildContext context) => [
+  MenuSheetEntry(
+    Icons.add,
+    l10n.playlistImportCreateNew,
+    subtitle: l10n.playlistImportCreateNewSubtitle,
+    onTap: () => createEmptyPlaylist(context),
+  ),
+  MenuSheetEntry(
+    Icons.smart_display_outlined,
+    l10n.playlistImportImport,
+    subtitle: l10n.playlistImportImportSubtitle,
+    onTap: () => importPlaylist(context),
+  ),
+  MenuSheetEntry(
+    Icons.upload_file_outlined,
+    l10n.createSheetFromFile,
+    subtitle: l10n.createSheetFromFileHelp,
+    onTap: () => importSongListFile(context, target: SongListTarget.playlist),
+  ),
+];
 
 /// Asks for a name and makes an empty Biblioteka playlist, to fill from songs' menus.
 Future<void> createEmptyPlaylist(BuildContext context) async {

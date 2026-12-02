@@ -86,6 +86,11 @@ YouTube app (Sposoby odtwarzania YouTube's switch) — see
 a share sheet; playlists made on the phone (empty, or from songs via "Dodaj do playlisty"); songs added to
 any saved playlist, imported ones too (kept by their next import); songs removed from
 any saved playlist ("Usuń z tej playlisty"; an imported one's next import leaves them out, synced);
+playlists and the user's own moods made from a song list in a `.txt`, Excel or Word file
+("Dodaj z pliku": the layout guessed for the whole list, music.db telling artist from title,
+confirmed on its first three songs; an album music.db lacks is asked for whole —
+`album_requests`, [hand-off](docs/handoffs/musicdatabase-album-requests.md) — and its tracks
+maybe looked up on Spotify / YouTube; [`playlists.md`](docs/agent-notes/playlists.md));
 folders for playlists and moods (synced with the account like playlists —
 [ADR 0011](docs/decisions/0011-folder-sync.md)) and a working
 "Sortuj wg" and filter chips, several at once (phone only); song search also finds Biblioteka playlists and albums (grouped by name, as "Przejdź do albumu" does), and its online button YouTube and
@@ -200,7 +205,8 @@ saves it for later with the person who sent it (Ja › Na później,
   `playlistSongByName()` and the phone files' matcher, so such a track is that song even when
   nothing else connects them; MusicDatabase's hand-off
   `settled-song-requests-for-musicdatabaseapp.md`);
-  each kind in files of its own), sent to MusicDatabase's inbox (`PUT /inbox/<name>` on the
+  whole albums a song list named that music.db lacks — `album_requests`; each kind in files of
+  its own), sent to MusicDatabase's inbox (`PUT /inbox/<name>` on the
   sharing server — the request format is a contract, see the
   [hand-off](docs/handoffs/musicdatabase-outbox.md)). The phone logs in with a MusicDatabase user
   (Ustawienia › Konto, `account.dart`; `POST /login` — with the phone's model as `device`, kept by the
@@ -279,7 +285,9 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   playlist from a Biblioteka one (`youtube_account.dart` — Google sign-in, `youtube_api.dart`,
   `youtube_export.dart`), phone-found YouTube
   links and the audio cache (`youtube_library.dart`), Spotify playlists, albums and tracks — fetching, and searching playlists
-  (`spotify_playlist.dart`), playlists found by search (`playlist_search.dart`), Biblioteka's
+  (`spotify_playlist.dart`), playlists found by search (`playlist_search.dart`), song lists from files — reading them,
+  telling artist from title and matching them (`song_list_file.dart`, `song_list_parser.dart`,
+  `song_list_import.dart`), Biblioteka's
   folders (synced), sort order, filter chips and "last opened" (`library_folders.dart`), songs saved for
   later and liked songs (`saved_songs.dart`, synced item by item with `item_sync.dart`'s `ItemSync`
   like the later links), songs hidden with "Ukryj utwór" (`hidden_songs.dart`), artists kept off Home's "Nowe w bazie" and Odkrywaj (`showcase.dart`, from music.db), the song last played from each playlist, marked with a bookmark (`playlist_bookmarks.dart`, phone only), the last queries of song search (`search_history.dart`, phone only), dynamic playlists (`smart_playlists.dart`), Home's row layout

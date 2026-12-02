@@ -1474,6 +1474,52 @@ void main() {
       expect(again.byId(1)!.youTubeTarget.fullAlbum, isFalse);
     });
 
+    test('albumSongs: a full album first, else the album\'s songs in album '
+        'order (disc and track from music.db), only by that artist', () async {
+      await loadSample();
+      final path = (await sync.localFile('music.db')).path;
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE songs ADD COLUMN track_number INTEGER');
+      await db.execute('ALTER TABLE songs ADD COLUMN disc_number INTEGER');
+      await db.execute('ALTER TABLE songs ADD COLUMN kind TEXT');
+      await db.rawInsert(
+        "INSERT INTO songs (id, title, album, artist_id, track_number) VALUES "
+        "(6, 'Black Dog', 'Led Zeppelin IV', 2, 1), "
+        "(7, 'Four Sticks', 'Led Zeppelin IV', 2, NULL)",
+      );
+      await db.rawUpdate('UPDATE songs SET track_number = 7 WHERE id = 2');
+      await db.close();
+      final again = SongCatalog(sync);
+      addTearDown(again.dispose);
+      await again.ensureLoaded();
+      List<int> ids(String artist, String album) => [
+        for (final s in again.albumSongs(artist: artist, album: album)) s.id,
+      ];
+      expect(ids('led zeppelin', 'LED ZEPPELIN IV'), [6, 2, 7]);
+      expect(ids('Dawid Podsiadło', 'Led Zeppelin IV'), isEmpty);
+      expect(ids('Led Zeppelin', 'Physical Graffiti'), isEmpty);
+
+      final withFull = await databaseFactoryFfi.openDatabase(path);
+      await withFull.rawInsert(
+        "INSERT INTO songs (id, title, album, artist_id, kind) VALUES "
+        "(8, 'Led Zeppelin IV', NULL, 2, 'full_album')",
+      );
+      await withFull.close();
+      final full = SongCatalog(sync);
+      addTearDown(full.dispose);
+      await full.ensureLoaded();
+      expect(
+        [
+          for (final s in full.albumSongs(
+            artist: 'Led Zeppelin',
+            album: 'Led Zeppelin IV',
+          ))
+            s.id,
+        ],
+        [8],
+      );
+    });
+
     test(
       'artists.showcase_hidden: a song is kept off the showcase when its '
       'main or featured artist is marked, nothing without the column',

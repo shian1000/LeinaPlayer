@@ -22,7 +22,11 @@ import 'package:music_database_app/src/data/youtube_search.dart';
 import 'package:music_database_app/src/playback/playback_queue.dart';
 import 'package:music_database_app/src/playback/player_controller.dart';
 import 'package:music_database_app/src/playback/track_player.dart';
+import 'package:music_database_app/src/data/song_list_file.dart';
+import 'package:music_database_app/src/data/song_list_import.dart';
+import 'package:music_database_app/src/data/song_list_parser.dart';
 import 'package:music_database_app/src/screens/library_screen.dart';
+import 'package:music_database_app/src/screens/song_list_import_screen.dart';
 import 'package:music_database_app/src/screens/song_search_screen.dart';
 import 'package:music_database_app/src/theme.dart';
 import 'package:music_database_app/src/widgets/common.dart';
@@ -1230,6 +1234,90 @@ void main() {
         Uri.parse(
           'https://www.youtube.com/playlist?list=${youTubeApi.playlists.keys.single}',
         ),
+      );
+    },
+  );
+
+  testWidgets(
+    'a playlist from a song list file: the reading confirmed, songs and an '
+    'album from music.db, an album it lacks asked for, a line not read left out',
+    (tester) async {
+      await pumpLibrary(tester);
+      final readings = readSongList(
+        songListRowsOfText(
+          'Dawid Podsiadło - Małomiasteczkowy\n'
+          'Nieznany - Coś\n'
+          'Led Zeppelin - Led Zeppelin IV [album]\n'
+          'Fleetwood Mac - Rumours [album]\n'
+          'dziwna linia\n',
+        ),
+        hints: CatalogSongListHints(catalog),
+      );
+      unawaited(
+        Navigator.of(tester.element(find.byType(LibraryScreen))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SongListImportScreen(
+              target: SongListTarget.playlist,
+              name: 'Lista',
+              readings: readings,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Czy dobrze odczytałem wykonawców i tytuły?'),
+        findsOneWidget,
+      );
+      expect(find.text('Odczytano 4 z 5 pozycji'), findsOneWidget);
+      expect(find.text('Dawid Podsiadło'), findsOneWidget);
+      expect(find.text('Małomiasteczkowy'), findsOneWidget);
+      expect(find.text('Led Zeppelin IV'), findsOneWidget);
+      expect(find.text('Rumours'), findsNothing);
+
+      await tester.tap(find.text('Tak, dalej'));
+      await settle(tester, until: find.text('Utwórz playlistę'));
+      expect(
+        find.text(
+          'W bazie: 2 · Spoza bazy: 1 · Albumy spoza bazy: 1 · Nieodczytane: 1',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Led Zeppelin · Album · 1 utwór w bazie'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Fleetwood Mac · Album spoza bazy danych'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Utwórz playlistę'));
+      await tester.pumpAndSettle();
+      expect(find.text('Album spoza bazy danych'), findsWidgets);
+      await tester.tap(find.text('Tylko poproś'));
+      await settle(tester, until: find.textContaining('Utworzono playlistę'));
+      expect(
+        find.text(
+          'Utworzono playlistę „Lista” (3 utwory)\n'
+          'Poproszono MusicDatabase o 1 album',
+        ),
+        findsOneWidget,
+      );
+      final made = playlists.playlists.firstWhere((p) => p.name == 'Lista');
+      final tracks = await tester.runAsync(() => playlists.tracks(made.id));
+      expect(
+        [for (final t in tracks!) (t.artist, t.title, t.mainDbId)],
+        [
+          ('Dawid Podsiadło', 'Małomiasteczkowy', 1),
+          ('Nieznany', 'Coś', null),
+          ('Led Zeppelin', 'Going to California', 2),
+        ],
+      );
+      final albums = await tester.runAsync(outbox.waitingAlbumRequests);
+      expect(
+        [for (final a in albums!) (a.artist, a.album)],
+        [('Fleetwood Mac', 'Rumours')],
       );
     },
   );

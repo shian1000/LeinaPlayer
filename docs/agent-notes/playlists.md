@@ -335,6 +335,46 @@ master), `youTubePlaylistSearch` (also needs YouTube search on), `spotifyPlaylis
   to the queue and history). "Zapisz w Bibliotece" imports the already-fetched data
   (`importYouTube` / `importSpotify`), then the screen shows the saved playlist.
 
+## A song list from a file ("Dodaj z pliku")
+
+Utwórz › Playlista / Nastrój › "Dodaj z pliku" (`song_list_import_screen.dart`) makes a phone
+playlist or the user's own mood from a song list someone wrote or copied from a web page.
+
+- **Reading the file** (`song_list_file.dart`): rows of cells. A `.txt` / `.tsv` is split at
+  tabs (web tables pasted into a text file keep them), a `.csv` at `,` or `;`, an `.xlsx` is
+  its first sheet (shared and inline strings, empty cells kept so columns stay in place), a
+  `.docx` its paragraphs (a `w:tab` in a run splits cells, a `w:br` starts a row) and table
+  rows. Both Office formats are zip + XML (`archive`, `xml`); no Office library. Google Docs /
+  Sheets come as `.docx` / `.xlsx` downloads.
+- **Telling artist from title** (`song_list_parser.dart`): every layout is tried on the *whole*
+  list, never per line: "A - T" both ways, `"T" (A)` / `"T" by A`, table columns (a header row
+  "Artist / Song" picks them; otherwise every pair of the columns most rows fill), and numbered
+  records over several lines (title first, the artist the cell right before the length, writers
+  in between left out; a release year glued to most titles, "Give Up2020", is dropped). The
+  reading with the most lines read wins; music.db breaks ties on the first 25 lines
+  (`CatalogSongListHints`: a song by those names +8, a known artist on the artist side +3, on
+  the title side −3), then a quoted side counting as the title. Lengths, "(1992)", a trailing
+  "*" and numbering are cleaned off; "[album]" / "(LP)" / "(cały album)" marks an album; "A / B"
+  artists are stored as "A, B". The user's seven example lists are the tests' fixtures
+  (`test/data/song_lists/`) — a change to the rules keeps them all passing.
+- **Matching** (`song_list_import.dart`): a song as a playlist track by name
+  (`playlistSongByName`, each of several artists too); an album through
+  `SongCatalog.albumSongs` — a full album row first, else its songs by `songs.album`, in album
+  order (`songs.disc_number` / `track_number` → `CatalogSong.albumPosition`).
+- **Albums music.db has nothing of** go to the outbox as `album_requests` (files of their own,
+  once per artist + album; hand-off
+  [`musicdatabase-album-requests.md`](../handoffs/musicdatabase-album-requests.md)) when the
+  playlist / mood is made — not from "Utwory spoza bazy danych" (a playlist's or own mood's ⋮)
+  as first planned: an album with no tracks found leaves nothing in the list to ask from. If
+  the user picks "Wyszukaj i dodaj", `findAlbumOnline` looks it up: Spotify's Web API album
+  search only with the user's key (the anonymous web-player search has no album query here),
+  else a YouTube playlist search for "<artist> <album> album" whose name is the album
+  (`sameAlbumName`: "Album - Rumours", "Rumours (Deluxe)"). Its tracks then also get ordinary
+  song requests later; the owner accepted the duplicates.
+- **A mood** leaves out songs outside the database with no artist (user's decision): a user's
+  mood keeps such songs by artist and title (`Mood.tracks`), and without an artist they couldn't
+  be asked for or found in MusicDatabase. The screen says so.
+
 ## Sharing
 
 A song's "Udostępnij" (search/Ostatnie ⋮, playlist track ⋮, full player) opens

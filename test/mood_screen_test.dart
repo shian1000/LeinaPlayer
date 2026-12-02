@@ -253,4 +253,35 @@ void main() {
     expect(find.text('Spoza bazy'), findsNothing);
     expect(moods.userMoods.single.songIds, {1});
   });
+
+  testWidgets("an own mood's ⋮ shows the songs outside the database", (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      Builder(
+        builder: (context) =>
+            MoodScreen(mood: MoodLibraryScope.of(context).userMoods.single),
+      ),
+    );
+    await pumpUntil(
+      tester,
+      () => find.text('Spoza bazy').evaluate().isNotEmpty,
+    );
+    await tester.tap(find.byTooltip('Menu nastroju (⋮)'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Wyświetl utwory, których nie ma w bazie danych'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pump();
+    await tester.tap(
+      find.text('Wyświetl utwory, których nie ma w bazie danych'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Utwory spoza bazy danych'), findsOneWidget);
+    expect(find.text('Spoza bazy'), findsOneWidget);
+    expect(find.text('Małomiasteczkowy'), findsNothing);
+  });
 }

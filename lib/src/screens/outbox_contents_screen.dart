@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/album_requests.dart';
 import '../data/combined_search.dart';
 import '../data/database_sync.dart';
 import '../data/local_library.dart';
@@ -27,7 +28,14 @@ class OutboxContentsScreen extends StatefulWidget {
 }
 
 class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
-  Future<(List<DeadLinkReport>, List<FoundLinkReport>, List<SongRequest>)>?
+  Future<
+    (
+      List<DeadLinkReport>,
+      List<FoundLinkReport>,
+      List<SongRequest>,
+      List<AlbumRequest>,
+    )
+  >?
   _reports;
 
   @override
@@ -39,6 +47,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
       outbox.waitingReports(),
       outbox.waitingFoundLinks(),
       outbox.waitingSongRequests(),
+      outbox.waitingAlbumRequests(),
     ).wait;
   }
 
@@ -53,7 +62,12 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
       ),
       body:
           FutureBuilder<
-            (List<DeadLinkReport>, List<FoundLinkReport>, List<SongRequest>)
+            (
+              List<DeadLinkReport>,
+              List<FoundLinkReport>,
+              List<SongRequest>,
+              List<AlbumRequest>,
+            )
           >(
             future: _reports,
             builder: (context, snapshot) {
@@ -64,11 +78,12 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
               if (data == null) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final (reports, found, songs) = data;
+              final (reports, found, songs, albums) = data;
               if (reports.isEmpty &&
                   found.isEmpty &&
                   corrections.isEmpty &&
-                  songs.isEmpty) {
+                  songs.isEmpty &&
+                  albums.isEmpty) {
                 return _Note(l10n.outboxContentsScreenAllSent);
               }
               return ListView(
@@ -117,6 +132,15 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                         subtitle: ScrollingText(
                           song.artist ?? l10n.outboxContentsScreenUnknownArtist,
                         ),
+                      ),
+                  ],
+                  if (albums.isNotEmpty) ...[
+                    _Note(l10n.outboxContentsScreenAlbumRequests),
+                    for (final album in albums)
+                      ListTile(
+                        leading: const Icon(Icons.album_outlined),
+                        title: ScrollingText(album.album),
+                        subtitle: ScrollingText(album.artist),
                       ),
                   ],
                 ],

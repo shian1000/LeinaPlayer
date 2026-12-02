@@ -91,6 +91,8 @@ Things to handle:
 - The replacement comes from the phone's "lite" matcher (app `lib/src/data/youtube_matcher.dart`,
   modelled on `score_result()` in `src/utils/youtube/manage_youtube_playlists.py`): less data than
   MusicDatabase has, so it's worth checking with MusicDatabase's own matcher.
+- Whole albums a song list named (`album_requests`, since 2026-12-02) are in
+  [`musicdatabase-album-requests.md`](musicdatabase-album-requests.md).
 - More request types will come as new tables in the same kind of file (the app's ADR 0003
   direction: anything the phone works out itself). An unknown table should be left alone, not
   fail the whole file.

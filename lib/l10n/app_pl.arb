@@ -570,7 +570,7 @@
   "coverSourcesScreenTitle": "Okładki albumów",
   "coverSourcesScreenIntro": "Okładka albumu jest pobierana z pierwszego dostępnego źródła. Przeciągnij, aby zmienić kolejność. Pobrane okładki: Oszczędzanie danych i tryb offline › Pamięć podręczna.",
   "createSheetPlaylist": "Playlista",
-  "createSheetPlaylistHelp": "Utwórz nową albo zaimportuj z YouTube",
+  "createSheetPlaylistHelp": "Utwórz nową, zaimportuj z YouTube albo z pliku",
   "createSheetMood": "Nastrój",
   "createSheetMoodHelp": "Utwory o podobnym klimacie, np. do ćwiczeń",
   "createSheetFolder": "Folder",
@@ -1917,7 +1917,15 @@
   "@lyricsSourceFileTags": {
     "description": "Where a song's lyrics came from: MusicDatabase read them from the music file's tags"
   },
-  "missingTracksScreenAllInDatabase": "Wszystkie utwory tej playlisty są w bazie danych.",
+  "missingTracksScreenAllInDatabase": "Wszystkie utwory {kind, select, mood{tego nastroju} other{tej playlisty}} są w bazie danych.",
+  "@missingTracksScreenAllInDatabase": {
+    "description": "kind: playlist or mood, whose songs the screen shows",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
   "missingTracksScreenOutside": "Poza bazą danych: {missing} z {total}",
   "@missingTracksScreenOutside": {
     "placeholders": {
@@ -1984,25 +1992,36 @@
     }
   },
   "missingTracksScreenRequestButton": "Poproś MusicDatabase o dodanie",
-  "missingTracksScreenRestInDatabase": "Pozostałe utwory tej playlisty są w bazie danych.",
+  "missingTracksScreenRestInDatabase": "Pozostałe utwory {kind, select, mood{tego nastroju} other{tej playlisty}} są w bazie danych.",
   "@missingTracksScreenRestInDatabase": {
-    "description": "Utwory spoza bazy danych: every track not in the database is one MusicDatabase rejected; shown above the line about the rejected ones"
+    "description": "Utwory spoza bazy danych: every track not in the database is one MusicDatabase rejected; shown above the line about the rejected ones",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
   },
-  "missingTracksScreenRejectedShow": "Baza danych odrzuciła {count, plural, one{{count} utwór} few{{count} utwory} many{{count} utworów} other{{count} utworu}} z tej playlisty. Kliknij, by wyświetlić",
+  "missingTracksScreenRejectedShow": "Baza danych odrzuciła {count, plural, one{{count} utwór} few{{count} utwory} many{{count} utworów} other{{count} utworu}} z {kind, select, mood{tego nastroju} other{tej playlisty}}. Kliknij, by wyświetlić",
   "@missingTracksScreenRejectedShow": {
     "description": "Utwory spoza bazy danych: a tappable line under the summary; tracks whose song request MusicDatabase's owner rejected are hidden until tapped",
     "placeholders": {
       "count": {
         "type": "int"
+      },
+      "kind": {
+        "type": "String"
       }
     }
   },
-  "missingTracksScreenRejectedHide": "Baza danych odrzuciła {count, plural, one{{count} utwór} few{{count} utwory} many{{count} utworów} other{{count} utworu}} z tej playlisty. Kliknij, by ukryć",
+  "missingTracksScreenRejectedHide": "Baza danych odrzuciła {count, plural, one{{count} utwór} few{{count} utwory} many{{count} utworów} other{{count} utworu}} z {kind, select, mood{tego nastroju} other{tej playlisty}}. Kliknij, by ukryć",
   "@missingTracksScreenRejectedHide": {
     "description": "The same line while the rejected tracks are shown under it; tapping hides them again",
     "placeholders": {
       "count": {
         "type": "int"
+      },
+      "kind": {
+        "type": "String"
       }
     }
   },
@@ -2908,7 +2927,7 @@
   "privacyScreenStatusUpdates": "aktualizacje",
   "privacyScreenGoGitHub": "Synchronizacja › Baza danych › GitHub",
   "privacyScreenGoUpdates": "Informacje i pomoc › Sprawdzaj aktualizacje",
-  "privacyScreenYouTubeText": "Odtwarzanie dźwięku z filmów, wyszukiwanie, dopasowywanie utworów do filmów i import playlist. Aplikacja łączy się z YouTube jak anonimowa przeglądarka (biblioteka NewPipe): bez konta i bez klucza. YouTube dostaje identyfikatory filmów i to, czego szukasz (tytuł i wykonawcę). Odtworzone utwory zostają w pamięci podręcznej; kolejne z kolejki mogą być pobierane z wyprzedzeniem.",
+  "privacyScreenYouTubeText": "Odtwarzanie dźwięku z filmów, wyszukiwanie, dopasowywanie utworów do filmów, import playlist i wyszukiwanie albumów z listy dodawanej z pliku. Aplikacja łączy się z YouTube jak anonimowa przeglądarka (biblioteka NewPipe): bez konta i bez klucza. YouTube dostaje identyfikatory filmów i to, czego szukasz (tytuł i wykonawcę). Odtworzone utwory zostają w pamięci podręcznej; kolejne z kolejki mogą być pobierane z wyprzedzeniem.",
   "privacyScreenStatusPlayback": "odtwarzanie",
   "privacyScreenStatusSearch": "wyszukiwanie",
   "privacyScreenGoPlaybackSources": "Odtwarzanie › Źródła, w tym YouTube",
@@ -2928,7 +2947,7 @@
   "privacyScreenGoogleUnsupported": "nie łączy się — ta wersja aplikacji nie ma tej funkcji",
   "privacyScreenGoogleSignedOut": "nie łączy się — nie jesteś zalogowany",
   "privacyScreenGoogleOnlyWhenUsed": "Tylko gdy sam stukniesz „Utwórz na YouTube”.",
-  "privacyScreenSpotifyText": "Import playlist, albumów i utworów z linków Spotify oraz wyszukiwanie playlist Spotify. Spotify dostaje identyfikator playlisty / albumu / utworu albo to, czego szukasz. Bez konta (z kluczem API tylko, jeśli go wpiszesz).",
+  "privacyScreenSpotifyText": "Import playlist, albumów i utworów z linków Spotify, wyszukiwanie playlist Spotify oraz – z Twoim kluczem API – albumów z listy dodawanej z pliku. Spotify dostaje identyfikator playlisty / albumu / utworu albo to, czego szukasz (przy albumie: wykonawcę i nazwę albumu). Bez konta (z kluczem API tylko, jeśli go wpiszesz).",
   "privacyScreenStatusPlaylistSearch": "wyszukiwanie playlist",
   "privacyScreenGoSpotify": "Spotify: wyszukiwanie playlist i klucz API",
   "privacyScreenSpotifyOnlyWhenUsed": "Import z linku — tylko gdy sam otworzysz link Spotify.",
@@ -4975,5 +4994,185 @@
   "mainPlaybackChannel": "Odtwarzanie",
   "@mainPlaybackChannel": {
     "description": "Android notification channel of the media notification"
+  },
+  "songListFileOldFormat": "Tego starego formatu nie da się odczytać. Zapisz plik jako .docx, .xlsx albo .txt.",
+  "songListFileUnsupported": "Plików .{extension} nie da się odczytać. Wybierz plik .txt, .csv, .xlsx albo .docx.",
+  "@songListFileUnsupported": {
+    "description": "Dodaj z pliku: the picked file isn't a song list the phone reads",
+    "placeholders": {
+      "extension": {
+        "type": "String"
+      }
+    }
+  },
+  "songListFileDamaged": "Nie udało się odczytać pliku – może jest uszkodzony.",
+  "createSheetNewMood": "Nowy nastrój",
+  "createSheetFromFile": "Dodaj z pliku",
+  "createSheetFromFileHelp": "Lista utworów w pliku .txt, Excelu albo Wordzie",
+  "outboxContentsScreenAlbumRequests": "Całe albumy spoza bazy danych, o których znalezienie telefon prosi MusicDatabase.",
+  "songListImportPickFile": "Wybierz listę utworów",
+  "songListImportNothingRead": "W pliku nie znalazłem żadnych utworów.",
+  "songListImportTitlePlaylist": "Playlista z pliku",
+  "songListImportTitleMood": "Nastrój z pliku",
+  "songListImportQuestion": "Czy dobrze odczytałem wykonawców i tytuły?",
+  "songListImportReadCount": "Odczytano {read} z {total, plural, one{{total} pozycji} few{{total} pozycji} many{{total} pozycji} other{{total} pozycji}}",
+  "@songListImportReadCount": {
+    "description": "Dodaj z pliku: how many of the list's entries a reading reads",
+    "placeholders": {
+      "read": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportYes": "Tak, dalej",
+  "songListImportSwap": "Zamień wykonawcę z tytułem",
+  "songListImportOtherReadings": "Inny sposób odczytu",
+  "songListImportArtist": "Wykonawca",
+  "songListImportSong": "Tytuł",
+  "songListImportAlbum": "Album",
+  "songListImportNone": "(brak)",
+  "songListImportMatching": "Szukam utworów w bazie danych…",
+  "songListImportPlaylistName": "Nazwa playlisty",
+  "songListImportMoodName": "Nazwa nastroju",
+  "songListImportInDatabase": "W bazie: {count}",
+  "@songListImportInDatabase": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportOutside": "Spoza bazy: {count}",
+  "@songListImportOutside": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportAlbumsMissing": "Albumy spoza bazy: {count}",
+  "@songListImportAlbumsMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportUnread": "Nieodczytane: {count}",
+  "@songListImportUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportNoArtistInMood": "{count, plural, one{{count} utwór spoza bazy nie ma wykonawcy i nie trafi do nastroju} few{{count} utwory spoza bazy nie mają wykonawcy i nie trafią do nastroju} many{{count} utworów spoza bazy nie ma wykonawcy i nie trafi do nastroju} other{{count} utworu spoza bazy nie ma wykonawcy i nie trafi do nastroju}}: nastrój zapamiętuje takie utwory po wykonawcy i tytule, a bez wykonawcy nie da się ich później odnaleźć w MusicDatabase ani poprosić o ich dodanie. Dotknij utworu, aby dopisać wykonawcę.",
+  "@songListImportNoArtistInMood": {
+    "description": "Dodaj z pliku, mood: songs outside the database without an artist are left out (user's decision) and why",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportEditHint": "Dotknij pozycji, aby ją poprawić; przesuń w lewo albo ✕, aby ją usunąć.",
+  "songListImportRemove": "Usuń z listy",
+  "songListImportStatusInDatabase": "W bazie danych",
+  "songListImportStatusOutside": "Spoza bazy danych",
+  "songListImportStatusNoArtist": "Bez wykonawcy – nie trafi do nastroju",
+  "songListImportStatusAlbum": "Album · {count, plural, one{{count} utwór w bazie} few{{count} utwory w bazie} many{{count} utworów w bazie} other{{count} utworu w bazie}}",
+  "@songListImportStatusAlbum": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportStatusAlbumMissing": "Album spoza bazy danych",
+  "songListImportStatusAlbumNoArtist": "Album bez wykonawcy – dotknij, aby go dopisać",
+  "songListImportStatusUnread": "Nie odczytano – dotknij, aby poprawić",
+  "songListImportCreatePlaylist": "Utwórz playlistę",
+  "songListImportCreateMood": "Utwórz nastrój",
+  "songListImportEditTitle": "Popraw pozycję",
+  "songListImportWholeAlbum": "Cały album",
+  "songListImportMissingAlbumsTitle": "{count, plural, one{Album spoza bazy danych} few{{count} albumy spoza bazy danych} many{{count} albumów spoza bazy danych} other{{count} albumu spoza bazy danych}}",
+  "@songListImportMissingAlbumsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportMissingAlbumsText": "{count, plural, one{Baza danych nie ma tego albumu, więc MusicDatabase dostanie prośbę o znalezienie go w całości. Czy wyszukać jego utwory na Spotify i YouTube i dodać je od razu?} other{Baza danych nie ma tych albumów, więc MusicDatabase dostanie prośbę o znalezienie ich w całości. Czy wyszukać ich utwory na Spotify i YouTube i dodać je od razu?}}",
+  "songListImportOnlyAsk": "Tylko poproś",
+  "songListImportSearchAndAdd": "Wyszukaj i dodaj",
+  "songListImportSearchingAlbum": "Szukam albumu „{album}” ({artist})…",
+  "@songListImportSearchingAlbum": {
+    "placeholders": {
+      "album": {
+        "type": "String"
+      },
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "songListImportCreating": "Zapisuję…",
+  "songListImportNothingToAdd": "Na liście nie ma nic, co dałoby się dodać.",
+  "songListImportFailed": "Nie udało się zapisać: {error}",
+  "@songListImportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "songListImportPlaylistCreated": "Utworzono playlistę „{name}” ({count, plural, one{{count} utwór} few{{count} utwory} many{{count} utworów} other{{count} utworu}})",
+  "@songListImportPlaylistCreated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportMoodCreated": "Utworzono nastrój „{name}” ({count, plural, one{{count} utwór} few{{count} utwory} many{{count} utworów} other{{count} utworu}})",
+  "@songListImportMoodCreated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportAlbumsAsked": "{count, plural, one{Poproszono MusicDatabase o {count} album} few{Poproszono MusicDatabase o {count} albumy} many{Poproszono MusicDatabase o {count} albumów} other{Poproszono MusicDatabase o {count} albumu}}",
+  "@songListImportAlbumsAsked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportAlbumsNotFound": "{count, plural, one{Nie znaleziono w sieci {count} albumu} few{Nie znaleziono w sieci {count} albumów} many{Nie znaleziono w sieci {count} albumów} other{Nie znaleziono w sieci {count} albumu}}",
+  "@songListImportAlbumsNotFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@songListImportMissingAlbumsText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

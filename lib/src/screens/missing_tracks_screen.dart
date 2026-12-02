@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/combined_search.dart';
 import '../data/database_sync.dart';
 import '../data/local_library.dart';
+import '../data/moods.dart';
 import '../data/outbox.dart';
 import '../data/playlist_library.dart';
 import '../data/song_catalog.dart';
@@ -16,20 +17,27 @@ import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/song_names.dart';
 
-/// "Wyświetl utwory, których nie ma w bazie danych" from a playlist's ⋮: its tracks not
-/// recognised as MusicDatabase songs, with "Poproś MusicDatabase o dodanie" asking for all of
+/// "Wyświetl utwory, których nie ma w bazie danych" from a playlist's or an own mood's ⋮: its
+/// tracks not recognised as MusicDatabase songs, with "Poproś MusicDatabase o dodanie" asking for all of
 /// them at once ([_RequestMissingButton]). Tracks whose request MusicDatabase's owner rejected
 /// ([_requestOf]) are left out of the list and the count, behind a line that shows them.
 class MissingTracksScreen extends StatefulWidget {
   const MissingTracksScreen({
     super.key,
-    required this.playlist,
+    required PlaylistSummary this.playlist,
     required this.tracks,
     this.saved = true,
-  });
+  }) : mood = null;
 
-  final PlaylistSummary playlist;
+  /// A mood's songs ([Mood.tracks] are the ones music.db didn't have when added).
+  const MissingTracksScreen.mood({super.key, required Mood this.mood})
+    : playlist = null,
+      tracks = const [],
+      saved = true;
+
+  final PlaylistSummary? playlist;
   final List<PlaylistTrack> tracks;
+  final Mood? mood;
 
   /// `false`: a playlist found by search and not in Biblioteka ([PlaylistSummary.id] means
   /// nothing).
@@ -49,10 +57,15 @@ class _MissingTracksScreenState extends State<MissingTracksScreen> {
     final library = LocalLibraryScope.of(context);
     final youTube = YouTubeLibraryScope.of(context);
     final playlist = widget.playlist;
-    final hits = [
-      for (final track in widget.tracks)
-        playlistHit(track, catalog, library, youTube),
-    ];
+    final mood = widget.mood == null
+        ? null
+        : MoodLibraryScope.of(context).current(widget.mood!) ?? widget.mood!;
+    final hits = mood != null
+        ? moodHits(mood, catalog, library, youTube)
+        : [
+            for (final track in widget.tracks)
+              playlistHit(track, catalog, library, youTube),
+          ];
     // Positions in the playlist, so a tap plays on through the whole playlist from there.
     final outside = [
       for (final (i, hit) in hits.indexed)
@@ -69,14 +82,15 @@ class _MissingTracksScreenState extends State<MissingTracksScreen> {
         if (!rejected.contains(i)) i,
     ];
 
+    final kind = mood == null ? 'playlist' : 'mood';
     final String summary;
     switch (catalog.status) {
       case CatalogStatus.ready:
         summary = missing.isNotEmpty
             ? l10n.missingTracksScreenOutside(missing.length, hits.length)
             : rejected.isEmpty
-            ? l10n.missingTracksScreenAllInDatabase
-            : l10n.missingTracksScreenRestInDatabase;
+            ? l10n.missingTracksScreenAllInDatabase(kind)
+            : l10n.missingTracksScreenRestInDatabase(kind);
       case CatalogStatus.noDatabase:
         summary = l10n.missingTracksScreenNoDatabase;
       case CatalogStatus.error:
@@ -89,9 +103,10 @@ class _MissingTracksScreenState extends State<MissingTracksScreen> {
       hit: hits[i],
       queue: hits,
       queueIndex: i,
-      playlistId: widget.saved ? playlist.id : null,
-      youTubeListId: playlist.youTubeId,
-      playlistName: playlist.name,
+      playlistId: widget.saved ? playlist?.id : null,
+      youTubeListId: playlist?.youTubeId,
+      playlistName: playlist?.name ?? mood!.name,
+      moodKey: mood?.key,
       subtitle: hits[i].shownArtist(context),
     );
 
@@ -103,7 +118,7 @@ class _MissingTracksScreenState extends State<MissingTracksScreen> {
           children: [
             Text(l10n.missingTracksScreenTitle),
             ScrollingText(
-              playlist.name,
+              playlist?.name ?? mood!.name,
               style: TextStyle(
                 fontSize: AppFontSize.small,
                 color: palette.textSecondary,
@@ -143,9 +158,11 @@ class _MissingTracksScreenState extends State<MissingTracksScreen> {
                           _showRejected
                               ? l10n.missingTracksScreenRejectedHide(
                                   rejected.length,
+                                  kind,
                                 )
                               : l10n.missingTracksScreenRejectedShow(
                                   rejected.length,
+                                  kind,
                                 ),
                           maxLines: 2,
                           style: TextStyle(

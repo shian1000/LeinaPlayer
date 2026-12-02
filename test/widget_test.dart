@@ -137,6 +137,10 @@ void main() {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.text('Blend'), findsNothing);
+    await tester.tap(find.text('Nastrój'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nowy nastrój'), findsOneWidget);
+    expect(find.text('Dodaj z pliku'), findsOneWidget);
   });
 
   testWidgets('empty Biblioteka; "+" › Playlista offers new and import', (
@@ -157,6 +161,7 @@ void main() {
     await tester.tap(find.text('Playlista'));
     await tester.pumpAndSettle();
     expect(find.text('Importuj playlistę'), findsOneWidget);
+    expect(find.text('Dodaj z pliku'), findsOneWidget);
     await tester.tap(find.text('Utwórz nową playlistę'));
     await tester.pumpAndSettle();
     expect(find.text('Nowa playlista'), findsOneWidget);

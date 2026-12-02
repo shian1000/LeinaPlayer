@@ -19,6 +19,7 @@ import '../widgets/playlist_picker.dart';
 import '../widgets/scrolling_text.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
+import 'missing_tracks_screen.dart';
 import 'song_search_screen.dart';
 
 const _id = 'Nastrój';
@@ -255,6 +256,16 @@ class _MoodScreenState extends State<MoodScreen> {
           onSet: (hash) => MoodLibraryScope.of(context).setCover(mood, hash),
         ),
         if (!mood.global) ...[
+          // Only an own mood holds songs outside the database (a global one is tag.db's).
+          MenuSheetEntry(
+            Icons.rule,
+            l10n.playlistScreenShowMissing,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => MissingTracksScreen.mood(mood: mood),
+              ),
+            ),
+          ),
           MenuSheetEntry(
             Icons.edit_outlined,
             l10n.moodScreenRename,

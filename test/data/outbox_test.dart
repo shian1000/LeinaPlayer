@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_database_app/src/data/album_requests.dart';
 import 'package:music_database_app/src/data/outbox.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/data/song_requests.dart';
@@ -43,7 +44,9 @@ void main() {
     try {
       return await db.query(
         table,
-        orderBy: table == 'request' ? null : 'song_id',
+        orderBy: table == 'request' || table == 'album_requests'
+            ? null
+            : 'song_id',
       );
     } finally {
       await db.close();
@@ -807,4 +810,50 @@ void main() {
       );
     });
   });
+
+  test(
+    'whole albums asked for go into files of their own, once per album',
+    () async {
+      final outbox = newOutbox();
+      await outbox.requestSongs(const [
+        SongRequest(
+          title: 'Song 2',
+          artist: 'Blur',
+          source: SongRequestSource.youtube,
+        ),
+      ]);
+      expect(
+        await outbox.requestAlbums(const [
+          AlbumRequest(artist: 'Fleetwood Mac', album: 'Rumours', year: 1977),
+          AlbumRequest(artist: 'fleetwood mac', album: 'RUMOURS'),
+          AlbumRequest(artist: 'Blur', album: 'Parklife'),
+        ]),
+        [true, false, true],
+      );
+      final files = await outbox.pending();
+      expect(files, hasLength(2));
+      final albums = await rows(
+        files.last,
+        'album_requests',
+      ).catchError((_) => rows(files.first, 'album_requests'));
+      expect(
+        [for (final r in albums) (r['artist'], r['album'], r['source'])],
+        [
+          ('Fleetwood Mac', 'Rumours', 'song_list_file'),
+          ('Blur', 'Parklife', 'song_list_file'),
+        ],
+      );
+      expect(albums.first['year'], 1977);
+      expect(
+        [for (final a in await outbox.waitingAlbumRequests()) a.album],
+        ['Rumours', 'Parklife'],
+      );
+      expect(
+        await newOutbox().requestAlbums(const [
+          AlbumRequest(artist: 'Blur', album: 'Parklife'),
+        ]),
+        [false],
+      );
+    },
+  );
 }

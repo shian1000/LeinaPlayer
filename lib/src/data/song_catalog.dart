@@ -192,6 +192,7 @@ class CatalogSong {
     this.project,
     this.serverFile,
     this.keptOffShowcase = false,
+    this.albumPosition,
   }) : countries = [
          ...{
            for (final origin in origins)
@@ -255,6 +256,7 @@ class CatalogSong {
       spotifyTrackId = song.spotifyTrackId,
       serverFile = song.serverFile,
       keptOffShowcase = song.keptOffShowcase,
+      albumPosition = song.albumPosition,
       youTubeTarget = song.youTubeTarget,
       userLinks = links,
       _fromMusicDb = song,
@@ -329,6 +331,10 @@ class CatalogSong {
   final SongKind kind;
 
   bool get isFullAlbum => kind == SongKind.fullAlbum;
+
+  /// Where it is on its album, to sort an album's songs: disc × 1000 + track (music.db's
+  /// `songs.disc_number` / `track_number`, MusicDatabase's migration 0007); `null` when not known.
+  final int? albumPosition;
 
   /// One of its artists, main or featured, is marked `artists.showcase_hidden`: the owner keeps
   /// it off the rows the phone fills by itself (`showcase.dart`); always false before music.db
@@ -891,6 +897,8 @@ class SongCatalog extends ChangeNotifier {
                ${column('other_titles')} AS other_titles,
                ${column('genre')} AS genre,
                ${column('kind')} AS kind,
+               ${column('track_number')} AS track_number,
+               ${column('disc_number')} AS disc_number,
                $albumLatin AS album_latin,
                ${column('covered_title')} AS covered_title,
                ${column('version_kind')} AS version_kind,
@@ -1028,6 +1036,10 @@ class SongCatalog extends ChangeNotifier {
       project: row['project'] as String?,
       serverFile: serverFile,
       keptOffShowcase: row['showcase_hidden'] == 1,
+      albumPosition: switch (row['track_number']) {
+        final int track => ((row['disc_number'] as int?) ?? 1) * 1000 + track,
+        _ => null,
+      },
     );
   }
 
@@ -1465,6 +1477,37 @@ class SongCatalog extends ChangeNotifier {
       }
     }
     return index;
+  }
+
+  /// The songs of the album [album] by [artist], for a song list naming a whole album ("Dodaj
+  /// z pliku"): music.db's full album of it (`songs.kind`, titled or with `songs.album` so)
+  /// when there is one, else its songs by `songs.album`, in album order where music.db knows
+  /// it; empty when music.db has neither. The artist is compared like [findByName] does (a
+  /// featured artist, "The", "&" or "and"); names after normalization, also the album's Latin form.
+  List<CatalogSong> albumSongs({
+    required String artist,
+    required String album,
+  }) {
+    final name = normalizeForSearch(album);
+    if (name.isEmpty) return const [];
+    final byArtist = _creditsArtist(artist);
+    bool named(String? value) =>
+        value != null && normalizeForSearch(value) == name;
+    bool onAlbum(CatalogSong s) => named(s.album) || named(s.albumLatin);
+    final full = _songs
+        .where(
+          (s) => s.isFullAlbum && byArtist(s) && (named(s.title) || onAlbum(s)),
+        )
+        .firstOrNull;
+    if (full != null) return [full];
+    final songs = [
+      for (final s in _songs)
+        if (!s.isFullAlbum && onAlbum(s) && byArtist(s)) s,
+    ];
+    return songs..sort(
+      (a, b) =>
+          (a.albumPosition ?? 1 << 30).compareTo(b.albumPosition ?? 1 << 30),
+    );
   }
 
   /// The song a title and artist read from somewhere else name (a video title, a playlist, a

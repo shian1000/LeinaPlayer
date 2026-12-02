@@ -10,6 +10,7 @@ import 'package:sqflite/sqflite.dart';
 import '../app_name.dart';
 import '../l10n.dart';
 import 'song_catalog.dart';
+import 'album_requests.dart';
 import 'song_requests.dart';
 import 'text_normalizer.dart';
 import 'youtube_video.dart';
@@ -284,6 +285,96 @@ class Outbox extends ChangeNotifier {
     }
     return requests;
   });
+
+  /// Asks MusicDatabase to find each of [albums] whole. Asked once: an album already in any
+  /// request (waiting, sent or refused) with the same artist and name isn't added again, nor
+  /// one earlier in [albums]. Returns, for each in order, whether it was added now.
+  Future<List<bool>> requestAlbums(List<AlbumRequest> albums) =>
+      _inTurn(() async {
+        if (albums.isEmpty) return const <bool>[];
+        final asked = {
+          for (final row in await _rowsOfAll(_albumRequests))
+            _albumRequestOf(row).key,
+        };
+        final added = [for (final album in albums) asked.add(album.key)];
+        if (!added.contains(true)) return added;
+        final db = await _openRequest(_albumRequests);
+        try {
+          await db.transaction((txn) async {
+            for (final (i, album) in albums.indexed) {
+              if (!added[i]) continue;
+              await txn.insert(_albumRequests, {
+                'artist': album.artist,
+                'album': album.album,
+                'year': album.year,
+                'spotify_album_id': album.spotifyAlbumId,
+                'youtube_playlist_id': album.youtubePlaylistId,
+                'source': album.source,
+                'requested_at': _timestamp(_now()),
+              });
+            }
+          });
+        } finally {
+          await db.close();
+        }
+        _waiting = (await pending()).length;
+        notifyListeners();
+        onReported?.call();
+        return added;
+      });
+
+  /// The albums asked for in the requests waiting to be sent, in the order they were asked for.
+  Future<List<AlbumRequest>> waitingAlbumRequests() => _inTurn(() async {
+    final factory = factoryOverride ?? databaseFactory;
+    final requests = <AlbumRequest>[];
+    for (final file in await pending()) {
+      final db = await factory.openDatabase(
+        file.path,
+        options: OpenDatabaseOptions(readOnly: true),
+      );
+      try {
+        if (!await _hasTable(db, _albumRequests)) continue;
+        for (final row in await db.query(
+          _albumRequests,
+          orderBy: 'requested_at',
+        )) {
+          requests.add(_albumRequestOf(row));
+        }
+      } finally {
+        await db.close();
+      }
+    }
+    return requests;
+  });
+
+  static AlbumRequest _albumRequestOf(Map<String, Object?> row) => AlbumRequest(
+    artist: row['artist']! as String,
+    album: row['album']! as String,
+    year: row['year'] as int?,
+    spotifyAlbumId: row['spotify_album_id'] as String?,
+    youtubePlaylistId: row['youtube_playlist_id'] as String?,
+    source: row['source']! as String,
+  );
+
+  /// Every row of [table] in every request file, waiting, sent or refused.
+  Future<List<Map<String, Object?>>> _rowsOfAll(String table) async {
+    final dir = await directory();
+    final factory = factoryOverride ?? databaseFactory;
+    final rows = <Map<String, Object?>>[];
+    for (final folder in _numbered(dir)) {
+      if (!await folder.exists()) continue;
+      await for (final f in folder.list()) {
+        if (!_requestName.hasMatch(_baseName(f.path))) continue;
+        final db = await factory.openDatabase(f.path);
+        try {
+          if (await _hasTable(db, table)) rows.addAll(await db.query(table));
+        } finally {
+          await db.close();
+        }
+      }
+    }
+    return rows;
+  }
 
   static SongRequest _songRequestOf(Map<String, Object?> row) => SongRequest(
     title: row['title']! as String,
@@ -1033,6 +1124,7 @@ class Outbox extends ChangeNotifier {
   static const _corrections = 'field_corrections';
   static const _foundLinks = 'found_youtube_links';
   static const _songRequests = 'song_requests';
+  static const _albumRequests = 'album_requests';
 
   // Each kind of report gets files of its own: MusicDatabase keeps a whole file unprocessed
   // while it doesn't know one of its tables, and corrections came after dead links.
@@ -1083,6 +1175,16 @@ class Outbox extends ChangeNotifier {
       duration_s INTEGER,
       youtube_video_id TEXT,
       spotify_track_id TEXT,
+      source TEXT NOT NULL,
+      requested_at TEXT NOT NULL
+    )''',
+    _albumRequests: '''
+    CREATE TABLE album_requests (
+      artist TEXT NOT NULL,
+      album TEXT NOT NULL,
+      year INTEGER,
+      spotify_album_id TEXT,
+      youtube_playlist_id TEXT,
       source TEXT NOT NULL,
       requested_at TEXT NOT NULL
     )''',

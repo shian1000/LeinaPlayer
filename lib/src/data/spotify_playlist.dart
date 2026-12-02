@@ -382,6 +382,29 @@ class SpotifyPlaylists {
     _ => l10n.spotifyPlaylistErrorGeneric,
   };
 
+  /// Albums for [query] through the Web API with the user's [apiKey] ("Dodaj z pliku" looking
+  /// up an album music.db doesn't have); the web player's anonymous search knows no album
+  /// query the phone uses. Throws [SpotifyException].
+  Future<List<FoundPlaylist>> searchAlbums(
+    String query, {
+    required SpotifyApiKey apiKey,
+  }) async {
+    final token = await _apiAccessToken(apiKey);
+    final reply = await _call(
+      Uri.https('api.spotify.com', '/v1/search', {
+        'q': query,
+        'type': 'album',
+        'limit': '10',
+      }),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (reply.status == HttpStatus.unauthorized) _apiToken = null;
+    if (reply.status != HttpStatus.ok) {
+      throw SpotifyException(l10n.spotifyPlaylistHttpResponse(reply.status));
+    }
+    return parseSpotifyAlbumSearch(reply.body);
+  }
+
   ({String key, String token, DateTime expires})? _apiToken;
 
   Future<List<FoundPlaylist>> _searchWithApi(
@@ -616,6 +639,31 @@ List<FoundPlaylist> parseSpotifyApiSearch(String body) {
             [{'url': final String url}, ...] => Uri.tryParse(url),
             _ => null,
           },
+        ),
+  ];
+}
+
+/// Albums in the Web API's `/v1/search?type=album` answer, the artists joined as [FoundPlaylist.owner].
+List<FoundPlaylist> parseSpotifyAlbumSearch(String body) {
+  final items = switch (jsonDecode(body)) {
+    {'albums': {'items': final List items}} => items,
+    _ => const [],
+  };
+  return [
+    for (final item in items)
+      if (item case {'id': final String id, 'name': final String name})
+        FoundPlaylist(
+          source: PlaylistSource.spotifyAlbum,
+          id: id,
+          name: name,
+          owner: switch (item['artists']) {
+            final List artists => [
+              for (final a in artists)
+                if (a case {'name': final String name}) name,
+            ].join(', '),
+            _ => null,
+          },
+          trackCount: item['total_tracks'] as int?,
         ),
   ];
 }

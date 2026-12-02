@@ -6,6 +6,7 @@ import '../widgets/folder_sheet.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/mood_sheet.dart';
 import 'playlist_import.dart';
+import 'song_list_import_screen.dart';
 import '../l10n.dart';
 
 /// "Utwórz" sheet — opened from the bottom-nav tab and from the "+" in the Library header,
@@ -20,15 +21,27 @@ Future<void> showCreateSheet(BuildContext context, {required String idPrefix}) {
         Icons.music_note_outlined,
         l10n.createSheetPlaylist,
         subtitle: l10n.createSheetPlaylistHelp,
-        onTap: () =>
-            showPlaylistSheet(context, idPrefix: '$idPrefix › Playlista'),
+        submenu: () => playlistCreateEntries(context),
       ),
       if (MoodLibraryScope.maybeOf(context) != null)
         MenuSheetEntry(
           moodIcon,
           l10n.createSheetMood,
           subtitle: l10n.createSheetMoodHelp,
-          onTap: () => createMood(context),
+          submenu: () => [
+            MenuSheetEntry(
+              Icons.add,
+              l10n.createSheetNewMood,
+              onTap: () => createMood(context),
+            ),
+            MenuSheetEntry(
+              Icons.upload_file_outlined,
+              l10n.createSheetFromFile,
+              subtitle: l10n.createSheetFromFileHelp,
+              onTap: () =>
+                  importSongListFile(context, target: SongListTarget.mood),
+            ),
+          ],
         ),
       if (LibraryFoldersScope.maybeOf(context) != null)
         MenuSheetEntry(

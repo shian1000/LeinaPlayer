@@ -985,7 +985,8 @@ Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce")
 - App bar with the name and ⋮ **→ sheet**, IDs `Nastrój › Menu (⋮) › <pozycja>`: Dodaj do
   kolejki / Odtwórz jako następny (the whole mood), **Nastrój dla wszystkich utworów**, Dodaj do
   playlisty (every song), Przenieś do folderu (see Biblioteka), and for
-  the user's own mood Zmień nazwę
+  the user's own mood **Wyświetl utwory, których nie ma w bazie danych** (the playlist's screen,
+  `MissingTracksScreen.mood`, with "Poproś MusicDatabase o dodanie"), Zmień nazwę
   (dialog) and Usuń nastrój (asks first; deleted on every device of the account, MusicDatabase
   archives it). For every mood, global ones too: **Dodaj okładkę** / **Zmień okładkę** (an
   image from the phone, synced with the account — a global mood's cover is the user's own) and **Usuń okładkę** (back to the collage).
@@ -1154,7 +1155,8 @@ mood; a ticked mood that's gone doesn't count. "Utwór dodany spoza filtra": **W
 
 Opened from Biblioteka's "+" (prefix `Biblioteka › Utwórz (+)`), also on a category's screen:
 
-- Playlista **→ sheet** (`playlist_import.dart`):
+- Playlista (submenu, unfolds in place like Nastrój — `playlistCreateEntries` in
+  `playlist_import.dart`):
   - Utwórz nową playlistę (**implemented**): name dialog, then an empty Biblioteka playlist to
     fill with "Dodaj do playlisty".
   - Importuj playlistę **→ dialog** for a YouTube playlist link (or bare id) or a Spotify one
@@ -1165,9 +1167,31 @@ Opened from Biblioteka's "+" (prefix `Biblioteka › Utwórz (+)`), also on a ca
     video YouTube removed stay (dimmed YouTube icon, searched again when played), and the
     snackbar adds "YouTube usunął N utw. — zostały na liście i zostaną wyszukane od nowa." Spotify: at most 100
     tracks; the snackbar then adds "Spotify pokazuje bez logowania tylko pierwsze 100 z N."
-- Nastrój (**implemented**): name dialog, then a new mood — the logged-in user's, or one only on
-  this phone while logged out ([ADR 0008](decisions/0008-moods.md)).
+  - Dodaj z pliku (**implemented**) → the song list import below.
+- Nastrój (submenu, unfolds in place):
+  - Nowy nastrój (**implemented**): name dialog, then a new mood — the logged-in user's, or one
+    only on this phone while logged out ([ADR 0008](decisions/0008-moods.md)).
+  - Dodaj z pliku (**implemented**) → the song list import below.
 - Folder (**implemented**): name dialog, then an empty Biblioteka folder.
+
+### Dodaj z pliku (`song_list_import_screen.dart`)
+
+The system file picker (`.txt`, `.csv`, `.tsv`, `.xlsx`, `.docx`; `.doc` / `.xls` refused with
+"zapisz jako…"), then a screen "Playlista z pliku" / "Nastrój z pliku" with the file's name:
+
+1. "Czy dobrze odczytałem wykonawców i tytuły?" — "Odczytano N z M pozycji" and the first three
+   songs as Wykonawca / Tytuł (Album for a line marked "[album]"); Tak, dalej · Zamień
+   wykonawcę z tytułem (when that reading exists) · Inny sposób odczytu (unfolds the other
+   readings, each with its first three songs; a tap picks one).
+2. The list: the name field, "W bazie · Spoza bazy · Albumy spoza bazy · Nieodczytane", every
+   entry with its status (W bazie danych / Spoza bazy danych / Album · N utworów w bazie /
+   Album spoza bazy danych / Nie odczytano); a tap opens "Popraw pozycję" (Wykonawca, Tytuł,
+   Cały album), ✕ or a left swipe removes it. A mood leaves out songs outside the database
+   with no artist, and says why. Utwórz playlistę / Utwórz nastrój.
+3. Albums music.db has nothing of: dialog "Album spoza bazy danych" — Anuluj · Tylko poproś
+   (an `album_requests` row for MusicDatabase) · Wyszukaj i dodaj (also looks the album up on
+   Spotify with the user's key, else YouTube, and puts its tracks in its place). Snackbar
+   "Utworzono playlistę „…” (N utworów)", plus the albums asked for / not found online.
 
 ## Deliberately left out
 
