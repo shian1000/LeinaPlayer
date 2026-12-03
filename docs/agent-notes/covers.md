@@ -83,11 +83,17 @@ Once it has them, the "Prywatny serwer" source should read them too, keyed on `a
   until `settled` (Home before music.db, looked for without the album) it wins over what's found,
   which isn't remembered. Cards with no one file to remember — a playlist's or mood's collage or
   picked cover, an album card — are remembered as a picture of the drawn cover (`_Card.snapshotOf`,
-  `_StartupSnapshot`: a `RepaintBoundary` drawn to PNG 3 s after the card settles, once a run per
-  what it shows, saved only when its MD5 differs, and only while the app is shown — `toImage`
+  `_StartupSnapshot`: a `RepaintBoundary` around the cover alone drawn to PNG once the card has
+  settled — music.db read and no `SongCover` under its `CoverWaitsScope` still waiting, at least
+  3 s and at most 8 s in —, once a run per what it shows, saved only when its MD5 differs, and
+  only while the app is shown — `toImage`
   with no window on screen (the screen switched off during a start, a scheduled start going back
   under the lock screen) crashed the whole app in Impeller's OpenGL ES raster thread on the
-  Huawei; `StartupCover.snapshot`, shown without the filter, which it already has). Cleared with the cover cache; its key is in
+  Huawei; `StartupCover.snapshot`, shown without the filter, which it already has). When the
+  real card comes, the picture of the same `snapshotOf` stays over it until it settles, then
+  fades out in 200 ms (at most 8 s): the collage's covers are looked for again after music.db
+  loads and showed their placeholders for a moment — a visible jump on the Pixel, whose screen
+  shows "Twoje playlisty". Cleared with the cover cache; its key is in
   `UserBackup.keptKeys`.
 
 ## Playlist and mood covers

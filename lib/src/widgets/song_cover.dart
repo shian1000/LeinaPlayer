@@ -58,6 +58,35 @@ Future<void> precacheSongCover(
   await precacheImage(coverImageFor(context, image, size, cover.seed), context);
 }
 
+/// The [SongCover]s under a [CoverWaitsScope] whose cover isn't drawn yet, nor known to be
+/// missing: a picture standing in for them all (Home's card remembered from the last start)
+/// goes once there are none.
+class CoverWaits extends ChangeNotifier {
+  final _waiting = <Object>{};
+
+  bool get done => _waiting.isEmpty;
+
+  void _set(Object cover, bool waiting) {
+    if (waiting ? _waiting.add(cover) : _waiting.remove(cover)) {
+      notifyListeners();
+    }
+  }
+}
+
+/// Gives the [SongCover]s below it [waits]. They report as they build, so a listener must not
+/// rebuild at once (after the frame).
+class CoverWaitsScope extends InheritedWidget {
+  const CoverWaitsScope({super.key, required this.waits, required super.child});
+
+  final CoverWaits waits;
+
+  static CoverWaits? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<CoverWaitsScope>()?.waits;
+
+  @override
+  bool updateShouldNotify(CoverWaitsScope old) => waits != old.waits;
+}
+
 /// A song's album cover ([AlbumCovers]); the placeholder [CoverArt] until it's found, or when
 /// no source has one.
 class SongCover extends StatefulWidget {
@@ -94,9 +123,21 @@ class _SongCoverState extends State<SongCover> {
   /// another filter or size), the old one stays until the new one is ready, not the placeholder.
   bool _shown = false;
 
+  /// Looked for and not found, or its picture failed: the placeholder is all there is.
+  bool _missing = false;
+
+  CoverWaits? _waits;
+
+  void _report() => _waits?._set(this, !_shown && !_missing);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final waits = CoverWaitsScope.maybeOf(context);
+    if (waits != _waits) {
+      _waits?._set(this, false);
+      _waits = waits;
+    }
     // Also when the cover sources change or the cache is cleared (the scope notifies).
     _resolve();
   }
@@ -107,6 +148,7 @@ class _SongCoverState extends State<SongCover> {
     if (old.cover.identity != widget.cover.identity) {
       _image = null;
       _shown = false;
+      _missing = false;
       _resolve();
     } else if (isLargeCover(old.size) != isLargeCover(widget.size) ||
         // The same cover, now with the song a video may be searched for (the player's song
@@ -124,6 +166,7 @@ class _SongCoverState extends State<SongCover> {
 
   @override
   void dispose() {
+    _waits?._set(this, false);
     _request = null;
     super.dispose();
   }
@@ -139,6 +182,7 @@ class _SongCoverState extends State<SongCover> {
     bool wanted() => mounted && _request == request;
     final cover = widget.cover;
     final asked = widget.startup;
+    _report();
     covers
         .resolve(cover, large: large, wanted: wanted)
         .then((image) {
@@ -147,9 +191,19 @@ class _SongCoverState extends State<SongCover> {
           if (image != null && startup != null && startup.settled) {
             _rememberIn(covers, startup, image, cover.seed);
           }
-          if (wanted() && image != _image) setState(() => _image = image);
+          if (!wanted()) return;
+          if (image != _image) setState(() => _image = image);
+          if (image == null && _image == null) {
+            _missing = true;
+            _report();
+          }
         })
-        .catchError((Object e) => debugPrint('Showing a cover failed: $e'));
+        .catchError((Object e) {
+          debugPrint('Showing a cover failed: $e');
+          if (!mounted || _request != request) return;
+          _missing = true;
+          _report();
+        });
   }
 
   void _remember(ImageProvider image, String seed) {
@@ -215,10 +269,19 @@ class _SongCoverState extends State<SongCover> {
         fit: BoxFit.cover,
         gaplessPlayback: true,
         frameBuilder: (context, child, frame, sync) {
-          if (frame != null || sync) _shown = true;
+          if ((frame != null || sync) && !_shown) {
+            _shown = true;
+            _report();
+          }
           return _shown ? child : placeholder;
         },
-        errorBuilder: (context, error, stack) => placeholder,
+        errorBuilder: (context, error, stack) {
+          if (!_missing) {
+            _missing = true;
+            _report();
+          }
+          return placeholder;
+        },
       ),
     );
   }

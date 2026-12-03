@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/album_covers.dart';
+import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/home_layout.dart';
 import 'package:music_database_app/src/data/local_library.dart';
@@ -295,6 +296,59 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await pumpUntil(tester, () => startup.at('home:lib:playlists#0') != null);
     expect(startup.at('home:lib:playlists#0')!.snapshot, isTrue);
+    await tester.runAsync(startup.flush);
+  });
+
+  testWidgets("a playlist card's picture from last time stays over its collage "
+      'until the covers are looked for', (tester) async {
+    late String what;
+    await pumpHome(
+      tester,
+      withPlaylists: true,
+      prepare: () async {
+        await playlists!.create('Do auta', [
+          SearchHit.youTubeOnly(title: 'T', artistLabel: 'A', videoId: 'v1'),
+        ]);
+        await playlists!.load();
+        final playlist = playlists!.playlists.single;
+        what =
+            'playlist:${playlist.id}:'
+            '${playlist.updatedAt.millisecondsSinceEpoch}:${playlist.cover}';
+        final file = File('${storage.path}/card.png')..writeAsBytesSync([1]);
+        await startup.remember(
+          'home:lib:playlists#0',
+          'snapshot:$what:x',
+          MemoryImage(file.readAsBytesSync()),
+          '',
+          snapshot: true,
+        );
+      },
+    );
+    await loadHistory(tester);
+    final remembered = startup.at('home:lib:playlists#0')!.file.path;
+    final standIn = find.byWidgetPredicate(
+      (w) =>
+          w is Image &&
+          w.image is ResizeImage &&
+          switch ((w.image as ResizeImage).imageProvider) {
+            FileImage(:final file) => file.path == remembered,
+            _ => false,
+          },
+    );
+    expect(find.text('Do auta'), findsOneWidget);
+    expect(
+      standIn,
+      findsOneWidget,
+      reason: 'over the collage being looked for',
+    );
+
+    await pumpUntil(tester, () => standIn.evaluate().isEmpty);
+    expect(find.text('Do auta'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await pumpUntil(
+      tester,
+      () => startup.at('home:lib:playlists#0')!.file.path != remembered,
+    );
     await tester.runAsync(startup.flush);
   });
 

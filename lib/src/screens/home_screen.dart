@@ -911,8 +911,10 @@ class _StartupSlot extends InheritedWidget {
 }
 
 /// A Home card's cover remembered as a picture of itself for the next start ([StartupCovers]),
-/// once it has had time to settle (a collage's covers found): taken once a run for each [what]
-/// in each place, and saved only when it looks different from the last one.
+/// once it has settled (a collage's covers found): taken once a run for each [what] in each
+/// place, and saved only when it looks different from the last one. The picture from the last
+/// start of the same [what] stays over the cover until then, and fades out — not the collage's
+/// placeholders flashing up while its covers are looked for.
 class _StartupSnapshot extends StatefulWidget {
   const _StartupSnapshot({
     required this.slot,
@@ -935,21 +937,52 @@ class _StartupSnapshot extends StatefulWidget {
 class _StartupSnapshotState extends State<_StartupSnapshot> {
   static final _taken = <String>{};
 
+  /// How long the last start's picture may stand in, or the cover wait to be remembered, for
+  /// covers that never come (no connection).
+  static const _longest = Duration(seconds: 8);
+
   final _boundary = GlobalKey();
+  final _waits = CoverWaits();
+  final _age = Stopwatch()..start();
   Timer? _soon;
+  Timer? _giveUp;
   AppLifecycleListener? _untilShown;
 
+  StartupCover? _standIn;
+  bool _standInLooked = false;
+  bool _fading = false;
+  bool _checkSoon = false;
+
   String get _key => '${widget.slot}|${widget.what}';
+
+  bool get _settled => _waits.done && _catalogRead(context);
 
   @override
   void initState() {
     super.initState();
+    _waits.addListener(_scheduleCheck);
     _schedule();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_standInLooked) return;
+    _standInLooked = true;
+    final shown = AlbumCoversScope.maybeOf(context)?.startup?.at(widget.slot);
+    if (shown != null &&
+        shown.snapshot &&
+        shown.check.startsWith('snapshot:${widget.what}:')) {
+      _standIn = shown;
+      _giveUp = Timer(_longest, _fade);
+    }
   }
 
   @override
   void didUpdateWidget(_StartupSnapshot old) {
     super.didUpdateWidget(old);
+    // Another version of the playlist or mood than the picture shows.
+    if (old.what != widget.what) _fade();
     _schedule();
   }
 
@@ -959,10 +992,31 @@ class _StartupSnapshotState extends State<_StartupSnapshot> {
     _soon = Timer(const Duration(seconds: 3), _take);
   }
 
+  /// The covers report while they build: looked at after the frame.
+  void _scheduleCheck() {
+    if (_checkSoon || _standIn == null || _fading) return;
+    _checkSoon = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _checkSoon = false;
+        if (mounted && _settled) _fade();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  void _fade() {
+    _giveUp?.cancel();
+    if (!mounted || _standIn == null || _fading) return;
+    setState(() => _fading = true);
+  }
+
   @override
   void dispose() {
     _soon?.cancel();
+    _giveUp?.cancel();
     _untilShown?.dispose();
+    _waits.removeListener(_scheduleCheck);
+    _waits.dispose();
     super.dispose();
   }
 
@@ -982,6 +1036,11 @@ class _StartupSnapshotState extends State<_StartupSnapshot> {
           _schedule();
         },
       );
+      return;
+    }
+    // A collage still with placeholders in it would come back as the next start's picture.
+    if (!_settled && _age.elapsed < _longest) {
+      _soon = Timer(const Duration(seconds: 1), _take);
       return;
     }
     final startup = AlbumCoversScope.maybeOf(context)?.startup;
@@ -1019,8 +1078,64 @@ class _StartupSnapshotState extends State<_StartupSnapshot> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      RepaintBoundary(key: _boundary, child: widget.child);
+  Widget build(BuildContext context) {
+    // Only the card's own cover is remembered, never the picture over it.
+    final cover = RepaintBoundary(
+      key: _boundary,
+      child: CoverWaitsScope(waits: _waits, child: widget.child),
+    );
+    final standIn = _standIn;
+    if (standIn == null) return cover;
+    // Also when music.db has been read.
+    if (_catalogRead(context)) _scheduleCheck();
+    return Stack(
+      children: [
+        cover,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _fading ? 0 : 1,
+              duration: const Duration(milliseconds: 200),
+              onEnd: () => setState(() => _standIn = null),
+              child: _RememberedCover(shown: standIn),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The picture of a card's cover from the last start ([StartupCover]).
+class _RememberedCover extends StatelessWidget {
+  const _RememberedCover({required this.shown, this.fallback});
+
+  final StartupCover shown;
+  final Widget? fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final image = FileImage(shown.file);
+    return ClipRRect(
+      borderRadius: palette.radius(4),
+      child: Image(
+        image: shown.snapshot
+            // Drawn with its filter already.
+            ? ResizeImage(
+                image,
+                height: (_cardWidth * MediaQuery.devicePixelRatioOf(context))
+                    .round(),
+              )
+            : coverImageFor(context, image, _cardWidth, shown.seed),
+        width: _cardWidth,
+        height: _cardWidth,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => fallback ?? const SizedBox.shrink(),
+      ),
+    );
+  }
 }
 
 /// A card's place in a row still being read at start ([_HomeSection.reading]).
@@ -1042,27 +1157,8 @@ class _CardPlaceholder extends StatelessWidget {
     if (_StartupSlot.of(context) case final slot?) {
       final shown = AlbumCoversScope.maybeOf(context)?.startup?.at(slot);
       if (shown != null && shown.title != null) {
-        final image = FileImage(shown.file);
         return _Card(
-          cover: ClipRRect(
-            borderRadius: palette.radius(4),
-            child: Image(
-              image: shown.snapshot
-                  // Drawn with its filter already.
-                  ? ResizeImage(
-                      image,
-                      height:
-                          (_cardWidth * MediaQuery.devicePixelRatioOf(context))
-                              .round(),
-                    )
-                  : coverImageFor(context, image, _cardWidth, shown.seed),
-              width: _cardWidth,
-              height: _cardWidth,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => box,
-            ),
-          ),
+          cover: _RememberedCover(shown: shown, fallback: box),
           title: shown.title!,
           subtitle: shown.subtitle ?? '',
           onTap: () {},
