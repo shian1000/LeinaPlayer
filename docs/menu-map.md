@@ -292,6 +292,18 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
     same in a dialog, "Pozwól otwierać aplikację").
   - Zaplanowane wyłączenie (when, or "Wyłączone") **→** `ScheduledStopScreen` — **implemented**: the
     time with a switch and the same days; the music fades out and pauses.
+- Muzyka w pobliżu ("Nasłuchuje co 3 min" / "Wyłączone") **→** `NearbyMusicScreen`
+  (`nearby_music_screen.dart`) — **implemented**: "Włącz" (asks for the microphone, then
+  notifications; the line under it says when the last sample was and how it went — rozpoznano /
+  wciąż ten sam utwór / nic / nie udało się / Shazam prosi o przerwę), the playlist the songs go
+  into this time (opens it), Zapisuj do: "Zawsze do nowej playlisty" ("Muzyka w pobliżu
+  2.12.2026 22:40", made with the first song) / "Do wybranej playlisty" (→ list), Nasłuchiwanie:
+  "Co ile nasłuchiwać" (1, 2, 3 — default —, 5, 10, 15 min; 12 s recorded each time),
+  Uprawnienia: Mikrofon and Powiadomienia (granted or not; a tap asks, or opens Android's app
+  settings), "Ustawienia aplikacji w Androidzie", "Rozpoznane tym razem" (song rows, "<artist>
+  • 22:41", "• już był na playliście"), "Jak to działa" (what, the sample and fingerprint,
+  saving, privacy, limits). While on, Android's "Muzyka w pobliżu" notification with
+  "Zatrzymaj". Off after the app was killed.
 - Ostatnie **→ Ostatnie** (`recents_screen.dart`) — **implemented**, modelled on the reference
   app: 🔍 "Szukaj w ostatnich" in the app bar (as within a playlist: title, artist or album, under
   their days; Back closes it first; "Szukaj w całej bazie" carries the query over), 🗑 "Wyczyść

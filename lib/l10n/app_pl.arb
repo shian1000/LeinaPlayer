@@ -5177,5 +5177,108 @@
         "type": "int"
       }
     }
-  }
+  },
+  "profileScreenNearbyMusic": "Muzyka w pobliżu",
+  "nearbyMusicScreenTitle": "Muzyka w pobliżu",
+  "nearbyMusicScreenOn": "Włącz",
+  "nearbyMusicScreenOff": "Wyłączone",
+  "nearbyMusicScreenListening": "Nasłuchuje co {minutes} min",
+  "@nearbyMusicScreenListening": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "nearbyMusicScreenLast": "Ostatnio ({time}): {what}",
+  "@nearbyMusicScreenLast": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "nearbyMusicScreenLastRecognized": "rozpoznano utwór",
+  "nearbyMusicScreenLastSameSong": "wciąż ten sam utwór",
+  "nearbyMusicScreenLastNothing": "nic nie rozpoznano",
+  "nearbyMusicScreenLastFailed": "nie udało się (brak połączenia?)",
+  "nearbyMusicScreenLastRateLimited": "Shazam prosi o przerwę – wydłuż odstęp",
+  "nearbyMusicScreenNoMicrophone": "Bez dostępu do mikrofonu nie da się nasłuchiwać.",
+  "nearbyMusicScreenOpenSettings": "Ustawienia",
+  "nearbyMusicScreenNotStarted": "Android nie pozwolił włączyć nasłuchu. Spróbuj ponownie.",
+  "nearbyMusicScreenOpenPlaylist": "Playlista, do której trafiają utwory",
+  "nearbyMusicScreenSaveTo": "Zapisuj do",
+  "nearbyMusicScreenNewPlaylist": "Zawsze do nowej playlisty",
+  "nearbyMusicScreenNewPlaylistSubtitle": "Każde włączenie tworzy nową playlistę – przy pierwszym rozpoznanym utworze",
+  "nearbyMusicScreenPickedPlaylist": "Do wybranej playlisty",
+  "nearbyMusicScreenListeningSection": "Nasłuchiwanie",
+  "nearbyMusicScreenInterval": "Co ile nasłuchiwać",
+  "nearbyMusicScreenEvery": "{minutes, plural, =1{Co minutę} few{Co {minutes} minuty} many{Co {minutes} minut} other{Co {minutes} minuty}}",
+  "@nearbyMusicScreenEvery": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "nearbyMusicScreenIntervalSubtitle": "{every} – za każdym razem 12 sekund nagrania",
+  "@nearbyMusicScreenIntervalSubtitle": {
+    "placeholders": {
+      "every": {
+        "type": "String"
+      }
+    }
+  },
+  "nearbyMusicScreenPermissions": "Uprawnienia",
+  "nearbyMusicScreenMicrophone": "Mikrofon",
+  "nearbyMusicScreenMicrophoneWhy": "żeby usłyszeć, co gra",
+  "nearbyMusicScreenNotifications": "Powiadomienia",
+  "nearbyMusicScreenNotificationsWhy": "powiadomienie z przyciskiem „Zatrzymaj”, gdy nasłuch trwa",
+  "nearbyMusicScreenGranted": "Przyznane",
+  "nearbyMusicScreenNotGranted": "Brak",
+  "nearbyMusicScreenAppSettings": "Ustawienia aplikacji w Androidzie",
+  "nearbyMusicScreenHeard": "Rozpoznane tym razem",
+  "nearbyMusicScreenAlreadyThere": "już był na playliście",
+  "nearbyMusicScreenHowItWorks": "Jak to działa",
+  "nearbyMusicScreenHowWhat": "Gdy tryb jest włączony, telefon co jakiś czas słucha przez mikrofon, co gra wokół (w radiu, w sklepie, na imprezie), rozpoznaje utwór przez Shazama i dopisuje go do playlisty w Bibliotece. Ten sam utwór grający dalej nie trafia na playlistę drugi raz.",
+  "nearbyMusicScreenHowSample": "Co wybrany odstęp telefon nagrywa 12 sekund i od razu, na telefonie, zamienia je w „odcisk” utworu – listę najgłośniejszych częstotliwości w czasie, z której nie da się odtworzyć dźwięku. Nagranie jest zaraz potem usuwane. Nasłuch trwa w tle (z powiadomieniem), także przy wyłączonym ekranie, aż go wyłączysz – tutaj albo przyciskiem „Zatrzymaj” w powiadomieniu. Po zamknięciu aplikacji nie wraca sam.",
+  "nearbyMusicScreenHowSaving": "Utwór, który jest w bazie MusicDatabase, trafia na playlistę jako ten utwór z bazy. Inny jest zapisywany pod nazwą od Shazama i odtwarzany z YouTube – na playliście można potem poprosić MusicDatabase o jego dodanie.",
+  "nearbyMusicScreenHowPrivacy": "Do Shazama idzie tylko odcisk, nie nagranie, bez Twojego konta i bez lokalizacji. Shazam widzi adres IP telefonu i godzinę zapytania.",
+  "nearbyMusicScreenHowLimits": "Rozpoznawanie działa tak jak w otwartej aplikacji SongRec: bez oficjalnego klucza, więc Shazam może je kiedyś zmienić albo zablokować. Przy zbyt częstych zapytaniach Shazam prosi o przerwę. Rozpoznaje nagrania studyjne, gorzej koncerty na żywo i muzykę zagłuszaną rozmową.",
+  "nearbyMusicPlaylistName": "Muzyka w pobliżu {date} {time}",
+  "@nearbyMusicPlaylistName": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "nearbyMusicNotificationListening": "Nasłuchuję co {minutes} min",
+  "@nearbyMusicNotificationListening": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "nearbyMusicNotificationLast": "Ostatnio: {artist} – {title}",
+  "@nearbyMusicNotificationLast": {
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "privacyScreenShazamText": "„Muzyka w pobliżu” (Ja): co kilka minut telefon wysyła do Shazama odcisk 12 sekund nagrania z mikrofonu (listę częstotliwości, nie dźwięk), żeby poznać grający utwór. Bez konta i lokalizacji; Shazam widzi adres IP i godzinę. Tylko wtedy, gdy sam włączysz ten tryb.",
+  "privacyScreenStatusNearbyMusic": "rozpoznawanie muzyki w pobliżu",
+  "privacyScreenGoNearbyMusic": "Muzyka w pobliżu"
 }

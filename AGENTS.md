@@ -160,7 +160,14 @@ while logged out; own ones also hold songs music.db doesn't have, moved to its s
 them — [hand-off](docs/handoffs/musicdatabase-mood-tracks.md)), playing shuffled, songs added from any song's menu, found by name in song search; users with MusicDatabase's `edit_global_moods`
 permission also edit global moods ([ADR 0008](docs/decisions/0008-moods.md)); a whole playlist,
 mood or the queue can be put into a mood at once (after "Czy na pewno?"). Kolejka's "Nagraj nastrój" records
-a new mood of the user's own from every song heard for a minute while it's on (`MoodRecorder`). A mood filter makes
+a new mood of the user's own from every song heard for a minute while it's on (`MoodRecorder`).
+Ja › Muzyka w pobliżu: while on, a microphone foreground service (`NearbyMusic.kt`) records 12 s
+every 1–15 min, turns it into a Shazam signature on the phone (`ShazamSignature.kt`, a port of
+SongRec's GPLv3 algorithm — verified against Shazam with real songs; keep its numbers as they
+are) and Dart asks Shazam's unofficial endpoint (`song_recognition.dart`) and saves each new
+song into a new playlist per switch-on or a picked one (`playback/nearby_music.dart`); not
+resumed after the app was killed (Android 14+ allows the microphone only from the screen;
+[`nearby-music.md`](docs/agent-notes/nearby-music.md)). A mood filter makes
 the queue hide and pass over songs outside the ticked moods (or with a mood, for "Utwory bez
 nastroju"); while it's on the full player shows a "Nastrój" button for the current song.
 YouTube and Spotify links shared to the app or opened with it import the playlist / album or play
@@ -304,12 +311,12 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   (`listening_stats.dart`, `listening_highlights.dart`, `listening_summary.dart`), music source settings, playback order and
   queue caching (`source_settings.dart`), telling "no connection" from other failures
   (`network_errors.dart`), the "Jakość" line of Informacje o utworze (`audio_quality.dart`), what the phone found out about each recording — its loudness for volume leveling and its length (`recordings.dart`), Latin forms of names in other alphabets (`latin_names.dart`), music.db's language codes and their names (`language_codes.dart`), reading a version's marker from a title (`version_names.dart`, lite `read_version()`), the project a song's names say — Tiny Desk, Męskie Granie (`project_names.dart`, lite `read_project()`), the films, games and anime a song may be credited to instead of its singer — "Nana - Kuroi Namida" (`soundtrack_works.dart`, music.db's `soundtrack_works`; lite `match_work()`), and the
-  port of MusicDatabase's `normalize()` (`text_normalizer.dart`), lyrics from the server or LRCLIB (`lyrics.dart`), the update check against GitHub releases (`app_updates.dart`), the error log and problem reports (`error_log.dart`, `problem_report.dart`), the backup file ("Kopia zapasowa", `user_backup.dart`), server files kept with "Pobierz" (`server_downloads.dart`), and a song's radio — songs like it, phone-only (`song_radio.dart`).
+  port of MusicDatabase's `normalize()` (`text_normalizer.dart`), lyrics from the server or LRCLIB (`lyrics.dart`), the update check against GitHub releases (`app_updates.dart`), the error log and problem reports (`error_log.dart`, `problem_report.dart`), asking Shazam what a microphone sample is (`song_recognition.dart`), the backup file ("Kopia zapasowa", `user_backup.dart`), server files kept with "Pobierz" (`server_downloads.dart`), and a song's radio — songs like it, phone-only (`song_radio.dart`).
 - `lib/src/playback/` — `PlayerController` (`just_audio`, one song; two players only while
   crossfading), `PlaybackQueue` (what plays
   next), `TrackPlayer` (plays one song from the user's preferred source, no UI), `QueueSession`
   (the queue and position saved across restarts), `Downloads` ("Pobierz": songs and playlists kept on the phone for good), `YouTubePlayback` (the user's ordered ways
-  of playing a YouTube video) and `LoudnessMeasurer` (measures the loudness of recordings the phone has whole, in the background) `ScheduledMusic` (Ja's scheduled start and stop, `scheduled_music.dart`), `InterruptedPlayers` (what a phone call paused and whether to play on after it) and `MoodRecorder` (Kolejka's "Nagraj nastrój": songs heard for a minute into a new mood) and `ListeningTracker` (the listened time of each play, from
+  of playing a YouTube video) and `LoudnessMeasurer` (measures the loudness of recordings the phone has whole, in the background) `ScheduledMusic` (Ja's scheduled start and stop, `scheduled_music.dart`), `NearbyMusic` (Ja's "Muzyka w pobliżu", `nearby_music.dart`), `InterruptedPlayers` (what a phone call paused and whether to play on after it) and `MoodRecorder` (Kolejka's "Nagraj nastrój": songs heard for a minute into a new mood) and `ListeningTracker` (the listened time of each play, from
   `PlayerController.positionChanges`, for the stats). Never pause between songs — see
   [`local-library.md`](docs/agent-notes/local-library.md) (Android 12+ freezes the app).
 - `lib/src/theme.dart`, `lib/src/theme_controller.dart` — the built-in theme and the appearance
@@ -324,7 +331,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   `MainActivity.kt` (extends `AudioServiceActivity` for background playback; `LinksBridge`:
   incoming YouTube/Spotify links and opening the YouTube app by package),
   `LinkChooserActivity.kt` (the "Otwórz w…" sheet for tapped links, "Jak odtworzyć?" for shared ones), `LinkTargets.kt`,
-  `LaterLinks.kt` (links saved for later), `ScheduledMusic.kt` (the times of the scheduled starts / stop, each by the key Dart gives it; it also moves a repeating one to its next day itself, as a stop finds no Dart running when the app is closed), `VolumeLeveling.kt` (DynamicsProcessing for "Wyrównywanie głośności"), `LoudnessMeter.kt` (a file's EBU R128 loudness), `Mp3Encoder.kt` ("Pobieraj jako MP3": MediaCodec + jump3r), `DownloadService.kt` (the "Pobieranie utworów"
+  `LaterLinks.kt` (links saved for later), `ScheduledMusic.kt` (the times of the scheduled starts / stop, each by the key Dart gives it; it also moves a repeating one to its next day itself, as a stop finds no Dart running when the app is closed), `VolumeLeveling.kt` (DynamicsProcessing for "Wyrównywanie głośności"), `NearbyMusic.kt` and `ShazamSignature.kt` ("Muzyka w pobliżu": the microphone service and the Shazam signature), `LoudnessMeter.kt` (a file's EBU R128 loudness), `Mp3Encoder.kt` ("Pobieraj jako MP3": MediaCodec + jump3r), `DownloadService.kt` (the "Pobieranie utworów"
   foreground service while "Pobierz" works — Dart's `download_notification.dart`),
   `android/app/proguard-rules.pro` and `android/app/src/main/res/raw/keep.xml`.
 - `third_party/audio_service/` — a patched copy of audio_service 0.18.19 (`dependency_overrides`
@@ -347,7 +354,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `HomeLayoutScope`,
   `AlbumCoversScope`, `CustomCoversScope`,
   `PlayerScope`,
-  `PlaybackQueueScope`, `MoodRecorderScope`, `ScheduledMusicScope`, `SourceSettingsScope`; plus
+  `PlaybackQueueScope`, `MoodRecorderScope`, `ScheduledMusicScope`, `NearbyMusicScope`, `SourceSettingsScope`; plus
   `YouTubeScope`, an `InheritedWidget` so tests can swap YouTube search, audio and playlist
   fetching); no
   state-management package. Settings persist via `shared_preferences`.
@@ -620,6 +627,8 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   and the app's update check (`tool/release.env`, once a day, dialog, APK via the browser).
 - [`localization.md`](docs/agent-notes/localization.md) — the UI's languages: ARB files, the
   global `l10n`, key naming, plurals, what stays untranslated, the Kotlin side.
+- [`nearby-music.md`](docs/agent-notes/nearby-music.md) — Ja › Muzyka w pobliżu: the microphone
+  service, the SongRec port of Shazam's signature, checking it against Shazam without a phone.
 - [`ui-sizing.md`](docs/agent-notes/ui-sizing.md) — font sizes/spacing are calibrated against the
   reference app; why there's no screen-size scaling.
 

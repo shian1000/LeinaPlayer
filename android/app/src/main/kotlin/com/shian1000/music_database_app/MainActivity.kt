@@ -40,6 +40,9 @@ class MainActivity : AudioServiceActivity() {
         if (leveling?.messenger !== messenger) {
             leveling = VolumeLevelingBridge(messenger)
         }
+        if (NearbyMusicService.bridge?.messenger !== messenger) {
+            NearbyMusicService.bridge = NearbyMusicBridge(messenger, applicationContext)
+        }
         if (ScheduledMusic.bridge?.messenger !== messenger) {
             ScheduledMusic.bridge = ScheduledMusicBridge(messenger, applicationContext)
         }

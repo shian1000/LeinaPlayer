@@ -57,6 +57,8 @@ class UserBackup extends ChangeNotifier {
     'database_sync.server_empty',
     'database_sync.catalog_as_of_ms',
     'local_music.last_scan_ms',
+    // The playlist of a "Muzyka w pobliżu" running on this phone.
+    'nearby_music.session_playlist',
     // A folder of this phone, which another may not have or not let the app write to.
     'downloads.folder',
     'updates.last_check_ms',

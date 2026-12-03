@@ -41,4 +41,6 @@
     <string name="scheduled_music_tap">Dotknij, aby otworzyć Leina Player</string>
     <string name="downloads_channel">Pobieranie utworów</string>
     <string name="downloads_progress">Pobieranie utworów: %1$d z %2$d</string>
+    <string name="nearby_music">Muzyka w pobliżu</string>
+    <string name="nearby_music_stop">Zatrzymaj</string>
 </resources>

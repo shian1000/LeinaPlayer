@@ -535,7 +535,7 @@ class _ScheduledStartScreenState extends State<ScheduledStartScreen> {
 
   Future<void> _pickPlaylist(ScheduledMusic scheduled) async {
     final playlist = await Navigator.of(context).push<PlaylistSummary>(
-      MaterialPageRoute(builder: (_) => const _PlaylistPicker()),
+      MaterialPageRoute(builder: (_) => const PlaylistPickerScreen()),
     );
     if (playlist != null) {
       await scheduled.setSource(
@@ -718,8 +718,9 @@ class _SongPickerState extends State<_SongPicker> {
   }
 }
 
-class _PlaylistPicker extends StatelessWidget {
-  const _PlaylistPicker();
+/// A list of Biblioteka's playlists; a tap pops the one picked.
+class PlaylistPickerScreen extends StatelessWidget {
+  const PlaylistPickerScreen({super.key});
 
   @override
   Widget build(BuildContext context) {

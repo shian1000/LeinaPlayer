@@ -8,6 +8,7 @@ import '../data/listening_log.dart';
 import '../data/listening_summary.dart';
 import '../l10n.dart';
 import '../data/song_catalog.dart';
+import '../playback/nearby_music.dart';
 import '../playback/scheduled_music.dart';
 import '../theme.dart';
 import '../widgets/feature_info.dart';
@@ -18,6 +19,7 @@ import 'account_screen.dart';
 import 'later_links_screen.dart';
 import 'listening_stats_screen.dart';
 import 'listening_summary_screen.dart';
+import 'nearby_music_screen.dart';
 import 'recents_screen.dart';
 import 'scheduled_music_screen.dart';
 import 'settings_screen.dart';
@@ -62,6 +64,7 @@ class ProfileScreen extends StatelessWidget {
     final laterCount = later?.links.length ?? 0;
     final unopened = later?.unopenedCount ?? 0;
     final scheduled = ScheduledMusicScope.maybeOf(context);
+    final nearby = NearbyMusicScope.maybeOf(context);
     void push(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -147,6 +150,13 @@ class ProfileScreen extends StatelessWidget {
               label: l10n.profileScreenScheduledMusic,
               subtitle: scheduledSummary(scheduled),
               onTap: () => push(const ScheduledMusicScreen()),
+            ),
+          if (nearby != null)
+            _Row(
+              icon: Icons.hearing,
+              label: l10n.profileScreenNearbyMusic,
+              subtitle: nearbyMusicSummary(nearby),
+              onTap: () => push(const NearbyMusicScreen()),
             ),
           _Row(
             icon: Icons.settings_outlined,

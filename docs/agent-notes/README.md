@@ -20,6 +20,8 @@
   remembered matches, "not found" and removed videos, server-wins rule, the audio cache, links
   given to the app and the native "Otwórz w…" sheet with "Zapisz na później", making a YouTube
   playlist (Google sign-in, signing key SHA-1, daily limit).
+- [`nearby-music.md`](nearby-music.md) — Ja › Muzyka w pobliżu: the microphone service, the
+  SongRec port of Shazam's signature and how to check it against Shazam without a phone.
 
 Add one short file per non-obvious subsystem here as the app grows (e.g. how the
 backend client is structured, caching behavior, platform-specific quirks) — not a running log of

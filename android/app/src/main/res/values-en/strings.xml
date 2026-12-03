@@ -38,5 +38,7 @@
     <string name="scheduled_music">Scheduled music</string>
     <string name="scheduled_music_tap">Tap to open Leina Player</string>
     <string name="downloads_channel">Downloading songs</string>
+    <string name="nearby_music">Music nearby</string>
+    <string name="nearby_music_stop">Stop</string>
     <string name="downloads_progress">Downloading songs: %1$d of %2$d</string>
 </resources>

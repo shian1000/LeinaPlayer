@@ -6,6 +6,7 @@ import '../data/database_sync.dart';
 import '../data/source_settings.dart';
 import '../data/sync_sources.dart';
 import '../data/youtube_account.dart';
+import '../playback/nearby_music.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'about_screen.dart';
@@ -13,6 +14,7 @@ import 'account_screen.dart';
 import 'cache_settings_screen.dart';
 import 'cover_sources_screen.dart';
 import 'data_saver_screen.dart';
+import 'nearby_music_screen.dart';
 import 'private_server_screen.dart';
 import 'sync_settings_screen.dart';
 import 'playback_sources_screen.dart';
@@ -34,6 +36,7 @@ class PrivacyScreen extends StatelessWidget {
     final settings = SourceSettingsScope.maybeOf(context);
     final updates = AppUpdatesScope.maybeOf(context);
     final google = YouTubeAccountScope.maybeOf(context);
+    final nearby = NearbyMusicScope.maybeOf(context);
     final userName = account?.userName;
 
     Widget text(String value, {bool strong = false}) => Padding(
@@ -205,6 +208,18 @@ class PrivacyScreen extends StatelessWidget {
           text(l10n.privacyScreenLyricsText),
           if (settings != null) statusOf([if (settings.lyrics) 'LRCLIB']),
           goTo(l10n.privacyScreenGoLyrics, () => const DataSaverScreen()),
+
+          const SectionTitle('Shazam'),
+          text(l10n.privacyScreenShazamText),
+          if (nearby != null)
+            statusOf([
+              if (nearby.listening) l10n.privacyScreenStatusNearbyMusic,
+            ]),
+          goTo(
+            l10n.privacyScreenGoNearbyMusic,
+            () => const NearbyMusicScreen(),
+          ),
+          onlyWhenUsed(),
 
           SectionTitle(l10n.privacyScreenBrowserSection),
           text(l10n.privacyScreenBrowserText),
