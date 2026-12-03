@@ -450,7 +450,10 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
 - A long song list that opens scrolled far down (the playlist's bookmark) needs its rows' extent
   known — `SliverPrototypeExtentList` / `itemExtent`: a plain `ListView` / `SliverList` builds and
   lays out every row above the target in one frame, each `SongCover` starting a cover lookup
-  (row 463 of 588 froze the Huawei for ~4 s; `playlist_screen.dart`).
+  (row 463 of 588 froze the Huawei for ~4 s; `playlist_screen.dart`). Kolejka is one
+  `SliverReorderableList` with a `prototypeItem` (all of the history above the song playing, so
+  songs drag across it): every heading and note there is given a song row's height (`_Fill`) —
+  something new in that list must fit it.
 - Context menus are `showMenuSheet`: rare options go in `quickEntries` (a small block on top),
   and options with choices of their own unfold in place via `MenuSheetEntry.submenu` rather than
   opening a second sheet (Juxtopposed's redesign, user's choice); a submenu's entry may unfold

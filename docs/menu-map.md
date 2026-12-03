@@ -176,11 +176,12 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     na miejscu" is ticked, else "Serwer nie ma tego tekstu w łacince". Then Informacje o utworze.
   - Kolejka
     (`queue_screen.dart`) — **implemented** (rows show videos found since the queue was filled,
-    e.g. by caching ahead): opens at "Teraz odtwarzane"; scrolled up, "Poprzednie" — the last
-    5 songs before it in the queue (what "Poprzedni" goes back through, so with a playlist
+    e.g. by caching ahead): opens at "Teraz odtwarzane"; scrolled up, "Poprzednie" — every
+    song before it in the queue (what "Poprzedni" goes back through, so with a playlist
     started mid-way also the songs listed before the tapped one; more than the reference app,
-    which shows none — user's choice; only the view is limited — trimming the queue's history
-    would cut "Poprzedni" short and lose songs when shuffle is turned off), dimmed, oldest first; tapping one plays it and puts the
+    which shows none — user's choice, all of them since 2026-12-03, the last 5 before), dimmed,
+    oldest first; every row has one height (the prototype row's), so opening there builds no
+    row above it, and room under the last row lets "Teraz odtwarzane" reach the top; tapping one plays it and puts the
     songs after it, the current one too, back at the front of the queue. Then everything after it with a heading over
     each run of songs queued from the same place: "Następne w kolejce" (single songs added by
     hand), "<name>" (a playlist added as a whole), "<playlist>" / "Następne z: „query” w
@@ -193,11 +194,16 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     (user's decision). Tapping any of these headings (**implemented**, chevron on its left)
     folds its songs away ("Zwiń / Rozwiń tę grupę"; the folded heading shows "N utworów");
     folded state is kept while the app runs, not across restarts. A folded group has its own
-    drag handle and moves as a whole (`PlaybackQueue.moveGroup`): dropped inside another group
+    drag handle (a bigger one than a row's) and is also picked up by a long press anywhere on
+    its heading (user's request: the handle was too small a target), and moves as a whole (`PlaybackQueue.moveGroup`): dropped inside another group
     it goes after it, so groups never split; the main group moved keeps shuffling in its new
     place (not pinned). An open group has no handle — its songs would stay behind while the
-    heading moved. Each row has a drag handle (≡) to move it anywhere —
-    it keeps its origin, and shuffle no longer moves it. Dragging a row left takes it out
+    heading moved. Each row has a drag handle (≡) to move it anywhere — one list from the
+    oldest of "Poprzednie" to the last song to come (`PlaybackQueue.moveAcross`): a song dropped
+    above the one playing counts as played, one from "Poprzednie" dropped below it is to come,
+    and the song playing itself moves too, still playing (user's request); a folded group stays
+    to come (dropped above, it plays next). A moved song
+    keeps its origin, and shuffle no longer moves it. Dragging a row left takes it out
     ("Usunięto z kolejki" with Cofnij — the reference app does the same), right makes it play
     next — or moves it to the end, with Ustawienia › Odtwarzanie › "Przeciągnięcie utworu w
     prawo" set to "Dodaj do kolejki" ("Usunięto z kolejki" is the screen's own SnackBar — it goes after 4 s, even with
@@ -212,7 +218,7 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     plays; the song playing when it's switched on counts from where it is). The button then reads "Nagrywanie nastroju" (red dot); tapping it stops, with
     "Pokaż" opening the mood. Recording stays on across restarts, and stops by itself once the
     mood is gone (deleted, another account logged in). The moon in the app bar **→ Nastrój dla
-    wszystkich utworów** for every song listed (the shown "Poprzednie" too — user's choice).
+    wszystkich utworów** for every song listed ("Poprzednie" too — user's choice).
     "Zapisz kolejkę jako playlistę" (**implemented**, `Icons.playlist_add` in the app bar): asks
     for a name and saves every song listed, in the screen's order, as a new Biblioteka
     playlist (synced with the account like any other); the note "Zapisano w Bibliotece: …" has

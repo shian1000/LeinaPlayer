@@ -467,6 +467,38 @@ void main() {
     expect(titles(queue.upcoming), ['d', 'b', 'c', 'x', 'y']);
   });
 
+  test(
+    'moving songs across the one playing: it keeps playing, what\'s before it '
+    'counts as played',
+    () async {
+      await queue.start([
+        _file('a'),
+        _file('b'),
+        _file('c'),
+        _file('d'),
+        _file('e'),
+      ], 2);
+      // The whole list: a, b, [c], d, e.
+      queue.moveAcross(queue.upcoming.last, 1); // e between a and b
+      expect(titles(queue.history), ['a', 'e', 'b']);
+      expect(titles(queue.upcoming), ['d']);
+      queue.moveAcross(queue.history.first, 4); // a after d
+      expect(titles(queue.history), ['e', 'b']);
+      expect(titles(queue.upcoming), ['d', 'a']);
+      expect(queue.upcoming.last.pinned, isTrue);
+
+      final playing = queue.currentEntry!;
+      queue.moveAcross(playing, 0); // the song playing first
+      expect(identical(queue.currentEntry, playing), isTrue);
+      expect(queue.history, isEmpty);
+      expect(titles(queue.upcoming), ['e', 'b', 'd', 'a']);
+      expect(backend.opened, ['/music/c.mp3'], reason: 'c keeps playing');
+      queue.moveAcross(playing, 2); // after b
+      expect(titles(queue.history), ['e', 'b']);
+      expect(titles(queue.upcoming), ['d', 'a']);
+    },
+  );
+
   test('shuffle mixes only the playlist songs, in their places', () async {
     final songs = [for (var i = 0; i < 20; i++) _file('$i')];
     await queue.start(songs, 0);
@@ -631,6 +663,9 @@ void main() {
         ),
       ),
     );
+    // It opens scrolled to the song playing: the rows measured, then the jump.
+    await tester.pump();
+    await tester.pump();
   }
 
   testWidgets(
@@ -877,7 +912,7 @@ void main() {
     },
   );
 
-  testWidgets('"Kolejka": the last 5 songs before the current one, above it; '
+  testWidgets('"Kolejka": every song before the current one, above it; '
       'tapping one goes back to it', (tester) async {
     await tester.runAsync(() async {
       await queue.start([for (var i = 0; i < 8; i++) _file('$i')], 7);
@@ -893,12 +928,11 @@ void main() {
     await tester.drag(find.text('Teraz odtwarzane'), const Offset(0, 1500));
     await settle(tester);
     expect(find.text('Poprzednie'), findsOneWidget);
-    for (final shown in ['2', '3', '4', '5', '6']) {
+    for (final shown in ['0', '1', '2', '3', '4', '5', '6']) {
       expect(find.text(shown), findsOneWidget);
     }
-    expect(find.text('1'), findsNothing);
     expect(
-      tester.getCenter(find.text('2')).dy,
+      tester.getCenter(find.text('0')).dy,
       lessThan(tester.getCenter(find.text('6')).dy),
       reason: 'oldest first',
     );
@@ -928,6 +962,79 @@ void main() {
     await settle(tester);
     expect(titles(queue.upcoming), ['d', 'b', 'c']);
     expect(queue.upcoming.first.pinned, isTrue);
+  });
+
+  testWidgets('"Kolejka": the handle moves a song above the one playing, '
+      'and the one playing below the songs to come', (tester) async {
+    await tester.runAsync(() async {
+      await queue.start([_file('a'), _file('b'), _file('c')], 1);
+    });
+    await showQueue(tester);
+    await settle(tester);
+    final rowHeight =
+        tester.getCenter(find.text('c')).dy -
+        tester.getCenter(find.text('b')).dy;
+    Future<void> drag(String title, double rows) async {
+      final handle = find.descendant(
+        of: find.ancestor(
+          of: find.text(title),
+          matching: find.byType(ListTile),
+        ),
+        matching: find.byIcon(Icons.drag_handle),
+      );
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(Offset(0, rowHeight * rows / 10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await settle(tester);
+    }
+
+    // a, "Teraz odtwarzane", [b], c: c over the heading and b, before a.
+    await drag('c', -3.6);
+    expect(titles(queue.history), ['c', 'a']);
+    expect(titles(queue.upcoming), isEmpty);
+    expect(queue.current?.title, 'b');
+
+    // c, a, heading, [b]: b up to the top, so c and a are to come.
+    await drag('b', -3.6);
+    expect(queue.history, isEmpty);
+    expect(titles(queue.upcoming), ['c', 'a']);
+    expect(backend.opened, ['/music/b.mp3'], reason: 'b keeps playing');
+  });
+
+  testWidgets('"Kolejka": all of a folded group drags by a long press on it', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await queue.start([_file('a')], 0);
+      await queue.add([_file('x')]);
+      await queue.add([
+        _file('p'),
+        _file('q'),
+      ], origin: QueueOrigin(playlistName: 'Inna'));
+    });
+    await showQueue(tester);
+    // Room for the heading's buttons with the test font's wide letters, "Wyczyść kolejkę" too.
+    tester.view.physicalSize = const Size(1600, 2400);
+    await settle(tester);
+    await tester.tap(find.text('Inna'));
+    await settle(tester);
+    expect(find.text('p'), findsNothing, reason: 'folded');
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Inna')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(0, -20));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await settle(tester);
+    expect(titles(queue.upcoming), ['p', 'q', 'x']);
   });
 
   testWidgets('dragging a song row to the right plays it next', (tester) async {

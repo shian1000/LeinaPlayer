@@ -718,6 +718,46 @@ class PlaybackQueue extends ChangeNotifier {
     _prefetchAhead();
   }
 
+  /// The queue screen's drag over the whole list — [history], the song playing, [upcoming]:
+  /// [entry] (any of them) goes to [to] in it, counted among the songs shown without it. The
+  /// song playing keeps playing; what ends up before it counts as played, what's after it is
+  /// still to come. Moved songs are pinned like [move]'s.
+  void moveAcross(QueueEntry entry, int to) {
+    final current = _current;
+    if (current == null) {
+      move(entry, to);
+      return;
+    }
+    final all = [..._history, current, ..._upcoming];
+    final at = all.indexOf(entry);
+    if (at < 0) return;
+    all.removeAt(at);
+    // The song playing is listed even when the filter hides it.
+    final shown = [
+      for (final e in all)
+        if (identical(e, current) || _shown(e)) e,
+    ];
+    final index = to <= 0
+        ? 0
+        : to >= shown.length
+        ? all.length
+        : all.indexOf(shown[to - 1]) + 1;
+    all.insert(
+      index,
+      identical(entry, current) ? entry : QueueEntry._pinnedFrom(entry),
+    );
+    final now = all.indexOf(current);
+    _history
+      ..clear()
+      ..addAll(all.take(now));
+    _upcoming
+      ..clear()
+      ..addAll(all.skip(now + 1));
+    _repeatAtEnd();
+    notifyListeners();
+    _prefetchAhead();
+  }
+
   /// A group of songs from one playlist (the queue screen's heading) in random order, where
   /// they are; shuffle leaves them as they are after that, like songs moved by hand.
   void shuffleGroup(List<QueueEntry> group) {

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../data/combined_search.dart';
@@ -23,11 +25,13 @@ import 'playlist_screen.dart';
 import '../widgets/song_names.dart';
 import '../widgets/song_selection.dart';
 
-/// "Kolejka", opened from the full player: the last few songs before the current one (above,
-/// scrolled to; tapping one goes back to it), the song playing, then everything after it, under
-/// a heading for each run of songs queued from the same place — songs added one by one, a
+/// "Kolejka", opened from the full player: every song before the current one (above, scrolled
+/// to; tapping one goes back to it), the song playing, then everything after it, under a
+/// heading for each run of songs queued from the same place — songs added one by one, a
 /// playlist added as a whole, the playlist / results the queue was filled with. Tapping a song
-/// plays it (skipping the ones before it); the handle moves it; dragging a row left takes it out,
+/// plays it (skipping the ones before it); the handle moves it anywhere in the list, past the
+/// song playing too, and moves the song playing itself ([PlaybackQueue.moveAcross]); dragging
+/// a row left takes it out,
 /// right makes it play next or moves it to the end ([SourceSettings.swipePlaysNext]). A long
 /// press ticks songs to come, for the bar of what can be done to all of them — the queue's own
 /// moves, and "Więcej", the menu a long press opens on the other rows. A tapped heading folds
@@ -35,11 +39,6 @@ import '../widgets/song_selection.dart';
 /// something else replaced comes back with "Przywróć poprzednią kolejkę".
 class QueueScreen extends StatefulWidget {
   const QueueScreen({super.key});
-
-  /// How many of the songs before the current one are shown (user's choice).
-  static const previousShown = 5;
-
-  static const _nowPlayingKey = ValueKey('now playing');
 
   /// A row being moved by its handle, lifted like in [ReorderableListView].
   static Widget _liftedRow(
@@ -78,7 +77,7 @@ class QueueScreen extends StatefulWidget {
     return name ?? l10n.queueScreenNextInQueue;
   }
 
-  /// Saves [songs] (every song listed: the shown previous ones, the one playing, what comes
+  /// Saves [songs] (every song listed: the previous ones, the one playing, what comes
   /// next) as a new Biblioteka playlist, named by the user.
   static Future<void> _saveAsPlaylist(
     BuildContext context,
@@ -223,20 +222,82 @@ class _QueueScreenState extends State<QueueScreen> {
     }
   });
 
+  final _scroll = ScrollController();
+  final _prototypeKey = GlobalKey();
+
+  /// Hidden until scrolled to the song playing, so the oldest songs don't flash first.
+  bool _revealed = false;
+
+  /// Every row's height, the prototype's; `null` until measured.
+  double? _extent;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  /// The rows' height gives the room under the last row that lets "Teraz odtwarzane" reach the
+  /// top however few songs come after it — then [_reveal] scrolls there.
+  void _measure() {
+    if (!mounted) return;
+    final extent = _prototypeKey.currentContext?.size?.height;
+    if (extent == null) {
+      setState(() => _revealed = true);
+      return;
+    }
+    setState(() => _extent = extent);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Opens at "Teraz odtwarzane", the songs before it above. Every row has the prototype's
+  /// height, so the jump needs no row above it built — there may be hundreds of them.
+  void _reveal() {
+    if (!mounted) return;
+    if (_scroll.hasClients) {
+      final target = _nowPlayingAt(PlaybackQueueScope.of(context)) * _extent!;
+      _scroll.jumpTo(target.clamp(0, _scroll.position.maxScrollExtent));
+    }
+    setState(() => _revealed = true);
+  }
+
+  /// Where "Teraz odtwarzane" is in the list: after "Poprzednie" and the songs under it.
+  static int _nowPlayingAt(PlaybackQueue queue) {
+    final previous = queue.history.length;
+    return previous == 0 ? 0 : previous + 1;
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final queue = PlaybackQueueScope.of(context);
     final current = queue.current;
     final upcoming = queue.upcoming;
-    final previous = queue.history.reversed
-        .take(QueueScreen.previousShown)
-        .toList();
+    final previous = queue.history;
     final moodFilter = MoodFilterScope.maybeOf(context);
     final filtering = moodFilter?.active ?? false;
 
-    // Headings and songs, as the list shows them: a folded group only by its heading.
-    final items = <Object>[];
+    // Headings and songs, as the list shows them: a folded group only by its heading. One list
+    // from the oldest song to the last one to come, so a song can be dragged across the one
+    // playing.
+    final items = <Object>[
+      if (previous.isNotEmpty) (heading: l10n.queueScreenPrevious),
+      ...previous,
+      (heading: l10n.queueScreenNowPlaying),
+      ?queue.currentEntry,
+      if (current == null) (note: l10n.queueScreenNothingPlaying),
+      if (upcoming.isEmpty && filtering)
+        (note: l10n.queueScreenEndFiltered)
+      else if (upcoming.isEmpty)
+        (note: l10n.queueScreenEnd),
+    ];
+    final songsUpToNow = previous.length + (current == null ? 0 : 1);
     var clearShown = false;
     for (final (i, entry) in upcoming.indexed) {
       if (i == 0 || !identical(upcoming[i - 1].origin, entry.origin)) {
@@ -269,9 +330,10 @@ class _QueueScreenState extends State<QueueScreen> {
       final item = items[from];
       final rest = [...items]..removeAt(from);
       if (item is QueueEntry) {
-        queue.move(item, songsBefore(rest, to));
+        queue.moveAcross(item, songsBefore(rest, to));
       } else if (item is _Group) {
-        queue.moveGroup(item.songs, songsBefore(rest, to));
+        // A group stays to come: dropped above the song playing, it plays next.
+        queue.moveGroup(item.songs, songsBefore(rest, to) - songsUpToNow);
       }
     }
 
@@ -309,7 +371,7 @@ class _QueueScreenState extends State<QueueScreen> {
                     tooltip: l10n.queueScreenSaveAsPlaylist,
                     icon: const Icon(Icons.playlist_add),
                     onPressed: () => QueueScreen._saveAsPlaylist(context, [
-                      for (final entry in previous.reversed) entry.hit,
+                      for (final entry in previous) entry.hit,
                       current,
                       for (final entry in upcoming) entry.hit,
                     ]),
@@ -321,120 +383,154 @@ class _QueueScreenState extends State<QueueScreen> {
                   icon: const Icon(moodIcon),
                   // The songs listed: the ones the mood filter hides stay out.
                   onPressed: () => showMoodPickerForAll(context, [
-                    for (final entry in previous.reversed) entry.hit,
+                    for (final entry in previous) entry.hit,
                     current,
                     for (final entry in upcoming) entry.hit,
                   ], title: l10n.queueScreenAllVisibleSongs),
                 ),
             ],
           ),
-          body: CustomScrollView(
-            // Opens at the song playing; the songs before it are above, scrolled to.
-            center: QueueScreen._nowPlayingKey,
-            slivers: [
-              // Before the centre the list grows upwards: the newest song is first.
-              SliverList.list(
-                children: [
-                  for (final entry in previous)
-                    _PreviousRow(key: ValueKey(entry.key), entry: entry),
-                  if (queue.hasPrevious) _Heading(l10n.queueScreenPrevious),
-                ],
-              ),
-              SliverToBoxAdapter(
-                key: QueueScreen._nowPlayingKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _Heading(l10n.queueScreenNowPlaying),
-                    if (current != null)
-                      _QueueRow(hit: current, isCurrent: true)
-                    else
-                      _Empty(l10n.queueScreenNothingPlaying),
-                    if (upcoming.isEmpty && filtering)
-                      _Empty(l10n.queueScreenEndFiltered)
-                    else if (upcoming.isEmpty)
-                      _Empty(l10n.queueScreenEnd),
-                  ],
-                ),
-              ),
-              SliverReorderableList(
-                itemCount: items.length,
-                onReorderItem: reorder,
-                proxyDecorator: QueueScreen._liftedRow,
-                itemBuilder: (context, i) {
-                  final item = items[i];
-                  if (item is QueueEntry) {
-                    return _UpcomingRow(
-                      key: ValueKey(item.key),
-                      entry: item,
-                      index: i,
-                    );
-                  }
-                  final heading = item as _Group;
-                  final group = heading.songs;
-                  final origin = group.first.origin;
-                  final folded = _isFolded(origin);
-                  final playlistGroup = origin?.playlistName != null;
-                  final tile = _Heading(
-                    heading.text,
-                    folded: folded,
-                    count: group.length,
-                    onTap: () => _toggleFolded(origin),
-                    action: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // A playlist's songs as a group of their own: shuffled, played once
-                        // more or taken out at once (Juxtopposed's redesign).
-                        if (playlistGroup) ...[
-                          IconButton(
-                            tooltip: l10n.queueScreenShuffleGroup,
-                            icon: const Icon(Icons.shuffle, size: 20),
-                            onPressed: () => queue.shuffleGroup(group),
-                          ),
-                          IconButton(
-                            tooltip: l10n.queueScreenRepeatGroup,
-                            icon: const Icon(Icons.repeat, size: 20),
-                            onPressed: () => queue.repeatGroup(group),
-                          ),
-                          IconButton(
-                            tooltip: l10n.queueScreenRemoveGroup,
-                            icon: const Icon(Icons.playlist_remove, size: 22),
-                            onPressed: () =>
-                                QueueScreen._remove(context, queue, group),
-                          ),
-                        ],
-                        if (heading.clear)
-                          TextButton(
-                            onPressed: queue.clearAdded,
-                            child: Text(l10n.queueScreenClear),
-                          ),
-                        // Only folded: an open group's songs would stay behind while its
-                        // heading moved.
-                        if (folded)
-                          ReorderableDragStartListener(
+          body: Opacity(
+            opacity: _revealed ? 1 : 0,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final viewport = constraints.maxHeight;
+                return CustomScrollView(
+                  controller: _scroll,
+                  slivers: [
+                    SliverReorderableList(
+                      itemCount: items.length,
+                      onReorderItem: reorder,
+                      proxyDecorator: QueueScreen._liftedRow,
+                      prototypeItem: switch (current ??
+                          previous.firstOrNull?.hit ??
+                          upcoming.firstOrNull?.hit) {
+                        final hit? => KeyedSubtree(
+                          key: _prototypeKey,
+                          child: _QueueRow(hit: hit),
+                        ),
+                        null => null,
+                      },
+                      itemBuilder: (context, i) {
+                        final item = items[i];
+                        if (item is QueueEntry) {
+                          if (identical(item, queue.currentEntry)) {
+                            return _QueueRow(
+                              key: ValueKey(item.key),
+                              hit: item.hit,
+                              isCurrent: true,
+                              trailing: _DragHandle(index: i),
+                            );
+                          }
+                          if (i <= previous.length) {
+                            return _PreviousRow(
+                              key: ValueKey(item.key),
+                              entry: item,
+                              index: current == null ? null : i,
+                            );
+                          }
+                          return _UpcomingRow(
+                            key: ValueKey(item.key),
+                            entry: item,
                             index: i,
-                            child: Semantics(
-                              label: l10n.queueScreenDragGroup,
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
+                          );
+                        }
+                        if (item case (heading: final String text)) {
+                          return _Fill(
+                            key: ValueKey('heading $text'),
+                            child: _Heading(text),
+                          );
+                        }
+                        if (item case (note: final String text)) {
+                          return _Fill(
+                            key: ValueKey('note $text'),
+                            alignment: Alignment.centerLeft,
+                            child: _Empty(text),
+                          );
+                        }
+                        final heading = item as _Group;
+                        final group = heading.songs;
+                        final origin = group.first.origin;
+                        final folded = _isFolded(origin);
+                        final playlistGroup = origin?.playlistName != null;
+                        final tile = _Heading(
+                          heading.text,
+                          folded: folded,
+                          count: group.length,
+                          onTap: () => _toggleFolded(origin),
+                          action: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // A playlist's songs as a group of their own: shuffled, played once
+                              // more or taken out at once (Juxtopposed's redesign).
+                              if (playlistGroup) ...[
+                                IconButton(
+                                  tooltip: l10n.queueScreenShuffleGroup,
+                                  icon: const Icon(Icons.shuffle, size: 20),
+                                  onPressed: () => queue.shuffleGroup(group),
                                 ),
-                                child: Icon(Icons.drag_handle),
-                              ),
-                            ),
+                                IconButton(
+                                  tooltip: l10n.queueScreenRepeatGroup,
+                                  icon: const Icon(Icons.repeat, size: 20),
+                                  onPressed: () => queue.repeatGroup(group),
+                                ),
+                                IconButton(
+                                  tooltip: l10n.queueScreenRemoveGroup,
+                                  icon: const Icon(
+                                    Icons.playlist_remove,
+                                    size: 22,
+                                  ),
+                                  onPressed: () => QueueScreen._remove(
+                                    context,
+                                    queue,
+                                    group,
+                                  ),
+                                ),
+                              ],
+                              if (heading.clear)
+                                TextButton(
+                                  onPressed: queue.clearAdded,
+                                  child: Text(l10n.queueScreenClear),
+                                ),
+                              // Only folded: an open group's songs would stay behind while its
+                              // heading moved.
+                              if (folded)
+                                _DragHandle(
+                                  index: i,
+                                  label: l10n.queueScreenDragGroup,
+                                  large: true,
+                                ),
+                            ],
                           ),
-                      ],
+                        );
+                        return _Fill(
+                          key: ValueKey('heading ${group.first.key}'),
+                          // A folded group is also picked up by a long press anywhere on it:
+                          // the handle alone was too small a target (user's request).
+                          child: ReorderableDelayedDragStartListener(
+                            index: i,
+                            enabled: folded,
+                            child: tile,
+                          ),
+                        );
+                      },
                     ),
-                  );
-                  return KeyedSubtree(
-                    key: ValueKey('heading ${group.first.key}'),
-                    child: tile,
-                  );
-                },
-              ),
-              const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
-            ],
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: switch (_extent) {
+                          final extent? => max(
+                            24,
+                            viewport -
+                                (items.length - _nowPlayingAt(queue)) * extent,
+                          ),
+                          null => 24,
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
           // While songs are ticked their bar takes its place.
           bottomNavigationBar: Builder(
@@ -625,7 +721,8 @@ class _Heading extends StatelessWidget {
       ),
     );
     final row = Padding(
-      padding: EdgeInsets.fromLTRB(onTap == null ? 16 : 8, 20, 8, 4),
+      // The space above comes from the row's height ([_Fill]).
+      padding: EdgeInsets.fromLTRB(onTap == null ? 16 : 8, 8, 8, 4),
       child: Row(
         children: [
           if (onTap != null)
@@ -673,13 +770,18 @@ class _Empty extends StatelessWidget {
 }
 
 class _PreviousRow extends StatelessWidget {
-  const _PreviousRow({super.key, required this.entry});
+  const _PreviousRow({super.key, required this.entry, this.index});
 
   final QueueEntry entry;
+
+  /// Where the row is in the list, for dragging it by the handle; `null`: no handle (nothing
+  /// playing to move it around).
+  final int? index;
 
   @override
   Widget build(BuildContext context) {
     final queue = PlaybackQueueScope.of(context);
+    final index = this.index;
     return Opacity(
       opacity: 0.6,
       child: _QueueRow(
@@ -688,6 +790,7 @@ class _PreviousRow extends StatelessWidget {
           context,
           (onStatus) => queue.jumpBack(entry, onStatus: onStatus),
         ),
+        trailing: index == null ? null : _DragHandle(index: index),
       ),
     );
   }
@@ -712,17 +815,7 @@ class _UpcomingRow extends StatelessWidget {
         context,
         (onStatus) => queue.jumpTo(entry, onStatus: onStatus),
       ),
-      trailing: ReorderableDragStartListener(
-        index: index,
-        // No tooltip: its long press took the drag over when the finger rested first.
-        child: Semantics(
-          label: l10n.queueScreenDragToReorder,
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Icon(Icons.drag_handle),
-          ),
-        ),
-      ),
+      trailing: _DragHandle(index: index),
     );
     // As in other lists: no dragging sideways while songs are ticked.
     if (SongSelectionScope.maybeOf(context)?.active ?? false) return row;
@@ -742,8 +835,55 @@ class _UpcomingRow extends StatelessWidget {
   }
 }
 
+/// The handle that moves a row (or a folded group) in the queue screen's list.
+class _DragHandle extends StatelessWidget {
+  const _DragHandle({required this.index, this.label, this.large = false});
+
+  final int index;
+
+  /// For screen readers; a song's row by default.
+  final String? label;
+
+  /// A folded group's: a bigger target than a song row's.
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) => ReorderableDragStartListener(
+    index: index,
+    // No tooltip: its long press took the drag over when the finger rested first.
+    child: Semantics(
+      label: label ?? l10n.queueScreenDragToReorder,
+      child: Padding(
+        padding: large
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 16)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: const Icon(Icons.drag_handle),
+      ),
+    ),
+  );
+}
+
+/// A heading or note in the queue screen's list, given a song row's height: every row has one
+/// height, so the list opens at the song playing without building the rows above it.
+class _Fill extends StatelessWidget {
+  const _Fill({
+    super.key,
+    required this.child,
+    this.alignment = Alignment.bottomCenter,
+  });
+
+  final Widget child;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: Align(alignment: alignment, child: child),
+  );
+}
+
 class _QueueRow extends StatelessWidget {
   const _QueueRow({
+    super.key,
     required this.hit,
     this.isCurrent = false,
     this.selectionKey,
