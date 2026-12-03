@@ -1539,6 +1539,10 @@ class SongCatalog extends ChangeNotifier {
   /// Each of those readings is tried with the songs' own titles first, then with their Latin
   /// forms and `songs.other_titles` too ("Shunkan Sentimental" is "瞬間センチメンタル"), so a
   /// song whose own title says so wins over one only known by another title.
+  /// Names stored the wrong way round (a "Title - Artist" upload read before the parser knew
+  /// it: artist "Since I've Been Lovin' You", title "Led Zeppelin") are tried swapped by the
+  /// exact steps, and by the titles' cores when [title] is an artist music.db knows and [artist]
+  /// isn't one.
   CatalogSong? findByName({required String title, required String artist}) {
     final titles = titlesToMatch(title);
     for (final everyTitle in [false, true]) {
@@ -1549,7 +1553,11 @@ class SongCatalog extends ChangeNotifier {
         }
       }
     }
-    return _pastExactNames(titles, artist);
+    if (_pastExactNames(titles, artist) case final song?) return song;
+    if (artistNamed(title) != null && artistNamed(artist) == null) {
+      return _byTitleCore(titlesToMatch(artist), title);
+    }
+    return null;
   }
 
   /// [findByName]'s steps after the exact ones (and [findByVideoTitle]'s, on its first reading):

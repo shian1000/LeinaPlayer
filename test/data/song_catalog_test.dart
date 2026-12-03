@@ -752,6 +752,74 @@ void main() {
       );
     });
 
+    test('the playlist "Jesienna progresja (2018.10)" (2026-12-03): a '
+        '"Title - Artist" upload, a dropped "g", "A / B" and a doubled '
+        'artist', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE songs ADD COLUMN version_kind TEXT');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_label TEXT');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_of INTEGER');
+      await db.rawInsert(
+        'INSERT INTO artists (id, name, synonyms) VALUES '
+        "(40, 'Led Zeppelin', NULL), (41, 'Archive', NULL), "
+        "(42, 'The Beatles', NULL), (43, 'Dream Theater', NULL)",
+      );
+      await db.rawInsert(
+        'INSERT INTO songs (id, title, artist_id, version_kind, '
+        'version_label, version_of) VALUES '
+        "(164, 'Since I''ve Been Loving You', 40, NULL, NULL, NULL), "
+        "(300, 'Bullets', 41, NULL, NULL, NULL), "
+        "(301, 'While My Guitar Gently Weeps', 42, NULL, NULL, NULL), "
+        "(94, 'Losing Time (Grand Finale)', 43, NULL, NULL, NULL)",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+
+      int? byVideo(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+      int? found(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+
+      expect(
+        byVideo(
+          "Since I've Been Lovin' You - Led Zeppelin HQ (with lyrics)",
+          'Black Dog',
+        ),
+        164,
+      );
+      expect(found('Led Zeppelin', "Since I've Been Lovin' You"), 164);
+      // A track stored with the names the wrong way round, before the fix.
+      expect(found("Since I've Been Lovin' You", 'Led Zeppelin'), 164);
+      expect(
+        byVideo(
+          'Bullets - Archive (Controlling Crowds) *CD Quality*',
+          'LincolnSixEcho',
+        ),
+        300,
+      );
+      expect(
+        byVideo('Dream Theater - Losing Time / Grande Finale + Lyrics', 'x'),
+        94,
+      );
+      expect(
+        found('Dream Theater', 'Losing Time / Grande Finale + Lyrics'),
+        94,
+      );
+      // Only the same artist's song.
+      expect(found('Led Zeppelin', 'Losing Time / Grande Finale'), isNull);
+      // The "Love" version isn't the 1968 original.
+      expect(
+        byVideo(
+          'The Beatles - The Beatles - While My Guitar Gently Weeps '
+              '(Official Music Video) [Love Version]',
+          'TheBeatlesVEVO',
+        ),
+        isNull,
+      );
+    });
+
     test('no versions in a music.db from before them', () async {
       await loadSample();
       expect(catalog.songs.where((s) => s.version != null), isEmpty);

@@ -157,7 +157,7 @@ _readYouTubeTrack(
     title = _pipedArtists(title, artistNamed) ?? title;
   }
   title = title.replaceAll(_pipeSuffix, '');
-  title = _withoutJunkBrackets(title);
+  title = _withoutUploadJunk(_withoutJunkBrackets(title));
   final withHashtags = title;
   final hashtags = [
     for (final tag in _hashtag.allMatches(withHashtags))
@@ -185,10 +185,13 @@ _readYouTubeTrack(
   } else {
     final withoutChannel = _withoutChannelPart(title, channel);
     title = withoutChannel ?? title;
+    final quoted = _splitQuoted(title);
+    final dashed = quoted == null
+        ? _withoutCompilation(_splitSpaced(title)) ?? _splitGlued(title)
+        : null;
     final split =
-        _splitQuoted(title) ??
-        _withoutCompilation(_splitSpaced(title)) ??
-        _splitGlued(title) ??
+        quoted ??
+        dashed ??
         _splitColon(title, channel, artistNamed) ??
         (withoutChannel == null ? null : _splitPerforms(title));
     final styledCover = split == null
@@ -223,6 +226,13 @@ _readYouTubeTrack(
         artist = split?.$1 ?? _channelArtist(channel, videoTitle, artistNamed);
         song = split?.$2 ?? title;
         fromTitle = split != null;
+        if (dashed != null && artistNamed != null) {
+          if (_artistAfterTitle(dashed.$1, dashed.$2, artistNamed)
+              case final named?) {
+            artist = named;
+            song = dashed.$1;
+          }
+        }
       }
     }
   }
@@ -302,6 +312,48 @@ String _withoutJunkBrackets(String title) {
   );
 }
 
+// "*CD Quality*", "*HQ*": the upload's quality between asterisks, anywhere in the title.
+final _starredQuality = RegExp(
+  r'\*[^*]*\b(?:quality|hq|hd|\d{3,4}p)\b[^*]*\*',
+  caseSensitive: false,
+);
+// "Losing Time / Grande Finale + Lyrics": the lyrics shown, added to the title's end.
+final _plusLyrics = RegExp(r'\s*\+\s*lyrics?\.?\s*$', caseSensitive: false);
+
+/// [title] without the upload junk no bracket holds: the quality between asterisks ("Bullets -
+/// Archive (Controlling Crowds) *CD Quality*") and a trailing "+ Lyrics"; [title] itself when
+/// nothing would be left.
+String _withoutUploadJunk(String title) => _orIfEmpty(
+  title
+      .replaceAll(_starredQuality, ' ')
+      .replaceFirst(_plusLyrics, '')
+      .replaceAll(_spaces, ' ')
+      .trim(),
+  title,
+);
+
+/// The artist music.db knows ([artistNamed]) that the right part of a "Title - Artist" upload
+/// names, when the left part names none ("Since I've Been Lovin' You - Led Zeppelin HQ (with
+/// lyrics)", "Bullets - Archive (Controlling Crowds)" — the bracket the album's name): the right
+/// part without its trailing junk, else also without its trailing bracket. `null` otherwise —
+/// also when the left part is a known artist too ("The Beatles - The Beatles - …"). MusicDatabase
+/// only flags such a swap for review (`possible_swap_artist()`); the phone takes it at once.
+String? _artistAfterTitle(
+  String left,
+  String right,
+  String? Function(String name) artistNamed,
+) {
+  if (artistNamed(left) != null ||
+      artistNamed(withoutFeatCredits(left) ?? left) != null) {
+    return null;
+  }
+  final name = stripTrailingJunkSuffix(_stripJunkTail(right));
+  if (artistNamed(name) case final artist?) return artist;
+  final bracket = _trailingBracket.firstMatch(name);
+  if (bracket == null || bracket.start == 0) return null;
+  return artistNamed(name.substring(0, bracket.start).trim());
+}
+
 /// A playlist track's stored [title] cleaned as [parseYouTubeTrack] now cleans a video's, for
 /// what is asked of MusicDatabase ([SongRequest.of]): a track imported before a fix to the
 /// parser keeps its title until the next import ("ゆらゆら（Official Music Video）" from before
@@ -310,7 +362,8 @@ String _withoutJunkBrackets(String title) {
 /// end ([_stripJunkTail]) go; [title] itself when nothing would be left.
 String requestTitleOfVideo(String title) {
   final cut = _stripJunkTail(
-    _withoutJunkBrackets(withoutEmoji(title)).replaceAll(_spaces, ' '),
+    _withoutUploadJunk(_withoutJunkBrackets(withoutEmoji(title)))
+        .replaceAll(_spaces, ' '),
   );
   return cut.isEmpty ? title : cut;
 }
@@ -577,7 +630,8 @@ List<String> titlesToMatch(String title) {
       .replaceAllMapped(_curlyBracket, (m) => '(${m.group(1)!})')
       .replaceAllMapped(_doubledBracket, (m) => '(${m.group(1)!})')
       .replaceAll(_guestWord, ' feat. ')
-      .replaceFirst(_mediaExtension, '');
+      .replaceFirst(_mediaExtension, '')
+      .replaceAll(_starredQuality, ' ');
   clean = withoutProducerCredits(clean)
       .replaceAllMapped(
         _anyBracket,
@@ -588,6 +642,7 @@ List<String> titlesToMatch(String title) {
   while (true) {
     var next = stripTrailingJunkSuffix(clean);
     final cut = next
+        .replaceFirst(_plusLyrics, '')
         .replaceFirst(_matchingJunkSuffix, '')
         .replaceFirst(_dashedJunkWord, '')
         .replaceFirst(_dashedYear, '')
@@ -603,7 +658,24 @@ List<String> titlesToMatch(String title) {
     stripTrailingJunkSuffix(title),
     if (clean.isNotEmpty) clean,
     if (gluedCollaborator(clean) case (:final title, guest: _)) title,
+    ?_slashAsBracket(clean),
   }.toList();
+}
+
+/// "Losing Time / Grande Finale" as "Losing Time (Grande Finale)": a part after one slash
+/// (outside brackets) read as a subtitle, so [titleCoreKey]'s core of the part before it meets
+/// music.db's "Losing Time (Grand Finale)". `null` for a title without exactly one such slash.
+String? _slashAsBracket(String title) {
+  final at = _outsideBrackets(title, ' / ');
+  if (at <= 0 || _outsideBrackets(title.substring(at + 3), ' / ') >= 0) {
+    return null;
+  }
+  final first = title.substring(0, at).trim();
+  final second = title.substring(at + 3).trim();
+  if (first.isEmpty || second.isEmpty || second.contains(RegExp(r'[()\[\]]'))) {
+    return null;
+  }
+  return '$first ($second)';
 }
 
 bool _isMatchingJunk(String content) {
@@ -632,11 +704,13 @@ final _fullVersion = RegExp(
 /// MusicDatabase's `_title_core()` (`src/utils/discoveries/import_engine.py`), compared on both
 /// sides as `find_song_loosely()` does. `null` when a bracket keeps the title apart from the bare
 /// one: a version ([readVersion] — "(Live)" never names the studio song), a release that isn't
-/// upload junk ("(Radio Edit)"), a cover credit or a full album.
+/// upload junk ("(Radio Edit)"), a cover credit or a full album. A word's dropped "g"
+/// ([withDroppedG]: "Lovin'") counts as written out: "Since I've Been Lovin' You" is "Since I've
+/// Been Loving You".
 String? titleCoreKey(String title) {
   if (readVersion(title) != null) return null;
   var keptApart = false;
-  final bare = title.replaceAllMapped(_anyBracket, (m) {
+  final bare = withDroppedG(title).replaceAllMapped(_anyBracket, (m) {
     final inside = m.group(1)!;
     if (versionKindOf(inside) != null ||
         (namesRelease(inside) && !_isMatchingJunk(inside)) ||
@@ -655,10 +729,22 @@ String? titleCoreKey(String title) {
   return words.isEmpty ? null : words.join(' ');
 }
 
+// "Lovin'", "Goin’": a word ending in "in" with its "g" left out, the apostrophe for it.
+final _droppedG = RegExp(r"(?<=\p{L}in)['’](?!\p{L})", unicode: true);
+// "'Berlin'", "‘Rock 'n' Roll’": a quote opened before a word — its closing one isn't a "g".
+final _openingQuote = RegExp(r"(?:^|[\s(\[])['‘](?=\p{L})", unicode: true);
+
+/// [title] with the "g" its words left out written back ("Lovin'" → "Loving"), for matching
+/// keys only — never in a single-quoted title, whose closing quote may follow an "in"
+/// ("'Berlin'").
+String withDroppedG(String title) =>
+    _openingQuote.hasMatch(title) ? title : title.replaceAll(_droppedG, 'g');
+
 // MusicDatabase's TITLE_AMPERSAND_WORDS: normalization drops the "&" itself.
 const _ampersandWords = {'and', 'und', 'et', 'i', 'y', 'n'};
 final _fullAlbum = RegExp(r'\bfull\s+album\b', caseSensitive: false);
 
+final _leadingSeparator = RegExp(r'^[-–—:]\s+');
 final _leadingBracket = RegExp(r'^[(\[【（［][^()\[\]【】（）［］]*[)\]】）］]\s*');
 
 /// Artist and song of an event's video, "`<event with its year> | <artist> | <song>`", the last
@@ -1105,7 +1191,11 @@ String _stripArtist(String song, String artist) {
   final lowerSong = song.toLowerCase();
   final lowerArtist = artist.toLowerCase();
   if (lowerSong.startsWith('$lowerArtist ') && song.length > artist.length) {
-    final rest = song.substring(artist.length).trim();
+    // "The Beatles - The Beatles - While My Guitar Gently Weeps": the doubled name's dash.
+    final rest = song
+        .substring(artist.length)
+        .trim()
+        .replaceFirst(_leadingSeparator, '');
     final bare = rest.replaceFirst(_leadingBracket, '').trim();
     return bare.isEmpty ? rest : bare;
   }

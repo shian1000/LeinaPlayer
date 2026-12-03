@@ -921,4 +921,84 @@ void main() {
       ));
     });
   });
+
+  group('the playlist "Jesienna progresja (2018.10)" (2026-12-03)', () {
+    String? artistNamed(String name) => const {
+      'led zeppelin': 'Led Zeppelin',
+      'archive': 'Archive',
+      'the beatles': 'The Beatles',
+      'dream theater': 'Dream Theater',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('"Title - Artist": the right part an artist music.db knows', () {
+      expect(
+        p(
+          "Since I've Been Lovin' You - Led Zeppelin HQ (with lyrics)",
+          'Black Dog',
+        ),
+        (artist: 'Led Zeppelin', title: "Since I've Been Lovin' You"),
+      );
+      // The album's name in the bracket, the quality between asterisks.
+      expect(p('Bullets - Archive (Controlling Crowds) *CD Quality*', 'x'), (
+        artist: 'Archive',
+        title: 'Bullets',
+      ));
+      // Not when the left part is a known artist too, nor without music.db.
+      expect(p('Archive - Led Zeppelin', 'x'), (
+        artist: 'Archive',
+        title: 'Led Zeppelin',
+      ));
+      expect(
+        parseYouTubeTrack(
+          'Bullets - Archive (Controlling Crowds) *CD Quality*',
+          'x',
+        ),
+        (artist: 'Bullets', title: 'Archive (Controlling Crowds)'),
+      );
+    });
+
+    test('a doubled artist leaves no dash', () {
+      const read = (
+        artist: 'The Beatles',
+        title: 'While My Guitar Gently Weeps [Love Version]',
+      );
+      const title =
+          'The Beatles - The Beatles - While My Guitar Gently Weeps '
+          '(Official Music Video) [Love Version]';
+      expect(p(title, 'TheBeatlesVEVO'), read);
+      expect(parseYouTubeTrack(title, 'TheBeatlesVEVO'), read);
+    });
+
+    test('"+ Lyrics" is upload junk; "A / B" is also tried as "A (B)"', () {
+      expect(p('Dream Theater - Losing Time / Grande Finale + Lyrics', 'x'), (
+        artist: 'Dream Theater',
+        title: 'Losing Time / Grande Finale',
+      ));
+      expect(
+        requestTitleOfVideo('Losing Time / Grande Finale + Lyrics'),
+        'Losing Time / Grande Finale',
+      );
+      expect(
+        titlesToMatch('Losing Time / Grande Finale + Lyrics'),
+        contains('Losing Time (Grande Finale)'),
+      );
+      expect(titlesToMatch('A / B / C'), isNot(contains('A (B / C)')));
+      expect(
+        titleCoreKey('Losing Time (Grande Finale)'),
+        titleCoreKey('Losing Time (Grand Finale)'),
+      );
+    });
+
+    test('a dropped "g" counts as written out, a closing quote does not', () {
+      expect(
+        titleCoreKey("Since I've Been Lovin' You"),
+        titleCoreKey("Since I've Been Loving You"),
+      );
+      expect(withDroppedG('Goin’ Home'), 'Going Home');
+      expect(withDroppedG("'Berlin'"), "'Berlin'");
+      expect(withDroppedG("Rock 'n' Roll"), "Rock 'n' Roll");
+    });
+  });
 }

@@ -132,6 +132,13 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    Eyes) | Django Reinhardt | Pomplamoose ft. The Vignes Rooftop Revival" — bug L3, 2026-11-26,
    whose requests went to MusicDatabase as "PomplamooseMusic" / "OfficialClutch"). Topic
    channels keep their name as it is.
+   A "Title - Artist" upload whose right part (without its trailing junk, else also without a
+   trailing bracket — the album's name) is an artist music.db knows and whose left part isn't
+   one is read swapped (`_artistAfterTitle`: "Since I've Been Lovin' You - Led Zeppelin HQ (with
+   lyrics)", "Bullets - Archive (Controlling Crowds) *CD Quality*" — playlist "Jesienna progresja
+   (2018.10)", 2026-12-03; MusicDatabase only flags such a swap for review). "*CD Quality*" and a
+   trailing "+ Lyrics" are upload junk; a doubled artist ("The Beatles - The Beatles - …") leaves
+   no dash.
    "Renata Przemyk- ''Aniolek''" (the dash glued to the artist) splits too, and a title in quotes
    loses them. Double quotes beside an artist mark the title (`_splitQuoted`): '"Refugee" - Tom
    Petty & The Heartbreakers - DAMN THE TORPEDOES' (an album after it goes), 'Maciek Balcar
@@ -204,7 +211,11 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    Dew", "Pigs (Three different Ones)" "Pigs", "Khrystyna Soloviy" "Христина Соловій"; also a
    band named after the artist, an artist with a channel's "Official", spacing ("rokenrol"), a
    title censored with "*" and names split at a title's dash (playlist of 2026-12-02 —
-   `local-library.md`). Stored
+   `local-library.md`). The core reads a dropped "g" as written out ("Lovin'" is "Loving",
+   `withDroppedG`, not inside single quotes), `titlesToMatch` also tries "A / B" as "A (B)" (Dream
+   Theater's "Losing Time / Grande Finale" is "Losing Time (Grand Finale)" by its core), and
+   names stored swapped are tried by the core swapped when the title is a known artist and the
+   artist isn't (playlist of 2026-12-03). Stored
    tracks are re-matched by their stored title and artist (`playlistSongByName` →
    `findByName`), never re-parsed from the video title (not stored): a matching fix reaches
    them at once, a parser fix only by a re-import. An artist's comma-separated
