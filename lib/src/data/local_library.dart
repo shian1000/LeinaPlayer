@@ -180,7 +180,7 @@ class LocalLibrary extends ChangeNotifier {
   final String? Function() _downloadFolder;
 
   /// `local.db`'s version; a backup from a newer one isn't restored (`user_backup.dart`).
-  static const schemaVersion = 25;
+  static const schemaVersion = 26;
 
   static const _foldersKey = 'local_music.folders';
   static const _lastScanKey = 'local_music.last_scan_ms';
@@ -292,6 +292,7 @@ class LocalLibrary extends ChangeNotifier {
           await _createRecordingsTable(db);
           await _createMoodTracksTable(db);
           await _createAgeRestrictedTable(db);
+          await _createLyricsOffsetsTable(db);
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createYouTubeTables(db);
@@ -317,6 +318,7 @@ class LocalLibrary extends ChangeNotifier {
           if (from < 23) await _createMoodTracksTable(db);
           if (from < 24) await _renormalizeKeys(db);
           if (from < 25) await _createAgeRestrictedTable(db);
+          if (from < 26) await _createLyricsOffsetsTable(db);
         },
       ),
     );
@@ -398,6 +400,21 @@ class LocalLibrary extends ChangeNotifier {
         youtube_video_id VARCHAR,
         spotify_track_id VARCHAR,
         PRIMARY KEY (mood_id, track_key)
+      )''');
+  }
+
+  /// Version 26: how far the user shifted a recording's synced lyrics (`lyrics_offsets.dart`),
+  /// keyed like `recordings` — which is a cache, while these are the user's own — and by the
+  /// lines the shift was set for.
+  static Future<void> _createLyricsOffsetsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE lyrics_offsets (
+        source VARCHAR NOT NULL,
+        key VARCHAR NOT NULL,
+        synced_hash VARCHAR NOT NULL,
+        offset_ms INTEGER NOT NULL,
+        changed_at INTEGER NOT NULL,
+        PRIMARY KEY (source, key, synced_hash)
       )''');
   }
 

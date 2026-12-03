@@ -173,7 +173,19 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     to the Latin text MusicDatabase sent with the lyrics (accent icon, "Pokaż oryginalny tekst")
     and back; "Zawsze" opens on the Latin text. Ukrainian lyrics in the method of "Alternatywne
     metody transliteracji › Ukraiński". With no Latin text: "Work in progress :)" when "Przelicz
-    na miejscu" is ticked, else "Serwer nie ma tego tekstu w łacince". Then Informacje o utworze.
+    na miejscu" is ticked, else "Serwer nie ma tego tekstu w łacince". Synced lines also get
+    `−` / the shift / `+` in the header (**implemented**, `widgets/lyrics_panel.dart`,
+    `data/lyrics_offsets.dart`): "Tekst wcześniej o 0,5 s" / "Tekst później o 0,5 s" move the
+    lines for the recording playing (a server file, a YouTube video, a phone file — kept per
+    recording and per the lines in `local.db`), a long press on the shift sets it back to 0;
+    MusicDatabase's own shift for the recording (`offsets` of `GET /lyrics/<id>`) wins unless
+    changed since the app started; once something else plays, the play's final shift goes to the
+    outbox (`lyrics_offsets`) for recordings MusicDatabase knows (MusicDatabase's
+    `lyrics-offsets-for-musicdatabaseapp.md`). "Tekst na pełnym ekranie" (fullscreen icon)
+    opens the lyrics over the whole screen (**implemented**): the song's title and artist, the
+    same buttons, bigger text a pinch sizes (remembered on the phone), the current line in the
+    middle, the seek bar and previous / play / next under it; "Zwiń" or Back closes it.
+    Then Informacje o utworze.
   - Kolejka
     (`queue_screen.dart`) — **implemented** (rows show videos found since the queue was filled,
     e.g. by caching ahead): opens at "Teraz odtwarzane"; scrolled up, "Poprzednie" — every

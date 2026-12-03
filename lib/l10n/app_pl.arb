@@ -2245,6 +2245,27 @@
       }
     }
   },
+  "nowPlayingLyricsEarlier": "Tekst wcześniej o 0,5 s",
+  "nowPlayingLyricsLater": "Tekst później o 0,5 s",
+  "nowPlayingLyricsOffset": "{sign}{seconds} s",
+  "@nowPlayingLyricsOffset": {
+    "description": "How far the user shifted the synced lyrics",
+    "placeholders": {
+      "sign": {
+        "type": "String",
+        "description": "+ for a positive shift, else empty (a negative number has its own minus)"
+      },
+      "seconds": {
+        "type": "double",
+        "format": "decimalPatternDigits",
+        "optionalParameters": {
+          "decimalDigits": 1
+        }
+      }
+    }
+  },
+  "nowPlayingLyricsOffsetReset": "Przesunięcie tekstu – przytrzymaj, by wyzerować",
+  "nowPlayingLyricsFullScreen": "Tekst na pełnym ekranie",
   "nowPlayingMoodNames": "Nastrój: {names}",
   "@nowPlayingMoodNames": {
     "placeholders": {
@@ -2920,7 +2941,7 @@
   "privacyScreenIntro": "Aplikacja nie ma reklam, analityki ani raportów o awariach. Łączy się z siecią tylko wtedy, gdy wymaga tego funkcja, której używasz albo którą masz włączoną.",
   "privacyScreenLocalOnly": "Biblioteka (playlisty, nastroje, polubione, „Na później”), statystyki słuchania, historia i ustawienia zostają tylko na telefonie — dopóki nie zalogujesz się na serwer MusicDatabase.",
   "privacyScreenServerSection": "Serwer MusicDatabase",
-  "privacyScreenServerText": "Baza utworów, Twoje pliki muzyczne (źródło „Prywatny serwer”; też okładki zapisane w tych plikach — sam początek pliku, bez muzyki), teksty piosenek (dostaje id utworu, gdy otwarty jest pełny odtwarzacz) i zgłoszenia poprawek. Po zalogowaniu także synchronizacja konta: playlisty, nastroje, foldery, okładki, polubione, „Na później”, linki na później (z imieniem nadawcy) i każde odtworzenie — co, kiedy, jak długo i skąd. Przy logowaniu wysyła też model telefonu (np. „Google Pixel 7a”), żeby właściciel serwera wiedział, który telefon trzyma które logowanie.",
+  "privacyScreenServerText": "Baza utworów, Twoje pliki muzyczne (źródło „Prywatny serwer”; też okładki zapisane w tych plikach — sam początek pliku, bez muzyki), teksty piosenek (dostaje id utworu, gdy otwarty jest pełny odtwarzacz) i zgłoszenia poprawek (też przesunięcie tekstu ustawione dla nagrania, które serwer zna). Po zalogowaniu także synchronizacja konta: playlisty, nastroje, foldery, okładki, polubione, „Na później”, linki na później (z imieniem nadawcy) i każde odtworzenie — co, kiedy, jak długo i skąd. Przy logowaniu wysyła też model telefonu (np. „Google Pixel 7a”), żeby właściciel serwera wiedział, który telefon trzyma które logowanie.",
   "privacyScreenServerNone": "nie łączy się — żaden serwer nie jest ustawiony",
   "privacyScreenGoServerAddresses": "Synchronizacja › Prywatny serwer: adresy",
   "privacyScreenGoSync": "Synchronizacja: co łączy się z serwerem",
@@ -5012,6 +5033,7 @@
   "createSheetNewMood": "Nowy nastrój",
   "createSheetFromFile": "Dodaj z pliku",
   "createSheetFromFileHelp": "Lista utworów w pliku .txt, Excelu albo Wordzie",
+  "outboxContentsScreenLyricsOffsets": "Przesunięcia tekstów piosenek ustawione dla nagrań, które MusicDatabase zna.",
   "outboxContentsScreenAlbumRequests": "Całe albumy spoza bazy danych, o których znalezienie telefon prosi MusicDatabase.",
   "songListImportPickFile": "Wybierz listę utworów",
   "songListImportNothingRead": "W pliku nie znalazłem żadnych utworów.",

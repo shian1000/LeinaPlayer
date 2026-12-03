@@ -2,17 +2,12 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/album_covers.dart';
 import '../data/combined_search.dart';
-import '../data/database_sync.dart';
 import '../l10n.dart';
-import '../data/latin_names.dart';
-import '../data/lyrics.dart';
-import '../data/lyrics_transliteration.dart';
 import '../data/source_settings.dart';
 import '../data/mood_filter.dart';
 import '../data/moods.dart';
@@ -21,7 +16,7 @@ import '../playback/playback_queue.dart';
 import '../playback/player_controller.dart';
 import '../playback/youtube_playback.dart';
 import '../theme.dart';
-import '../widgets/common.dart';
+import '../widgets/lyrics_panel.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/queue_toast.dart';
 import '../theme_controller.dart';
@@ -926,7 +921,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                   if (queue.current != null) ...[
                     if (SourceSettingsScope.maybeOf(context)?.lyrics ??
                         true) ...[
-                      const _LyricsCard(),
+                      const LyricsPanel(
+                        fullScreenControls: _LyricsScreenControls(),
+                      ),
                       const SizedBox(height: 16),
                     ],
                     SongInfoCard(hit: queue.current!, track: track),
@@ -942,268 +939,58 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   }
 }
 
-/// The song's lyrics in a card under the player, from MusicDatabase's server or else LRCLIB
-/// ([LyricsFinder]): time-synced lines follow the song (the current one highlighted, kept in
-/// view inside the card), else the plain text.
-class _LyricsCard extends StatefulWidget {
-  const _LyricsCard();
-
-  @override
-  State<_LyricsCard> createState() => _LyricsCardState();
-}
-
-class _LyricsCardState extends State<_LyricsCard> {
-  SearchHit? _hit;
-  Future<Lyrics?>? _lyrics;
-  Future<List<Uri>> Function()? _servers;
-  final _lineKeys = <int, GlobalKey>{};
-  final _scroll = ScrollController();
-  int _shownLine = -1;
-
-  /// The Latin text (true) or the original, as the button last switched it; `null`: as
-  /// "Transliteracja tekstów piosenek" says (Latin with "Zawsze").
-  bool? _latinChosen;
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _servers = DatabaseSyncScope.maybeOf(context)?.serverAddresses;
-    final hit = PlaybackQueueScope.of(context).current;
-    if (hit != null && !identical(hit, _hit)) {
-      _hit = hit;
-      _lyrics = LyricsFinder.instance.find(hit, servers: _servers);
-      _lineKeys.clear();
-      _shownLine = -1;
-      _latinChosen = null;
-    }
-  }
-
-  void _keepInView(int line) {
-    if (line == _shownLine) return;
-    _shownLine = line;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Only the card scrolls: Scrollable.ensureVisible would move the whole player too.
-      final row = _lineKeys[_shownLine]?.currentContext?.findRenderObject();
-      if (row == null || !_scroll.hasClients) return;
-      final offset = RenderAbstractViewport.of(row)
-          .getOffsetToReveal(row, 0.35)
-          .offset;
-      _scroll.animateTo(
-        offset.clamp(0, _scroll.position.maxScrollExtent),
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-      );
-    });
-  }
+/// Under the lyrics on the whole screen: the seek bar and previous / play / next.
+class _LyricsScreenControls extends StatelessWidget {
+  const _LyricsScreenControls();
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final player = PlayerScope.of(context);
-    final themes = ThemeScope.maybeOf(context);
-    final offersLatin =
-        themes?.offersLyricsTransliteration(_hit?.mainSong?.language) ?? false;
-    final showsLatin =
-        _latinChosen ??
-        themes?.lyricsTransliteration == LyricsTransliteration.always;
-    // Only the server's for now: "Przelicz na miejscu" isn't built.
-    Lyrics? latinOf(Lyrics? lyrics) =>
-        offersLatin &&
-            lyrics != null &&
-            themes!.transliterationMethods.contains(
-              TransliterationMethod.server,
-            )
-        ? latinLyrics(lyrics, themes.ukrainianTransliteration)
-        : null;
-    Widget note(String text, {Widget? action}) => Center(
+    final queue = PlaybackQueueScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, top: 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.lyrics_outlined, size: 48, color: palette.textSecondary),
-          const SizedBox(height: 12),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: palette.textSecondary),
-          ),
-          if (action != null) ...[const SizedBox(height: 12), action],
-        ],
-      ),
-    );
-    return Container(
-      height: 360,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      decoration: BoxDecoration(
-        color: palette.surfaceHigh.withValues(alpha: 0.7),
-        borderRadius: palette.radius(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 40,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.nowPlayingLyrics,
-                    style: const TextStyle(
-                      fontSize: AppFontSize.listTitle,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+          _SeekBar(player: player),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                tooltip: l10n.nowPlayingPrevious,
+                icon: const Icon(Icons.skip_previous, size: 32),
+                onPressed: () => runQueueAction(
+                  context,
+                  (onStatus) => queue.previous(onStatus: onStatus),
                 ),
-                if (offersLatin)
-                  FutureBuilder<Lyrics?>(
-                    future: _lyrics,
-                    builder: (context, snapshot) {
-                      if (!hasNonLatinLetters(snapshot.data?.text)) {
-                        return const SizedBox.shrink();
-                      }
-                      final latin = latinOf(snapshot.data);
-                      final latinShown = latin != null && showsLatin;
-                      return IconButton(
-                        icon: const Icon(Icons.translate),
-                        color: latinShown ? palette.accent : null,
-                        tooltip: latinShown
-                            ? l10n.nowPlayingLyricsShowOriginal
-                            : l10n.nowPlayingLyricsTransliterate,
-                        onPressed: () {
-                          if (latin != null) {
-                            setState(() => _latinChosen = !latinShown);
-                          } else if (themes!.transliterationMethods.contains(
-                            TransliterationMethod.onDevice,
-                          )) {
-                            showWorkInProgress(context);
-                          } else {
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                SnackBar(
-                                  content: Text(l10n.nowPlayingLyricsNoLatin),
-                                ),
-                              );
-                          }
-                        },
-                      );
-                    },
-                  ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: FutureBuilder<Lyrics?>(
-              future: _lyrics,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return note(l10n.nowPlayingLyricsSearching);
-                }
-                if (snapshot.hasError) {
-                  return note(
-                    l10n.nowPlayingLyricsFailed,
-                    action: OutlinedButton.icon(
-                      icon: const Icon(Icons.refresh),
-                      label: Text(l10n.commonRetry),
-                      onPressed: () => setState(() {
-                        _lyrics = LyricsFinder.instance.find(
-                          _hit!,
-                          servers: _servers,
-                        );
-                      }),
-                    ),
-                  );
-                }
-                final found = snapshot.data;
-                if (found == null) {
-                  return note(l10n.nowPlayingLyricsNotFound);
-                }
-                if (found.instrumental) {
-                  return note(l10n.nowPlayingLyricsInstrumental);
-                }
-                final latin = showsLatin ? latinOf(found) : null;
-                // A Latin text without the synced lines the original has stays unshown.
-                final lyrics =
-                    latin != null &&
-                        (latin.synced.isNotEmpty || found.synced.isEmpty)
-                    ? latin
-                    : found;
-                if (lyrics.synced.isEmpty) {
-                  return SingleChildScrollView(
-                    child: Text(
-                      lyrics.plain!,
-                      style: const TextStyle(
-                        fontSize: AppFontSize.listTitle,
-                        height: 1.5,
-                      ),
-                    ),
-                  );
-                }
-                return StreamBuilder<Duration>(
-                  stream: player.position,
-                  initialData: player.currentPosition,
-                  builder: (context, position) {
-                    final at = position.data ?? Duration.zero;
-                    final current = lyrics.synced.lastIndexWhere(
-                      (line) => line.at <= at,
-                    );
-                    _keepInView(current);
-                    return SingleChildScrollView(
-                      controller: _scroll,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final (i, line) in lyrics.synced.indexed)
-                            GestureDetector(
-                              key: _lineKeys.putIfAbsent(i, GlobalKey.new),
-                              // Tapping a line jumps the song there.
-                              onTap: () => player.seek(line.at),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  line.text.isEmpty ? '♪' : line.text,
-                                  style: TextStyle(
-                                    fontSize: AppFontSize.listTitle,
-                                    fontWeight: i == current
-                                        ? FontWeight.bold
-                                        : null,
-                                    color: i == current
-                                        ? palette.textPrimary
-                                        : i < current
-                                        ? palette.textSecondary
-                                        : palette.textPrimary.withValues(
-                                            alpha: 0.75,
-                                          ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-          FutureBuilder<Lyrics?>(
-            future: _lyrics,
-            builder: (context, snapshot) => ScrollingText(
-              snapshot.data == null
-                  ? l10n.nowPlayingLyricsCredit('MusicDatabase, LRCLIB')
-                  : l10n.nowPlayingLyricsCredit(snapshot.data!.source),
-              style: TextStyle(
-                fontSize: AppFontSize.badge,
-                color: palette.textSecondary,
               ),
-            ),
+              const SizedBox(width: 16),
+              Material(
+                color: palette.textPrimary,
+                shape: palette.buttonShape,
+                child: IconButton(
+                  tooltip: player.playing
+                      ? l10n.nowPlayingPause
+                      : l10n.commonPlay,
+                  iconSize: 32,
+                  color: palette.background,
+                  icon: Icon(player.playing ? Icons.pause : Icons.play_arrow),
+                  onPressed: player.togglePlay,
+                ),
+              ),
+              const SizedBox(width: 16),
+              IconButton(
+                tooltip: l10n.nowPlayingNext,
+                icon: const Icon(Icons.skip_next, size: 32),
+                onPressed: queue.hasNext
+                    ? () => runQueueAction(
+                        context,
+                        (onStatus) => queue.next(onStatus: onStatus),
+                      )
+                    : null,
+              ),
+            ],
           ),
         ],
       ),

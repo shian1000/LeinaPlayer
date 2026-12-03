@@ -36,3 +36,21 @@ length fits the song's). The file is ~25 MB, so it isn't downloaded with the cat
   song (Prywatność i połączenia, `PRIVACY.md`).
 - An answer is kept for the run even when it came from LRCLIB because the server was out of
   reach; the next start asks the server again.
+
+## Addendum (2026-12-03): timing offsets per recording
+
+Some recordings aren't aligned with the synced lines, so the card (and the full-screen lyrics)
+can shift them by 0.5 s (positive = later). Agreed with the owner and built on MusicDatabase's
+`docs/handoffs/lyrics-offsets-for-musicdatabaseapp.md`:
+
+- A shift belongs to a recording — a server file (`files.id`), a YouTube video, a phone file —
+  and to the lines it was set for (`synced_hash`: sha256 of the LRC text, `syncedLyricsHash`), never
+  to the song: one song's uploads differ by seconds. Kept in `local.db`'s `lyrics_offsets`
+  (`lyrics_offsets.dart`, in the backup).
+- The answer's `offsets` (`"youtube:<id>"` / `"server:<files.id>"` → ms) win over the phone's
+  own, except a shift changed since the app started (the answer is kept for the run).
+- Once something else plays, the play's final shift goes to the outbox's `lyrics_offsets` —
+  only for recordings MusicDatabase knows: a server file, or the song's YouTube link / one of its
+  `additional_youtube_videos`; for a song music.db lacks, its song request's video. Lines the
+  phone found on LRCLIB go with the record's `lrclib_id`, so MusicDatabase can fetch the same
+  lines. Phone files stay on the phone.

@@ -11,6 +11,8 @@ import '../app_name.dart';
 import '../l10n.dart';
 import 'song_catalog.dart';
 import 'album_requests.dart';
+import 'lyrics_offsets.dart';
+import 'recordings.dart';
 import 'song_requests.dart';
 import 'text_normalizer.dart';
 import 'youtube_video.dart';
@@ -322,6 +324,60 @@ class Outbox extends ChangeNotifier {
         onReported?.call();
         return added;
       });
+
+  /// The user's final shift of a recording's synced lyrics in one play
+  /// (`lyrics_offsets.dart`). A waiting one for the same recording is replaced: the latest
+  /// counts.
+  Future<bool> reportLyricsOffset(LyricsOffsetReport report) => _write(
+    (db) async => db.insert(_lyricsOffsets, {
+      'song_id': report.songId,
+      'title': report.title,
+      'artist': report.artist,
+      'recording_kind': report.recording.$1.name,
+      'recording_id': report.recording.$2,
+      'offset_ms': report.offset.inMilliseconds,
+      'synced_hash': report.syncedHash,
+      'lrclib_id': report.lrclibId,
+      'set_at': _timestamp(report.setAt),
+    }, conflictAlgorithm: ConflictAlgorithm.replace),
+    table: _lyricsOffsets,
+  );
+
+  /// The lyrics shifts in the requests waiting to be sent, in the order they were set.
+  Future<List<LyricsOffsetReport>> waitingLyricsOffsets() => _inTurn(() async {
+    final factory = factoryOverride ?? databaseFactory;
+    final reports = <LyricsOffsetReport>[];
+    for (final file in await pending()) {
+      final db = await factory.openDatabase(
+        file.path,
+        options: OpenDatabaseOptions(readOnly: true),
+      );
+      try {
+        if (!await _hasTable(db, _lyricsOffsets)) continue;
+        for (final row in await db.query(_lyricsOffsets)) {
+          reports.add(
+            LyricsOffsetReport(
+              songId: row['song_id'] as int?,
+              title: row['title']! as String,
+              artist: row['artist'] as String?,
+              recording: (
+                RecordingSource.values.byName(row['recording_kind']! as String),
+                row['recording_id']! as String,
+              ),
+              offset: Duration(milliseconds: row['offset_ms']! as int),
+              syncedHash: row['synced_hash']! as String,
+              lrclibId: row['lrclib_id'] as int?,
+              setAt: DateTime.parse(row['set_at']! as String),
+            ),
+          );
+        }
+      } finally {
+        await db.close();
+      }
+    }
+    reports.sort((a, b) => a.setAt.compareTo(b.setAt));
+    return reports;
+  });
 
   /// The albums asked for in the requests waiting to be sent, in the order they were asked for.
   Future<List<AlbumRequest>> waitingAlbumRequests() => _inTurn(() async {
@@ -1125,6 +1181,7 @@ class Outbox extends ChangeNotifier {
   static const _foundLinks = 'found_youtube_links';
   static const _songRequests = 'song_requests';
   static const _albumRequests = 'album_requests';
+  static const _lyricsOffsets = 'lyrics_offsets';
 
   // Each kind of report gets files of its own: MusicDatabase keeps a whole file unprocessed
   // while it doesn't know one of its tables, and corrections came after dead links.
@@ -1177,6 +1234,19 @@ class Outbox extends ChangeNotifier {
       spotify_track_id TEXT,
       source TEXT NOT NULL,
       requested_at TEXT NOT NULL
+    )''',
+    _lyricsOffsets: '''
+    CREATE TABLE lyrics_offsets (
+      song_id INTEGER,
+      title TEXT NOT NULL,
+      artist TEXT,
+      recording_kind TEXT NOT NULL,
+      recording_id TEXT NOT NULL,
+      offset_ms INTEGER NOT NULL,
+      synced_hash TEXT NOT NULL,
+      lrclib_id INTEGER,
+      set_at TEXT NOT NULL,
+      PRIMARY KEY (recording_kind, recording_id)
     )''',
     _albumRequests: '''
     CREATE TABLE album_requests (

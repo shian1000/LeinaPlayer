@@ -9,6 +9,7 @@ import 'package:just_audio/just_audio.dart';
 import '../data/album_covers.dart';
 import '../data/cover_credit.dart';
 import '../data/latin_names.dart';
+import '../data/recordings.dart';
 import '../data/version_names.dart';
 import '../l10n.dart';
 import 'interrupted_players.dart';
@@ -64,6 +65,13 @@ class NowPlaying {
   final String? streamQuality;
 
   bool get isStream => source.startsWith('http');
+
+  /// The recording playing: what its loudness and lyrics timing are kept by.
+  RecordingKey? get recording => Recordings.keyOf(
+    serverFileId: serverFileId,
+    youtubeVideoId: youtubeVideoId,
+    path: isStream ? null : source,
+  );
 
   /// Seed for the placeholder cover, so the player shows the same art as the result list.
   final String coverSeed;

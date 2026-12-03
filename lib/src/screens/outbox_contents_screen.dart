@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/album_requests.dart';
+import '../data/lyrics_offsets.dart';
 import '../data/combined_search.dart';
 import '../data/database_sync.dart';
 import '../data/local_library.dart';
@@ -34,6 +35,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
       List<FoundLinkReport>,
       List<SongRequest>,
       List<AlbumRequest>,
+      List<LyricsOffsetReport>,
     )
   >?
   _reports;
@@ -48,6 +50,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
       outbox.waitingFoundLinks(),
       outbox.waitingSongRequests(),
       outbox.waitingAlbumRequests(),
+      outbox.waitingLyricsOffsets(),
     ).wait;
   }
 
@@ -67,6 +70,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
               List<FoundLinkReport>,
               List<SongRequest>,
               List<AlbumRequest>,
+              List<LyricsOffsetReport>,
             )
           >(
             future: _reports,
@@ -78,12 +82,13 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
               if (data == null) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final (reports, found, songs, albums) = data;
+              final (reports, found, songs, albums, offsets) = data;
               if (reports.isEmpty &&
                   found.isEmpty &&
                   corrections.isEmpty &&
                   songs.isEmpty &&
-                  albums.isEmpty) {
+                  albums.isEmpty &&
+                  offsets.isEmpty) {
                 return _Note(l10n.outboxContentsScreenAllSent);
               }
               return ListView(
@@ -141,6 +146,18 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                         leading: const Icon(Icons.album_outlined),
                         title: ScrollingText(album.album),
                         subtitle: ScrollingText(album.artist),
+                      ),
+                  ],
+                  if (offsets.isNotEmpty) ...[
+                    _Note(l10n.outboxContentsScreenLyricsOffsets),
+                    for (final offset in offsets)
+                      ListTile(
+                        leading: const Icon(Icons.lyrics_outlined),
+                        title: ScrollingText(offset.title),
+                        subtitle: ScrollingText(
+                          '${offset.artist ?? l10n.outboxContentsScreenUnknownArtist}'
+                          ' · ${lyricsOffsetLabel(offset.offset)}',
+                        ),
                       ),
                   ],
                 ],

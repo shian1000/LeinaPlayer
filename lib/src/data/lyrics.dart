@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../l10n.dart';
@@ -21,6 +22,9 @@ class Lyrics {
     this.source = 'LRCLIB',
     this.latin,
     this.latinAlternatives = const {},
+    this.syncedHash,
+    this.lrclibId,
+    this.offsets = const {},
   });
 
   final String? plain;
@@ -37,12 +41,38 @@ class Lyrics {
   /// Other Latin texts MusicDatabase sent, by its method name (`"uk-slavic"`).
   final Map<String, Lyrics> latinAlternatives;
 
+  /// [syncedLyricsHash] of the LRC text the [synced] lines came from: what a timing offset
+  /// is set against.
+  final String? syncedHash;
+
+  /// The LRCLIB record the phone found the lyrics in; `null` for the server's.
+  final int? lrclibId;
+
+  /// MusicDatabase's timing offsets for these synced lines, by [recordingOffsetKey].
+  final Map<String, Duration> offsets;
+
+  /// Found by the phone on LRCLIB, not sent by MusicDatabase.
+  bool get fromLrclib => source == 'LRCLIB';
+
   bool get isEmpty => !instrumental && synced.isEmpty && (plain ?? '').isEmpty;
 
   /// The words, as the card shows them: the synced lines when there are any.
   String? get text =>
       synced.isEmpty ? plain : synced.map((line) => line.text).join('\n');
 }
+
+/// The hash a timing offset is set against, as MusicDatabase computes it (`synced_hash()` in
+/// its `lyrics_timing.py`): sha256 of the LRC text with `\n` line ends and no trailing white
+/// space. `null` for no text.
+String? syncedLyricsHash(String? lrc) {
+  if (lrc == null) return null;
+  final text = lrc.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trimRight();
+  return text.isEmpty ? null : sha256.convert(utf8.encode(text)).toString();
+}
+
+/// A recording as the keys of the server's `offsets`: `"youtube:<video id>"`,
+/// `"server:<files.id>"`.
+String recordingOffsetKey(String kind, String id) => '$kind:$id';
 
 /// Parses LRC ("[01:23.45] text") into lines in time order; lines without a time are left out.
 List<LyricLine> parseLrc(String lrc) {
@@ -138,9 +168,18 @@ class LyricsFinder {
       if (json is! Map) return null;
       final source = _serverCredit(json['source']);
       final alternatives = json['latin_alternatives'];
+      final synced = json['synced'] as String? ?? '';
+      final offsets = json['offsets'];
       final lyrics = Lyrics(
         plain: json['plain'] as String?,
-        synced: parseLrc(json['synced'] as String? ?? ''),
+        synced: parseLrc(synced),
+        syncedHash: syncedLyricsHash(synced),
+        offsets: {
+          if (offsets is Map)
+            for (final MapEntry(:key, :value) in offsets.entries)
+              if (key is String && value is int)
+                key: Duration(milliseconds: value),
+        },
         instrumental: json['instrumental'] == true,
         source: source,
         latin: _latinOf(json['plain_latin'], json['synced_latin'], source),
@@ -201,9 +240,12 @@ class LyricsFinder {
   }
 
   static Lyrics? _lyricsOf(Map<Object?, Object?> json) {
+    final synced = json['syncedLyrics'] as String? ?? '';
     final lyrics = Lyrics(
       plain: json['plainLyrics'] as String?,
-      synced: parseLrc(json['syncedLyrics'] as String? ?? ''),
+      synced: parseLrc(synced),
+      syncedHash: syncedLyricsHash(synced),
+      lrclibId: json['id'] as int?,
       instrumental: json['instrumental'] == true,
     );
     return lyrics.isEmpty ? null : lyrics;
