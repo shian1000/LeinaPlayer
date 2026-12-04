@@ -44,14 +44,32 @@ enum class LinkService(
 }
 
 /**
- * What a tapped link of a service does: ask (the chooser), or always the same — [OTHER] is an
- * app the user picked in Ustawienia › Otwieranie linków ([LinkTargets.otherApp]).
+ * What a tapped link of a service does: ask (the chooser), or always the same — [APP] and
+ * [BROWSER] are the apps picked in Ustawienia › Otwieranie linków ([DefaultApp]).
  */
 enum class LinkChoice(val key: String) {
-    ASK("ask"), LEINA("leina"), APP("app"), BROWSER("browser"), OTHER("other");
+    ASK("ask"), LEINA("leina"), APP("app"), BROWSER("browser");
 
     companion object {
         fun of(key: String?): LinkChoice = entries.firstOrNull { it.key == key } ?: ASK
+    }
+}
+
+/**
+ * Ustawienia › Otwieranie linków › "Domyślna aplikacja YouTube / Spotify", "Domyślna
+ * przeglądarka": the app that stands for each, picked from those that open [sampleUrl]; none
+ * picked (or uninstalled since) is the service's own app / the phone's default browser.
+ */
+enum class DefaultApp(val key: String, val sampleUrl: String) {
+    YOUTUBE("youtube", LinkService.YOUTUBE.sampleUrl),
+    SPOTIFY("spotify", LinkService.SPOTIFY.sampleUrl),
+    BROWSER("browser", "https://example.com");
+
+    companion object {
+        fun of(key: String?): DefaultApp? = entries.firstOrNull { it.key == key }
+
+        fun of(service: LinkService): DefaultApp =
+            if (service == LinkService.YOUTUBE) YOUTUBE else SPOTIFY
     }
 }
 
@@ -69,24 +87,43 @@ object LinkTargets {
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun choice(context: Context, service: LinkService): LinkChoice =
-        LinkChoice.of(prefs(context).getString("choice_${service.key}", null))
+    fun choice(context: Context, service: LinkService): LinkChoice {
+        val prefs = prefs(context)
+        // "Inna aplikacja…" (until 2026-12): its app becomes the service's default app.
+        if (prefs.getString("choice_${service.key}", null) == "other") {
+            val edit = prefs.edit().putString("choice_${service.key}", LinkChoice.APP.key)
+                .remove("other_${service.key}")
+            val other = prefs.getString("other_${service.key}", null)
+            val target = DefaultApp.of(service)
+            if (other != null && pickedApp(context, target) == null) {
+                edit.putString("default_${target.key}", other)
+            }
+            edit.apply()
+            return LinkChoice.APP
+        }
+        return LinkChoice.of(prefs.getString("choice_${service.key}", null))
+    }
 
     fun setChoice(context: Context, service: LinkService, choice: LinkChoice) {
         prefs(context).edit().putString("choice_${service.key}", choice.key).apply()
     }
 
-    /** The app picked for [LinkChoice.OTHER], or null. */
-    fun otherApp(context: Context, service: LinkService): String? =
-        prefs(context).getString("other_${service.key}", null)
+    /** The app picked for [target], or null for the automatic one. */
+    fun pickedApp(context: Context, target: DefaultApp): String? =
+        prefs(context).getString("default_${target.key}", null)
 
-    fun setOtherApp(context: Context, service: LinkService, packageName: String) {
-        prefs(context).edit().putString("other_${service.key}", packageName).apply()
+    /** [packageName] null: back to the automatic one. */
+    fun setPickedApp(context: Context, target: DefaultApp, packageName: String?) {
+        prefs(context).edit().apply {
+            if (packageName == null) remove("default_${target.key}")
+            else putString("default_${target.key}", packageName)
+        }.apply()
     }
 
-    /** Where [LinkChoice.OTHER] opens a link: the picked app, else the service's own. */
-    fun otherAppOrService(context: Context, service: LinkService): String =
-        otherApp(context, service) ?: service.appPackage
+    /** Where [service]'s own app opens a link: the picked app if still installed, else the service's. */
+    fun serviceApp(context: Context, service: LinkService): String =
+        pickedApp(context, DefaultApp.of(service))?.takeIf { isInstalled(context, it) }
+            ?: service.appPackage
 
     /** The app's name, or null when it's not installed (any more). */
     fun appLabel(context: Context, packageName: String): String? = try {
@@ -97,12 +134,12 @@ object LinkTargets {
     }
 
     /**
-     * Every app but this one that opens [service]'s links (the service's app, browsers, other
-     * players), as `{package, label, icon}` — the icon a PNG — sorted by name.
+     * Every app but this one that opens [target]'s links (for a service: its app, browsers,
+     * other players), as `{package, label, icon}` — the icon a PNG — sorted by name.
      */
-    fun appsFor(context: Context, service: LinkService): List<Map<String, Any?>> {
+    fun appsFor(context: Context, target: DefaultApp): List<Map<String, Any?>> {
         val pm = context.packageManager
-        val probe = Intent(Intent.ACTION_VIEW, Uri.parse(service.sampleUrl))
+        val probe = Intent(Intent.ACTION_VIEW, Uri.parse(target.sampleUrl))
             .addCategory(Intent.CATEGORY_BROWSABLE)
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PackageManager.MATCH_ALL
@@ -165,8 +202,10 @@ object LinkTargets {
         }
     }
 
-    /** The phone's default browser, else any browser but this app. */
+    /** The picked browser if still installed, else the phone's default, else any but this app. */
     fun browserPackage(context: Context): String? {
+        pickedApp(context, DefaultApp.BROWSER)?.takeIf { isInstalled(context, it) }
+            ?.let { return it }
         val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
         val pm = context.packageManager
         val preferred = pm.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)

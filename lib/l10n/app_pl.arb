@@ -1341,7 +1341,7 @@
     }
   },
   "linkSettingsScreenPhoneSettings": "Ustawienia telefonu",
-  "linkSettingsScreenPhoneSettingsHowTo": "Żeby linki w ogóle trafiały do {appName}, w ustawieniach telefonu: Aplikacje › YouTube (i Spotify) › Otwieraj domyślnie — wyłącz „Otwieraj obsługiwane linki”; potem Aplikacje › {appName} › Otwieraj domyślnie — włącz je i zaznacz wszystkie linki. Na starszych telefonach system sam zapyta, czym otworzyć link. Gdy {appName} odsyła link do YouTube lub Spotify, zawsze otwiera ich aplikację.",
+  "linkSettingsScreenPhoneSettingsHowTo": "Żeby linki w ogóle trafiały do {appName}, w ustawieniach telefonu: Aplikacje › YouTube (i Spotify) › Otwieraj domyślnie — wyłącz „Otwieraj obsługiwane linki”; potem Aplikacje › {appName} › Otwieraj domyślnie — włącz je i zaznacz wszystkie linki. Na starszych telefonach system sam zapyta, czym otworzyć link.",
   "@linkSettingsScreenPhoneSettingsHowTo": {
     "description": "Names Android's settings screens as the phone shows them in Polish; use the phone's names in the target language",
     "placeholders": {
@@ -1373,9 +1373,36 @@
     }
   },
   "linkSettingsScreenBrowser": "Przeglądarka",
-  "linkSettingsScreenOtherApp": "Inna aplikacja…",
-  "linkSettingsScreenOtherAppTitle": "Wybierz aplikację",
-  "linkSettingsScreenNoOtherApps": "Żadna aplikacja na telefonie nie otwiera tych linków.",
+  "linkSettingsScreenDefaultApps": "Domyślne aplikacje",
+  "linkSettingsScreenDefaultServiceApp": "Domyślna aplikacja {service}",
+  "@linkSettingsScreenDefaultServiceApp": {
+    "description": "Domyślna aplikacja YouTube / Domyślna aplikacja Spotify",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "linkSettingsScreenDefaultBrowser": "Domyślna przeglądarka",
+  "linkSettingsScreenDefaultAppsHowTo": "To one otwierają linki, gdy wybierzesz „Aplikacja YouTube”, „Aplikacja Spotify” albo „Przeglądarka” — tu i w okienku po kliknięciu linku — i gdy {appName} sam odsyła link do YouTube lub Spotify. Odinstalowana aplikacja zastępowana jest automatyczną.",
+  "@linkSettingsScreenDefaultAppsHowTo": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "linkSettingsScreenAutomatic": "Automatycznie",
+  "linkSettingsScreenPhoneBrowser": "Przeglądarka ustawiona w telefonie",
+  "linkSettingsScreenAppUninstalled": "Odinstalowana ({package}) — otwiera automatyczna",
+  "@linkSettingsScreenAppUninstalled": {
+    "placeholders": {
+      "package": {
+        "type": "String"
+      }
+    }
+  },
+  "linkSettingsScreenNoApps": "Żadna inna aplikacja na telefonie nie otwiera tych linków.",
   "listeningChartsUnderAMinute": "< 1 min",
   "listeningChartsMinutes": "{minutes} min",
   "@listeningChartsMinutes": {

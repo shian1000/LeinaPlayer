@@ -696,10 +696,13 @@ import, Wyświetlanie, Dane, Aplikacja.
 
 - Otwieranie linków **→ Otwieranie linków** (`link_settings_screen.dart`) — **implemented**:
   "Linki z YouTube" / "Linki ze Spotify" (dialog: Pytaj za każdym razem — default, Leina Player,
-  Aplikacja YouTube/Spotify, Przeglądarka, Inna aplikacja… — any app on the phone that opens
-  that service's links, picked from a list with icons and shown by its name; the same choice "Zapamiętaj wybór" in the link sheet
+  Aplikacja YouTube/Spotify, Przeglądarka; the same choice "Zapamiętaj wybór" in the link sheet
   sets; Leina Player for a video or track then asks "Jak odtworzyć?" — Odtwórz teraz, Odtwórz
-  jako następny, Dodaj do kolejki — unless remembered (plays now); the sheet also has "Zapisz na później" → "Od kogo?", see Ja › Na później), what a link does in the app, how to give the links to the app in the phone settings,
+  jako następny, Dodaj do kolejki — unless remembered (plays now); the sheet also has "Zapisz na później" → "Od kogo?", see Ja › Na później), what a link does in the app,
+  "Domyślne aplikacje": Domyślna aplikacja YouTube / Spotify, Domyślna przeglądarka (dialog:
+  Automatycznie — the service's own app / the phone's default browser — or any app on the phone
+  that opens such links, listed with icons and shown by its name; they open the "Aplikacja …" /
+  "Przeglądarka" choices, the sheet's rows and links the app sends on itself), how to give the links to the app in the phone settings,
   "Otwieraj linki w Leina Player" (the phone's "Otwieraj domyślnie" for the app — Android 12+;
   app info on older ones). The sheet itself is native (`LinkChooserActivity.kt`, see
   [`agent-notes/youtube.md`](agent-notes/youtube.md)).

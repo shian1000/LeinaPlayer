@@ -165,9 +165,20 @@ enum LinkService {
 }
 
 /// What a tapped link of a [LinkService] does; the native chooser keeps it
-/// (`LinkTargets.kt`), its `key`s are these names. [other] is an app the user picked
-/// ([readOtherLinkApps]).
-enum LinkChoice { ask, leina, app, browser, other }
+/// (`LinkTargets.kt`), its `key`s are these names. [app] and [browser] open the apps picked
+/// as default ([readDefaultLinkApps]).
+enum LinkChoice { ask, leina, app, browser }
+
+/// "Domyślna aplikacja YouTube / Spotify", "Domyślna przeglądarka": which app stands for each
+/// when a link goes out of the app (`DefaultApp` in `LinkTargets.kt`).
+enum DefaultLinkApp {
+  youtube,
+  spotify,
+  browser;
+
+  static DefaultLinkApp of(LinkService service) =>
+      service == LinkService.youtube ? youtube : spotify;
+}
 
 /// An app on the phone that opens a service's links.
 class LinkApp {
@@ -182,13 +193,13 @@ class LinkApp {
   final Uint8List? icon;
 }
 
-/// Every app but this one that opens [service]'s links; empty off Android.
-Future<List<LinkApp>> linkAppsFor(LinkService service) async {
+/// Every app but this one that opens [target]'s links; empty off Android.
+Future<List<LinkApp>> linkAppsFor(DefaultLinkApp target) async {
   if (kIsWeb || !Platform.isAndroid) return const [];
   try {
     final raw = await _channel.invokeListMethod<Map<Object?, Object?>>(
       'linkApps',
-      {'service': service.name},
+      {'target': target.name},
     );
     return [
       for (final app in raw ?? const <Map<Object?, Object?>>[])
@@ -199,30 +210,39 @@ Future<List<LinkApp>> linkAppsFor(LinkService service) async {
         ),
     ];
   } on PlatformException catch (e) {
-    debugPrint('Listing apps for ${service.name} links failed: $e');
+    debugPrint('Listing apps for ${target.name} links failed: $e');
     return const [];
   }
 }
 
-/// The app picked for [LinkChoice.other], per service that has one.
-Future<Map<LinkService, LinkApp>> readOtherLinkApps() async {
+/// The app picked for each [DefaultLinkApp]; one left out is the automatic one.
+Future<Map<DefaultLinkApp, LinkApp>> readDefaultLinkApps() async {
   if (kIsWeb || !Platform.isAndroid) return const {};
   try {
     final raw = await _channel.invokeMapMethod<String, Map<Object?, Object?>>(
-      'otherLinkApps',
+      'defaultLinkApps',
     );
     return {
-      for (final s in LinkService.values)
-        if (raw?[s.name] case final app?)
-          s: LinkApp(
+      for (final t in DefaultLinkApp.values)
+        if (raw?[t.name] case final app?)
+          t: LinkApp(
             package: app['package'] as String,
             label: app['label'] as String?,
           ),
     };
   } on PlatformException catch (e) {
-    debugPrint('Reading the picked link apps failed: $e');
+    debugPrint('Reading the default link apps failed: $e');
     return const {};
   }
+}
+
+/// [package] null: back to the automatic app.
+Future<void> saveDefaultLinkApp(DefaultLinkApp target, String? package) async {
+  if (kIsWeb || !Platform.isAndroid) return;
+  await _channel.invokeMethod<void>('setDefaultLinkApp', {
+    'target': target.name,
+    'package': ?package,
+  });
 }
 
 /// The remembered choice for each service — [LinkChoice.ask] off Android or when unknown.
@@ -241,17 +261,11 @@ Future<Map<LinkService, LinkChoice>> readLinkChoices() async {
   }
 }
 
-/// [package]: the app for [LinkChoice.other].
-Future<void> saveLinkChoice(
-  LinkService service,
-  LinkChoice choice, {
-  String? package,
-}) async {
+Future<void> saveLinkChoice(LinkService service, LinkChoice choice) async {
   if (kIsWeb || !Platform.isAndroid) return;
   await _channel.invokeMethod<void>('setLinkChoice', {
     'service': service.name,
     'choice': choice.name,
-    'package': ?package,
   });
 }
 

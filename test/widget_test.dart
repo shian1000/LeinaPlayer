@@ -241,18 +241,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Przeglądarka'), findsOneWidget);
     expect(find.text('Pytaj za każdym razem'), findsOneWidget);
-    await tester.tap(find.text('Linki z YouTube'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Inna aplikacja…'));
-    await tester.pumpAndSettle();
-    expect(find.text('Wybierz aplikację'), findsOneWidget);
+    expect(find.text('Inna aplikacja…'), findsNothing);
+    expect(find.text('Domyślna aplikacja YouTube'), findsOneWidget);
+    expect(find.text('Domyślna aplikacja Spotify'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Domyślna przeglądarka'), 200);
+    await tester.pump();
     expect(
-      find.text('Żadna aplikacja na telefonie nie otwiera tych linków.'),
+      find.text('Automatycznie: Przeglądarka ustawiona w telefonie'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Domyślna przeglądarka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Automatycznie'), findsOneWidget);
+    expect(
+      find.text('Żadna inna aplikacja na telefonie nie otwiera tych linków.'),
       findsOneWidget,
     );
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(find.text('Pytaj za każdym razem'), findsOneWidget);
+    expect(find.text('Automatycznie'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Otwieraj linki w Leina Player'),
       200,

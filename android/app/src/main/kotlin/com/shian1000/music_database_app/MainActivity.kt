@@ -145,7 +145,7 @@ private class LinksBridge(val messenger: BinaryMessenger, private val context: C
                     val service =
                         if (call.method == "openYouTube") LinkService.YOUTUBE else LinkService.SPOTIFY
                     result.success(
-                        LinkTargets.openInApp(context, Uri.parse(url), service.appPackage),
+                        LinkTargets.openInApp(context, Uri.parse(url), LinkTargets.serviceApp(context, service)),
                     )
                 }
             }
@@ -153,12 +153,12 @@ private class LinksBridge(val messenger: BinaryMessenger, private val context: C
             "linkChoices" -> result.success(
                 LinkService.entries.associate { it.key to LinkTargets.choice(context, it).key },
             )
-            // The app picked for "Inna aplikacja…" per service: `{package, label}`, the label
-            // null when it's no longer installed.
-            "otherLinkApps" -> result.success(
-                LinkService.entries.mapNotNull { service ->
-                    LinkTargets.otherApp(context, service)?.let {
-                        service.key to mapOf(
+            // The apps picked for "Domyślna aplikacja YouTube / Spotify", "Domyślna
+            // przeglądarka": `{package, label}`, the label null when it's no longer installed.
+            "defaultLinkApps" -> result.success(
+                DefaultApp.entries.mapNotNull { target ->
+                    LinkTargets.pickedApp(context, target)?.let {
+                        target.key to mapOf(
                             "package" to it,
                             "label" to LinkTargets.appLabel(context, it),
                         )
@@ -166,12 +166,20 @@ private class LinksBridge(val messenger: BinaryMessenger, private val context: C
                 }.toMap(),
             )
             "linkApps" -> {
-                val service = LinkService.entries
-                    .firstOrNull { it.key == call.argument<String>("service") }
-                if (service == null) {
-                    result.error("bad_args", "unknown service", null)
+                val target = DefaultApp.of(call.argument<String>("target"))
+                if (target == null) {
+                    result.error("bad_args", "unknown target", null)
                 } else {
-                    result.success(LinkTargets.appsFor(context, service))
+                    result.success(LinkTargets.appsFor(context, target))
+                }
+            }
+            "setDefaultLinkApp" -> {
+                val target = DefaultApp.of(call.argument<String>("target"))
+                if (target == null) {
+                    result.error("bad_args", "unknown target", null)
+                } else {
+                    LinkTargets.setPickedApp(context, target, call.argument<String>("package"))
+                    result.success(null)
                 }
             }
             "setLinkChoice" -> {
@@ -180,8 +188,6 @@ private class LinksBridge(val messenger: BinaryMessenger, private val context: C
                 if (service == null) {
                     result.error("bad_args", "unknown service", null)
                 } else {
-                    call.argument<String>("package")
-                        ?.let { LinkTargets.setOtherApp(context, service, it) }
                     LinkTargets.setChoice(
                         context,
                         service,

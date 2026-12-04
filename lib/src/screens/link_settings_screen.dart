@@ -8,9 +8,9 @@ import '../widgets/common.dart';
 import '../widgets/scrolling_text.dart';
 
 /// "Ustawienia › Otwieranie linków": what a tapped YouTube or Spotify link does — the sheet
-/// asking each time (`LinkChooserActivity.kt`) or a remembered choice, incl. any app on the
-/// phone that opens such links ("Inna aplikacja…") — and how to make the phone give these links
-/// to the app at all.
+/// asking each time (`LinkChooserActivity.kt`) or a remembered choice —, which apps stand for
+/// "Aplikacja YouTube / Spotify" and "Przeglądarka" (any app on the phone that opens such
+/// links), and how to make the phone give these links to the app at all.
 class LinkSettingsScreen extends StatefulWidget {
   const LinkSettingsScreen({super.key});
 
@@ -20,24 +20,19 @@ class LinkSettingsScreen extends StatefulWidget {
 
 class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
   Map<LinkService, LinkChoice>? _choices;
-  Map<LinkService, LinkApp> _otherApps = const {};
+  Map<DefaultLinkApp, LinkApp> _defaultApps = const {};
 
   @override
   void initState() {
     super.initState();
-    Future.wait([readLinkChoices(), readOtherLinkApps()]).then((loaded) {
+    Future.wait([readLinkChoices(), readDefaultLinkApps()]).then((loaded) {
       if (!mounted) return;
       setState(() {
         _choices = loaded[0] as Map<LinkService, LinkChoice>;
-        _otherApps = loaded[1] as Map<LinkService, LinkApp>;
+        _defaultApps = loaded[1] as Map<DefaultLinkApp, LinkApp>;
       });
     });
   }
-
-  String _choiceLabel(LinkService service, LinkChoice choice) =>
-      choice == LinkChoice.other
-      ? _otherApps[service]?.label ?? l10n.linkSettingsScreenOtherApp
-      : linkChoiceLabel(service, choice);
 
   Future<void> _pick(LinkService service) async {
     final current = _choices?[service] ?? LinkChoice.ask;
@@ -48,14 +43,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
         children: [
           for (final choice in LinkChoice.values)
             ListTile(
-              title: Text(
-                choice == LinkChoice.other
-                    ? l10n.linkSettingsScreenOtherApp
-                    : linkChoiceLabel(service, choice),
-              ),
-              subtitle: choice == LinkChoice.other && current == choice
-                  ? Text(_choiceLabel(service, choice))
-                  : null,
+              title: Text(linkChoiceLabel(service, choice)),
               trailing: choice == current
                   ? Icon(Icons.check, color: context.palette.accent)
                   : null,
@@ -64,40 +52,35 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
         ],
       ),
     );
-    if (picked == null) return;
-    if (picked == LinkChoice.other) {
-      final app = await _pickApp(service);
-      if (app == null) return;
-      await saveLinkChoice(service, picked, package: app.package);
-      if (mounted) {
-        setState(() {
-          _choices = {...?_choices, service: picked};
-          _otherApps = {..._otherApps, service: app};
-        });
-      }
-      return;
-    }
-    if (picked == current) return;
+    if (picked == null || picked == current) return;
     await saveLinkChoice(service, picked);
     if (mounted) setState(() => _choices = {...?_choices, service: picked});
   }
 
-  /// "Inna aplikacja…": the phone's apps that open [service]'s links.
-  Future<LinkApp?> _pickApp(LinkService service) async {
-    final apps = await linkAppsFor(service);
-    if (!mounted) return null;
-    final current = _choices?[service] == LinkChoice.other
-        ? _otherApps[service]?.package
-        : null;
-    return showDialog<LinkApp>(
+  /// "Domyślna aplikacja YouTube"…: "Automatycznie" or one of the phone's apps that open
+  /// [target]'s links.
+  Future<void> _pickDefaultApp(DefaultLinkApp target) async {
+    final apps = await linkAppsFor(target);
+    if (!mounted) return;
+    final current = _defaultApps[target]?.package;
+    final check = Icon(Icons.check, color: context.palette.accent);
+    // An empty package stands for "Automatycznie"; null is a dismissed dialog.
+    final picked = await showDialog<String>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: Text(l10n.linkSettingsScreenOtherAppTitle),
+        title: Text(_defaultAppTitle(target)),
         children: [
+          ListTile(
+            leading: const Icon(Icons.auto_awesome_outlined),
+            title: Text(l10n.linkSettingsScreenAutomatic),
+            subtitle: Text(_automaticApp(target)),
+            trailing: current == null ? check : null,
+            onTap: () => Navigator.of(dialogContext).pop(''),
+          ),
           if (apps.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: Text(l10n.linkSettingsScreenNoOtherApps),
+              child: Text(l10n.linkSettingsScreenNoApps),
             ),
           for (final app in apps)
             ListTile(
@@ -105,14 +88,31 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
                   ? const Icon(Icons.apps)
                   : Image.memory(app.icon!, width: 40, height: 40),
               title: ScrollingText(app.label ?? app.package),
-              trailing: app.package == current
-                  ? Icon(Icons.check, color: context.palette.accent)
-                  : null,
-              onTap: () => Navigator.of(dialogContext).pop(app),
+              trailing: app.package == current ? check : null,
+              onTap: () => Navigator.of(dialogContext).pop(app.package),
             ),
         ],
       ),
     );
+    if (picked == null || picked == (current ?? '')) return;
+    final package = picked.isEmpty ? null : picked;
+    await saveDefaultLinkApp(target, package);
+    if (!mounted) return;
+    setState(() {
+      final defaults = {..._defaultApps}..remove(target);
+      if (package != null) {
+        defaults[target] = apps.firstWhere((app) => app.package == package);
+      }
+      _defaultApps = defaults;
+    });
+  }
+
+  String _defaultAppSubtitle(DefaultLinkApp target) {
+    final app = _defaultApps[target];
+    if (app == null) {
+      return '${l10n.linkSettingsScreenAutomatic}: ${_automaticApp(target)}';
+    }
+    return app.label ?? l10n.linkSettingsScreenAppUninstalled(app.package);
   }
 
   @override
@@ -148,11 +148,25 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
               ),
               title: Text(_linksFrom(service)),
               subtitle: Text(
-                _choiceLabel(service, choices?[service] ?? LinkChoice.ask),
+                linkChoiceLabel(service, choices?[service] ?? LinkChoice.ask),
               ),
               onTap: () => _pick(service),
             ),
           paragraph(l10n.linkSettingsScreenIntro(appName)),
+          SectionTitle(l10n.linkSettingsScreenDefaultApps),
+          for (final target in DefaultLinkApp.values)
+            ListTile(
+              enabled: choices != null,
+              leading: Icon(switch (target) {
+                DefaultLinkApp.youtube => Icons.smart_display_outlined,
+                DefaultLinkApp.spotify => Icons.graphic_eq,
+                DefaultLinkApp.browser => Icons.public,
+              }),
+              title: Text(_defaultAppTitle(target)),
+              subtitle: ScrollingText(_defaultAppSubtitle(target)),
+              onTap: () => _pickDefaultApp(target),
+            ),
+          paragraph(l10n.linkSettingsScreenDefaultAppsHowTo(appName)),
           SectionTitle(l10n.linkSettingsScreenPhoneSettings),
           paragraph(l10n.linkSettingsScreenPhoneSettingsHowTo(appName)),
           ListTile(
@@ -187,5 +201,17 @@ String linkChoiceLabel(LinkService service, LinkChoice choice) =>
       LinkChoice.leina => appName,
       LinkChoice.app => l10n.linkSettingsScreenServiceApp(service.label),
       LinkChoice.browser => l10n.linkSettingsScreenBrowser,
-      LinkChoice.other => l10n.linkSettingsScreenOtherApp,
     };
+
+String _defaultAppTitle(DefaultLinkApp target) => switch (target) {
+  DefaultLinkApp.youtube => l10n.linkSettingsScreenDefaultServiceApp('YouTube'),
+  DefaultLinkApp.spotify => l10n.linkSettingsScreenDefaultServiceApp('Spotify'),
+  DefaultLinkApp.browser => l10n.linkSettingsScreenDefaultBrowser,
+};
+
+/// What a [DefaultLinkApp] left on "Automatycznie" opens.
+String _automaticApp(DefaultLinkApp target) => switch (target) {
+  DefaultLinkApp.youtube => l10n.linkSettingsScreenServiceApp('YouTube'),
+  DefaultLinkApp.spotify => l10n.linkSettingsScreenServiceApp('Spotify'),
+  DefaultLinkApp.browser => l10n.linkSettingsScreenPhoneBrowser,
+};

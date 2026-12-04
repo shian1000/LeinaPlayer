@@ -166,8 +166,8 @@
              their links too): LinkTargets. -->
         <package android:name="com.google.android.youtube"/>
         <package android:name="com.spotify.music"/>
-        <!-- Ustawienia › Otwieranie linków › "Inna aplikacja…": every app that opens YouTube or
-             Spotify links (LinkTargets.appsFor). -->
+        <!-- Ustawienia › Otwieranie linków › "Domyślna aplikacja YouTube / Spotify": every app
+             that opens YouTube or Spotify links (LinkTargets.appsFor). -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https" android:host="www.youtube.com"/>

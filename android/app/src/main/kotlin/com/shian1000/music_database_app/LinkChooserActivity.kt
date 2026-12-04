@@ -176,9 +176,7 @@ class LinkChooserActivity : Activity() {
         } catch (e: Exception) {
             false
         }
-        LinkChoice.APP -> LinkTargets.openInApp(this, uri, service.appPackage)
-        LinkChoice.OTHER ->
-            LinkTargets.openInApp(this, uri, LinkTargets.otherAppOrService(this, service))
+        LinkChoice.APP -> LinkTargets.openInApp(this, uri, LinkTargets.serviceApp(this, service))
         LinkChoice.BROWSER -> LinkTargets.openInBrowser(this, uri)
     }
 
@@ -429,8 +427,9 @@ class LinkChooserActivity : Activity() {
             choiceRow(applicationInfo.loadIcon(pm), applicationInfo.loadLabel(pm).toString(),
                 kind.leinaAction, LinkChoice.LEINA)
         }
-        if (LinkTargets.isInstalled(this, service.appPackage)) {
-            val info = pm.getApplicationInfo(service.appPackage, 0)
+        val serviceApp = LinkTargets.serviceApp(this, service)
+        if (LinkTargets.isInstalled(this, serviceApp)) {
+            val info = pm.getApplicationInfo(serviceApp, 0)
             choiceRow(info.loadIcon(pm), info.loadLabel(pm).toString(), getString(R.string.link_open_in_app),
                 LinkChoice.APP)
         }
