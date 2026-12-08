@@ -86,6 +86,18 @@ artists joined ("Way Out West, Eelke Kleijn"); each of them is also one of the a
 (`MatchArtist(label, label)` reads them as synonyms), so the label's own "Way Out West - Surrender
 (Eelke Kleijn Remix)" passes the artist gate. The query is unchanged.
 
+An album's short, common titles (2026-12-08, Alice & the Mountain's "Nine Lives", no links in
+music.db yet: 4 of 12 songs not found). "Alice & the Mountain Red" gave mountain-bike videos in
+Alice Springs — the Topic upload wasn't among the results at all, though it turned up in another
+song's search. When the plain query finds nothing, `TrackPlayer.pickVideo` searches once more
+with the album after the artists (`MatchTarget.albumQuery`: none without an album, for a full
+album, or when the album is the title); that put Red, Like in a Dream, Big Cities and Resting
+Place first. On 65 random linkless songs with short titles the plain query missed only 3, and
+the album query never rescued a right one — it's for acts with common words in their name. The
+wider search brought a "DRUMMER REACTS" video once: "reacts" / "reacting" are now not the
+song. Under 45 s still means a teaser or a Short, except the artist's own Topic upload of
+exactly the title — an album's intro ("Dreamwave", 21 s).
+
 "Not found" results from before the matcher last learned to find more are searched again:
 `youTubeMatcherChangedAt` in `youtube_matcher.dart`, checked when `YouTubeLibrary` loads (a clock
 still before it, as in tests, keeps them). Move it forward with every such change. The other way

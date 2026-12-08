@@ -520,13 +520,17 @@ class TrackPlayer {
     );
   }
 
-  /// The best video YouTube search has for [hit]; nothing is remembered.
+  /// The best video YouTube search has for [hit] — searched once more with the album's name
+  /// when nothing fits ([MatchTarget.albumQuery]); nothing is remembered.
   Future<YouTubeVideo?> pickVideo(SearchHit hit) async {
     final target = hit.youTubeTarget;
-    return pickYouTubeVideo(target, [
-      for (final v in await youTubeSearch.search(target.query, settings))
+    Future<YouTubeVideo?> pick(String query) async => pickYouTubeVideo(target, [
+      for (final v in await youTubeSearch.search(query, settings))
         if (_usable(hit, v.id)) v,
     ]);
+    final albumQuery = target.albumQuery;
+    return await pick(target.query) ??
+        (albumQuery == null ? null : await pick(albumQuery));
   }
 
   /// Not removed from YouTube, nor turned down by MusicDatabase for [hit]'s song.

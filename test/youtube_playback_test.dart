@@ -519,6 +519,56 @@ void main() {
     expect(searches, 2);
   });
 
+  test('nothing found: searched once more with the album\'s name', () async {
+    await settings.setYouTubeSearchEnabled(true);
+    final queries = <String>[];
+    final tracks = TrackPlayer(
+      player: player,
+      settings: settings,
+      youTubeLibrary: library,
+      youTubeAudio: YouTubeAudio(
+        newPipeAvailable: true,
+        newPipe: (id) async => [
+          YouTubeAudioStream(url: 'https://s/$id', itag: 251),
+        ],
+      ),
+      youTubeSearch: YouTubeSearch(
+        newPipeAvailable: true,
+        newPipe: (query) async {
+          queries.add(query);
+          return [
+            if (query.contains('Nine Lives'))
+              const YouTubeVideo(
+                id: 'red12345678',
+                title: 'Red',
+                channel: 'Alice & the Mountain - Topic',
+              )
+            else
+              const YouTubeVideo(
+                id: 'bike1234567',
+                title: 'Ride the Red Centre: Alice Springs Mountain Bike',
+                channel: 'Flow Mountain Bike',
+              ),
+          ];
+        },
+      ),
+      openExternal: (uri) async => true,
+    );
+    final song = CatalogSong(
+      id: 12543,
+      title: 'Red',
+      artistLabel: 'Alice & the Mountain',
+      album: 'Nine Lives',
+    );
+
+    expect((await tracks.play(SearchHit.main(song, const []))).played, isTrue);
+    expect(queries, [
+      'Alice & the Mountain Red',
+      'Alice & the Mountain Nine Lives Red',
+    ]);
+    expect(library.matchFor(12543), 'red12345678');
+  });
+
   group('an age-restricted video', () {
     const restricted = 'adult123456';
     late List<Uri> openedApp;

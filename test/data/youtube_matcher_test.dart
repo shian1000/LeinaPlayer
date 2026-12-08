@@ -97,6 +97,7 @@ void main() {
     final scored = scoreYouTubeVideos(_song('Afina', 'Pay Your Respect'), [
       _v('k', 'Afina - Pay Your Respect (Karaoke)', 'Karaoke Po Polsku'),
       _v('r', 'REAKCJA na Afina - Pay Your Respect', 'Ktoś'),
+      _v('d', 'Afina - Pay Your Respect // DRUMMER REACTS', 'Ktoś'),
       _v('o', 'Afina - Inny utwór', 'Afina'),
       _v('a', 'Pay Your Respect', 'Zupełnie ktoś inny'),
       _v('short', 'Afina - Pay Your Respect', 'Afina', seconds: 30),
@@ -109,6 +110,63 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'a short song: only the artist\'s own Topic upload of exactly its title',
+    () {
+      final target = _song('Alice & the Mountain', 'Dreamwave');
+      final scored = scoreYouTubeVideos(target, [
+        _v('topic', 'Dreamwave', 'Alice & the Mountain - Topic', seconds: 21),
+        _v(
+          'teaser',
+          'Alice & the Mountain - Dreamwave',
+          'Alice & the Mountain',
+          seconds: 21,
+        ),
+        _v(
+          'other',
+          'Dreamwave (Teaser)',
+          'Alice & the Mountain - Topic',
+          seconds: 21,
+        ),
+        _v('stranger', 'Dreamwave', 'Someone Else - Topic', seconds: 21),
+      ]);
+      expect(
+        [
+          for (final s in scored)
+            if (s.accepted) s.video.id,
+        ],
+        ['topic'],
+      );
+    },
+  );
+
+  test(
+    'album query: the album after the artists, none when it adds nothing',
+    () {
+      MatchTarget target(
+        String title,
+        String? album, {
+        bool fullAlbum = false,
+      }) => MatchTarget(
+        title: title,
+        mainArtists: [MatchArtist('Alice & the Mountain')],
+        album: album,
+        fullAlbum: fullAlbum,
+      );
+      expect(
+        target('Red', 'Nine Lives').albumQuery,
+        'Alice & the Mountain Nine Lives Red',
+      );
+      expect(target('Red', null).albumQuery, isNull);
+      expect(target('Red', ' ').albumQuery, isNull);
+      expect(target('Nine Lives', 'Nine Lives').albumQuery, isNull);
+      expect(
+        target('Nine Lives', 'Nine Lives', fullAlbum: true).albumQuery,
+        isNull,
+      );
+    },
+  );
 
   test('a version named in the song title wins instead of losing', () {
     final target = _song('Daft Punk', 'One More Time (Remix)');

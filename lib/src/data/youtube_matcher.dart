@@ -31,6 +31,7 @@ class MatchTarget {
     this.fullAlbum = false,
     this.coverOf,
     this.version,
+    this.album,
   });
 
   final String title;
@@ -47,6 +48,9 @@ class MatchTarget {
   /// A version's marker ("Live", "Cid Rim Remix"; `songs.version_kind`), never part of [title].
   final String? version;
 
+  /// The album the song is on (`songs.album`), only for [albumQuery].
+  final String? album;
+
   /// The same song with [alias] as one more name of its first main artist — the channel of the
   /// video music.db links, when looking for another upload of it: "Goran Bregović"'s
   /// "Đurđevdan" was uploaded by "Bijelo Dugme", whose name the song's other uploads carry.
@@ -60,6 +64,7 @@ class MatchTarget {
     fullAlbum: fullAlbum,
     coverOf: coverOf,
     version: version,
+    album: album,
   );
 
   /// What to type into YouTube's search: main artists and the title, no guests (extra words make
@@ -73,12 +78,34 @@ class MatchTarget {
     ?coverOf,
     if (coverOf != null) 'cover',
   ].join(' ').trim();
+
+  /// [query] with the album's name after the artists — searched when [query] finds nothing:
+  /// YouTube buries a short, common title ("Alice & the Mountain Red" gave mountain-bike videos
+  /// in Alice Springs) that the album's name brings up first. `null` without an album, for a
+  /// full album or when the album is the title.
+  String? get albumQuery {
+    final album = this.album?.trim();
+    if (album == null ||
+        album.isEmpty ||
+        fullAlbum ||
+        _norm(album) == _norm(title)) {
+      return null;
+    }
+    return [
+      ...mainArtists.map((a) => a.name),
+      album,
+      title,
+      ?version,
+      ?coverOf,
+      if (coverOf != null) 'cover',
+    ].join(' ').trim();
+  }
 }
 
 /// When [pickYouTubeVideo] last learned to find videos it turned down before: what the phone
 /// remembered as not found on YouTube until then is searched again (`YouTubeLibrary`, like
 /// after its `notFoundFor`). Move it forward with such a change.
-final youTubeMatcherChangedAt = DateTime(2026, 11, 28);
+final youTubeMatcherChangedAt = DateTime(2026, 12, 8);
 
 /// When [pickYouTubeVideo] last learned to turn down videos it took before — 2026-11-28: live
 /// and other versions named in Russian ("Концерт", "Версия"). A video the phone found itself
@@ -300,6 +327,8 @@ const _notTheSong = [
   'lyrics translation',
   'reaction',
   'react',
+  'reacts',
+  'reacting',
   'reakcja',
   'reaguje',
   'review',
@@ -509,8 +538,7 @@ ScoredVideo _score(_Song song, YouTubeVideo video) {
     if (duration == null || duration.inMinutes < _fullAlbumMinutes) {
       return reject('czas trwania');
     }
-  } else if (duration != null &&
-      (duration.inSeconds < 45 || duration.inMinutes >= 20)) {
+  } else if (duration != null && duration.inMinutes >= 20) {
     return reject('czas trwania');
   }
 
@@ -521,6 +549,19 @@ ScoredVideo _score(_Song song, YouTubeVideo video) {
       .replaceAll(RegExp(r' topic$'), '')
       .replaceAll(RegExp(r'vevo$'), '');
   final channel = _collapsed(channelName);
+  // Under 45 s is a teaser or a Short — unless it's the artist's own Topic upload of exactly
+  // this title: an album's intro ("Dreamwave", 21 s, Alice & the Mountain).
+  if (!song.fullAlbum &&
+      duration != null &&
+      duration.inSeconds < 45 &&
+      !(isTopic &&
+          title == song.title &&
+          song.mainArtists.any(
+            (names) =>
+                names.any((n) => n.isNotEmpty && channel == _collapsed(n)),
+          ))) {
+    return reject('czas trwania');
+  }
   // A song or video in Cyrillic is also compared in loose Latin letters ([_loose]): Spotify's
   // "Mikhail Krug" is "Михаил Круг" on YouTube. Latin against Latin stays as it was.
   final loose =
