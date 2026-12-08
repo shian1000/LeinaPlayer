@@ -846,16 +846,19 @@ Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce")
   - "Playlisty w Bibliotece: N" (while "Wyszukuj playlisty" is on): Biblioteka playlists whose
     name or owner contain every word, as you type, above the songs; tapping one opens it.
   - "Albumy: N" (while "Wyszukuj albumy" is on; `searchAlbums` in `combined_search.dart`): albums
-    (music.db and phone files, grouped by album name like "Przejdź do albumu") whose name or its
+    (music.db and phone files; music.db's songs grouped by `songs.album_id`, so "Home" of
+    Rudimental and of The Ting Tings are two albums, songs without one — phone files,
+    YouTube-only rows — joining the one album of their name, else an album of their own:
+    `albumsById`, shared with "Przejdź do albumu") whose name or its
     Latin form contains every word, best name match first, as a sideways row of covers (album,
     main artist or "Różni wykonawcy", song count) under the playlists; MusicDatabase's
-    "Singles" is left out. Tapping one opens its songs (`openAlbumSongs`).
+    "Singles" is left out. Tapping one opens its songs (`openAlbumSongs` with the album's id).
   - Every result (YouTube ones too) has a ⋮ **→ sheet**, IDs `Wyszukaj › Utwór › Menu (⋮) ›
     <pozycja>`: Dodaj do kolejki (**implemented**), Odtwórz jako następny (**implemented**),
     Dodaj do playlisty (**implemented → sheet "Dodaj do playlisty"** below), Dodaj do nastroju
     (**implemented → sheet "Dodaj do nastroju"** below), Zapisz na później / Usuń z „Na później” (**implemented**),
     Przejdź do albumu (**implemented**: the album's songs in a song list, a full album of it
-    first — `openAlbumSongs`; left
+    first — `openAlbumSongs`, by the song's `songs.album_id` when it has one, else by name; left
     out for songs with no album), Przejdź do wykonawców ›, Przejdź do radia utworu (**implemented**,
     music.db songs: `songRadio` in `song_radio.dart` — the song, then up to 50 songs like it by
     shared artist, genres (`songs.genre`, once music.db has it — hand-off

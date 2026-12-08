@@ -63,8 +63,9 @@ Ja › Statystyki słuchania (`listening_stats_screen.dart`), computed on the ph
   their share of the time.
 - A song is counted by music.db's id after `song_id_changes` (`SongCatalog.current`), with
   music.db's names; songs not in it by their video, else by artist + title. Artists are split
-  from the label as "Przejdź do wykonawców" does (`artistNamesOf`); albums are grouped by name
-  like "Przejdź do albumu", without "Singles".
+  from the label as "Przejdź do wykonawców" does (`artistNamesOf`); albums are grouped by
+  music.db's `songs.album_id` (albums sharing a title stay apart), else by name, and open by it
+  like "Przejdź do albumu"; "Singles" left out.
 
 ## Stage 3: highlights
 

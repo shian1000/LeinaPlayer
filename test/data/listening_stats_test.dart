@@ -89,6 +89,28 @@ void main() {
     expect(stats.artists.first.song?.title, 'X');
   });
 
+  test('albums sharing a title are counted apart by music.db\'s album row', () {
+    CatalogSong home(int id, String artist, int albumId) => CatalogSong(
+      id: id,
+      title: 'Song $id',
+      artistLabel: artist,
+      album: 'Home',
+      albumId: albumId,
+    );
+    final songs = {
+      1: home(1, 'Rudimental', 4453),
+      2: home(2, 'The Ting Tings', 4455),
+      3: home(3, 'The Ting Tings', 4455),
+    };
+    final stats = ListeningStats.of([
+      for (final id in [1, 2, 3]) _listen('Song $id', songId: id),
+    ], song: (id) => songs[id]);
+    expect(
+      [for (final a in stats.albums) (a.name, a.albumId, a.plays, a.detail)],
+      [('Home', 4455, 2, 'The Ting Tings'), ('Home', 4453, 1, 'Rudimental')],
+    );
+  });
+
   test('hours and sources sum the listened time', () {
     final stats = ListeningStats.of([
       _listen('A', hour: 7, seconds: 60, source: ListenSource.youtube),

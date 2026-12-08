@@ -260,7 +260,7 @@ class _ListeningStatsScreenState extends State<ListeningStatsScreen> {
           entries: stats.albums.take(10).toList(),
           round: false,
           hitOf: (s) => _hitOf(context, s),
-          onTap: (e) => openAlbumSongs(context, e.name),
+          onTap: (e) => openAlbumSongs(context, e.name, id: e.albumId),
         ),
       ],
       SectionTitle(l10n.listeningStatsScreenTimesOfDay),

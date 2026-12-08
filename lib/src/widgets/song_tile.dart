@@ -620,7 +620,7 @@ Future<void> showSongMenu(
         MenuSheetEntry(
           Icons.album_outlined,
           l10n.songTileGoToAlbum,
-          onTap: () => openAlbumSongs(context, album),
+          onTap: () => openAlbumSongs(context, album, id: hit.albumId),
         ),
       MenuSheetEntry(
         Icons.person_outline,
@@ -812,19 +812,21 @@ Future<void> openSongRadio(BuildContext context, CatalogSong seed) {
   );
 }
 
-/// "Przejdź do albumu": the songs carrying [album]'s name — a full album of it first, to
-/// listen to it whole.
-Future<void> openAlbumSongs(BuildContext context, String album) =>
+/// "Przejdź do albumu": the songs of the album [album] — music.db's album row [id] when known
+/// (`songs.album_id`; other artists' albums of that title left out), else every song carrying
+/// the name — a full album of it first, to listen to it whole.
+Future<void> openAlbumSongs(BuildContext context, String album, {int? id}) =>
     SongListScreen.open(
       context,
       title: album,
       subtitle: l10n.songTileAlbum,
-      songs: (context) => albumSongs(context, album),
+      songs: (context) => albumSongs(context, album, id: id),
     );
 
-/// The songs [openAlbumSongs] lists: a full album recording first.
-List<SearchHit> albumSongs(BuildContext context, String album) {
-  final hits = [
+/// The songs [openAlbumSongs] lists, split by [albumsById] as the search's album tiles are: a
+/// full album recording first.
+List<SearchHit> albumSongs(BuildContext context, String album, {int? id}) {
+  final named = [
     for (final hit in searchEverywhere(
       album,
       SongCatalogScope.of(context),
@@ -834,6 +836,7 @@ List<SearchHit> albumSongs(BuildContext context, String album) {
     ))
       if (hit.album == album) hit,
   ];
+  final hits = albumsById(named)[id] ?? named;
   return [
     ...hits.where((hit) => hit.isFullAlbum),
     ...hits.where((hit) => !hit.isFullAlbum),

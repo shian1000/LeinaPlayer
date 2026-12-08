@@ -93,7 +93,7 @@ confirmed on its first three songs; an album music.db lacks is asked for whole �
 maybe looked up on Spotify / YouTube; [`playlists.md`](docs/agent-notes/playlists.md));
 folders for playlists and moods (synced with the account like playlists —
 [ADR 0011](docs/decisions/0011-folder-sync.md)) and a working
-"Sortuj wg" and filter chips, several at once (phone only); song search also finds Biblioteka playlists and albums (grouped by name, as "Przejdź do albumu" does), and its online button YouTube and
+"Sortuj wg" and filter chips, several at once (phone only); song search also finds Biblioteka playlists and albums (music.db's by `songs.album_id`, so other artists' albums of one title stay apart, songs without one by name — `albumsById`, as "Przejdź do albumu" does), and its online button YouTube and
 Spotify playlists, opened as a preview before saving; songs can be shared as their YouTube or Spotify link
 ([`playlists.md`](docs/agent-notes/playlists.md)). A logged-in user's playlists sync with their
 MusicDatabase account, both ways ([ADR 0007](docs/decisions/0007-playlist-sync.md)).

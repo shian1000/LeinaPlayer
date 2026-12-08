@@ -115,6 +115,9 @@ class SearchHit {
   String? get artistLatin => mainSong?.artistLatin;
   String? get albumLatin => mainSong?.albumLatin;
 
+  /// music.db's `songs.album_id`; `null` for songs music.db doesn't have (or an older music.db).
+  int? get albumId => mainSong?.albumId;
+
   /// Whose song this is a cover of; shown after the title, never part of [title].
   CoverOf? get coverOf => mainSong?.coverOf;
 
@@ -334,13 +337,33 @@ List<SearchHit> searchEverywhere(
   return hits;
 }
 
-/// An album found by [searchAlbums]: the songs (music.db and the phone) carrying its name, as
-/// the album page (`openAlbumSongs`) groups them.
+/// An album found by [searchAlbums]: its songs (music.db and the phone), as the album page
+/// (`openAlbumSongs`) lists them.
 class FoundAlbum {
-  const FoundAlbum(this.name, this.songs);
+  const FoundAlbum(this.name, this.songs, {this.id});
 
   final String name;
+
+  /// music.db's `albums` row ([SearchHit.albumId]); `null` for songs it has none for.
+  final int? id;
   final List<SearchHit> songs;
+}
+
+/// [hits], all carrying one album name, split into albums: music.db's songs by `songs.album_id`,
+/// so albums that only share a title ("Home" of Rudimental and of The Ting Tings) stay apart.
+/// Songs without one (the phone's files, YouTube-only rows, an older music.db) go with the
+/// album of that name when there is just one, else are an album of their own under `null`.
+Map<int?, List<SearchHit>> albumsById(Iterable<SearchHit> hits) {
+  final byId = <int?, List<SearchHit>>{};
+  for (final hit in hits) {
+    (byId[hit.albumId] ??= []).add(hit);
+  }
+  if (byId.length == 2 && byId.containsKey(null)) {
+    return {
+      byId.keys.firstWhere((id) => id != null): [...hits],
+    };
+  }
+  return byId;
 }
 
 /// Albums whose name (or its Latin form) contains every word of [query], best name matches
@@ -377,7 +400,10 @@ List<FoundAlbum> searchAlbums(
               ? rankA.compareTo(rankB)
               : nameA.compareTo(nameB);
         }))
-      FoundAlbum(name, byName[name]!),
+      for (final MapEntry(key: id, value: songs) in albumsById(
+        byName[name]!,
+      ).entries)
+        FoundAlbum(name, songs, id: id),
   ];
 }
 

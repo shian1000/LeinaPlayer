@@ -792,7 +792,7 @@ class _AlbumRow extends StatelessWidget {
             borderRadius: palette.radius(4),
             onTap: () {
               FocusScope.of(context).unfocus();
-              openAlbumSongs(context, album.name);
+              openAlbumSongs(context, album.name, id: album.id);
             },
             child: SizedBox(
               width: _cover,

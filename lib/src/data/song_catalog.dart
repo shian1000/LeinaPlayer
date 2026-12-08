@@ -172,6 +172,7 @@ class CatalogSong {
     required this.title,
     required this.artistLabel,
     this.album,
+    this.albumId,
     this.year,
     this.language,
     String? genre,
@@ -233,6 +234,7 @@ class CatalogSong {
       title = song.title,
       artistLabel = song.artistLabel,
       album = song.album,
+      albumId = song.albumId,
       titleLatin = song.titleLatin,
       artistLatin = song.artistLatin,
       otherTitles = song.otherTitles,
@@ -293,6 +295,10 @@ class CatalogSong {
   /// Main artist(s), then featured ones: "A, B feat. C".
   final String artistLabel;
   final String? album;
+
+  /// `songs.album_id`: the `albums` row of [album], telling apart albums that share a title
+  /// ("Home" of Rudimental and of The Ting Tings); `null` before music.db has the column.
+  final int? albumId;
 
   /// The Latin form of [title] (`songs.title_latin`), when the title is in another alphabet.
   final String? titleLatin;
@@ -900,6 +906,7 @@ class SongCatalog extends ChangeNotifier {
                ${column('kind')} AS kind,
                ${column('track_number')} AS track_number,
                ${column('disc_number')} AS disc_number,
+               ${column('album_id')} AS album_id,
                $albumLatin AS album_latin,
                ${column('covered_title')} AS covered_title,
                ${column('version_kind')} AS version_kind,
@@ -1003,6 +1010,7 @@ class SongCatalog extends ChangeNotifier {
       id: row['id']! as int,
       title: row['title']! as String,
       album: row['album'] as String?,
+      albumId: row['album_id'] as int?,
       year: row['year'] as int?,
       language: languageValue(row['language'] as String?),
       genre: row['genre'] as String?,

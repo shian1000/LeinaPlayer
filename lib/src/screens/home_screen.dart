@@ -1256,13 +1256,13 @@ class _AlbumCard extends StatelessWidget {
       snapshotOf: 'album:${album.name}:${song?.songId}:${song?.title}',
       title: album.name,
       subtitle: album.detail ?? l10n.homeScreenAlbum,
-      onTap: () => openAlbumSongs(context, album.name),
+      onTap: () => openAlbumSongs(context, album.name, id: album.albumId),
       onLongPress: () => showSongsMenu(
         context,
         cover: CoverArt(seed: album.name, size: 56, icon: Icons.album),
         title: album.name,
         subtitle: album.detail ?? l10n.homeScreenAlbum,
-        hits: albumSongs(context, album.name),
+        hits: albumSongs(context, album.name, id: album.albumId),
       ),
     );
   }

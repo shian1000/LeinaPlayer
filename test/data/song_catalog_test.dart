@@ -408,7 +408,9 @@ void main() {
       expect(kino.titleLatin, 'Gruppa krovi');
       expect(kino.artistLatin, 'Kino');
       expect(kino.albumLatin, 'Gruppa krovi');
+      expect(kino.albumId, 1);
       final boombox = catalog.byId(7)!;
+      expect(boombox.albumId, isNull);
       expect(boombox.titleLatin, isNull);
       expect(boombox.artistLatin, 'familyboombox feat. Led Zeppelin');
       // Nothing to go by: no Latin form rather than a half-Latin one.

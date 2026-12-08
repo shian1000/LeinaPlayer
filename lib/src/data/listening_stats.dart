@@ -56,7 +56,7 @@ class StatsSong {
 /// An artist, album, decade, language, country or source of [ListeningStats]: how often and how
 /// long it was heard.
 class StatsEntry {
-  StatsEntry(this.name, {this.latin, this.language, this.detail});
+  StatsEntry(this.name, {this.latin, this.language, this.detail, this.albumId});
 
   final String name;
 
@@ -69,6 +69,10 @@ class StatsEntry {
 
   /// What else says which one it is: an album's artist.
   final String? detail;
+
+  /// An album's music.db row (`songs.album_id`), so albums sharing a title are counted and
+  /// opened apart; `null` for other entries and albums music.db has no row for.
+  final int? albumId;
 
   /// Its most played song (for a cover).
   StatsSong? song;
@@ -172,14 +176,16 @@ class ListeningStats {
         );
       }
       if (CoverRequest.realAlbum(album) case final a?) {
+        final albumId = known?.albumId;
         count(
           albums,
-          normalizeForSearch(a),
+          albumId != null ? 'id:$albumId' : 'name:${normalizeForSearch(a)}',
           () => StatsEntry(
             a,
             latin: known?.albumLatin,
             language: known?.language,
             detail: names.firstOrNull,
+            albumId: albumId,
           ),
           played,
           heard,
