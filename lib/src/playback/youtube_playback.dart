@@ -110,7 +110,11 @@ class YouTubePlayback {
   /// alone; only when that fails too does the YouTube app open the video itself.
   Future<YouTubePlayedVia> play(
     String videoId,
-    NowPlaying Function(String videoId, String source, {String? streamQuality})
+    NowPlaying Function(
+      String videoId,
+      String source, {
+      AudioQuality? streamQuality,
+    })
     track, {
     void Function()? onConnecting,
     void Function(String status)? onStatus,

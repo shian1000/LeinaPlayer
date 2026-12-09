@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../data/album_covers.dart';
+import '../data/audio_quality.dart';
 import '../data/cover_credit.dart';
 import '../data/latin_names.dart';
 import '../data/recordings.dart';
@@ -61,8 +62,9 @@ class NowPlaying {
   final int? serverFileId;
 
   /// The YouTube stream's format and bitrate ([youTubeStreamQuality]), for "Jakość" in
-  /// Informacje o utworze; `null` for a file, whose own size and length tell.
-  final String? streamQuality;
+  /// Informacje o utworze and the full player's panel; `null` for a file, whose own size and
+  /// length tell.
+  final AudioQuality? streamQuality;
 
   bool get isStream => source.startsWith('http');
 

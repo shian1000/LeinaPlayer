@@ -12,6 +12,8 @@ import 'package:music_database_app/src/playback/track_player.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:music_database_app/src/screens/now_playing.dart';
 import 'package:music_database_app/src/theme.dart';
+import 'package:music_database_app/src/theme_controller.dart';
+import 'package:music_database_app/src/widgets/song_cover.dart';
 
 /// In-memory stand-in for the audio plugin.
 class FakeBackend implements AudioBackend {
@@ -189,4 +191,93 @@ void main() {
     expect(find.text('Odtwarzanie z wyników wyszukiwania'), findsNothing);
     expect(find.byTooltip('Odtwórz'), findsOneWidget);
   });
+
+  testWidgets(
+    'a tap on the full player\'s cover shows the panel, remembered for the next open',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final backend = FakeBackend();
+      final player = PlayerController(backend: () => backend);
+      addTearDown(player.dispose);
+      final queue = PlaybackQueue(
+        prefetchDelay: Duration.zero,
+        TrackPlayer(
+          player: player,
+          settings: SourceSettings(),
+          youTubeLibrary: YouTubeLibrary(
+            () => Future.error(StateError('unused')),
+          ),
+          youTubeAudio: YouTubeAudio(newPipeAvailable: false),
+          youTubeSearch: YouTubeSearch(),
+        ),
+      );
+      addTearDown(queue.dispose);
+      final themes = ThemeController();
+      await tester.pumpWidget(
+        ThemeScope(
+          notifier: themes,
+          child: PlayerScope(
+            notifier: player,
+            child: PlaybackQueueScope(
+              notifier: queue,
+              child: MaterialApp(
+                theme: buildAppTheme(dummifyTheme),
+                home: const Scaffold(bottomNavigationBar: MiniPlayer()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await player.play(_track);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('The Seed'));
+      await tester.pumpAndSettle();
+      final lcdTime = find.byKey(const ValueKey('lcd-time'));
+      expect(lcdTime, findsNothing);
+
+      await tester.tap(find.byType(SongCover).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(SongCover), findsNothing);
+      expect(find.text('0:00'), findsNWidgets(2), reason: 'LCD and seek bar');
+      expect(find.text('AURORA - The Seed'), findsOneWidget);
+
+      // The LCD's time and the seek bar's switch together.
+      await tester.tap(lcdTime);
+      await tester.pump();
+      expect(find.text('-4:26'), findsNWidgets(2));
+      await tester.tap(lcdTime);
+      await tester.pump();
+      expect(find.text('4:26'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Zwiń'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('The Seed'));
+      await tester.pumpAndSettle();
+      expect(lcdTime, findsOneWidget, reason: 'opens on the last view');
+
+      await tester.tap(find.text('AURORA - The Seed'));
+      await tester.pumpAndSettle();
+      expect(lcdTime, findsNothing);
+      expect(
+        (await SharedPreferences.getInstance()).getBool(
+          'player.cover_panel_shown',
+        ),
+        isFalse,
+      );
+
+      await themes.setCoverPanelStart(CoverPanelStart.panel);
+      await tester.tap(find.byTooltip('Zwiń'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('The Seed'));
+      await tester.pumpAndSettle();
+      expect(lcdTime, findsOneWidget, reason: 'Zaczynaj od: Panelu');
+
+      await themes.setCoverPanelPart(CoverPanelPart.lcd, false);
+      await tester.pumpAndSettle();
+      expect(lcdTime, findsNothing);
+      await tester.tap(find.byType(SongCover).last);
+      await tester.pumpAndSettle();
+      expect(lcdTime, findsNothing, reason: 'nothing ticked: no panel');
+    },
+  );
 }

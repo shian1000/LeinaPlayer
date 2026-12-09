@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/album_covers.dart';
+import '../data/audio_quality.dart';
 import '../data/combined_search.dart';
 import '../l10n.dart';
 import '../data/source_settings.dart';
@@ -16,7 +17,9 @@ import '../playback/playback_queue.dart';
 import '../playback/player_controller.dart';
 import '../playback/youtube_playback.dart';
 import '../theme.dart';
+import '../widgets/lcd_display.dart';
 import '../widgets/lyrics_panel.dart';
+import '../widgets/player_panel.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/queue_toast.dart';
 import '../theme_controller.dart';
@@ -130,10 +133,55 @@ class _CoverTintState extends State<_CoverTint> {
   }
 }
 
-String _formatTime(Duration d) {
-  final minutes = d.inMinutes;
-  final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-  return '$minutes:$seconds';
+/// Whether the player's times show what's left ("-1:23"): the seek bar's total and the panel's
+/// LCD, switched by a tap on either and remembered like in Spotify.
+abstract final class _RemainingTime {
+  static const _key = 'player.show_remaining_time';
+
+  /// Kept across opens of the full player so it never shows the other time for a frame.
+  static final shown = ValueNotifier<bool>(false);
+  static bool _loaded = false;
+
+  static void load() {
+    if (_loaded) return;
+    _loaded = true;
+    unawaited(
+      SharedPreferences.getInstance().then((prefs) {
+        shown.value = prefs.getBool(_key) ?? shown.value;
+      }),
+    );
+  }
+
+  static void toggle() {
+    _loaded = true;
+    final value = !shown.value;
+    shown.value = value;
+    unawaited(
+      SharedPreferences.getInstance().then(
+        (prefs) => prefs.setBool(_key, value),
+      ),
+    );
+  }
+}
+
+/// Whether the full player showed its panel when it was last closed, for "Zaczynaj od: Ostatni
+/// widok".
+abstract final class _LastPanel {
+  static const _key = 'player.cover_panel_shown';
+  static bool? shown;
+
+  static Future<void> load() async {
+    shown ??= (await SharedPreferences.getInstance()).getBool(_key) ?? false;
+  }
+
+  static void remember(bool value) {
+    shown = value;
+    unawaited(
+      SharedPreferences.getInstance().then(
+        (prefs) => prefs.setBool(_key, value),
+      ),
+    );
+  }
 }
 
 /// The cover's size in [NowPlayingScreen].
@@ -639,6 +687,25 @@ class NowPlayingScreen extends StatefulWidget {
 }
 
 class _NowPlayingScreenState extends State<NowPlayingScreen> {
+  /// The panel or the cover, once tapped in this open of the player.
+  bool? _panel;
+
+  @override
+  void initState() {
+    super.initState();
+    _RemainingTime.load();
+    if (_LastPanel.shown == null) {
+      _LastPanel.load().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  void _showPanel(bool value) {
+    setState(() => _panel = value);
+    _LastPanel.remember(value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -656,6 +723,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     final musicVideoUri = queue.currentMusicVideoUri;
     final coverSize = _fullCoverSize(context);
     final moodFilter = MoodFilterScope.maybeOf(context);
+    final themes = ThemeScope.maybeOf(context);
+    final panelParts = themes?.shownCoverPanelParts ?? const [];
+    final showPanel =
+        panelParts.isNotEmpty &&
+        (_panel ??
+            switch (themes!.coverPanelStart) {
+              CoverPanelStart.last => _LastPanel.shown ?? false,
+              CoverPanelStart.cover => false,
+              CoverPanelStart.panel => true,
+            });
 
     return _CoverTint(
       track: track,
@@ -724,9 +801,56 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                         ),
                         Expanded(
                           child: Center(
-                            child: SongCover(
-                              cover: track.cover,
-                              size: coverSize,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              child: showPanel
+                                  ? PlayerPanel(
+                                      key: const ValueKey('panel'),
+                                      size: coverSize,
+                                      parts: panelParts,
+                                      onClose: () => _showPanel(false),
+                                      partBuilder: (context, part) =>
+                                          switch (part) {
+                                            CoverPanelPart.lcd =>
+                                              ValueListenableBuilder<bool>(
+                                                valueListenable:
+                                                    _RemainingTime.shown,
+                                                builder:
+                                                    (
+                                                      context,
+                                                      remaining,
+                                                      _,
+                                                    ) => LcdDisplay(
+                                                      player: player,
+                                                      track: track,
+                                                      names:
+                                                          '${track.shownArtist(context)} - ${track.shownTitle(context)}',
+                                                      quality: playingQuality(
+                                                        track,
+                                                        serverPath: queue
+                                                            .current
+                                                            ?.serverFile
+                                                            ?.path,
+                                                        duration:
+                                                            player.duration,
+                                                      ).short,
+                                                      showRemaining: remaining,
+                                                      onToggleRemaining:
+                                                          _RemainingTime.toggle,
+                                                    ),
+                                              ),
+                                          },
+                                    )
+                                  : GestureDetector(
+                                      key: const ValueKey('cover'),
+                                      onTap: panelParts.isEmpty
+                                          ? null
+                                          : () => _showPanel(true),
+                                      child: SongCover(
+                                        cover: track.cover,
+                                        size: coverSize,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),
@@ -1033,38 +1157,7 @@ class _SeekBar extends StatefulWidget {
 }
 
 class _SeekBarState extends State<_SeekBar> {
-  static const _showRemainingKey = 'player.show_remaining_time';
-
-  /// Kept across opens of the full player so it never shows the other time for a frame.
-  static bool? _rememberedShowRemaining;
-
   double? _dragMs;
-  bool _showRemaining = _rememberedShowRemaining ?? false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_rememberedShowRemaining == null) unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    final value =
-        (await SharedPreferences.getInstance()).getBool(_showRemainingKey) ??
-        false;
-    _rememberedShowRemaining ??= value;
-    if (mounted) setState(() => _showRemaining = _rememberedShowRemaining!);
-  }
-
-  void _toggleRemaining() {
-    final value = !_showRemaining;
-    _rememberedShowRemaining = value;
-    setState(() => _showRemaining = value);
-    unawaited(
-      SharedPreferences.getInstance().then(
-        (prefs) => prefs.setBool(_showRemainingKey, value),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1106,7 +1199,7 @@ class _SeekBarState extends State<_SeekBar> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _formatTime(Duration(milliseconds: positionMs.round())),
+                  formatPlayerTime(Duration(milliseconds: positionMs.round())),
                   style: TextStyle(
                     fontSize: AppFontSize.caption,
                     color: palette.textSecondary,
@@ -1114,16 +1207,19 @@ class _SeekBarState extends State<_SeekBar> {
                 ),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _toggleRemaining,
+                  onTap: _RemainingTime.toggle,
                   child: Padding(
                     padding: const EdgeInsets.only(left: 24),
-                    child: Text(
-                      _showRemaining
-                          ? '-${_formatTime(total - Duration(milliseconds: positionMs.round()))}'
-                          : _formatTime(total),
-                      style: TextStyle(
-                        fontSize: AppFontSize.caption,
-                        color: palette.textSecondary,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _RemainingTime.shown,
+                      builder: (context, remaining, _) => Text(
+                        remaining
+                            ? '-${formatPlayerTime(total - Duration(milliseconds: positionMs.round()))}'
+                            : formatPlayerTime(total),
+                        style: TextStyle(
+                          fontSize: AppFontSize.caption,
+                          color: palette.textSecondary,
+                        ),
                       ),
                     ),
                   ),

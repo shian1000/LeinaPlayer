@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1077,27 +1075,12 @@ class _SongInfoCardState extends State<SongInfoCard> {
     ]);
   }
 
-  /// "Jakość" of what the player plays: the YouTube stream's own format and bitrate, or a file's
-  /// format with its average bitrate (its size over the player's length); a server stream only
-  /// by its file's format.
-  String _playingQuality(NowPlaying track, SearchHit hit) {
-    if (track.streamQuality case final quality?) return quality;
-    if (track.isStream) {
-      return fileQuality(hit.serverFile?.path ?? Uri.parse(track.source).path);
-    }
-    int? size;
-    try {
-      size = File(track.source).lengthSync();
-    } on FileSystemException catch (e) {
-      debugPrint('Reading the size of the playing file failed: $e');
-    }
-    return fileQuality(
-      track.source,
-      sizeBytes: size,
-      duration: PlayerScope.maybeOf(context)?.duration,
-      fromYouTube: track.youtubeVideoId != null,
-    );
-  }
+  /// "Jakość" of what the player plays ([playingQuality]).
+  String _playingQuality(NowPlaying track, SearchHit hit) => playingQuality(
+    track,
+    serverPath: hit.serverFile?.path,
+    duration: PlayerScope.maybeOf(context)?.duration,
+  ).text;
 }
 
 /// The video id in [text] typed as a YouTube link or a bare id; "" for an empty text, "N/A"

@@ -67,6 +67,14 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     mood — tapping it **→ Dodaj do nastroju**; where "Polub" was), Dodaj do playlisty (⊕,
     **implemented**: the song menu's sheet) and ♡ — Polub (**implemented**, as on the mini player;
     a liked song is shown by a heart everywhere, empty or full — user's rule).
+  - Tapping the cover **→ the panel** in its place (`widgets/player_panel.dart`, **implemented**;
+    Ustawienia › Wygląd › Panel pod okładką): the ticked parts one above the other in the
+    cover's square; a tap on the panel brings the cover back. Opens on the last view by default
+    (`player.cover_panel_shown`). Parts so far: Wyświetlacz cyfrowy (`widgets/lcd_display.dart`)
+    — ▶ / ❚❚, the time (tapped: what's left, switched together with the seek bar's), "Artist -
+    Title", and "MP3 · 256 kb/s · 44.1 kHz · stereo" (`AudioQuality.short`; the sample rate and
+    channels only for a file on the phone, read from its header — no connection for a stream).
+    To come: the spectrum analyser and the equaliser ([`ideas/winamp-like-theme.md`](ideas/winamp-like-theme.md)).
   - Otwórz w YouTube (**implemented**, first in the bottom row; opens
     the song in the YouTube app from where this player is (`t=` in the link) — inside its
     YouTube playlist when it plays from an imported one, so YouTube then has the whole playlist;
@@ -614,6 +622,12 @@ import, Wyświetlanie, Dane, Aplikacja.
     written in another alphabet, shown by their names and sorted by them) that music.db has songs in, no counts (user's choice); a song with any
     ticked language ("jpn / eng") shows no Latin form (`ThemeController.latinNamesFor`,
     also the notification and the stats via the song's language) and no lyrics button.
+  - Panel pod okładką **→ Panel pod okładką** (`cover_panel_screen.dart`, **implemented**;
+    subtitle: the parts shown or "Wyłączony"): "Panel po stuknięciu w okładkę" (switch, on by
+    default; off, the full player's cover doesn't react to a tap), "Co pokazuje panel"
+    (checkboxes: Wyświetlacz cyfrowy; nothing ticked — a note that the tap will do nothing),
+    "Zaczynaj od" (Ostatniego widoku — default / Okładki / Panelu) — `ThemeController
+    .coverPanel*`, `appearance.cover_panel*`.
   - Filtry do albumów **→ Filtry do albumów** (`cover_filter_screen.dart`) — **implemented**: a
     preview on the playing song's cover, then Brak / Lain / Monochromatic (radio); with a filter
     on, "Intensywność" (slider 0–100 % in 5 % steps, default 100 %, kept per filter; the preview

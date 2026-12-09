@@ -431,8 +431,13 @@ void main() {
       await tester.tap(find.text('Wygląd'));
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('Systemowe przełączanie trybu ciemnego'),
+        200,
+      );
+      await tester.pump();
       AppPalette activePalette() =>
-          Theme.of(tester.element(find.text('Motyw ciemny')))
+          Theme.of(tester.element(find.text('Przełącz na tryb ciemny')))
               .extension<AppPalette>()!;
       expect(activePalette(), same(dummifyTheme.palette));
 

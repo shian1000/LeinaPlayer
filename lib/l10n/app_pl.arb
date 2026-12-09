@@ -5340,5 +5340,28 @@
   },
   "privacyScreenShazamText": "„Muzyka w pobliżu” (Ja): co kilka minut telefon wysyła do Shazama odcisk 12 sekund nagrania z mikrofonu (listę częstotliwości, nie dźwięk), żeby poznać grający utwór. Bez konta i lokalizacji; Shazam widzi adres IP i godzinę. Tylko wtedy, gdy sam włączysz ten tryb.",
   "privacyScreenStatusNearbyMusic": "rozpoznawanie muzyki w pobliżu",
-  "privacyScreenGoNearbyMusic": "Muzyka w pobliżu"
+  "privacyScreenGoNearbyMusic": "Muzyka w pobliżu",
+  "coverPanelTitle": "Panel pod okładką",
+  "coverPanelOff": "Wyłączony",
+  "coverPanelSwitch": "Panel po stuknięciu w okładkę",
+  "coverPanelSwitchSubtitle": "W pełnym odtwarzaczu stuknięcie w okładkę pokazuje panel, a stuknięcie w panel – znowu okładkę",
+  "coverPanelParts": "Co pokazuje panel",
+  "coverPanelPartLcd": "Wyświetlacz cyfrowy",
+  "coverPanelPartLcdSubtitle": "Czas utworu (stuknięty: ile zostało), wykonawca i tytuł, format i jakość dźwięku",
+  "coverPanelNothingTicked": "Nic nie jest zaznaczone – stuknięcie w okładkę nic nie zrobi",
+  "coverPanelStart": "Zaczynaj od",
+  "coverPanelStartLast": "Ostatniego widoku",
+  "coverPanelStartCover": "Okładki",
+  "coverPanelStartPanel": "Panelu",
+  "playerPanelMono": "mono",
+  "playerPanelStereo": "stereo",
+  "playerPanelChannels": "{count} kan.",
+  "@playerPanelChannels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsScreenKwCoverPanel": "Panel pod okładką, wyświetlacz cyfrowy"
 }

@@ -2053,5 +2053,21 @@
   "nearbyMusicNotificationLast": "Last: {artist} – {title}",
   "privacyScreenShazamText": "“Music nearby” (Me): every few minutes the phone sends Shazam a fingerprint of 12 seconds recorded by the microphone (a list of frequencies, not sound) to find out the song playing. No account or location; Shazam sees the IP address and the time. Only while you’ve turned that mode on.",
   "privacyScreenStatusNearbyMusic": "recognising music nearby",
-  "privacyScreenGoNearbyMusic": "Music nearby"
+  "privacyScreenGoNearbyMusic": "Music nearby",
+  "coverPanelTitle": "Panel behind the cover",
+  "coverPanelOff": "Off",
+  "coverPanelSwitch": "Panel on tapping the cover",
+  "coverPanelSwitchSubtitle": "In the full player, tapping the cover shows the panel, and tapping the panel shows the cover again",
+  "coverPanelParts": "What the panel shows",
+  "coverPanelPartLcd": "Digital display",
+  "coverPanelPartLcdSubtitle": "The song's time (tapped: time left), artist and title, audio format and quality",
+  "coverPanelNothingTicked": "Nothing is ticked – tapping the cover will do nothing",
+  "coverPanelStart": "Start with",
+  "coverPanelStartLast": "The last view",
+  "coverPanelStartCover": "The cover",
+  "coverPanelStartPanel": "The panel",
+  "playerPanelMono": "mono",
+  "playerPanelStereo": "stereo",
+  "playerPanelChannels": "{count} ch.",
+  "settingsScreenKwCoverPanel": "Panel behind the cover, digital display"
 }

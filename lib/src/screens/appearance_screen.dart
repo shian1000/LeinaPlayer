@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../theme_controller.dart';
 import '../widgets/theme_swatch.dart';
 import 'cover_filter_screen.dart';
+import 'cover_panel_screen.dart';
 import 'language_screen.dart';
 import 'theme_browser_screen.dart';
 import 'transliteration_screen.dart';
@@ -82,6 +83,21 @@ class AppearanceScreen extends StatelessWidget {
               MaterialPageRoute<void>(
                 builder: (_) => const CoverFilterScreen(),
               ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.dashboard_customize_outlined),
+            title: Text(l10n.coverPanelTitle),
+            subtitle: Text(
+              themes.shownCoverPanelParts.isEmpty
+                  ? l10n.coverPanelOff
+                  : themes.shownCoverPanelParts
+                        .map(coverPanelPartName)
+                        .join(', '),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const CoverPanelScreen()),
             ),
           ),
           const Divider(height: 24),

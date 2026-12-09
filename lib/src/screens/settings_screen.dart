@@ -290,6 +290,7 @@ List<(String, List<_SettingsEntry>)> get _sections => [
           l10n.settingsScreenKwAlternativeTransliterations,
           l10n.settingsScreenKwExcludedLanguages,
           l10n.settingsScreenKwCoverFilters,
+          l10n.settingsScreenKwCoverPanel,
         ],
       ),
       _SettingsEntry(

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_database_app/src/data/audio_quality.dart';
 import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/local_library.dart';
@@ -125,8 +126,11 @@ void main() {
     },
   );
 
-  NowPlaying track(String videoId, String source, {String? streamQuality}) =>
-      NowPlaying(title: 'T', artist: 'A', source: source, coverSeed: 's');
+  NowPlaying track(
+    String videoId,
+    String source, {
+    AudioQuality? streamQuality,
+  }) => NowPlaying(title: 'T', artist: 'A', source: source, coverSeed: 's');
 
   Future<File> cache(String id) async {
     final file = await library.newCacheFile(id, 'webm');

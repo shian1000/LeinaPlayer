@@ -178,4 +178,24 @@ void main() {
     expect(restarted.strengthOf(CoverFilter.lain), 0.4);
     expect(restarted.strengthOf(CoverFilter.monochrome), 1);
   });
+
+  test('the cover panel\'s settings are kept', () async {
+    final themes = ThemeController();
+    expect(themes.shownCoverPanelParts, [CoverPanelPart.lcd]);
+    expect(themes.coverPanelStart, CoverPanelStart.last);
+    await themes.setCoverPanelPart(CoverPanelPart.lcd, false);
+    await themes.setCoverPanelStart(CoverPanelStart.cover);
+    await themes.setCoverPanel(false);
+
+    final restarted = ThemeController();
+    await restarted.load();
+    expect(restarted.coverPanel, isFalse);
+    expect(restarted.coverPanelParts, isEmpty);
+    expect(restarted.coverPanelStart, CoverPanelStart.cover);
+    expect(restarted.shownCoverPanelParts, isEmpty);
+
+    await restarted.setCoverPanel(true);
+    await restarted.setCoverPanelPart(CoverPanelPart.lcd, true);
+    expect(restarted.shownCoverPanelParts, [CoverPanelPart.lcd]);
+  });
 }

@@ -33,6 +33,21 @@ enum CoverFilter {
   };
 }
 
+/// What "Ustawienia › Wygląd › Panel pod okładką" may show in the full player in place of the
+/// cover, in this order.
+enum CoverPanelPart {
+  /// The time, the song's names and its quality, like an old player's LCD.
+  lcd,
+}
+
+/// Whether the full player opens on its cover or on the panel ("Zaczynaj od").
+enum CoverPanelStart {
+  /// As it was left: a tap on the cover or the panel is remembered.
+  last,
+  cover,
+  panel,
+}
+
 /// "Ustawienia › Wygląd": the chosen light and dark theme and which of the two is shown.
 /// Saved in `shared_preferences`, so the choice survives restarts.
 class ThemeController extends ChangeNotifier {
@@ -71,6 +86,9 @@ class ThemeController extends ChangeNotifier {
   static const _excludedLanguagesKey =
       'appearance.transliteration_excluded_languages';
   static const _languageKey = 'appearance.language';
+  static const _coverPanelKey = 'appearance.cover_panel';
+  static const _coverPanelPartsKey = 'appearance.cover_panel_parts';
+  static const _coverPanelStartKey = 'appearance.cover_panel_start';
   static const maxSavedColors = 8;
   static String _strengthKey(CoverFilter f) =>
       'appearance.cover_filter_strength.${f.name}';
@@ -98,6 +116,27 @@ class ThemeController extends ChangeNotifier {
   UkrainianTransliteration _ukrainianTransliteration =
       UkrainianTransliteration.national;
   Set<String> _excludedLanguages = const {};
+  bool _coverPanel = true;
+  Set<CoverPanelPart> _coverPanelParts = CoverPanelPart.values.toSet();
+  CoverPanelStart _coverPanelStart = CoverPanelStart.last;
+
+  /// "Panel pod okładką": a tap on the full player's cover shows the panel instead.
+  bool get coverPanel => _coverPanel;
+
+  /// The panel's ticked parts.
+  Set<CoverPanelPart> get coverPanelParts => _coverPanelParts;
+
+  /// "Zaczynaj od".
+  CoverPanelStart get coverPanelStart => _coverPanelStart;
+
+  /// The parts the full player's panel shows, in their order; empty when it's off — the cover
+  /// then doesn't react to a tap.
+  List<CoverPanelPart> get shownCoverPanelParts => _coverPanel
+      ? [
+          for (final part in CoverPanelPart.values)
+            if (_coverPanelParts.contains(part)) part,
+        ]
+      : const [];
 
   /// "Nazwy w alfabecie łacińskim": names in another alphabet with their Latin form from
   /// music.db, "Кино (Kino)" (`latin_names.dart`).
@@ -272,6 +311,16 @@ class ThemeController extends ChangeNotifier {
     _strengths = {
       for (final f in CoverFilter.values) f: ?prefs.getDouble(_strengthKey(f)),
     };
+    _coverPanel = prefs.getBool(_coverPanelKey) ?? _coverPanel;
+    if (prefs.getStringList(_coverPanelPartsKey) case final names?) {
+      final byPartName = CoverPanelPart.values.asNameMap();
+      _coverPanelParts = {for (final name in names) ?byPartName[name]};
+    }
+    _coverPanelStart =
+        CoverPanelStart.values.asNameMap()[prefs.getString(
+          _coverPanelStartKey,
+        )] ??
+        _coverPanelStart;
     notifyListeners();
     // A theme chosen when it was still part of the app: Dummify shows until it's here.
     unawaited(
@@ -546,6 +595,35 @@ class ThemeController extends ChangeNotifier {
     await (await SharedPreferences.getInstance()).setBool(
       _followSystemKey,
       value,
+    );
+  }
+
+  Future<void> setCoverPanel(bool value) async {
+    _coverPanel = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(
+      _coverPanelKey,
+      value,
+    );
+  }
+
+  Future<void> setCoverPanelPart(CoverPanelPart part, bool shown) async {
+    _coverPanelParts = shown
+        ? {..._coverPanelParts, part}
+        : ({..._coverPanelParts}..remove(part));
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setStringList(
+      _coverPanelPartsKey,
+      [for (final p in _coverPanelParts) p.name],
+    );
+  }
+
+  Future<void> setCoverPanelStart(CoverPanelStart value) async {
+    _coverPanelStart = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setString(
+      _coverPanelStartKey,
+      value.name,
     );
   }
 }

@@ -1,5 +1,7 @@
 package com.shian1000.music_database_app
 
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build
@@ -37,6 +39,26 @@ class VolumeLevelingBridge(val messenger: BinaryMessenger) : MethodChannel.Metho
     }
     private val main = Handler(Looper.getMainLooper())
 
+    /** The full player's panel: a file's sample rate and channels, from its header only. */
+    private val reading = Executors.newSingleThreadExecutor()
+
+    private fun audioFormat(path: String): Map<String, Int>? {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(path)
+            val format = (0 until extractor.trackCount)
+                .map { extractor.getTrackFormat(it) }
+                .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+                ?: return null
+            return mapOf(
+                "sampleRate" to format.getInteger(MediaFormat.KEY_SAMPLE_RATE),
+                "channels" to format.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
+            )
+        } finally {
+            extractor.release()
+        }
+    }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "isSupported" -> result.success(supported())
@@ -65,6 +87,18 @@ class VolumeLevelingBridge(val messenger: BinaryMessenger) : MethodChannel.Metho
                             "peakDb" to r.peakDb,
                             "durationMs" to r.durationMs,
                         )
+                        main.post { result.success(answer) }
+                    } catch (e: Exception) {
+                        main.post { result.error("failed", e.toString(), null) }
+                    }
+                }
+            }
+            "audioFormat" -> {
+                val path = call.argument<String>("path")!!
+                // Its own thread: behind a measurement it would wait for seconds.
+                reading.execute {
+                    try {
+                        val answer = audioFormat(path)
                         main.post { result.success(answer) }
                     } catch (e: Exception) {
                         main.post { result.error("failed", e.toString(), null) }
