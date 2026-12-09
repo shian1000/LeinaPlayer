@@ -17,6 +17,7 @@ import '../playback/playback_queue.dart';
 import '../playback/player_controller.dart';
 import '../playback/youtube_playback.dart';
 import '../theme.dart';
+import '../widgets/equalizer_panel.dart';
 import '../widgets/lcd_display.dart';
 import '../widgets/lyrics_panel.dart';
 import '../widgets/player_panel.dart';
@@ -871,6 +872,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                                           _RemainingTime.toggle,
                                                     ),
                                               ),
+                                            CoverPanelPart.equalizer =>
+                                              const EqualizerPanel(),
                                           },
                                     )
                                   : GestureDetector(

@@ -181,9 +181,13 @@ void main() {
 
   test('the cover panel\'s settings are kept', () async {
     final themes = ThemeController();
-    expect(themes.shownCoverPanelParts, [CoverPanelPart.lcd]);
+    expect(themes.shownCoverPanelParts, [
+      CoverPanelPart.lcd,
+      CoverPanelPart.equalizer,
+    ]);
     expect(themes.coverPanelStart, CoverPanelStart.theme);
     await themes.setCoverPanelPart(CoverPanelPart.lcd, false);
+    await themes.setCoverPanelPart(CoverPanelPart.equalizer, false);
     await themes.setCoverPanelStart(CoverPanelStart.cover);
     await themes.setCoverPanel(false);
 
@@ -197,5 +201,19 @@ void main() {
     await restarted.setCoverPanel(true);
     await restarted.setCoverPanelPart(CoverPanelPart.lcd, true);
     expect(restarted.shownCoverPanelParts, [CoverPanelPart.lcd]);
+  });
+
+  test('a part added since the parts were saved shows', () async {
+    SharedPreferences.setMockInitialValues({
+      'appearance.cover_panel_parts': <String>[],
+    });
+    final themes = ThemeController();
+    await themes.load();
+    expect(themes.coverPanelParts, {CoverPanelPart.equalizer});
+
+    await themes.setCoverPanelPart(CoverPanelPart.equalizer, false);
+    final restarted = ThemeController();
+    await restarted.load();
+    expect(restarted.coverPanelParts, isEmpty);
   });
 }

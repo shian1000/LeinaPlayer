@@ -294,7 +294,9 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       _player.crossfade = Duration(seconds: _sourceSettings.crossfadeSeconds);
 
   void _updateLeveling() {
-    _leveling?.strength = _sourceSettings.activeLeveling;
+    _leveling
+      ?..strength = _sourceSettings.activeLeveling
+      ..equalizer = _sourceSettings.activeEqualizer;
     _measurer.enabled =
         _leveling != null && _sourceSettings.activeLevelingMeasure;
   }

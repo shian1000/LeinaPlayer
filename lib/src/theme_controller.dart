@@ -38,6 +38,9 @@ enum CoverFilter {
 enum CoverPanelPart {
   /// The time, the song's names and its quality, like an old player's LCD.
   lcd,
+
+  /// "Korektor": its switch, presets and sliders (`widgets/equalizer_bands.dart`).
+  equalizer,
 }
 
 /// Whether the full player opens on its cover or on the panel ("Zaczynaj od").
@@ -91,6 +94,9 @@ class ThemeController extends ChangeNotifier {
   static const _languageKey = 'appearance.language';
   static const _coverPanelKey = 'appearance.cover_panel';
   static const _coverPanelPartsKey = 'appearance.cover_panel_parts';
+
+  /// The parts there were when [_coverPanelPartsKey] was saved, so a part added since shows.
+  static const _coverPanelKnownPartsKey = 'appearance.cover_panel_known_parts';
   static const _coverPanelStartKey = 'appearance.cover_panel_start';
   static const maxSavedColors = 8;
   static String _strengthKey(CoverFilter f) =>
@@ -317,7 +323,14 @@ class ThemeController extends ChangeNotifier {
     _coverPanel = prefs.getBool(_coverPanelKey) ?? _coverPanel;
     if (prefs.getStringList(_coverPanelPartsKey) case final names?) {
       final byPartName = CoverPanelPart.values.asNameMap();
-      _coverPanelParts = {for (final name in names) ?byPartName[name]};
+      final known =
+          prefs.getStringList(_coverPanelKnownPartsKey) ??
+          [CoverPanelPart.lcd.name];
+      _coverPanelParts = {
+        for (final name in names) ?byPartName[name],
+        for (final part in CoverPanelPart.values)
+          if (!known.contains(part.name)) part,
+      };
     }
     _coverPanelStart =
         CoverPanelStart.values.asNameMap()[prefs.getString(
@@ -626,10 +639,13 @@ class ThemeController extends ChangeNotifier {
         ? {..._coverPanelParts, part}
         : ({..._coverPanelParts}..remove(part));
     notifyListeners();
-    await (await SharedPreferences.getInstance()).setStringList(
-      _coverPanelPartsKey,
-      [for (final p in _coverPanelParts) p.name],
-    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_coverPanelPartsKey, [
+      for (final p in _coverPanelParts) p.name,
+    ]);
+    await prefs.setStringList(_coverPanelKnownPartsKey, [
+      for (final p in CoverPanelPart.values) p.name,
+    ]);
   }
 
   Future<void> setCoverPanelStart(CoverPanelStart value) async {

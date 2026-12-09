@@ -233,6 +233,15 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart`, `combined_search.
   fade: every user pick (`_play` with `allowExternal`) calls `cancelFade` and switches at once;
   a pause ends a fade (old song stops). Checked on the Huawei: `dumpsys audio` shows two
   started AudioTracks of the app for the fade, then one.
+- "Korektor" (Ustawienia › Odtwarzanie › Korektor and the full player's panel,
+  `SourceSettings.equalizer*`, default off): the same `DynamicsProcessing` as the leveling below,
+  as its pre-EQ — the effect's config is fixed when it's made and two effects on one session
+  could fight, so `VolumeLeveling.kt` always makes it with 10 pre-EQ bands (flat while the
+  equaliser is off; band edges halfway between the shown centres 60 Hz … 16 kHz, as
+  DynamicsProcessing's bands are ranges, not peaks) and it lives while leveling **or** the
+  equaliser is on. The preamp is added to the leveling's gain in Dart; boosted bands are caught
+  by the same −1 dB limiter. `VolumeLeveling` sends a dragged slider's changes one at a time,
+  the latest winning (`_apply`), and only passes `bands` while the equaliser is on.
 - "Wyrównywanie głośności" (Ustawienia › Odtwarzanie, `SourceSettings.leveling` (on by default) /
   `levelingPercent`, 10–100 %): `VolumeLeveling` follows both players'
   `androidAudioSessionIdStream` and puts Android's `DynamicsProcessing` on each session

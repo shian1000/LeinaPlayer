@@ -6,12 +6,13 @@ import '../l10n.dart';
 import '../playback/volume_leveling.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'equalizer_screen.dart';
 import 'hidden_songs_screen.dart';
 import 'playback_sources_screen.dart';
 
 /// "Ustawienia › Odtwarzanie": which source plays a song (and through it each source's
-/// settings), "Przenikanie utworów", "Wyrównywanie głośności", and what dragging a song row to the right
-/// does.
+/// settings), "Przenikanie utworów", "Wyrównywanie głośności", "Korektor", and what dragging a song row
+/// to the right does.
 class PlaybackSettingsScreen extends StatefulWidget {
   const PlaybackSettingsScreen({super.key});
 
@@ -119,6 +120,21 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
             future: _levelingSupported,
             builder: (context, snapshot) =>
                 _leveling(settings, supported: snapshot.data ?? true),
+          ),
+          ListTile(
+            leading: const Icon(Icons.graphic_eq),
+            title: Text(l10n.playbackSettingsScreenEqualizer),
+            subtitle: Text(
+              settings.equalizer
+                  ? l10n.playbackSettingsScreenEqualizerOn(
+                      equalizerPresetName(settings),
+                    )
+                  : l10n.playbackSettingsScreenEqualizerOff,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const EqualizerScreen()),
+            ),
           ),
           SectionTitle(l10n.playbackSettingsScreenSwipeRight),
           RadioGroup<bool>(

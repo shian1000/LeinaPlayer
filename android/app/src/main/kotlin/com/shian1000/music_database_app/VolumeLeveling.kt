@@ -21,6 +21,11 @@ import java.util.concurrent.Executors
  * heard as the music ducking (2026-11-03). The limiter is only a safety net — the gain is
  * already held back so the song's peak stays under it. On the `music_database_app/volume_leveling` channel
  * (`lib/src/playback/volume_leveling.dart`).
+ *
+ * "Korektor" lives in the same effect, as its pre-EQ: a DynamicsProcessing's config is fixed when
+ * it's made, and two effects on one session could fight, so it is always made with the 10 bands
+ * (flat while the equaliser is off) and lives while leveling or the equaliser is on. The
+ * equaliser's preamp comes added to the leveling gain from Dart.
  */
 class VolumeLevelingBridge(val messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     init {
@@ -29,6 +34,9 @@ class VolumeLevelingBridge(val messenger: BinaryMessenger) : MethodChannel.Metho
 
     /** By audio session id; kept with the engine, so they go on while the app is in the background. */
     private val effects = mutableMapOf<Int, AudioEffect>()
+
+    /** The equaliser's gains last set on each session, so a new leveling gain doesn't reset them. */
+    private val bandsSet = mutableMapOf<Int, List<Float>>()
 
     /** One file at a time, at background priority, so music and the screen go first. */
     private val measuring = Executors.newSingleThreadExecutor { task ->
@@ -65,12 +73,16 @@ class VolumeLevelingBridge(val messenger: BinaryMessenger) : MethodChannel.Metho
             "apply" -> {
                 val session = call.argument<Int>("session")!!
                 val gainDb = call.argument<Double>("gainDb")!!.toFloat()
+                val bands = call.argument<List<Double>>("bands")
+                    ?.map { it.toFloat() }
+                    ?.takeIf { it.size == BAND_CUTOFFS.size }
+                    ?: FLAT
                 if (!supported()) {
                     result.error("unsupported", "DynamicsProcessing not available", null)
                     return
                 }
                 try {
-                    apply(session, gainDb)
+                    apply(session, gainDb, bands)
                     result.success(null)
                 } catch (e: Exception) {
                     release(session)
@@ -120,14 +132,14 @@ class VolumeLevelingBridge(val messenger: BinaryMessenger) : MethodChannel.Metho
             }
 
     @RequiresApi(Build.VERSION_CODES.P)
-    private fun apply(session: Int, gainDb: Float) {
+    private fun apply(session: Int, gainDb: Float, bands: List<Float>) {
         val effect = effects[session] as DynamicsProcessing? ?: DynamicsProcessing(
             0,
             session,
             DynamicsProcessing.Config.Builder(
                 DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
                 CHANNELS,
-                false, 0,
+                true, BAND_CUTOFFS.size,
                 false, 0,
                 false, 0,
                 true,
@@ -138,15 +150,34 @@ class VolumeLevelingBridge(val messenger: BinaryMessenger) : MethodChannel.Metho
             )
             effects[session] = it
         }
+        if (bandsSet[session] != bands) {
+            val eq = DynamicsProcessing.Eq(true, true, BAND_CUTOFFS.size)
+            for ((i, cutoff) in BAND_CUTOFFS.withIndex()) {
+                eq.setBand(i, DynamicsProcessing.EqBand(true, cutoff, bands[i]))
+            }
+            effect.setPreEqAllChannelsTo(eq)
+            bandsSet[session] = bands
+        }
         effect.setInputGainAllChannelsTo(gainDb)
         effect.enabled = true
     }
 
     private fun release(session: Int) {
+        bandsSet.remove(session)
         effects.remove(session)?.release()
     }
 
     private companion object {
         const val CHANNELS = 2
+
+        /**
+         * Each band's upper edge, Hz: DynamicsProcessing's bands are ranges, not peaks, so these
+         * lie halfway (geometrically) between the centres the screen shows — 60, 170, 310, 600 Hz,
+         * 1, 3, 6, 12, 14, 16 kHz (`equalizer.dart`) — and the last one reaches the top.
+         */
+        val BAND_CUTOFFS = floatArrayOf(
+            101f, 230f, 431f, 775f, 1732f, 4243f, 8485f, 12961f, 14967f, 20000f,
+        )
+        val FLAT = List(BAND_CUTOFFS.size) { 0f }
     }
 }

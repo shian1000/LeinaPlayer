@@ -273,6 +273,7 @@ void main() {
       expect(lcdTime, findsOneWidget, reason: 'Zaczynaj od: Panelu');
 
       await themes.setCoverPanelPart(CoverPanelPart.lcd, false);
+      await themes.setCoverPanelPart(CoverPanelPart.equalizer, false);
       await tester.pumpAndSettle();
       expect(lcdTime, findsNothing);
       await tester.tap(find.byType(SongCover).last);

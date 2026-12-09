@@ -103,12 +103,14 @@ void main() {
     await tester.pumpWidget(app(themes));
     await tester.scrollUntilVisible(find.text('Panel pod okładką'), 200);
     await tester.pump();
-    expect(find.text('Wyświetlacz cyfrowy'), findsOneWidget);
+    expect(find.text('Wyświetlacz cyfrowy, Korektor'), findsOneWidget);
     await tester.tap(find.text('Panel pod okładką'));
     await tester.pumpAndSettle();
     expect(find.byType(CoverPanelScreen), findsOneWidget);
 
     await tester.tap(find.text('Wyświetlacz cyfrowy'));
+    await tester.pump();
+    await tester.tap(find.text('Korektor'));
     await tester.pump();
     expect(themes.coverPanelParts, isEmpty);
     expect(
@@ -116,13 +118,22 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.scrollUntilVisible(find.text('Panelu'), 200);
+    await tester.pump();
     await tester.tap(find.text('Panelu'));
     await tester.pump();
     expect(themes.coverPanelStart, CoverPanelStart.panel);
 
+    await tester.scrollUntilVisible(
+      find.text('Panel po stuknięciu w okładkę'),
+      -200,
+    );
+    await tester.pump();
     await tester.tap(find.text('Panel po stuknięciu w okładkę'));
     await tester.pump();
     expect(themes.coverPanel, isFalse);
+    await tester.scrollUntilVisible(find.text('Okładki'), 200);
+    await tester.pump();
     await tester.tap(find.text('Okładki'));
     await tester.pump();
     expect(themes.coverPanelStart, CoverPanelStart.panel, reason: 'disabled');

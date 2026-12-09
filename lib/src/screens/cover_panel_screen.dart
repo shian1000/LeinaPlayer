@@ -36,6 +36,8 @@ class CoverPanelScreen extends StatelessWidget {
               title: Text(coverPanelPartName(part)),
               subtitle: Text(switch (part) {
                 CoverPanelPart.lcd => l10n.coverPanelPartLcdSubtitle,
+                CoverPanelPart.equalizer =>
+                  l10n.coverPanelPartEqualizerSubtitle,
               }),
               value: themes.coverPanelParts.contains(part),
               onChanged: on
@@ -82,4 +84,5 @@ class CoverPanelScreen extends StatelessWidget {
 /// A panel part's name, as Ustawienia › Wygląd lists it.
 String coverPanelPartName(CoverPanelPart part) => switch (part) {
   CoverPanelPart.lcd => l10n.coverPanelPartLcd,
+  CoverPanelPart.equalizer => l10n.coverPanelPartEqualizer,
 };

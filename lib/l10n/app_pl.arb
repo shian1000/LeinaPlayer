@@ -3657,7 +3657,7 @@
   "settingsScreenKwErrors": "Błędy",
   "settingsScreenSectionListening": "Słuchanie",
   "settingsScreenPlayback": "Odtwarzanie",
-  "settingsScreenPlaybackSubtitle": "Źródła • Przenikanie • Wyrównywanie głośności",
+  "settingsScreenPlaybackSubtitle": "Źródła • Przenikanie • Wyrównywanie głośności • Korektor",
   "settingsScreenKwHiddenSongs": "Ukryte utwory",
   "settingsScreenKwTransitions": "Przejścia między utworami",
   "settingsScreenKwCrossfade": "Przenikanie utworów",
@@ -5364,5 +5364,45 @@
     }
   },
   "settingsScreenKwCoverPanel": "Panel pod okładką, wyświetlacz cyfrowy",
-  "coverPanelStartTheme": "Jak w motywie (inaczej ostatniego widoku)"
+  "coverPanelStartTheme": "Jak w motywie (inaczej ostatniego widoku)",
+  "playbackSettingsScreenEqualizer": "Korektor",
+  "playbackSettingsScreenEqualizerOn": "Włączony · {preset}",
+  "@playbackSettingsScreenEqualizerOn": {
+    "placeholders": {
+      "preset": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackSettingsScreenEqualizerOff": "Wyłączony",
+  "equalizerSwitchSubtitle": "10 pasm od 60 Hz do 16 kHz i wzmocnienie wstępne, dla każdego źródła",
+  "equalizerUnsupported": "Ten telefon nie ma efektu dźwięku, którego potrzebuje korektor (Android 9 lub nowszy)",
+  "equalizerPanelUnsupported": "Korektor niedostępny na tym telefonie",
+  "equalizerPreset": "Ustawienie",
+  "equalizerCustom": "Własne",
+  "equalizerPresetsBuiltIn": "Wbudowane",
+  "equalizerPresetsSaved": "Zapisane",
+  "equalizerSaveAs": "Zapisz jako…",
+  "equalizerSaveAsTitle": "Zapisz ustawienie korektora",
+  "equalizerSaveAsHint": "Nazwa",
+  "equalizerDelete": "Usuń zapisane",
+  "equalizerReset": "Wyzeruj",
+  "equalizerPreampShort": "Wzm.",
+  "equalizerPreampTooltip": "Wzmocnienie wstępne",
+  "equalizerNote": "Korektor działa w tym samym efekcie dźwięku co wyrównywanie głośności, więc dla każdego źródła – pliku, serwera i YouTube – także przy przenikaniu. Wzmocnienie wstępne dodaje się do wyrównania, a ogranicznik pilnuje, żeby podbite pasma nie przesterowały. Suwaki są też w panelu pod okładką odtwarzacza.",
+  "equalizerPanelOn": "ON",
+  "equalizerPanelPresets": "PRESETY",
+  "equalizerPresetFlat": "Płaski",
+  "equalizerPresetRock": "Rock",
+  "equalizerPresetPop": "Pop",
+  "equalizerPresetJazz": "Jazz",
+  "equalizerPresetClassical": "Klasyczna",
+  "equalizerPresetDance": "Taneczna",
+  "equalizerPresetBass": "Więcej basu",
+  "equalizerPresetTreble": "Więcej sopranów",
+  "equalizerPresetVocal": "Wokal",
+  "equalizerPresetLoudness": "Loudness",
+  "coverPanelPartEqualizer": "Korektor",
+  "coverPanelPartEqualizerSubtitle": "Włącznik, ustawienia i suwaki pasm – te same co w Ustawienia › Odtwarzanie › Korektor",
+  "settingsScreenKwEqualizer": "Korektor, equalizer"
 }

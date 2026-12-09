@@ -12,6 +12,8 @@ import 'player_controller.dart';
 ///
 /// One steady gain for the whole song towards [Loudness.targetLufs], from its recording's
 /// loudness ([loudnessOf]); a song not measured yet plays as it is (0 dB).
+///
+/// "Korektor" goes through the same effect ([equalizer]): it lives while either is on.
 class VolumeLeveling {
   /// [sessions]: each player's `androidAudioSessionIdStream`.
   VolumeLeveling(List<Stream<int?>> sessions, [this._loudnessOf]) {
@@ -23,7 +25,14 @@ class VolumeLeveling {
   static const _channel = MethodChannel('music_database_app/volume_leveling');
 
   /// Whether this phone has DynamicsProcessing (Android 9+, and the maker didn't leave it out).
-  static Future<bool> isSupported() async {
+  /// Asked once.
+  static Future<bool> isSupported() => _supported ??= _askSupported();
+  static Future<bool>? _supported;
+
+  @visibleForTesting
+  static void forgetSupport() => _supported = null;
+
+  static Future<bool> _askSupported() async {
     try {
       return await _channel.invokeMethod<bool>('isSupported') ?? false;
     } on MissingPluginException {
@@ -43,11 +52,32 @@ class VolumeLeveling {
   /// By the player's index.
   final _sessions = <int, int>{};
   double? _strength;
+  ({List<double> gains, double preamp})? _equalizer;
+
+  /// Players whose effect is being set, and those to set again once that's done (the latest
+  /// values win — a dragged slider sends many).
+  final _applying = <int>{};
+  final _again = <int>{};
 
   /// 0–1 ([SourceSettings.activeLeveling]); `null` switches it off.
   set strength(double? value) {
     if (value == _strength) return;
     _strength = value;
+    for (final player in _sessions.keys) {
+      unawaited(_apply(player));
+    }
+  }
+
+  /// [SourceSettings.activeEqualizer]; `null` switches it off.
+  set equalizer(({List<double> gains, double preamp})? value) {
+    if (value == _equalizer ||
+        (value != null &&
+            _equalizer != null &&
+            value.preamp == _equalizer!.preamp &&
+            listEquals(value.gains, _equalizer!.gains))) {
+      return;
+    }
+    _equalizer = value;
     for (final player in _sessions.keys) {
       unawaited(_apply(player));
     }
@@ -84,13 +114,36 @@ class VolumeLeveling {
     }
   }
 
-  Future<void> _apply(int player) {
-    final id = _sessions[player]!;
+  Future<void> _apply(int player) async {
+    if (!_applying.add(player)) {
+      _again.add(player);
+      return;
+    }
+    try {
+      do {
+        _again.remove(player);
+        final id = _sessions[player];
+        if (id == null) return;
+        await _applyNow(id, player);
+      } while (_again.contains(player));
+    } finally {
+      _applying.remove(player);
+    }
+  }
+
+  Future<void> _applyNow(int id, int player) {
     final strength = _strength;
-    if (strength == null) return _call('release', {'session': id});
+    final equalizer = _equalizer;
+    if (strength == null && equalizer == null) {
+      return _call('release', {'session': id});
+    }
+    final leveled = strength == null
+        ? 0.0
+        : _loudness[player]?.gainDb(strength) ?? 0.0;
     return _call('apply', {
       'session': id,
-      'gainDb': _loudness[player]?.gainDb(strength) ?? 0.0,
+      'gainDb': leveled + (equalizer?.preamp ?? 0),
+      'bands': ?equalizer?.gains,
     });
   }
 

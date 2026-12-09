@@ -26,9 +26,17 @@
   "youtubeAccountSignInCancelled": "Google sign-in cancelled",
   "privateServerScreenExplanation": "On the chosen Wi-Fi network, the phone connects to the local network address (and when that doesn’t answer — to the remote address); outside it, to the remote address. Recognising the network needs location access and location turned on on the phone. What it syncs with is set in Sync — separately for the database, the library and requests for the database.",
   "settingsScreenKwMusicCatalog": "Music catalogue",
-  "settingsScreenPlaybackSubtitle": "Sources • Crossfade • Volume levelling",
+  "settingsScreenPlaybackSubtitle": "Sources • Crossfade • Volume levelling • Equaliser",
   "settingsScreenKwVolumeLeveling": "Volume levelling",
   "settingsScreenKwVolumeNormalization": "Volume normalisation",
   "settingsScreenAboutSubtitle": "Version • Private use • Licence • Source code",
-  "settingsScreenKwLibraryLicenses": "Library licences"
+  "settingsScreenKwLibraryLicenses": "Library licences",
+  "playbackSettingsScreenEqualizer": "Equaliser",
+  "equalizerUnsupported": "This phone lacks the audio effect the equaliser needs (Android 9 or newer)",
+  "equalizerPanelUnsupported": "No equaliser on this phone",
+  "equalizerSaveAsTitle": "Save equaliser preset",
+  "equalizerNote": "The equaliser works in the same audio effect as volume levelling, so for every source – a file, the server and YouTube – crossfades included. The preamp adds to the levelling, and a limiter keeps boosted bands from clipping. The sliders are also in the panel behind the player's cover.",
+  "coverPanelPartEqualizer": "Equaliser",
+  "coverPanelPartEqualizerSubtitle": "Its switch, presets and band sliders – the same as in Settings › Playback › Equaliser",
+  "settingsScreenKwEqualizer": "Equaliser"
 }

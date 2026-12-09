@@ -4,7 +4,10 @@
 digital display (`widgets/player_panel.dart`, `widgets/lcd_display.dart`; Ustawienia › Wygląd ›
 Panel pod okładką); stage 2 built — the theme's switches and the
 theme, named **Linamp** (user's choice; [`theming.md`](../agent-notes/theming.md)), with
-Pixelify Sans in the whole app. The rest is planned with the user, in this order.
+Pixelify Sans in the whole app; stage 3 built — the equaliser (Ustawienia › Odtwarzanie ›
+Korektor, `screens/equalizer_screen.dart`, and the panel's part, `widgets/equalizer_panel.dart`;
+how it shares the leveling's effect — [`local-library.md`](../agent-notes/local-library.md)).
+The rest is planned with the user, in this order.
 
 ## What the user asked for
 
@@ -33,7 +36,10 @@ nothing is computed in the background.
    already puts on each player's session (`VolumeLeveling.kt`): its config is fixed at creation
    and is now made with the pre-EQ off (`false, 0`), so it must always be made with the 10 bands
    (flat at 0 dB) and live while leveling **or** the equaliser is on; two effects on one session
-   could fight. The preamp adds to the leveling gain. Both players while crossfading.
+   could fight. The preamp adds to the leveling gain. Both players while crossfading. Done:
+   presets Płaski, Rock, Pop, Jazz, Klasyczna, Taneczna, Więcej basu / sopranów, Wokal,
+   Loudness; ±12 dB in 0.5 dB steps; the panel's part in the display's colours (no colours of
+   its own in the theme format yet).
 4. **Spectrum analyser — from the file, not the microphone** (user's choice). Android's
    `Visualizer` would need `RECORD_AUDIO` (asked for though it records nothing), so instead the
    file is decoded in the background like `LoudnessMeter.kt` (share its decoder; one pass when

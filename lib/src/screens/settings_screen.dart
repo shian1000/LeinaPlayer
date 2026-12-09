@@ -203,6 +203,7 @@ List<(String, List<_SettingsEntry>)> get _sections => [
           l10n.settingsScreenKwVolumeLeveling,
           l10n.settingsScreenKwVolumeNormalization,
           l10n.settingsScreenKwMeasureLoudness,
+          l10n.settingsScreenKwEqualizer,
           l10n.settingsScreenKwSwipeRight,
         ],
         deeper: [

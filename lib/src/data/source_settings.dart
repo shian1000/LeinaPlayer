@@ -4,7 +4,9 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n.dart';
+import 'equalizer.dart';
 import 'spotify_playlist.dart';
+import 'text_normalizer.dart';
 
 /// Where a song can be played from; the user orders them in "Ustawienia › Odtwarzanie ›
 /// Źródła".
@@ -129,6 +131,10 @@ class SourceSettings extends ChangeNotifier {
   static const _levelingPercentKey = 'playback.volume_leveling_percent';
   static const _levelingMeasureKey = 'playback.volume_leveling_measure';
   static const defaultLevelingPercent = 50;
+  static const _equalizerKey = 'playback.equalizer';
+  static const _equalizerGainsKey = 'playback.equalizer_gains';
+  static const _equalizerPreampKey = 'playback.equalizer_preamp';
+  static const _equalizerPresetsKey = 'playback.equalizer_presets';
   static const downloadFolderKey = 'downloads.folder';
   static const _downloadsAsMp3Key = 'downloads.as_mp3';
   static const _ageRestrictedStandInKey = 'youtube.age_restricted_stand_in';
@@ -165,6 +171,10 @@ class SourceSettings extends ChangeNotifier {
   bool _leveling = true;
   int _levelingPercent = defaultLevelingPercent;
   bool _levelingMeasure = true;
+  bool _equalizer = false;
+  List<double> _equalizerGains = Equalizer.flat;
+  double _equalizerPreamp = 0;
+  List<EqualizerPreset> _equalizerPresets = [];
   String? _downloadFolder;
   bool _downloadsAsMp3 = true;
   bool _ageRestrictedStandIn = true;
@@ -267,6 +277,31 @@ class SourceSettings extends ChangeNotifier {
   /// The leveling's strength now, 0–1; `null` while it's off.
   double? get activeLeveling => _leveling ? _levelingPercent / 100 : null;
 
+  /// "Korektor" (Ustawienia › Odtwarzanie, and the full player's panel); off by default.
+  bool get equalizer => _equalizer;
+
+  /// Each band's gain in dB, 60 Hz … 16 kHz ([Equalizer.bandHertz]).
+  List<double> get equalizerGains => List.unmodifiable(_equalizerGains);
+
+  /// Added to the leveling's gain while the equaliser is on.
+  double get equalizerPreamp => _equalizerPreamp;
+
+  /// The user's own presets ("Zapisz jako…"), sorted by name.
+  List<EqualizerPreset> get equalizerPresets =>
+      List.unmodifiable(_equalizerPresets);
+
+  /// The preset the sliders are set to now, built in first; `null` for the user's own setting.
+  EqualizerPreset? get equalizerPreset {
+    for (final p in [...EqualizerPreset.builtIn, ..._equalizerPresets]) {
+      if (p.matches(_equalizerGains, _equalizerPreamp)) return p;
+    }
+    return null;
+  }
+
+  /// What the effect applies now; `null` while the equaliser is off.
+  ({List<double> gains, double preamp})? get activeEqualizer =>
+      _equalizer ? (gains: equalizerGains, preamp: _equalizerPreamp) : null;
+
   /// Where "Pobierz" puts songs (Oszczędzanie danych i tryb offline): a folder the user picked,
   /// `null` for the app's own storage (the default — nobody else sees it).
   String? get downloadFolder => _downloadFolder;
@@ -358,6 +393,19 @@ class SourceSettings extends ChangeNotifier {
     _levelingPercent = (prefs.getInt(_levelingPercentKey) ?? _levelingPercent)
         .clamp(10, 100);
     _levelingMeasure = prefs.getBool(_levelingMeasureKey) ?? _levelingMeasure;
+    _equalizer = prefs.getBool(_equalizerKey) ?? _equalizer;
+    final gains = [
+      for (final g
+          in prefs.getStringList(_equalizerGainsKey) ?? const <String>[])
+        clampDb(double.tryParse(g) ?? 0),
+    ];
+    if (gains.length == Equalizer.bandHertz.length) _equalizerGains = gains;
+    _equalizerPreamp = clampDb(
+      prefs.getDouble(_equalizerPreampKey) ?? _equalizerPreamp,
+    );
+    _equalizerPresets = EqualizerPreset.listFromJson(
+      prefs.getString(_equalizerPresetsKey),
+    );
     _downloadFolder = prefs.getString(downloadFolderKey);
     _downloadsAsMp3 = prefs.getBool(_downloadsAsMp3Key) ?? _downloadsAsMp3;
     _ageRestrictedStandIn =
@@ -571,6 +619,74 @@ class SourceSettings extends ChangeNotifier {
       _levelingPercent,
     );
   }
+
+  Future<void> setEqualizer(bool value) async {
+    _equalizer = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(_equalizerKey, value);
+  }
+
+  /// [save] false while a slider is dragged: the effect follows it, the value is saved on release.
+  Future<void> setEqualizerGain(int band, double db, {bool save = true}) async {
+    _equalizerGains = [..._equalizerGains]..[band] = clampDb(db);
+    notifyListeners();
+    if (save) await _saveEqualizerGains();
+  }
+
+  Future<void> setEqualizerPreamp(double db, {bool save = true}) async {
+    _equalizerPreamp = clampDb(db);
+    notifyListeners();
+    if (save) await _saveEqualizerGains();
+  }
+
+  /// Sets the sliders to [preset] and switches the equaliser on.
+  Future<void> useEqualizerPreset(EqualizerPreset preset) async {
+    _equalizerGains = [for (final g in preset.gains) clampDb(g)];
+    _equalizerPreamp = clampDb(preset.preamp);
+    _equalizer = true;
+    notifyListeners();
+    await _saveEqualizerGains();
+    await (await SharedPreferences.getInstance()).setBool(_equalizerKey, true);
+  }
+
+  /// Saves the sliders as the user's preset [name], over one of that name.
+  Future<void> saveEqualizerPreset(String name) async {
+    final preset = EqualizerPreset(
+      name: name.trim(),
+      gains: [..._equalizerGains],
+      preamp: _equalizerPreamp,
+    );
+    _equalizerPresets = [
+      for (final p in _equalizerPresets)
+        if (p.name != preset.name) p,
+      preset,
+    ]..sort((a, b) => compareNames(a.name, b.name));
+    notifyListeners();
+    await _saveEqualizerPresets();
+  }
+
+  Future<void> deleteEqualizerPreset(String name) async {
+    _equalizerPresets = [
+      for (final p in _equalizerPresets)
+        if (p.name != name) p,
+    ];
+    notifyListeners();
+    await _saveEqualizerPresets();
+  }
+
+  Future<void> _saveEqualizerGains() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_equalizerGainsKey, [
+      for (final g in _equalizerGains) '$g',
+    ]);
+    await prefs.setDouble(_equalizerPreampKey, _equalizerPreamp);
+  }
+
+  Future<void> _saveEqualizerPresets() async =>
+      (await SharedPreferences.getInstance()).setString(
+        _equalizerPresetsKey,
+        EqualizerPreset.listToJson(_equalizerPresets),
+      );
 
   Future<void> setQueuePrefetchWifiOnly(bool value) async {
     _queuePrefetchWifiOnly = value;
