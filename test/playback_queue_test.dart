@@ -741,6 +741,33 @@ void main() {
   );
 
   testWidgets(
+    '"Kolejka": a played song swipes too: right queues it once more, '
+    'left takes it out of "Poprzednie" ("Cofnij" puts it back)',
+    (tester) async {
+      await tester.runAsync(() async {
+        await queue.start([_file('a'), _file('b'), _file('c')], 1);
+      });
+      await showQueue(tester);
+      expect(titles(queue.history), ['a']);
+      await tester.drag(find.text('Teraz odtwarzane'), const Offset(0, 1500));
+      await settle(tester);
+
+      await tester.drag(find.text('a'), const Offset(300, 0));
+      await settle(tester);
+      expect(titles(queue.history), ['a']);
+      expect(titles(queue.upcoming), ['a', 'c']);
+
+      await tester.drag(find.text('a').first, const Offset(-300, 0));
+      await settle(tester);
+      expect(queue.history, isEmpty);
+      expect(titles(queue.upcoming), ['a', 'c']);
+      await tester.tap(find.text('Cofnij'));
+      await settle(tester);
+      expect(titles(queue.history), ['a']);
+    },
+  );
+
+  testWidgets(
     '"Kolejka": a playlist\'s heading can\'t be swiped away, only its button removes it',
     (tester) async {
       await tester.runAsync(() async {

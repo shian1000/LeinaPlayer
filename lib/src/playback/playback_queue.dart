@@ -692,6 +692,22 @@ class PlaybackQueue extends ChangeNotifier {
     return at;
   }
 
+  /// Takes a played [entry] out of [history]; returns where it was, for [reinsertPlayed].
+  int removePlayed(QueueEntry entry) {
+    final at = _history.indexOf(entry);
+    if (at < 0) return -1;
+    _history.removeAt(at);
+    notifyListeners();
+    return at;
+  }
+
+  /// Puts back an entry taken out with [removePlayed] ("Cofnij").
+  void reinsertPlayed(QueueEntry entry, int at) {
+    if (_history.contains(entry)) return;
+    _history.insert(at.clamp(0, _history.length), entry);
+    notifyListeners();
+  }
+
   /// Puts back an entry taken out with [remove] ("Cofnij").
   void reinsert(QueueEntry entry, int at) {
     if (_upcoming.contains(entry)) return;

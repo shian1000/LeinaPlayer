@@ -123,9 +123,13 @@ class QueueScreen extends StatefulWidget {
     PlaybackQueue queue,
     List<QueueEntry> entries,
   ) {
+    // Played songs keep their place among the played ones, the others among those to come.
     final removed = [
       for (final entry in entries)
-        if (queue.remove(entry) case final at when at >= 0) (entry, at),
+        if (queue.removePlayed(entry) case final at when at >= 0)
+          (entry, at, true)
+        else if (queue.remove(entry) case final at when at >= 0)
+          (entry, at, false),
     ];
     if (removed.isEmpty) return;
     ScaffoldMessenger.of(context)
@@ -142,8 +146,10 @@ class QueueScreen extends StatefulWidget {
           action: SnackBarAction(
             label: l10n.commonUndo,
             onPressed: () {
-              for (final (entry, at) in removed.reversed) {
-                queue.reinsert(entry, at);
+              for (final (entry, at, played) in removed.reversed) {
+                played
+                    ? queue.reinsertPlayed(entry, at)
+                    : queue.reinsert(entry, at);
               }
             },
           ),
@@ -415,11 +421,21 @@ class _QueueScreenState extends State<QueueScreen> {
                         final item = items[i];
                         if (item is QueueEntry) {
                           if (identical(item, queue.currentEntry)) {
-                            return _QueueRow(
+                            final row = _QueueRow(
                               key: ValueKey(item.key),
                               hit: item.hit,
                               isCurrent: true,
                               trailing: _DragHandle(index: i),
+                            );
+                            // Only queued once more: taking it out would stop the music.
+                            if (SongSelectionScope.maybeOf(context)?.active ??
+                                false) {
+                              return row;
+                            }
+                            return SwipeActions(
+                              key: ValueKey(item.key),
+                              right: queueSwipe(context, item.hit),
+                              child: row,
                             );
                           }
                           if (i <= previous.length) {
@@ -782,7 +798,7 @@ class _PreviousRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final queue = PlaybackQueueScope.of(context);
     final index = this.index;
-    return Opacity(
+    final row = Opacity(
       opacity: 0.6,
       child: _QueueRow(
         hit: entry.hit,
@@ -792,6 +808,17 @@ class _PreviousRow extends StatelessWidget {
         ),
         trailing: index == null ? null : _DragHandle(index: index),
       ),
+    );
+    if (SongSelectionScope.maybeOf(context)?.active ?? false) return row;
+    // A played song is queued once more as a new entry, as from any other list.
+    return SwipeActions(
+      right: queueSwipe(context, entry.hit),
+      left: removeSwipe(
+        context,
+        l10n.queueScreenRemoveFromQueue,
+        () => QueueScreen._remove(context, queue, [entry]),
+      ),
+      child: row,
     );
   }
 }

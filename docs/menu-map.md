@@ -219,7 +219,10 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     ("Usunięto z kolejki" with Cofnij — the reference app does the same), right makes it play
     next — or moves it to the end, with Ustawienia › Odtwarzanie › "Przeciągnięcie utworu w
     prawo" set to "Dodaj do kolejki" ("Usunięto z kolejki" is the screen's own SnackBar — it goes after 4 s, even with
-    Cofnij, and with the screen). Tapping a row plays it (added songs before it are dropped, main songs before it
+    Cofnij, and with the screen). Played songs in "Poprzednie" swipe too (user's request,
+    2026-12-09): right queues the song once more as a new entry, as from any song list
+    (`queueSwipe`), left takes it out of "Poprzednie" (`PlaybackQueue.removePlayed`, Cofnij puts it
+    back); the song playing only swipes right — taking it out would stop the music. Tapping a row plays it (added songs before it are dropped, main songs before it
     count as played). "Losowo: wł./wył.", "Nastroje: wł./wył." (**→ Filtr nastrojów**) and
     "Nagraj nastrój" (**implemented**, `MoodRecorder`, user's request 2026-11-27) at the
     bottom; songs the filter hides aren't listed. "Nagraj nastrój" makes an empty mood of the
