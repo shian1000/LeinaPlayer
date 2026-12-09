@@ -157,7 +157,23 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    Kinderlieder" by "Sing mit mir - Kinderlieder": a pipe part made of the channel's words is
    the artist when the right of the dash starts with one of them and the left has none
    (`_channelPipeArtist`). An event's "`<event 2018> | <artist> | <song> | <channel>`" (`_splitEventPipes`,
-   MusicDatabase's `split_event_pipes()`) is that artist and song, not the event by the channel.
+   MusicDatabase's `split_event_pipes()`) is that artist and song, not the event by the channel. With
+   `artistNamed`, "`<known artist> | <title>`" (two parts, no " - ") is that artist and title,
+   a trailing note in quotes or a junk / "Director's Cut" / "Uncensored" bracket cut
+   (`_knownArtistPipe`: 'Madonna | American Life "Director's Cut UNCENSORED Version"' by a
+   fan's channel — playlist "America (2018-12)", 2026-12-09, sent as "Madonna" by the channel).
+   A dash glued on both sides splits last (`_splitTightDash`): at a known artist ("Nina
+   Simone-I Loves You Porgy"), else only the title's one such dash between two to four
+   capitalised words (the last ≥ 4 letters) and ≥ 2 capitalised words, the channel not named in
+   the title nor a known artist ("The Supremes-You Keep Me Hangin' On") — never "Jay-Z",
+   "T-Rex", "Hip-Hop", "Half-Breed", "Spider-Man" (`_compoundEnds`). "`<title> Lyrics
+   <artist>`" (either way round) splits when exactly one side is a known artist
+   (`_splitAroundLyrics`). "Top of the Pops `<year>`" / "TOTP" at the end is junk (`_tvShow`,
+   in `_stripJunkTail` and `titlesToMatch`; the Kinks' "Top of the Pops" stays), and a "Title -
+   Artist" upload also swaps when the right part is a joined credit one of whose names music.db
+   knows ("I Got You Babe - Sonny and Cher …" with only Cher known: "Sonny and Cher" as written).
+   `SongCatalog.artistNamed` reads "&" / "+" as "and" when the plain name isn't found ("Sonny
+   and Cher" is "Sonny & Cher").
    A dash inside a bracket never splits ("Summer Paradise (Future Funk - Vaporwave - …)"), " -- "
    splits first (a label's "18.White House Records & Fisz -- Na sznurowadle - KODEX": track
    number, the label's own name and the compilation after " - " go), "Artist: Title" when the

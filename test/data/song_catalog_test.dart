@@ -873,6 +873,72 @@ void main() {
       );
     });
 
+    test('the playlist "America (2018-12)" (2026-12-09): "Artist | Title", '
+        '"Artist-Title", "Title Lyrics Artist" and "Sonny and Cher"', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.rawInsert(
+        'INSERT INTO artists (id, name, synonyms) VALUES '
+        "(50, 'Madonna', NULL), (51, 'Nina Simone', NULL), "
+        "(52, 'Billie Holiday', NULL), (53, 'Sonny & Cher', NULL), "
+        "(54, 'Cher', NULL)",
+      );
+      await db.rawInsert(
+        'INSERT INTO songs (id, title, artist_id) VALUES '
+        "(400, 'American Life', 50), (401, 'I Loves You Porgy', 51), "
+        "(402, 'Strange Fruit', 52), (403, 'I Got You Babe', 53), "
+        "(404, 'Believe', 54)",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+
+      int? byVideo(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+
+      expect(
+        byVideo(
+          'Madonna | American Life "Director\'s Cut UNCENSORED Version"',
+          '𝒫𝑒𝓇𝒻𝓊𝓂𝑒 𝑀𝒶𝒹𝑜𝓃𝓃𝒶',
+        ),
+        400,
+      );
+      expect(
+        byVideo('Nina Simone-I Loves You Porgy + Lyrics', 'wigwambam'),
+        401,
+      );
+      expect(
+        byVideo('Strange Fruit Lyrics   Billie Holiday', 'Bat Orkhon'),
+        402,
+      );
+      expect(
+        byVideo(
+          'I Got You Babe - Sonny and Cher Top of the Pops 1965',
+          'James Spisak',
+        ),
+        403,
+      );
+      // "and" for "&" when telling an artist by name, never the other artist of the words.
+      expect(catalog.artistNamed('Sonny and Cher'), 'Sonny & Cher');
+      expect(catalog.artistNamed('sonny & cher'), 'Sonny & Cher');
+      expect(catalog.artistNamed('Sonny'), isNull);
+      // What gets stored and requested.
+      expect(
+        parseYouTubeTrack(
+          'I Got You Babe - Sonny and Cher Top of the Pops 1965',
+          'James Spisak',
+          artistNamed: catalog.artistNamed,
+        ),
+        (artist: 'Sonny & Cher', title: 'I Got You Babe'),
+      );
+      expect(
+        catalog
+            .findByName(title: 'I Got You Babe', artist: 'Sonny and Cher')
+            ?.id,
+        403,
+      );
+    });
+
     test('no versions in a music.db from before them', () async {
       await loadSample();
       expect(catalog.songs.where((s) => s.version != null), isEmpty);

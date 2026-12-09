@@ -2042,25 +2042,32 @@ class SongCatalog extends ChangeNotifier {
 
   /// music.db's name of the artist that goes by [name]: its name, its Latin form or one of its
   /// `artists.synonyms` (a channel name — "familyboombox" is "Бумбокс"), compared after
-  /// normalization. `null` when no artist goes by it, or more than one does.
+  /// normalization, else with "&" / "+" read as "and" on both sides ([normalizeWithAnd]: "Sonny
+  /// and Cher" is "Sonny & Cher" — the playlist "America (2018-12)", 2026-12-09). `null` when no
+  /// artist goes by it, or more than one does.
   String? artistNamed(String name) {
     final byName = _artistByName ??= () {
       final index = <String, String?>{};
+      void put(String key, String name) {
+        if (key.isEmpty) return;
+        index[key] = index.containsKey(key) && index[key] != name ? null : name;
+      }
+
       for (final song in _songs) {
         final target = song.youTubeTarget;
         for (final artist in [...target.mainArtists, ...target.featArtists]) {
           for (final other in artist.names) {
-            final key = normalizeForSearch(other);
-            if (key.isEmpty) continue;
-            index[key] = index.containsKey(key) && index[key] != artist.name
-                ? null
-                : artist.name;
+            put(normalizeForSearch(other), artist.name);
+            // Apart from the plain keys, so "A & B" and another artist "A and B" stay found.
+            put('&${normalizeWithAnd(other)}', artist.name);
           }
         }
       }
       return index;
     }();
-    return byName[normalizeForSearch(name)];
+    final key = normalizeForSearch(name);
+    if (byName.containsKey(key)) return byName[key];
+    return key.isEmpty ? null : byName['&${normalizeWithAnd(name)}'];
   }
 
   /// Set once [prepareSearch] was asked for: each music.db loaded after it is prepared too.

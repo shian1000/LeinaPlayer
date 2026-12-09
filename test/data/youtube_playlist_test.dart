@@ -1001,4 +1001,197 @@ void main() {
       expect(withDroppedG("Rock 'n' Roll"), "Rock 'n' Roll");
     });
   });
+
+  group('the playlist "America (2018-12)" (2026-12-09)', () {
+    String? artistNamed(String name) => const {
+      'madonna': 'Madonna',
+      'nina simone': 'Nina Simone',
+      'billie holiday': 'Billie Holiday',
+      'sonny and cher': 'Sonny & Cher',
+      'cher': 'Cher',
+      'the kinks': 'The Kinks',
+    }[normalizeWithAnd(name)];
+    String? onlyCher(String name) =>
+        normalizeForSearch(name) == 'cher' ? 'Cher' : null;
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+    const perfume = '𝒫𝑒𝓇𝒻𝓊𝓂𝑒 𝑀𝒶𝒹𝑜𝓃𝓃𝒶';
+
+    test('"<known artist> | <title>": the pipe is no channel suffix', () {
+      expect(
+        p(
+          'Madonna | American Life "Director\'s Cut UNCENSORED Version"',
+          perfume,
+        ),
+        (artist: 'Madonna', title: 'American Life'),
+      );
+      expect(p('Madonna | American Life (Director\'s Cut)', perfume), (
+        artist: 'Madonna',
+        title: 'American Life',
+      ));
+      expect(p('Madonna | Frozen (Official Video)', 'x'), (
+        artist: 'Madonna',
+        title: 'Frozen',
+      ));
+      // A version's note stays, as a bracket.
+      expect(p('Madonna | Frozen "Live in Paris"', 'x'), (
+        artist: 'Madonna',
+        title: 'Frozen (Live in Paris)',
+      ));
+      // An unknown left part, or no music.db, reads as before.
+      expect(p('Perfume | American Life "Director\'s Cut"', 'x'), (
+        artist: 'x',
+        title: 'Perfume',
+      ));
+      expect(
+        parseYouTubeTrack(
+          'Madonna | American Life "Director\'s Cut UNCENSORED Version"',
+          perfume,
+        ),
+        (artist: perfume, title: 'Madonna'),
+      );
+      // The channel or junk alone after the pipe is still a suffix.
+      expect(p('Madonna | Official Video', 'x'), (
+        artist: 'x',
+        title: 'Madonna',
+      ));
+      expect(p('Frozen | Madonna', 'Madonna'), (
+        artist: 'Madonna',
+        title: 'Frozen',
+      ));
+    });
+
+    test('the other pipe rules are kept', () {
+      // A branding suffix after "Song - Artist".
+      expect(p('Madonna - Frozen | Warner Records', 'x'), (
+        artist: 'Madonna',
+        title: 'Frozen',
+      ));
+      expect(
+        p('FRYDERYKI 2018 | Madonna | Frozen | Gala Fryderyk', 'Gala Fryderyk'),
+        (artist: 'Madonna', title: 'Frozen'),
+      );
+      expect(p('Madonna | Cher | Nina Simone - mix', 'x'), (
+        artist: 'Madonna, Cher, Nina Simone',
+        title: 'mix',
+      ));
+    });
+
+    test('"Artist-Title", the dash glued on both sides', () {
+      expect(p('Nina Simone-I Loves You Porgy + Lyrics', 'wigwambam'), (
+        artist: 'Nina Simone',
+        title: 'I Loves You Porgy',
+      ));
+      // An artist music.db doesn't know: two names of capitalised words.
+      const supremes = (
+        artist: 'The Supremes',
+        title: "You Keep Me Hangin' On",
+      );
+      expect(
+        p("The Supremes-You Keep Me Hangin' On", 'iluvflorenceballard'),
+        supremes,
+      );
+      expect(
+        parseYouTubeTrack(
+          "The Supremes-You Keep Me Hangin' On",
+          'iluvflorenceballard',
+        ),
+        supremes,
+      );
+      // A known artist with one word, and past a hyphenated name.
+      expect(p('Madonna-Frozen', 'x'), (artist: 'Madonna', title: 'Frozen'));
+    });
+
+    test('hyphenated words are not "Artist-Title"', () {
+      ({String artist, String title}) channels(String title) =>
+          (artist: 'x', title: title);
+      for (final title in [
+        'Jay-Z Big Pimpin',
+        'T-Rex Get It On',
+        'Hip-Hop Hooray',
+        'Naughty By Nature Hip-Hop Hooray',
+        'Cher Half-Breed',
+        'Danny Elfman Spider-Man Main Title',
+        'Madonna-Frozen',
+        'the supremes-you keep me hangin on',
+        'The Who-My Generation',
+        'Sum 41-In Too Deep',
+        'A Very Long Band Name Here-My Song',
+        'Rock-A-Bye Your Baby-With A Dixie Melody',
+      ]) {
+        expect(parseYouTubeTrack(title, 'x'), channels(title), reason: title);
+      }
+      // Not when the channel is named in the title, or is a known artist.
+      expect(
+        parseYouTubeTrack('The Supremes-You Keep Me Hangin On', 'The Supremes'),
+        (artist: 'The Supremes', title: 'The Supremes-You Keep Me Hangin On'),
+      );
+      expect(p('Bang Bang-My Baby Shot Me Down', 'Cher'), (
+        artist: 'Cher',
+        title: 'Bang Bang-My Baby Shot Me Down',
+      ));
+    });
+
+    test('"<title> Lyrics <artist>"', () {
+      expect(p('Strange Fruit Lyrics   Billie Holiday', 'Bat Orkhon'), (
+        artist: 'Billie Holiday',
+        title: 'Strange Fruit',
+      ));
+      expect(p('Billie Holiday Lyrics Strange Fruit', 'x'), (
+        artist: 'Billie Holiday',
+        title: 'Strange Fruit',
+      ));
+      // Neither side a known artist, or no music.db.
+      expect(p('Strange Fruit Lyrics Explained', 'x'), (
+        artist: 'x',
+        title: 'Strange Fruit Lyrics Explained',
+      ));
+      expect(
+        parseYouTubeTrack(
+          'Strange Fruit Lyrics   Billie Holiday',
+          'Bat Orkhon',
+        ),
+        (artist: 'Bat Orkhon', title: 'Strange Fruit Lyrics Billie Holiday'),
+      );
+    });
+
+    test(
+      '"Top of the Pops <year>" is junk; a joined credit after the title',
+      () {
+        const title = 'I Got You Babe - Sonny and Cher Top of the Pops 1965';
+        expect(p(title, 'James Spisak'), (
+          artist: 'Sonny & Cher',
+          title: 'I Got You Babe',
+        ));
+        // music.db knowing only Cher: the duo as written.
+        expect(
+          parseYouTubeTrack(title, 'James Spisak', artistNamed: onlyCher),
+          (artist: 'Sonny and Cher', title: 'I Got You Babe'),
+        );
+        // Without music.db the junk still goes.
+        expect(parseYouTubeTrack(title, 'James Spisak'), (
+          artist: 'I Got You Babe',
+          title: 'Sonny and Cher',
+        ));
+        expect(p('Cher - Believe - TOTP', 'x'), (
+          artist: 'Cher',
+          title: 'Believe',
+        ));
+        // The Kinks' song keeps its name.
+        expect(p('The Kinks - Top of the Pops', 'x'), (
+          artist: 'The Kinks',
+          title: 'Top of the Pops',
+        ));
+        expect(
+          titlesToMatch('I Got You Babe Top of the Pops 1965'),
+          contains('I Got You Babe'),
+        );
+        // A credit none of whose names music.db knows isn't swapped.
+        expect(
+          parseYouTubeTrack('Song - Tom and Jerry', 'x', artistNamed: onlyCher),
+          (artist: 'Song', title: 'Tom and Jerry'),
+        );
+      },
+    );
+  });
 }

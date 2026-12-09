@@ -154,7 +154,10 @@ _readYouTubeTrack(
   )) {
     title = '$artist - $song';
   } else if (artistNamed != null) {
-    title = _pipedArtists(title, artistNamed) ?? title;
+    title =
+        _pipedArtists(title, artistNamed) ??
+        _knownArtistPipe(title, channel, artistNamed) ??
+        title;
   }
   title = title.replaceAll(_pipeSuffix, '');
   title = _withoutUploadJunk(_withoutJunkBrackets(title));
@@ -189,11 +192,19 @@ _readYouTubeTrack(
     final dashed = quoted == null
         ? _withoutCompilation(_splitSpaced(title)) ?? _splitGlued(title)
         : null;
+    final colon = quoted == null && dashed == null
+        ? _splitColon(title, channel, artistNamed)
+        : null;
+    final tight = quoted == null && dashed == null && colon == null
+        ? _splitTightDash(title, channel, artistNamed)
+        : null;
     final split =
         quoted ??
         dashed ??
-        _splitColon(title, channel, artistNamed) ??
-        (withoutChannel == null ? null : _splitPerforms(title));
+        colon ??
+        tight ??
+        (withoutChannel == null ? null : _splitPerforms(title)) ??
+        _splitAroundLyrics(title, artistNamed);
     final styledCover = split == null
         ? null
         : _styledCover(split.$1, split.$2, channel, artistNamed);
@@ -226,11 +237,11 @@ _readYouTubeTrack(
         artist = split?.$1 ?? _channelArtist(channel, videoTitle, artistNamed);
         song = split?.$2 ?? title;
         fromTitle = split != null;
-        if (dashed != null && artistNamed != null) {
-          if (_artistAfterTitle(dashed.$1, dashed.$2, artistNamed)
+        if ((dashed ?? tight) case final swappable? when artistNamed != null) {
+          if (_artistAfterTitle(swappable.$1, swappable.$2, artistNamed)
               case final named?) {
             artist = named;
-            song = dashed.$1;
+            song = swappable.$1;
           }
         }
       }
@@ -349,6 +360,13 @@ String? _artistAfterTitle(
   }
   final name = stripTrailingJunkSuffix(_stripJunkTail(right));
   if (artistNamed(name) case final artist?) return artist;
+  // "I Got You Babe - Sonny and Cher Top of the Pops 1965" (playlist "America (2018-12)",
+  // 2026-12-09) with music.db knowing Cher but not the duo: a joined credit, one of whose
+  // names music.db knows, is the artist as written.
+  if (artistCreditParts(name) case final parts?
+      when parts.any((part) => artistNamed(part) != null)) {
+    return name;
+  }
   final bracket = _trailingBracket.firstMatch(name);
   if (bracket == null || bracket.start == 0) return null;
   return artistNamed(name.substring(0, bracket.start).trim());
@@ -472,6 +490,136 @@ String? _pipedArtists(String title, String? Function(String name) artistNamed) {
   final last = _splitSpaced(parts.last);
   if (last == null || artistNamed(parts.first) == null) return null;
   return '${[...parts.take(parts.length - 1), last.$1].join(', ')} - ${last.$2}';
+}
+
+// 'American Life "Director's Cut UNCENSORED Version"': a note in double quotes after the title.
+final _trailingQuotedNote = RegExp(r'(?<=\S)\s+["“„«]([^"“”„«»]+)["“”»]\s*$');
+// Which cut of the music video an upload is — never which recording.
+final _videoCut = RegExp(
+  r"\b(?:director['’]?s\s+cut|uncensored|censored)\b",
+  caseSensitive: false,
+);
+
+/// 'Madonna | American Life "Director's Cut UNCENSORED Version"' by a fan's channel (playlist
+/// "America (2018-12)", 2026-12-09, read as "Madonna" by the channel): two pipe parts and no
+/// " - ", the left one an artist music.db knows ([artistNamed]) — as "artist - title", the
+/// title without a trailing note in quotes or a bracket that only says which upload or cut of
+/// the video it is (a version's stays, as a bracket). `null` for any other title, and when the
+/// right part is the channel's own name or nothing but such junk.
+String? _knownArtistPipe(
+  String title,
+  String channel,
+  String? Function(String name) artistNamed,
+) {
+  if (_splitSpaced(title) != null) return null;
+  final parts = title.split(_pipe).map((p) => p.trim()).toList();
+  if (parts.length != 2 || parts.any((p) => p.isEmpty)) return null;
+  if (artistNamed(parts.first) == null) return null;
+  var song = parts.last.replaceFirstMapped(_trailingQuotedNote, (m) {
+    final note = m.group(1)!.trim();
+    return _versionMarker.hasMatch(note) && !_videoCut.hasMatch(note)
+        ? ' ($note)'
+        : '';
+  });
+  song = _withoutJunkBrackets(song).replaceAllMapped(
+    _anyBracket,
+    (m) => _videoCut.hasMatch(m.group(1)!) ? ' ' : m.group(0)!,
+  );
+  song = _stripJunkTail(song.replaceAll(_spaces, ' ').trim());
+  final name = normalizeForSearch(_cleanChannel(channel)).replaceAll(' ', '');
+  if (normalizeForSearch(song.replaceAll(_junkOnlyWords, ' ')).isEmpty ||
+      (name.isNotEmpty &&
+          normalizeForSearch(song).replaceAll(' ', '') == name)) {
+    return null;
+  }
+  return '${parts.first} - $song';
+}
+
+// "Nina Simone-I Loves You Porgy": a dash with no space on either side.
+final _tightDash = RegExp(r'(?<=\S)[-–—](?=\S)');
+final _capitalized = RegExp(r'^\p{Lu}', unicode: true);
+// "Spider-Man", "Half-Breed", "Hip-Hop": a hyphenated word's second half, never a title's start.
+const _compoundEnds = {
+  'man',
+  'men',
+  'woman',
+  'women',
+  'breed',
+  'hop',
+  'boy',
+  'girl',
+};
+
+/// "Nina Simone-I Loves You Porgy" by "wigwambam", "The Supremes-You Keep Me Hangin' On" by
+/// "iluvflorenceballard" (playlist "America (2018-12)", 2026-12-09, both sent as the channel's
+/// song): "Artist-Title" with the dash glued on both sides, only when no other split applies.
+/// Hyphenated words are why it is careful ("Jay-Z", "T-Rex", "Hip-Hop", "Half-Breed"): split at
+/// a dash whose left part is an artist music.db knows ([artistNamed]), else at the title's only
+/// such dash when the left part is two to four capitalised words, its last of at least four
+/// letters, the right part at least two words starting with a capital and not a hyphenated
+/// word's usual second half ([_compoundEnds]), and the channel neither named in the title nor
+/// an artist music.db knows. `null` otherwise.
+(String, String)? _splitTightDash(
+  String title,
+  String channel,
+  String? Function(String name)? artistNamed,
+) {
+  final dashes = [
+    for (final m in _tightDash.allMatches(title))
+      if (_depthAt(title, m.start) == 0) m,
+  ];
+  if (dashes.isEmpty) return null;
+  if (artistNamed != null) {
+    for (final dash in dashes) {
+      final left = title.substring(0, dash.start).trim();
+      final right = title.substring(dash.end).trim();
+      if (left.length > 1 && right.isNotEmpty && artistNamed(left) != null) {
+        return (left, right);
+      }
+    }
+  }
+  if (dashes.length != 1) return null;
+  final left = title.substring(0, dashes.single.start).trim().split(_spaces);
+  final right = title.substring(dashes.single.end).trim().split(_spaces);
+  final name = normalizeForSearch(_cleanChannel(channel)).replaceAll(' ', '');
+  if (left.length < 2 ||
+      left.length > 4 ||
+      !left.every(_capitalized.hasMatch) ||
+      left.last.length < 4 ||
+      right.length < 2 ||
+      !_capitalized.hasMatch(right.first) ||
+      _compoundEnds.contains(normalizeForSearch(right.first)) ||
+      name.isEmpty ||
+      normalizeForSearch(title).replaceAll(' ', '').contains(name) ||
+      artistNamed?.call(channel) != null ||
+      artistNamed?.call(_cleanChannel(channel)) != null) {
+    return null;
+  }
+  return (left.join(' '), right.join(' '));
+}
+
+// "Strange Fruit Lyrics   Billie Holiday": the word between the names, not after them.
+final _lyricsBetween = RegExp(
+  r'^(.+?)\s+lyrics?\s+(.+)$',
+  caseSensitive: false,
+);
+
+/// "Strange Fruit Lyrics   Billie Holiday" by "Bat Orkhon" (playlist "America (2018-12)",
+/// 2026-12-09): "`<title> Lyrics <artist>`" — or the other way round — when exactly one side
+/// is an artist music.db knows ([artistNamed]); `null` otherwise, and without [artistNamed].
+(String, String)? _splitAroundLyrics(
+  String title,
+  String? Function(String name)? artistNamed,
+) {
+  if (artistNamed == null) return null;
+  final m = _lyricsBetween.firstMatch(title);
+  if (m == null) return null;
+  final left = m.group(1)!.trim();
+  final right = m.group(2)!.trim();
+  final leftKnown = artistNamed(left) != null;
+  final rightKnown = artistNamed(right) != null;
+  if (leftKnown == rightKnown) return null;
+  return rightKnown ? (right, left) : (left, right);
 }
 
 /// "White House Records & Fisz -- Na sznurowadle - KODEX": artist and title around " -- ",
@@ -644,6 +792,7 @@ List<String> titlesToMatch(String title) {
     final cut = next
         .replaceFirst(_plusLyrics, '')
         .replaceFirst(_matchingJunkSuffix, '')
+        .replaceFirst(_tvShow, '')
         .replaceFirst(_dashedJunkWord, '')
         .replaceFirst(_dashedYear, '')
         .trim()
@@ -894,17 +1043,25 @@ String _stripJunkSuffix(String title) {
 
 // "Kalashnjikov - (audio) - 1995": a release year after a dash.
 final _dashedYear = RegExp(r'\s+[-–—]\s*(?:19|20)\d{2}$');
+// "I Got You Babe - Sonny and Cher Top of the Pops 1965" (playlist "America (2018-12)",
+// 2026-12-09): the TV show the upload was recorded from, with its year — not part of the names.
+// After a space, so the Kinks' own "Top of the Pops" stays a title.
+final _tvShow = RegExp(
+  r'\s+(?:[-–—]\s*)?(?:top\s+of\s+the\s+pops|totp)(?:\s+(?:19|20)\d{2})?$',
+  caseSensitive: false,
+);
 // "Bosanac -": the dash a cut bracket left behind ("Bosanac - (Audio 1991)").
 final _danglingDash = RegExp(r'\s+[-–—]+$');
 
 /// [title] without the junk at its end, over and over: junk brackets ([_stripJunkSuffix]), a
-/// release year after a dash and the dash either leaves dangling — "Đurđevdan - (Audio 1994)"
-/// and "Kalashnjikov - (audio) - 1995" are "Đurđevdan" and "Kalashnjikov". Never empty for a
-/// non-empty [title]: what would leave nothing stays.
+/// TV show it was shown in ([_tvShow]), a release year after a dash and the dash either leaves
+/// dangling — "Đurđevdan - (Audio 1994)" and "Kalashnjikov - (audio) - 1995" are "Đurđevdan" and
+/// "Kalashnjikov". Never empty for a non-empty [title]: what would leave nothing stays.
 String _stripJunkTail(String title) {
   var result = title.trim();
   while (true) {
     final next = _stripJunkSuffix(result)
+        .replaceFirst(_tvShow, '')
         .replaceFirst(_dashedYear, '')
         .replaceFirst(_danglingDash, '')
         .trim();
