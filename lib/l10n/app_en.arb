@@ -2069,5 +2069,6 @@
   "playerPanelMono": "mono",
   "playerPanelStereo": "stereo",
   "playerPanelChannels": "{count} ch.",
-  "settingsScreenKwCoverPanel": "Panel behind the cover, digital display"
+  "settingsScreenKwCoverPanel": "Panel behind the cover, digital display",
+  "coverPanelStartTheme": "As the theme says (otherwise the last view)"
 }

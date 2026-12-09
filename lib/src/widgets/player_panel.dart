@@ -30,7 +30,7 @@ class PlayerPanel extends StatelessWidget {
         dimension: size,
         child: DecoratedBox(
           decoration: ShapeDecoration(
-            color: palette.background,
+            color: palette.lcdBack,
             shape: palette.boxShape(4),
           ),
           child: Column(

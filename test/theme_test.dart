@@ -29,7 +29,61 @@ const cyberpunkTheme = AppThemeDef(
   ),
 );
 
+const linampTheme = AppThemeDef(
+  'Linamp',
+  AppPalette(
+    background: Color(0xFF0B0B10),
+    surface: Color(0xFF23232F),
+    surfaceHigh: Color(0xFF2C2C3A),
+    chip: Color(0xFF3A3A4C),
+    accent: Color(0xFF00E000),
+    onAccent: Color(0xFF001A00),
+    textPrimary: Color(0xFFE2E2EA),
+    textSecondary: Color(0xFF3CCB3C),
+    badge: Color(0xFFD8B848),
+    divider: Color(0xFF2E2E40),
+    navBar: Color(0xFF16161F),
+    snackBackground: Color(0xFF23232F),
+    snackForeground: Color(0xFF00E000),
+    coverColors: [Color(0xFF2C2C3A), Color(0xFF0A3A0A)],
+    likedGradient: [Color(0xFF1A1AC6), Color(0xFF00E000)],
+    rounded: false,
+    bevel: true,
+    panelHeaders: true,
+    gripHeaders: true,
+    uppercaseTitles: true,
+  ),
+);
+
 void main() {
+  testWidgets('a bevelled palette raises chips, cards and buttons', (
+    tester,
+  ) async {
+    final p = linampTheme.palette;
+    expect(p.pillShape, isA<BevelBorder>());
+    expect(p.buttonShape, isA<BevelBorder>());
+    expect(p.boxShape(12), isA<BevelBorder>());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(linampTheme),
+        home: Scaffold(
+          body: Column(
+            children: [
+              const SectionTitle('Ostatnio odtwarzane'),
+              FilledButton(onPressed: () {}, child: const Text('Odtwórz')),
+              Material(
+                shape: p.boxShape(4),
+                child: const SizedBox(width: 80, height: 40),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('OSTATNIO ODTWARZANE'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('a chamfered palette cuts corners on chips, cards and buttons', () {
     final p = cyberpunkTheme.palette;
     expect(p.pillShape, isA<ChamferedBorder>());

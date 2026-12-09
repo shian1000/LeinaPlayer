@@ -86,6 +86,7 @@ class ThemeFile {
     required this.version,
     required this.def,
     required this.fonts,
+    required this.lcdFonts,
     required this.license,
   });
 
@@ -100,8 +101,14 @@ class ThemeFile {
     Color c(String field) => _color(p[field], field);
     final outline = p['outline'];
     final fonts = [...(json['fonts'] as List? ?? const []).cast<String>()];
+    final lcdFont = json['lcdFont'] as Map<String, Object?>?;
+    final lcdFonts = [
+      ...(lcdFont?['fonts'] as List? ?? const []).cast<String>(),
+    ];
     final license = json['license'] as String?;
-    for (final file in [...fonts, ?license]) {
+    Color? optional(String field) =>
+        p[field] == null ? null : _color(p[field], field);
+    for (final file in [...fonts, ...lcdFonts, ?license]) {
       if (!_safeFile.hasMatch(file)) {
         throw FormatException('Bad file name', file);
       }
@@ -110,6 +117,7 @@ class ThemeFile {
       raw: raw,
       version: json['version'] as int,
       fonts: fonts,
+      lcdFonts: lcdFonts,
       license: license,
       def: AppThemeDef(
         json['name'] as String,
@@ -138,6 +146,14 @@ class ThemeFile {
           chamfered: p['chamfered'] as bool? ?? false,
           panelHeaders: p['panelHeaders'] as bool? ?? false,
           uppercaseTitles: p['uppercaseTitles'] as bool? ?? false,
+          bevel: p['bevel'] as bool? ?? false,
+          gripHeaders: p['gripHeaders'] as bool? ?? false,
+          grooveSlider: p['grooveSlider'] as bool? ?? false,
+          ledToggles: p['ledToggles'] as bool? ?? false,
+          panelFirst: p['panelFirst'] as bool? ?? false,
+          lcdBackground: optional('lcdBackground'),
+          lcdForeground: optional('lcdForeground'),
+          lcdFontFamily: lcdFont?['fontFamily'] as String?,
         ),
         id: _id(json['id']),
         fontFamily: json['fontFamily'] as String?,
@@ -153,8 +169,14 @@ class ThemeFile {
   /// Font files next to `theme.json`; [AppThemeDef.fontFamily] names them together.
   final List<String> fonts;
 
+  /// Font files of the digital display's own family (`lcdFont`, [AppPalette.lcdFontFamily]).
+  final List<String> lcdFonts;
+
   /// The fonts' licence, a text file next to `theme.json`, for Licencje bibliotek.
   final String? license;
+
+  /// Every file next to `theme.json`.
+  List<String> get files => [...fonts, ...lcdFonts, ?license];
 
   String get id => def.id;
 }
@@ -229,7 +251,7 @@ class ThemeRepository {
     return (
       theme: theme,
       files: {
-        for (final file in [...theme.fonts, ?theme.license])
+        for (final file in theme.files)
           file: await _download(folder.resolve(file), _fileLimit),
       },
     );

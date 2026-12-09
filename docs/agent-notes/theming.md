@@ -7,7 +7,11 @@
   (`appearance.downloaded_themes`, so it's read before the first frame and is in the backup), its
   fonts in `<support>/theme_fonts/<id>__<file>`, loaded with `FontLoader` when the theme is used.
   It's only data (`ThemeFile.parse`, `data/theme_repository.dart`): a new look a theme can't get
-  from `AppPalette`'s switches needs an app change and a higher `format`. `buildAppTheme()` turns it into `ThemeData` and attaches the palette as a
+  from `AppPalette`'s switches needs an app change and a higher `format` — or, when an older app
+  may simply leave it out, a new optional switch at the same format (older apps ignore keys they
+  don't know; Linamp's switches were added that way). The digital display's font is a family of
+  its own (`lcdFont: {fontFamily, fonts}`, `ThemeFile.lcdFonts`, `AppPalette.lcdFontFamily`): a
+  theme's `fonts` all load as one family, and an older app doesn't download `lcdFont`'s files. `buildAppTheme()` turns it into `ThemeData` and attaches the palette as a
   `ThemeExtension`.
 - Screens never hard-code colours, corner radii or pill/stadium/circle shapes. They use
   `context.palette` (`accent`, `textSecondary`, `colorForSeed()`, `radius()`, `pillShape`,
@@ -28,7 +32,7 @@
 
 ## Themes
 
-Dummify's two variants are here; Lain, Cyberpunk, Redesign and Tuba live in the
+Dummify's two variants are here; Lain, Cyberpunk, Redesign, Tuba and Linamp live in the
 `shian1000/LeinaThemes` repository, the first three with the ids that were their saved names (a phone that had
 one picked downloads it by itself on start, showing Dummify until then — `_restoreMissing`).
 
@@ -57,6 +61,15 @@ one picked downloads it by itself on start, showing Dummify until then — `_res
   `#212121` / `#272727` greys of its sheets and chips, `#AAAAAA` subtitles, red accent
   (`#FF0033`) with white on it, a light snackbar; the platform font (Roboto), rounded. No light
   variant, as the reference app has none.
+- **Linamp** (dark) — after the classic Winamp skin (user's request; its own name and no bitmaps
+  of the original — [`ideas/winamp-like-theme.md`](../ideas/winamp-like-theme.md)): graphite
+  frames, black display with green digits, gold grip-striped headings (`badge`), green accent.
+  `bevel` (`BevelBorder`: raised edges on chips, cards, buttons, dialogs, sheets), `gripHeaders`,
+  `grooveSlider` (the full player's seek bar as a groove with a raised block), `ledToggles`
+  (shuffle / repeat with a lamp), `panelFirst` (the full player opens on its panel under
+  "Zaczynaj od: Jak w motywie"), `lcdBackground` / `lcdForeground`. Fonts (OFL, one `OFL.txt`
+  with both licences): Pixelify Sans in the whole app (user's choice), DSEG7 Classic Bold for
+  the display's digits (it has digits only, so the display's names use the theme's font).
 
 ## Adding a theme
 

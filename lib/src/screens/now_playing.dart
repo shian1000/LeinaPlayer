@@ -729,6 +729,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         panelParts.isNotEmpty &&
         (_panel ??
             switch (themes!.coverPanelStart) {
+              CoverPanelStart.theme =>
+                palette.panelFirst || (_LastPanel.shown ?? false),
               CoverPanelStart.last => _LastPanel.shown ?? false,
               CoverPanelStart.cover => false,
               CoverPanelStart.panel => true,
@@ -906,10 +908,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                               tooltip: queue.shuffle
                                   ? l10n.nowPlayingShuffleOn
                                   : l10n.nowPlayingShuffleOff,
-                              icon: Icon(
+                              icon: _ToggleIcon(
                                 Icons.shuffle,
-                                size: 28,
-                                color: queue.shuffle ? palette.accent : null,
+                                on: queue.shuffle,
                               ),
                               onPressed: () => queue.setShuffle(!queue.shuffle),
                             ),
@@ -959,14 +960,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                 QueueRepeat.all => l10n.nowPlayingRepeatAll,
                                 QueueRepeat.one => l10n.nowPlayingRepeatOne,
                               },
-                              icon: Icon(
+                              icon: _ToggleIcon(
                                 queue.repeat == QueueRepeat.one
                                     ? Icons.repeat_one
                                     : Icons.repeat,
-                                size: 28,
-                                color: queue.repeat == QueueRepeat.off
-                                    ? null
-                                    : palette.accent,
+                                on: queue.repeat != QueueRepeat.off,
                               ),
                               onPressed: () => queue.setRepeat(
                                 QueueRepeat.values[(queue.repeat.index + 1) %
@@ -1174,14 +1172,27 @@ class _SeekBarState extends State<_SeekBar> {
         return Column(
           children: [
             SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 3,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                overlayShape: SliderComponentShape.noOverlay,
-                activeTrackColor: palette.textPrimary,
-                inactiveTrackColor: palette.textPrimary.withValues(alpha: 0.25),
-                thumbColor: palette.textPrimary,
-              ),
+              data: palette.grooveSlider
+                  ? SliderTheme.of(context).copyWith(
+                      trackHeight: 6,
+                      trackShape: const RectangularSliderTrackShape(),
+                      thumbShape: _BlockThumbShape(palette.chip),
+                      overlayShape: SliderComponentShape.noOverlay,
+                      activeTrackColor: palette.accent,
+                      inactiveTrackColor: palette.lcdBack,
+                    )
+                  : SliderTheme.of(context).copyWith(
+                      trackHeight: 3,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 6,
+                      ),
+                      overlayShape: SliderComponentShape.noOverlay,
+                      activeTrackColor: palette.textPrimary,
+                      inactiveTrackColor: palette.textPrimary.withValues(
+                        alpha: 0.25,
+                      ),
+                      thumbColor: palette.textPrimary,
+                    ),
               child: Slider(
                 value: positionMs,
                 max: maxMs,
@@ -1230,6 +1241,71 @@ class _SeekBarState extends State<_SeekBar> {
         );
       },
     );
+  }
+}
+
+/// Shuffle's or repeat's icon: accent while on, or — with [AppPalette.ledToggles] — a lamp under
+/// it that lights up.
+class _ToggleIcon extends StatelessWidget {
+  const _ToggleIcon(this.icon, {required this.on});
+
+  final IconData icon;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    if (!palette.ledToggles) {
+      return Icon(icon, size: 28, color: on ? palette.accent : null);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 24),
+        const SizedBox(height: 3),
+        Container(
+          width: 14,
+          height: 4,
+          color: on ? palette.accent : palette.accent.withValues(alpha: 0.15),
+        ),
+      ],
+    );
+  }
+}
+
+/// The seek bar's thumb in [AppPalette.grooveSlider]: a raised block.
+class _BlockThumbShape extends SliderComponentShape {
+  const _BlockThumbShape(this.color);
+
+  final Color color;
+
+  static const _size = Size(12, 20);
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => _size;
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final rect = Rect.fromCenter(
+      center: center,
+      width: _size.width,
+      height: _size.height,
+    );
+    context.canvas.drawRect(rect, Paint()..color = color);
+    const BevelBorder().paint(context.canvas, rect);
   }
 }
 

@@ -92,7 +92,9 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     if (palette.panelHeaders) {
-      return palette.chamfered
+      return palette.gripHeaders
+          ? _GripTitleBar(text, icon: icon, trailing: trailing)
+          : palette.chamfered
           ? _TabTitleBar(text, icon: icon, trailing: trailing)
           : _PanelTitleBar(text, icon: icon, trailing: trailing);
     }
@@ -164,6 +166,72 @@ class _PanelTitleBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Section heading between two runs of grip stripes, like the title bar of an old desktop
+/// player's window.
+class _GripTitleBar extends StatelessWidget {
+  const _GripTitleBar(this.text, {this.icon, this.trailing});
+
+  final String text;
+  final IconData? icon;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final stripes = Expanded(
+      child: SizedBox(
+        height: 11,
+        child: CustomPaint(painter: _GripPainter(palette.badge)),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 20, trailing == null ? 16 : 4, 10),
+      child: Row(
+        children: [
+          stripes,
+          const SizedBox(width: 8),
+          if (icon != null) ...[
+            Icon(icon, size: 16, color: palette.badge),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            flex: 4,
+            child: ScrollingText(
+              text.toUpperCase(),
+              style: TextStyle(
+                fontSize: AppFontSize.small,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.5,
+                color: palette.badge,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          stripes,
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+class _GripPainter extends CustomPainter {
+  const _GripPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (var y = 1.0; y + 1 <= size.height; y += 3) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GripPainter old) => old.color != color;
 }
 
 /// Section heading as a filled tab with a cut corner, then a thin line in the same colour to the

@@ -67,11 +67,14 @@ class _LcdDisplayState extends State<LcdDisplay> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final digits = TextStyle(
-      fontFamily: 'monospace',
-      color: palette.accent,
+    // A theme's own LCD font has only digits; its names then use the theme's font.
+    final lcdFont = palette.lcdFontFamily;
+    final text = TextStyle(
+      fontFamily: lcdFont == null ? 'monospace' : null,
+      color: palette.lcdFront,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    final digits = text.copyWith(fontFamily: lcdFont ?? 'monospace');
     final format = _format;
     final details = [
       if (widget.quality.isNotEmpty) widget.quality,
@@ -94,7 +97,7 @@ class _LcdDisplayState extends State<LcdDisplay> {
               children: [
                 Icon(
                   widget.player.playing ? Icons.play_arrow : Icons.pause,
-                  color: palette.accent,
+                  color: palette.lcdFront,
                   size: 32,
                 ),
                 const SizedBox(width: 12),
@@ -123,15 +126,15 @@ class _LcdDisplayState extends State<LcdDisplay> {
           const SizedBox(height: 12),
           ScrollingText(
             widget.names,
-            style: digits.copyWith(fontSize: AppFontSize.listTitle),
+            style: text.copyWith(fontSize: AppFontSize.listTitle),
           ),
           if (details.isNotEmpty) ...[
             const SizedBox(height: 6),
             ScrollingText(
               details,
-              style: digits.copyWith(
+              style: text.copyWith(
                 fontSize: AppFontSize.caption,
-                color: palette.textSecondary,
+                color: palette.lcdFront.withValues(alpha: 0.7),
               ),
             ),
           ],

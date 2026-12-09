@@ -5363,5 +5363,6 @@
       }
     }
   },
-  "settingsScreenKwCoverPanel": "Panel pod okładką, wyświetlacz cyfrowy"
+  "settingsScreenKwCoverPanel": "Panel pod okładką, wyświetlacz cyfrowy",
+  "coverPanelStartTheme": "Jak w motywie (inaczej ostatniego widoku)"
 }

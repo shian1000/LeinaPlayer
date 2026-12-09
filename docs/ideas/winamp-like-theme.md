@@ -1,8 +1,10 @@
 # A theme after the old Winamp, and the player's panel
 
-**Status (2026-12-09):** stage 1 of 5 built — the panel behind the full player's cover with its
+**Status (2026-12-09):** stage 1 built — the panel behind the full player's cover with its
 digital display (`widgets/player_panel.dart`, `widgets/lcd_display.dart`; Ustawienia › Wygląd ›
-Panel pod okładką). The rest is planned with the user, in this order.
+Panel pod okładką); stage 2 built but for its last two items — the theme's switches and the
+theme, named **Linamp** (user's choice; [`theming.md`](../agent-notes/theming.md)), with
+Pixelify Sans in the whole app. The rest is planned with the user, in this order.
 
 ## What the user asked for
 
@@ -19,12 +21,11 @@ nothing is computed in the background.
 
 1. **Panel + digital display** — done.
 2. **Theme format** (`theme_repository.dart`, `theme.json` in `shian1000/LeinaThemes`), optional
-   fields with defaults so old themes look the same: `buttonStyle` (`flat` / `bevel`), the LCD's
-   colours and font, grip-striped title bars (a variant of `panelHeaders`), the analyser's bar and
-   peak colours, LED toggles for shuffle / repeat, a grooved seek bar, the panel's starting view
-   ("Zaczynaj od: jak w motywie"). Last: Kolejka as an old playlist editor and a thin mini player
-   (Kolejka's rows must keep a song row's height — `AGENTS.md`). Check how an older app version
-   treats a theme with unknown fields before publishing one. An addendum to ADR 0016.
+   fields with defaults so old themes look the same: `bevel`, the display's colours and
+   `lcdFont`, `gripHeaders` (with `panelHeaders`), `ledToggles`, `grooveSlider`, `panelFirst`
+   ("Zaczynaj od: Jak w motywie"). Done, at format 1 — older apps ignore the new keys. Still to
+   do: Kolejka as an old playlist editor and a thin mini player (Kolejka's rows must keep a song
+   row's height — `AGENTS.md`). The analyser's bar and peak colours come with stage 4.
 3. **Equaliser** — Ustawienia › Odtwarzanie › Korektor (on/off, 10 bands 60 Hz – 16 kHz, preamp,
    built-in and saved presets), and the panel's part with an ON switch and vertical sliders that
    take the drag from the page's scroll. Built on the `DynamicsProcessing` that volume leveling
@@ -41,5 +42,5 @@ nothing is computed in the background.
    the phone has whole: a stream's bars stand still until it's cached. Bars drawn by a
    `CustomPainter` from the player's position, with falling peaks, only while shown.
    An oscilloscope mode was set aside (several times the data).
-5. **The theme itself** in LeinaThemes: `theme.json`, OFL fonts (a seven-segment one such as DSEG7
-   Classic for the display, a pixel one for text) with their licence, an `index.json` entry.
+5. **The theme itself** — done with stage 2 (`themes/Linamp/` in LeinaThemes); later stages add
+   its switches (the analyser's colours) and raise its `version`.

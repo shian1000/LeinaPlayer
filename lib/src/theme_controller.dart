@@ -42,6 +42,9 @@ enum CoverPanelPart {
 
 /// Whether the full player opens on its cover or on the panel ("Zaczynaj od").
 enum CoverPanelStart {
+  /// The panel when the theme says so ([AppPalette.panelFirst]), otherwise [last].
+  theme,
+
   /// As it was left: a tap on the cover or the panel is remembered.
   last,
   cover,
@@ -118,7 +121,7 @@ class ThemeController extends ChangeNotifier {
   Set<String> _excludedLanguages = const {};
   bool _coverPanel = true;
   Set<CoverPanelPart> _coverPanelParts = CoverPanelPart.values.toSet();
-  CoverPanelStart _coverPanelStart = CoverPanelStart.last;
+  CoverPanelStart _coverPanelStart = CoverPanelStart.theme;
 
   /// "Panel pod okładką": a tap on the full player's cover shows the panel instead.
   bool get coverPanel => _coverPanel;
@@ -390,7 +393,7 @@ class ThemeController extends ChangeNotifier {
     if (_dark.id == id) await setDark(dummifyTheme);
     if (_light.id == id) await setLight(dummifyLightTheme);
     notifyListeners();
-    for (final name in [...theme.fonts, ?theme.license]) {
+    for (final name in theme.files) {
       try {
         await (await _themeFile(id, name)).delete();
       } catch (e) {
@@ -407,19 +410,30 @@ class ThemeController extends ChangeNotifier {
   /// Without its files (or if they're damaged) the theme just shows in the system font.
   Future<void> _loadFonts(AppThemeDef def) async {
     final theme = _fileOf(def.id);
-    final family = def.fontFamily;
-    if (theme == null || family == null || theme.fonts.isEmpty) return;
+    if (theme == null) return;
+    await Future.wait([
+      _loadFamily(theme, def.fontFamily, theme.fonts),
+      _loadFamily(theme, def.palette.lcdFontFamily, theme.lcdFonts),
+    ]);
+  }
+
+  Future<void> _loadFamily(
+    ThemeFile theme,
+    String? family,
+    List<String> files,
+  ) async {
+    if (family == null || files.isEmpty) return;
     if (!_loadedFonts.add(family)) return;
     try {
       final loader = FontLoader(family);
-      for (final name in theme.fonts) {
+      for (final name in files) {
         final bytes = await (await _themeFile(theme.id, name)).readAsBytes();
         loader.addFont(Future.value(ByteData.sublistView(bytes)));
       }
       await loader.load();
     } catch (e) {
       _loadedFonts.remove(family);
-      debugPrint('Loading the fonts of theme ${def.id} failed: $e');
+      debugPrint('Loading the fonts of theme ${theme.id} failed: $e');
     }
   }
 

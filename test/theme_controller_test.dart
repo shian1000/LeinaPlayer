@@ -182,7 +182,7 @@ void main() {
   test('the cover panel\'s settings are kept', () async {
     final themes = ThemeController();
     expect(themes.shownCoverPanelParts, [CoverPanelPart.lcd]);
-    expect(themes.coverPanelStart, CoverPanelStart.last);
+    expect(themes.coverPanelStart, CoverPanelStart.theme);
     await themes.setCoverPanelPart(CoverPanelPart.lcd, false);
     await themes.setCoverPanelStart(CoverPanelStart.cover);
     await themes.setCoverPanel(false);

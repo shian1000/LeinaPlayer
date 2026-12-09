@@ -59,6 +59,7 @@ class CoverPanelScreen extends StatelessWidget {
             child: Column(
               children: [
                 for (final (value, title) in [
+                  (CoverPanelStart.theme, l10n.coverPanelStartTheme),
                   (CoverPanelStart.last, l10n.coverPanelStartLast),
                   (CoverPanelStart.cover, l10n.coverPanelStartCover),
                   (CoverPanelStart.panel, l10n.coverPanelStartPanel),

@@ -626,7 +626,8 @@ import, Wyświetlanie, Dane, Aplikacja.
     subtitle: the parts shown or "Wyłączony"): "Panel po stuknięciu w okładkę" (switch, on by
     default; off, the full player's cover doesn't react to a tap), "Co pokazuje panel"
     (checkboxes: Wyświetlacz cyfrowy; nothing ticked — a note that the tap will do nothing),
-    "Zaczynaj od" (Ostatniego widoku — default / Okładki / Panelu) — `ThemeController
+    "Zaczynaj od" (Jak w motywie — default: the panel when the theme says so (`panelFirst`),
+    else the last view / Ostatniego widoku / Okładki / Panelu) — `ThemeController
     .coverPanel*`, `appearance.cover_panel*`.
   - Filtry do albumów **→ Filtry do albumów** (`cover_filter_screen.dart`) — **implemented**: a
     preview on the playing song's cover, then Brak / Lain / Monochromatic (radio); with a filter

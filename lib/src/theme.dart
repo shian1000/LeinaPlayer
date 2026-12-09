@@ -48,6 +48,14 @@ class AppPalette extends ThemeExtension<AppPalette> {
     this.chamfered = false,
     this.panelHeaders = false,
     this.uppercaseTitles = false,
+    this.bevel = false,
+    this.gripHeaders = false,
+    this.grooveSlider = false,
+    this.ledToggles = false,
+    this.panelFirst = false,
+    this.lcdBackground,
+    this.lcdForeground,
+    this.lcdFontFamily,
   });
 
   final Color background;
@@ -91,6 +99,33 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Tab titles in capitals. Song, artist and playlist names keep their own spelling.
   final bool uppercaseTitles;
 
+  /// Raised edges ([BevelBorder]) on chips, cards, buttons and sheets, square corners — the
+  /// buttons and frames of late-90s desktop players.
+  final bool bevel;
+
+  /// With [panelHeaders], the title bar is the heading between two runs of grip stripes.
+  final bool gripHeaders;
+
+  /// The full player's seek bar as a recessed groove with a block for a thumb.
+  final bool grooveSlider;
+
+  /// Shuffle and repeat show whether they're on by a small lamp under the icon.
+  final bool ledToggles;
+
+  /// "Panel pod okładką › Zaczynaj od: jak w motywie" opens the full player on the panel.
+  final bool panelFirst;
+
+  /// The panel's digital display; [background] and [accent] when null.
+  final Color? lcdBackground;
+  final Color? lcdForeground;
+
+  /// The display's digits (a theme's `lcdFont`); `monospace` when null.
+  final String? lcdFontFamily;
+
+  /// The digital display's background and digits.
+  Color get lcdBack => lcdBackground ?? background;
+  Color get lcdFront => lcdForeground ?? accent;
+
   BorderRadius radius(double value) =>
       BorderRadius.circular(rounded ? value : 0);
 
@@ -98,14 +133,18 @@ class AppPalette extends ThemeExtension<AppPalette> {
       outline == null ? BorderSide.none : BorderSide(color: outline!);
 
   /// Shape for chips and pill buttons.
-  OutlinedBorder get pillShape => chamfered
+  OutlinedBorder get pillShape => bevel
+      ? BevelBorder(side: outlineSide)
+      : chamfered
       ? ChamferedBorder(side: outlineSide, cut: 6)
       : rounded
       ? StadiumBorder(side: outlineSide)
       : RoundedRectangleBorder(side: outlineSide);
 
   /// Shape for cards, tiles and banners with the given corner radius.
-  OutlinedBorder boxShape(double cornerRadius) => chamfered
+  OutlinedBorder boxShape(double cornerRadius) => bevel
+      ? BevelBorder(side: outlineSide)
+      : chamfered
       ? ChamferedBorder(
           side: outlineSide,
           cut: cornerRadius.clamp(6, 12),
@@ -117,7 +156,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
         );
 
   /// Shape for round icon buttons (play, the playlist's play button).
-  OutlinedBorder get buttonShape => chamfered
+  OutlinedBorder get buttonShape => bevel
+      ? const BevelBorder()
+      : chamfered
       ? const ChamferedBorder(cut: 12)
       : rounded
       ? const CircleBorder()
@@ -136,6 +177,75 @@ class AppPalette extends ThemeExtension<AppPalette> {
   @override
   AppPalette lerp(AppPalette? other, double t) =>
       other == null || t < 0.5 ? this : other;
+}
+
+/// A square box with raised edges: light along the top and left, dark along the bottom and right
+/// ([width] wide), inside an optional outline.
+class BevelBorder extends OutlinedBorder {
+  const BevelBorder({super.side, this.width = 2});
+
+  final double width;
+
+  static const _light = Color(0x66FFFFFF);
+  static const _dark = Color(0x99000000);
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.strokeInset + width);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect.deflate(side.strokeInset + width));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style != BorderStyle.none && side.width > 0) {
+      canvas.drawRect(rect.deflate(side.width / 2), side.toPaint());
+    }
+    final r = rect.deflate(side.style == BorderStyle.none ? 0 : side.width);
+    final w = math.min(width, r.shortestSide / 4);
+    canvas
+      ..drawPath(
+        Path()
+          ..moveTo(r.left, r.top)
+          ..lineTo(r.right, r.top)
+          ..lineTo(r.right - w, r.top + w)
+          ..lineTo(r.left + w, r.top + w)
+          ..lineTo(r.left + w, r.bottom - w)
+          ..lineTo(r.left, r.bottom)
+          ..close(),
+        Paint()..color = _light,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(r.right, r.bottom)
+          ..lineTo(r.left, r.bottom)
+          ..lineTo(r.left + w, r.bottom - w)
+          ..lineTo(r.right - w, r.bottom - w)
+          ..lineTo(r.right - w, r.top + w)
+          ..lineTo(r.right, r.top)
+          ..close(),
+        Paint()..color = _dark,
+      );
+  }
+
+  @override
+  ShapeBorder scale(double t) =>
+      BevelBorder(side: side.scale(t), width: width * t);
+
+  @override
+  BevelBorder copyWith({BorderSide? side}) =>
+      BevelBorder(side: side ?? this.side, width: width);
+
+  @override
+  bool operator ==(Object other) =>
+      other is BevelBorder && other.side == side && other.width == width;
+
+  @override
+  int get hashCode => Object.hash(side, width);
 }
 
 /// A box with its top-left and bottom-right corners cut off and, given a [notch] colour, a small
@@ -412,7 +522,9 @@ ThemeData buildAppTheme(AppThemeDef def) {
       backgroundColor: p.surfaceHigh,
       dragHandleColor: p.textSecondary,
       showDragHandle: true,
-      shape: p.chamfered
+      shape: p.bevel
+          ? BevelBorder(side: p.outlineSide)
+          : p.chamfered
           ? ChamferedBorder(side: p.outlineSide, cut: 20)
           : RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(
@@ -421,13 +533,15 @@ ThemeData buildAppTheme(AppThemeDef def) {
               side: p.outlineSide,
             ),
     ),
-    dialogTheme: p.chamfered ? DialogThemeData(shape: p.boxShape(12)) : null,
-    filledButtonTheme: p.chamfered
+    dialogTheme: p.chamfered || p.bevel
+        ? DialogThemeData(shape: p.boxShape(12))
+        : null,
+    filledButtonTheme: p.chamfered || p.bevel
         ? FilledButtonThemeData(
             style: FilledButton.styleFrom(shape: p.pillShape),
           )
         : null,
-    outlinedButtonTheme: p.chamfered
+    outlinedButtonTheme: p.chamfered || p.bevel
         ? OutlinedButtonThemeData(
             style: OutlinedButton.styleFrom(shape: p.pillShape),
           )
@@ -436,8 +550,12 @@ ThemeData buildAppTheme(AppThemeDef def) {
         ? TextButtonThemeData(
             style: TextButton.styleFrom(shape: const ChamferedBorder(cut: 6)),
           )
+        : p.bevel
+        ? TextButtonThemeData(
+            style: TextButton.styleFrom(shape: const BevelBorder()),
+          )
         : null,
-    elevatedButtonTheme: p.chamfered
+    elevatedButtonTheme: p.chamfered || p.bevel
         ? ElevatedButtonThemeData(
             style: ElevatedButton.styleFrom(shape: p.pillShape),
           )

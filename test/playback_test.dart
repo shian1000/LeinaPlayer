@@ -280,4 +280,78 @@ void main() {
       expect(lcdTime, findsNothing, reason: 'nothing ticked: no panel');
     },
   );
+
+  testWidgets(
+    'a theme that opens on the panel shows it first, with its groove and lamps',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final backend = FakeBackend();
+      final player = PlayerController(backend: () => backend);
+      addTearDown(player.dispose);
+      final queue = PlaybackQueue(
+        prefetchDelay: Duration.zero,
+        TrackPlayer(
+          player: player,
+          settings: SourceSettings(),
+          youTubeLibrary: YouTubeLibrary(
+            () => Future.error(StateError('unused')),
+          ),
+          youTubeAudio: YouTubeAudio(newPipeAvailable: false),
+          youTubeSearch: YouTubeSearch(),
+        ),
+      );
+      addTearDown(queue.dispose);
+      final d = dummifyTheme.palette;
+      final oldPlayer = AppThemeDef(
+        'Old player',
+        AppPalette(
+          background: d.background,
+          surface: d.surface,
+          surfaceHigh: d.surfaceHigh,
+          chip: d.chip,
+          accent: d.accent,
+          onAccent: d.onAccent,
+          textPrimary: d.textPrimary,
+          textSecondary: d.textSecondary,
+          badge: d.badge,
+          divider: d.divider,
+          navBar: d.navBar,
+          snackBackground: d.snackBackground,
+          snackForeground: d.snackForeground,
+          coverColors: d.coverColors,
+          likedGradient: d.likedGradient,
+          rounded: false,
+          bevel: true,
+          grooveSlider: true,
+          ledToggles: true,
+          panelFirst: true,
+        ),
+      );
+      await tester.pumpWidget(
+        ThemeScope(
+          notifier: ThemeController(),
+          child: PlayerScope(
+            notifier: player,
+            child: PlaybackQueueScope(
+              notifier: queue,
+              child: MaterialApp(
+                theme: buildAppTheme(oldPlayer),
+                home: const Scaffold(bottomNavigationBar: MiniPlayer()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await player.play(_track);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('The Seed'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('lcd-time')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('Losowo: wył.'));
+      await tester.pump();
+      expect(queue.shuffle, isTrue);
+    },
+  );
 }

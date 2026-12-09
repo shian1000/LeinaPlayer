@@ -98,6 +98,53 @@ void main() {
     expect(theme.def.palette.rounded, isTrue);
   });
 
+  test('a theme\'s old-player looks and display font are read', () {
+    final raw = jsonDecode(
+      _themeJson(
+        palette: {
+          'bevel': true,
+          'gripHeaders': true,
+          'grooveSlider': true,
+          'ledToggles': true,
+          'panelFirst': true,
+          'lcdBackground': '#000000',
+          'lcdForeground': '#00E000',
+        },
+      ),
+    ) as Map<String, Object?>;
+    raw['fonts'] = ['Pixel.ttf'];
+    raw['lcdFont'] = {
+      'fontFamily': 'Segments',
+      'fonts': ['Segments.ttf'],
+    };
+    raw['license'] = 'OFL.txt';
+    final theme = ThemeFile.parse(jsonEncode(raw));
+    final p = theme.def.palette;
+    expect([
+      p.bevel,
+      p.gripHeaders,
+      p.grooveSlider,
+      p.ledToggles,
+      p.panelFirst,
+    ], everyElement(isTrue));
+    expect(p.lcdBack, const Color(0xFF000000));
+    expect(p.lcdFront, const Color(0xFF00E000));
+    expect(p.lcdFontFamily, 'Segments');
+    expect(theme.files, ['Pixel.ttf', 'Segments.ttf', 'OFL.txt']);
+
+    final plain = ThemeFile.parse(_themeJson()).def.palette;
+    expect(plain.bevel, isFalse);
+    expect(plain.lcdBack, plain.background);
+    expect(plain.lcdFront, plain.accent);
+    expect(plain.lcdFontFamily, isNull);
+
+    raw['lcdFont'] = {
+      'fontFamily': 'Segments',
+      'fonts': ['../evil.ttf'],
+    };
+    expect(() => ThemeFile.parse(jsonEncode(raw)), throwsFormatException);
+  });
+
   test('bad theme files are refused', () {
     expect(
       () => ThemeFile.parse(_themeJson(palette: {'accent': 'red'})),
