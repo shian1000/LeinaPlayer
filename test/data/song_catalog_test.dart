@@ -369,6 +369,63 @@ void main() {
       );
     });
 
+    test('a video "<title> (jazz cover) by <channel>" is that cover '
+        '(the playlist "Chill dla Ani", 2026-12-09)', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute(
+        'ALTER TABLE songs ADD COLUMN covered_artist_id INTEGER',
+      );
+      await db.rawInsert(
+        'INSERT INTO artists (id, name, synonyms) VALUES '
+        "(7, 'CeZik', NULL), (8, 'Weekend', NULL), "
+        "(9, 'Ben E. King', NULL), (10, 'Roberta Flack', NULL)",
+      );
+      await db.rawInsert(
+        'INSERT INTO songs (id, title, language, artist_id, '
+        'covered_artist_id) VALUES '
+        "(382, 'Ona tańczy dla mnie', 'Polish', 7, 8), "
+        "(383, 'Stand by Me', 'English', 9, NULL), "
+        "(384, 'Killing Me Softly', 'English', 10, NULL)",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+
+      const title = 'Ona tańczy dla mnie (jazz cover) by CeZik';
+      expect(catalog.findByName(title: title, artist: 'CeZik')?.id, 382);
+      expect(catalog.findByVideoTitle(title, 'CeZik')?.id, 382);
+      expect(
+        catalog
+            .findByName(
+              title: 'Ona tańczy dla mnie (jazz cover)',
+              artist: 'CeZik',
+            )
+            ?.id,
+        382,
+      );
+      // "by" in a title without a cover credit is the title's.
+      expect(
+        catalog.findByName(title: 'Stand by Me', artist: 'Ben E. King')?.id,
+        383,
+      );
+      expect(
+        catalog.findByName(
+          title: 'Killing Me Softly by Somebody',
+          artist: 'Roberta Flack',
+        ),
+        isNull,
+      );
+      // Not a cover in music.db: the credit names no song of it.
+      expect(
+        catalog.findByName(
+          title: 'Stand by Me (jazz cover) by CeZik',
+          artist: 'CeZik',
+        ),
+        isNull,
+      );
+    });
+
     test('Latin forms of names in another alphabet: music.db\'s, else an '
         'artist\'s Latin synonym; found by search', () async {
       final path = (await sync.localFile('music.db')).path;

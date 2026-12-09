@@ -40,22 +40,39 @@ final _coveredBy = RegExp(
   caseSensitive: false,
 );
 final _spaces = RegExp(r'\s+');
+// "Ona tańczy dla mnie (jazz cover) by CeZik": the performer named after the credit, at the
+// end.
+final _byAfterCredit = RegExp(
+  r'^\s*by\s+([^()\[\]【】|┃｜]+?)\s*$',
+  caseSensitive: false,
+);
 
 /// A title with its bracketed cover credit dropped, or `null` when it has none: "Creep (Radiohead
 /// cover)" is "Creep". [performer] is the name of a "(Cover by X)", where X plays it and the
-/// artist before it is the one covered. A lite version of MusicDatabase's `read_cover()`
-/// (`src/utils/common/cover_names.py`; ADR 0003).
+/// artist before it is the one covered, or of a "by X" ending the title right after the credit
+/// ("Ona tańczy dla mnie (jazz cover) by CeZik" is "Ona tańczy dla mnie" played by CeZik); a
+/// "by" anywhere else is the title's ("Stand by Me (cover)"). A lite version of MusicDatabase's
+/// `read_cover()` (`src/utils/common/cover_names.py`; ADR 0003).
 ({String title, String? performer})? readCoverCredit(String title) {
   if (_notACover.hasMatch(title)) return null;
   for (final bracket in _bracket.allMatches(title)) {
     final inside = bracket.group(1)!;
     final by = _coveredBy.firstMatch(inside);
     if (by == null && !_coverWord.hasMatch(inside)) continue;
+    final after = by == null
+        ? _byAfterCredit.firstMatch(title.substring(bracket.end))
+        : null;
     final rest = title
-        .replaceRange(bracket.start, bracket.end, ' ')
+        .replaceRange(
+          bracket.start,
+          after == null ? bracket.end : title.length,
+          ' ',
+        )
         .replaceAll(_spaces, ' ')
         .trim();
-    return rest.isEmpty ? null : (title: rest, performer: by?.group(1));
+    return rest.isEmpty
+        ? null
+        : (title: rest, performer: by?.group(1) ?? after?.group(1));
   }
   return null;
 }

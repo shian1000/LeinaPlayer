@@ -146,6 +146,17 @@ _readYouTubeTrack(
     coverBy = m.group(1)!.trim();
     return '';
   }).trim();
+  if (coverBy == null) {
+    title = title.replaceFirstMapped(_byAfterCoverCredit, (m) {
+      final credit = m.group(1)!;
+      if (readCoverCredit('x $credit') case (title: _, :final performer)
+          when performer == null) {
+        coverBy = m.group(2)!.trim();
+        return credit;
+      }
+      return m.group(0)!;
+    }).trim();
+  }
   if (_splitEventPipes(title, channel) case (final artist, final song)) {
     title = '$artist - $song';
   } else if (_channelPipeArtist(title, channel, artistNamed) case (
@@ -225,7 +236,7 @@ _readYouTubeTrack(
       song = split?.$2 ?? title;
       // "Radiohead - Creep | Cover by X": the original's artist, when music.db knows it.
       final original = split == null ? null : artistNamed?.call(split.$1);
-      if (original != null) {
+      if (original != null && readCoverCredit(song) == null) {
         song = '$song ($original cover)';
       }
     } else {
@@ -289,6 +300,12 @@ final _trackNumber = RegExp(r'^\s*\d{1,3}\.\s*(?=\p{L})', unicode: true);
 // "┃Cover by Raon Lee", "(Cover by X)", "- cover by X" at the end: who performs it.
 final _coverBy = RegExp(
   r'\s*(?:[|┃｜]|\s[-–—]\s)?\s*[(\[]?\s*cover(?:ed)?\s+by\s+([^|┃｜()\[\]]+?)\s*[)\]]?\s*$',
+  caseSensitive: false,
+);
+// "Ona tańczy dla mnie (jazz cover) by CeZik": a cover credit, then who performs it at the end
+// (checked by `readCoverCredit`, so "Stand by Me (Live)" or "(Deep Cover) by X" stay).
+final _byAfterCoverCredit = RegExp(
+  r'(\s*[(\[][^()\[\]]*[)\]])\s+by\s+([^|┃｜()\[\]]+?)\s*$',
   caseSensitive: false,
 );
 // A channel that is a label's: "White House Records".

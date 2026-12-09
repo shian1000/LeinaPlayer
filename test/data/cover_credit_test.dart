@@ -23,6 +23,20 @@ void main() {
     final by = readCoverCredit('Look At Me Now (Cover by Karmin)')!;
     expect(by.title, 'Look At Me Now');
     expect(by.performer, 'Karmin');
+    // "by X" right after the credit, ending the title: X plays it.
+    final after = readCoverCredit('Ona tańczy dla mnie (jazz cover) by CeZik')!;
+    expect(after.title, 'Ona tańczy dla mnie');
+    expect(after.performer, 'CeZik');
+    final standBy = readCoverCredit('Stand by Me (cover)')!;
+    expect(standBy.title, 'Stand by Me');
+    expect(standBy.performer, isNull);
+    expect(
+      readCoverCredit('Killing Me Softly (acoustic cover) by the sea (Live)')
+          ?.performer,
+      isNull,
+    );
+    expect(readCoverCredit('Stand by Me'), isNull);
+    expect(readCoverCredit('Song (Live) by Somebody'), isNull);
 
     expect(readCoverCredit('Creep'), isNull);
     expect(readCoverCredit('Creep (Live)'), isNull);

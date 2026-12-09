@@ -465,6 +465,26 @@ void main() {
       },
     );
 
+    test('"(… cover) by X" at the end: X performs it, the credit stays', () {
+      expect(p('Ona tańczy dla mnie (jazz cover) by CeZik', 'CeZik'), (
+        artist: 'CeZik',
+        title: 'Ona tańczy dla mnie (jazz cover)',
+      ));
+      // Without a cover credit "by" is the title's.
+      expect(p('Stand by Me', 'Ben E. King'), (
+        artist: 'Ben E. King',
+        title: 'Stand by Me',
+      ));
+      expect(p('Ben E. King - Stand by Me (Live)', 'x'), (
+        artist: 'Ben E. King',
+        title: 'Stand by Me (Live)',
+      ));
+      expect(p('Songs - Written by Someone', 'x'), (
+        artist: 'Songs',
+        title: 'Written by Someone',
+      ));
+    });
+
     test('a bracket right after the artist at the start is its logo', () {
       expect(p('alt-J (∆) Breezeblocks', 'alt-J'), (
         artist: 'alt-J',
