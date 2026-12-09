@@ -18,6 +18,7 @@ import '../playback/player_controller.dart';
 import '../playback/youtube_playback.dart';
 import '../theme.dart';
 import '../widgets/equalizer_panel.dart';
+import '../widgets/spectrum_analyser.dart';
 import '../widgets/lcd_display.dart';
 import '../widgets/lyrics_panel.dart';
 import '../widgets/player_panel.dart';
@@ -871,6 +872,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                                       onToggleRemaining:
                                                           _RemainingTime.toggle,
                                                     ),
+                                              ),
+                                            CoverPanelPart.spectrum =>
+                                              SpectrumAnalyser(
+                                                player: player,
+                                                track: track,
                                               ),
                                             CoverPanelPart.equalizer =>
                                               const EqualizerPanel(),

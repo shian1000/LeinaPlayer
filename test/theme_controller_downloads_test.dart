@@ -111,6 +111,8 @@ void main() {
           'thinMiniPlayer': true,
           'lcdBackground': '#000000',
           'lcdForeground': '#00E000',
+          'spectrumBars': ['#00C000', '#E0E000', '#E02000'],
+          'spectrumPeak': '#C0C0C0',
         },
       ),
     ) as Map<String, Object?>;
@@ -134,6 +136,8 @@ void main() {
     expect(p.lcdBack, const Color(0xFF000000));
     expect(p.lcdFront, const Color(0xFF00E000));
     expect(p.lcdFontFamily, 'Segments');
+    expect(p.spectrumBarColors, hasLength(3));
+    expect(p.spectrumPeakColor, const Color(0xFFC0C0C0));
     expect(theme.files, ['Pixel.ttf', 'Segments.ttf', 'OFL.txt']);
 
     final plain = ThemeFile.parse(_themeJson()).def.palette;
@@ -141,6 +145,8 @@ void main() {
     expect(plain.lcdBack, plain.background);
     expect(plain.lcdFront, plain.accent);
     expect(plain.lcdFontFamily, isNull);
+    expect(plain.spectrumBarColors, [plain.accent]);
+    expect(plain.spectrumPeakColor, plain.accent);
 
     raw['lcdFont'] = {
       'fontFamily': 'Segments',

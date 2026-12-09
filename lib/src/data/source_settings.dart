@@ -122,6 +122,10 @@ class SourceSettings extends ChangeNotifier {
   static const _coverOrderKey = 'covers.order';
   static const _coverCacheLimitKey = 'covers.cache_limit_mb';
   static const defaultCoverCacheLimitMb = 100;
+  static const _spectrumCacheLimitKey = 'spectra.cache_limit_mb';
+
+  /// About 2700 songs of 4 minutes (user's choice).
+  static const defaultSpectrumCacheLimitMb = 200;
   static const _coverWifiOnlyKey = 'data_saver.covers_wifi_only';
   static const _lyricsKey = 'data_saver.lyrics';
   static const _crossfadeKey = 'playback.crossfade_seconds';
@@ -163,6 +167,7 @@ class SourceSettings extends ChangeNotifier {
   List<CoverSource> _coverOrder = CoverSource.values;
   Set<CoverSource> _coverSources = CoverSource.defaults;
   int _coverCacheLimitMb = defaultCoverCacheLimitMb;
+  int _spectrumCacheLimitMb = defaultSpectrumCacheLimitMb;
   bool _coverWifiOnly = false;
   bool _lyrics = true;
   int _crossfadeSeconds = 0;
@@ -332,6 +337,9 @@ class SourceSettings extends ChangeNotifier {
   /// Size limit of the cover cache, in MB.
   int get coverCacheLimitMb => _coverCacheLimitMb;
 
+  /// Pamięć podręczna › Analizator widma: how much the analyser's bars may take.
+  int get spectrumCacheLimitMb => _spectrumCacheLimitMb;
+
   /// Download covers only on Wi-Fi (Oszczędzanie danych i tryb offline); cached ones still show.
   bool get coverWifiOnly => _coverWifiOnly;
 
@@ -382,6 +390,8 @@ class SourceSettings extends ChangeNotifier {
     );
     _coverCacheLimitMb =
         prefs.getInt(_coverCacheLimitKey) ?? _coverCacheLimitMb;
+    _spectrumCacheLimitMb =
+        prefs.getInt(_spectrumCacheLimitKey) ?? _spectrumCacheLimitMb;
     _coverWifiOnly = prefs.getBool(_coverWifiOnlyKey) ?? _coverWifiOnly;
     _lyrics = prefs.getBool(_lyricsKey) ?? _lyrics;
     _crossfadeSeconds = (prefs.getInt(_crossfadeKey) ?? _crossfadeSeconds)
@@ -723,6 +733,15 @@ class SourceSettings extends ChangeNotifier {
     await (await SharedPreferences.getInstance()).setInt(
       _coverCacheLimitKey,
       _coverCacheLimitMb,
+    );
+  }
+
+  Future<void> setSpectrumCacheLimitMb(int mb) async {
+    _spectrumCacheLimitMb = mb < 1 ? 1 : mb;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setInt(
+      _spectrumCacheLimitKey,
+      _spectrumCacheLimitMb,
     );
   }
 

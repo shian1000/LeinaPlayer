@@ -8,6 +8,7 @@ import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/local_library.dart';
 import 'package:music_database_app/src/data/recordings.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
+import 'package:music_database_app/src/data/spectra.dart';
 import 'package:music_database_app/src/playback/loudness_measurer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -170,6 +171,100 @@ void main() {
       expect(Recordings.keyOf(), isNull);
     });
 
+    Spectrum bars(int frames, {int fill = 128}) => Spectrum(
+      fps: 20,
+      bands: 16,
+      data: Uint8List(frames * 16)..fillRange(0, frames * 16, fill),
+    );
+
+    test('keeps bars per recording, trims the longest unshown first', () async {
+      var now = DateTime(2026, 12, 9);
+      final spectra = Spectra(library.database, now: () => now);
+      await spectra.load();
+      const a = (RecordingSource.youtube, 'a');
+      const b = (RecordingSource.youtube, 'b');
+      const c = (RecordingSource.file, '/music/c.mp3');
+      for (final key in [a, b]) {
+        now = now.add(const Duration(minutes: 1));
+        await spectra.save(key, bars(100));
+      }
+      now = now.add(const Duration(minutes: 1));
+      await spectra.save(c, null);
+      expect(spectra.count, 2);
+      expect(spectra.bytes, 3200);
+      expect(await spectra.known(), {a, b, c});
+      expect(await spectra.of(c), isNull, reason: 'could not be decoded');
+
+      now = now.add(const Duration(minutes: 1));
+      final shown = (await spectra.of(a))!;
+      expect(shown.frames, 100);
+      expect(shown.frameAt(const Duration(milliseconds: 1520)), 30);
+      expect(shown.frameAt(const Duration(minutes: 9)), 99);
+      expect(shown.level(0, 0), closeTo(0.5, 0.01));
+
+      await spectra.trim(2000);
+      expect(await spectra.of(b), isNull, reason: 'shown longest ago');
+      expect(await spectra.of(a), isNotNull);
+      expect(await spectra.known(), {a, c});
+
+      await spectra.clear();
+      expect(await spectra.known(), isEmpty);
+      expect(spectra.bytes, 0);
+      spectra.dispose();
+    });
+
+    test('the measurer works the bars out in the same decoding, the song '
+        'shown first, and stops at the limit', () async {
+      final spectra = Spectra(library.database);
+      await spectra.load();
+      final asked = <(String, MeasurementWanted)>[];
+      final measurer = LoudnessMeasurer(
+        store,
+        () async => [
+          for (final v in ['v1', 'v2', 'v3'])
+            (key: (RecordingSource.youtube, v), path: '/cache/$v.webm'),
+        ],
+        spectra: spectra,
+        spectrumLimitBytes: () => 1600 * 2,
+        measure: (path, wanted) async {
+          asked.add((path, wanted));
+          return (
+            loudness: wanted.loudness ? const Loudness(lufs: -12) : null,
+            spectrum: wanted.spectrum ? bars(100) : null,
+            duration: const Duration(seconds: 5),
+          );
+        },
+        delay: Duration.zero,
+      );
+      spectra.onWanted = measurer.prefer;
+      measurer.spectrum = true;
+      spectra.want((RecordingSource.youtube, 'v3'));
+      await measurer.idle;
+      expect(asked, [
+        ('/cache/v3.webm', (loudness: false, spectrum: true)),
+        ('/cache/v1.webm', (loudness: false, spectrum: true)),
+      ], reason: 'v2 would go past the limit');
+      expect(spectra.lastSaved, (RecordingSource.youtube, 'v1'));
+
+      asked.clear();
+      measurer.enabled = true;
+      await measurer.idle;
+      expect(asked, [
+        ('/cache/v3.webm', (loudness: true, spectrum: false)),
+        ('/cache/v1.webm', (loudness: true, spectrum: false)),
+        ('/cache/v2.webm', (loudness: true, spectrum: false)),
+      ], reason: 'the song shown still goes first');
+
+      asked.clear();
+      spectra.want((RecordingSource.youtube, 'v2'));
+      await measurer.idle;
+      expect(asked, [('/cache/v2.webm', (loudness: false, spectrum: true))]);
+      expect(spectra.bytes, lessThanOrEqualTo(3200));
+      expect(await spectra.of((RecordingSource.youtube, 'v2')), isNotNull);
+      measurer.dispose();
+      spectra.dispose();
+    });
+
     test('the measurer measures what isn\'t settled, newest first', () async {
       final tagged = File('${music.path}/Afina - Pay Your Respect.mp3');
       await tagged.writeAsBytes(
@@ -188,11 +283,13 @@ void main() {
           for (final f in [tagged, plain, broken])
             (key: (RecordingSource.file, f.path), path: f.path),
         ],
-        measure: (path) async {
+        measure: (path, wanted) async {
           measured.add(path);
+          expect(wanted, (loudness: true, spectrum: false));
           if (path == broken.path) throw Exception('unreadable');
           return (
             loudness: const Loudness(lufs: -20),
+            spectrum: null,
             duration: const Duration(seconds: 3),
           );
         },

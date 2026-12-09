@@ -91,13 +91,18 @@ class VolumeLevelingBridge(val messenger: BinaryMessenger) : MethodChannel.Metho
             }
             "measure" -> {
                 val path = call.argument<String>("path")!!
+                val loudness = call.argument<Boolean>("loudness") ?: true
+                val spectrum = call.argument<Boolean>("spectrum") ?: false
                 measuring.execute {
                     try {
-                        val r = LoudnessMeter.measure(path)
+                        val r = RecordingAnalysis.analyse(path, loudness, spectrum)
                         val answer = mapOf(
-                            "lufs" to r.lufs,
-                            "peakDb" to r.peakDb,
+                            "lufs" to r.loudness?.lufs,
+                            "peakDb" to r.loudness?.peakDb,
                             "durationMs" to r.durationMs,
+                            "spectrum" to r.spectrum,
+                            "spectrumFps" to SpectrumAnalyser.FPS,
+                            "spectrumBands" to SpectrumAnalyser.BANDS,
                         )
                         main.post { result.success(answer) }
                     } catch (e: Exception) {

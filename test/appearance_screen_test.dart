@@ -103,12 +103,17 @@ void main() {
     await tester.pumpWidget(app(themes));
     await tester.scrollUntilVisible(find.text('Panel pod okładką'), 200);
     await tester.pump();
-    expect(find.text('Wyświetlacz cyfrowy, Korektor'), findsOneWidget);
+    expect(
+      find.text('Wyświetlacz cyfrowy, Analizator widma, Korektor'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Panel pod okładką'));
     await tester.pumpAndSettle();
     expect(find.byType(CoverPanelScreen), findsOneWidget);
 
     await tester.tap(find.text('Wyświetlacz cyfrowy'));
+    await tester.pump();
+    await tester.tap(find.text('Analizator widma'));
     await tester.pump();
     await tester.tap(find.text('Korektor'));
     await tester.pump();

@@ -79,6 +79,7 @@ class UserBackup extends ChangeNotifier {
     'server_downloads',
     'download_queue',
     'recordings',
+    'spectra',
   ];
 
   final Future<Directory> Function() _storageRoot;

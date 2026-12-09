@@ -38,5 +38,15 @@
   "equalizerNote": "The equaliser works in the same audio effect as volume levelling, so for every source – a file, the server and YouTube – crossfades included. The preamp adds to the levelling, and a limiter keeps boosted bands from clipping. The sliders are also in the panel behind the player's cover.",
   "coverPanelPartEqualizer": "Equaliser",
   "coverPanelPartEqualizerSubtitle": "Its switch, presets and band sliders – the same as in Settings › Playback › Equaliser",
-  "settingsScreenKwEqualizer": "Equaliser"
+  "settingsScreenKwEqualizer": "Equaliser",
+  "coverPanelPartSpectrum": "Spectrum analyser",
+  "spectrumAnalysing": "Analysing the song…",
+  "cacheSettingsScreenSpectrumSection": "Spectrum analyser",
+  "cacheSettingsScreenSpectrumLimitTitle": "Spectrum analyser cache size",
+  "cacheSettingsScreenClearSpectra": "Clear the analyser's bars",
+  "cacheSettingsScreenClearSpectraTitle": "Clear the analyser's bars?",
+  "cacheSettingsScreenClearSpectraBody": "Every song's bars will be deleted and worked out again once the analyser is shown.",
+  "cacheSettingsScreenSpectraCleared": "Cleared the analyser's bars.",
+  "cacheSettingsScreenSpectrumNote": "The bars are worked out in the background from whole song files (the YouTube cache, downloads, music on the phone), once per song, only while the analyser is in the panel behind the cover. They stay after it's switched off; the ones not shown for longest make way for new ones.",
+  "cacheSettingsScreenClearAllBody": "Saved songs from YouTube, downloaded covers and the spectrum analyser's bars will be deleted. The downloaded database, songs downloaded with the “Download” button and music from the phone stay."
 }

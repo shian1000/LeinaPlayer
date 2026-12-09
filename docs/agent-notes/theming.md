@@ -70,7 +70,9 @@ one picked downloads it by itself on start, showing Dummify until then — `_res
   "Zaczynaj od: Jak w motywie"), `playlistRows` (Kolejka's rows numbered by their place in the
   whole queue, the song playing on the display's colours — no lengths: the phone doesn't know
   most songs' length before playing them), `thinMiniPlayer` (a low strip, "Artist - Title" on one
-  line), `lcdBackground` / `lcdForeground`. Fonts (OFL, one `OFL.txt`
+  line), `lcdBackground` / `lcdForeground`, `spectrumBars` (the analyser's bars, bottom to top:
+  one colour or a gradient) / `spectrumPeak` (their falling peaks) — both the display's colour
+  when left out. Fonts (OFL, one `OFL.txt`
   with both licences): Pixelify Sans in the whole app (user's choice), DSEG7 Classic Bold for
   the display's digits (it has digits only, so the display's names use the theme's font).
 

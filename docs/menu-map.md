@@ -77,8 +77,13 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     Korektor (`widgets/equalizer_panel.dart`) — ON with a lamp (switches the equaliser), PRESETY
     with the preset's name (**→ the presets menu** of Odtwarzanie › Korektor) and the same
     sliders in the display's colours; a slider takes a drag at once, so the page doesn't scroll
-    from it ("Korektor niedostępny na tym telefonie" without DynamicsProcessing).
-    To come: the spectrum analyser ([`ideas/winamp-like-theme.md`](ideas/winamp-like-theme.md)).
+    from it ("Korektor niedostępny na tym telefonie" without DynamicsProcessing);
+    Analizator widma (`widgets/spectrum_analyser.dart`, between the two, half their height) — 16
+    bars with falling peaks moving with the music, in the theme's `spectrumBars` / `spectrumPeak`
+    (else the display's colour), drawn from bars worked out of the song's whole file
+    (`spectra.dart`); without them a note: "Analizuję utwór…" (a phone file — asked to be worked
+    out next), "Słupki ruszą, gdy cały utwór będzie na telefonie" (a stream), "Nie udało się
+    odczytać pliku". Not in the mini player (user's choice).
   - Otwórz w YouTube (**implemented**, first in the bottom row; opens
     the song in the YouTube app from where this player is (`t=` in the link) — inside its
     YouTube playlist when it plays from an imported one, so YouTube then has the whole playlist;
@@ -639,7 +644,7 @@ import, Wyświetlanie, Dane, Aplikacja.
   - Panel pod okładką **→ Panel pod okładką** (`cover_panel_screen.dart`, **implemented**;
     subtitle: the parts shown or "Wyłączony"): "Panel po stuknięciu w okładkę" (switch, on by
     default; off, the full player's cover doesn't react to a tap), "Co pokazuje panel"
-    (checkboxes: Wyświetlacz cyfrowy, Korektor — both by default; a part added in a later version
+    (checkboxes: Wyświetlacz cyfrowy, Analizator widma, Korektor — all by default; a part added in a later version
     shows even when the ticks were saved before it, `appearance.cover_panel_known_parts`; nothing ticked — a note that the tap will do nothing),
     "Zaczynaj od" (Jak w motywie — default: the panel when the theme says so (`panelFirst`),
     else the last view / Ostatniego widoku / Okładki / Panelu) — `ThemeController
@@ -712,8 +717,12 @@ import, Wyświetlanie, Dane, Aplikacja.
     and that "nie znaleziono" expires after 30 days.
   - *Okładki* — "Rozmiar" (dialog: 25 / 50 / 100 — default / 200 / 500 MB), "Wyczyść okładki"
     (MB used and image count; confirm dialog).
-  - "Wyczyść wszystko" — YouTube songs and covers (confirm dialog; the downloaded database and
-    phone music stay).
+  - *Analizator widma* — "Rozmiar" (dialog: 50 / 100 / 200 — default, user's choice / 500 /
+    1000 MB; a lower one trims at once), "Wyczyść słupki analizatora" ("N utworów, X MB"; confirm
+    dialog), a note on how they're made (`SourceSettings.spectrumCacheLimitMb`,
+    `spectra.cache_limit_mb`).
+  - "Wyczyść wszystko" — YouTube songs, covers and the analyser's bars (confirm dialog; the
+    downloaded database and phone music stay).
 - Kopia zapasowa **→ Kopia zapasowa** (`backup_screen.dart`, `user_backup.dart`; sharing
   checklist 4.1, for people without a MusicDatabase account) — **implemented**:
   "Zrób kopię zapasową…" (a `.zip` of `local.db` without its cache tables, the outbox, picked

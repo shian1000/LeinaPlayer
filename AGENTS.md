@@ -47,9 +47,11 @@ ReplayGain tags or the phone's own EBU R128 measurement of files it has whole, k
 recording, never per song; [`local-library.md`](docs/agent-notes/local-library.md)), dragging a song row right to play it next or add it to the queue (as
 set in Odtwarzanie) and left to take it out of a playlist / mood / Na później, and a
 media notification with previous/next and a heart to like the song (keeps playing in the background); a tap on the full
-player's cover shows a panel in its place (Wygląd › Panel pod okładką: so far a digital display
-with the time, names and quality, and the equaliser — steps of a Winamp-like theme, with a
-spectrum analyser to come — [plan](docs/ideas/winamp-like-theme.md)), an equaliser (Ustawienia ›
+player's cover shows a panel in its place (Wygląd › Panel pod okładką: a digital display
+with the time, names and quality, a spectrum analyser — bars worked out from the song's whole
+file in the background, no microphone, kept in `local.db`'s `spectra` (`spectra.dart`, Pamięć
+podręczna, 200 MB) — and the equaliser; steps of a Winamp-like theme,
+[plan](docs/ideas/winamp-like-theme.md)), an equaliser (Ustawienia ›
 Odtwarzanie › Korektor: 10 bands, a preamp, built-in and saved presets — the pre-EQ of volume
 leveling's DynamicsProcessing, [`local-library.md`](docs/agent-notes/local-library.md)); scrolled down, the full
 player shows everything music.db / tag.db / the phone know about the song (all of it for now,
@@ -287,7 +289,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   filters from `cover_filters.dart`; `CollectionCover` — a playlist's or mood's cover (picked or
   collage); `color_picker.dart`; `TextInputDialog` and
   `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) in `common.dart`; `listening_charts.dart` — the stats' hour and month charts;
-  `PlayerPanel` — what a tap on the full player's cover shows (`player_panel.dart`, parts like `LcdDisplay` and `EqualizerPanel`); `equalizer_bands.dart` — Korektor's upright sliders and its presets menu (`showEqualizerPresets`); `ScrollingText` — a text that slides when it does not fit; `showShareSheet` in `share_sheet.dart`; `sleep_timer_sheet.dart` — "Wyłącznik czasowy"; `lyrics_panel.dart` — the lyrics card under the full player and its full screen; `update_dialog.dart` — "Dostępna nowa wersja"; `feature_info.dart` — the long-press explanation sheet (`showFeatureInfo`, texts in `screens/feature_infos.dart`); `song_names.dart` — `shownTitle` / `shownArtist` /
+  `PlayerPanel` — what a tap on the full player's cover shows (`player_panel.dart`, parts like `LcdDisplay`, `SpectrumAnalyser` and `EqualizerPanel`); `equalizer_bands.dart` — Korektor's upright sliders and its presets menu (`showEqualizerPresets`); `ScrollingText` — a text that slides when it does not fit; `showShareSheet` in `share_sheet.dart`; `sleep_timer_sheet.dart` — "Wyłącznik czasowy"; `lyrics_panel.dart` — the lyrics card under the full player and its full screen; `update_dialog.dart` — "Dostępna nowa wersja"; `feature_info.dart` — the long-press explanation sheet (`showFeatureInfo`, texts in `screens/feature_infos.dart`); `song_names.dart` — `shownTitle` / `shownArtist` /
   `shownAlbum`, a song's names as screens show them, with the Latin form when switched on).
 - `lib/src/data/` — data: downloading MusicDatabase's files from a server or GitHub (`database_sync.dart`), each synced function's sources and their order (`sync_sources.dart`), reading
   `music.db` and `files.db` (`song_catalog.dart`), the phone's `local.db` and folder scan (`local_library.dart`),
@@ -318,12 +320,12 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   (`listening_stats.dart`, `listening_highlights.dart`, `listening_summary.dart`), music source settings, playback order and
   queue caching (`source_settings.dart`), telling "no connection" from other failures
   (`network_errors.dart`), the "Jakość" line of Informacje o utworze (`audio_quality.dart`), what the phone found out about each recording — its loudness for volume leveling and its length (`recordings.dart`), Latin forms of names in other alphabets (`latin_names.dart`), music.db's language codes and their names (`language_codes.dart`), reading a version's marker from a title (`version_names.dart`, lite `read_version()`), the project a song's names say — Tiny Desk, Męskie Granie (`project_names.dart`, lite `read_project()`), the films, games and anime a song may be credited to instead of its singer — "Nana - Kuroi Namida" (`soundtrack_works.dart`, music.db's `soundtrack_works`; lite `match_work()`), and the
-  port of MusicDatabase's `normalize()` (`text_normalizer.dart`), lyrics from the server or LRCLIB (`lyrics.dart`), how far the user shifted a recording's synced lyrics (`lyrics_offsets.dart`), the update check against GitHub releases (`app_updates.dart`), the error log and problem reports (`error_log.dart`, `problem_report.dart`), Korektor's bands and presets (`equalizer.dart`), asking Shazam what a microphone sample is (`song_recognition.dart`), the backup file ("Kopia zapasowa", `user_backup.dart`), server files kept with "Pobierz" (`server_downloads.dart`), and a song's radio — songs like it, phone-only (`song_radio.dart`).
+  port of MusicDatabase's `normalize()` (`text_normalizer.dart`), lyrics from the server or LRCLIB (`lyrics.dart`), how far the user shifted a recording's synced lyrics (`lyrics_offsets.dart`), the update check against GitHub releases (`app_updates.dart`), the error log and problem reports (`error_log.dart`, `problem_report.dart`), Korektor's bands and presets (`equalizer.dart`), the spectrum analyser's bars of each recording (`spectra.dart`), asking Shazam what a microphone sample is (`song_recognition.dart`), the backup file ("Kopia zapasowa", `user_backup.dart`), server files kept with "Pobierz" (`server_downloads.dart`), and a song's radio — songs like it, phone-only (`song_radio.dart`).
 - `lib/src/playback/` — `PlayerController` (`just_audio`, one song; two players only while
   crossfading), `PlaybackQueue` (what plays
   next), `TrackPlayer` (plays one song from the user's preferred source, no UI), `QueueSession`
   (the queue and position saved across restarts), `Downloads` ("Pobierz": songs and playlists kept on the phone for good), `YouTubePlayback` (the user's ordered ways
-  of playing a YouTube video) and `LoudnessMeasurer` (measures the loudness of recordings the phone has whole, in the background) `ScheduledMusic` (Ja's scheduled start and stop, `scheduled_music.dart`), `NearbyMusic` (Ja's "Muzyka w pobliżu", `nearby_music.dart`), `InterruptedPlayers` (what a phone call paused and whether to play on after it) and `MoodRecorder` (Kolejka's "Nagraj nastrój": songs heard for a minute into a new mood) and `ListeningTracker` (the listened time of each play, from
+  of playing a YouTube video) and `LoudnessMeasurer` (measures the loudness of recordings the phone has whole, and works out the analyser's bars, in the background) `ScheduledMusic` (Ja's scheduled start and stop, `scheduled_music.dart`), `NearbyMusic` (Ja's "Muzyka w pobliżu", `nearby_music.dart`), `InterruptedPlayers` (what a phone call paused and whether to play on after it) and `MoodRecorder` (Kolejka's "Nagraj nastrój": songs heard for a minute into a new mood) and `ListeningTracker` (the listened time of each play, from
   `PlayerController.positionChanges`, for the stats). Never pause between songs — see
   [`local-library.md`](docs/agent-notes/local-library.md) (Android 12+ freezes the app).
 - `lib/src/theme.dart`, `lib/src/theme_controller.dart` — the built-in theme and the appearance
@@ -338,7 +340,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   `MainActivity.kt` (extends `AudioServiceActivity` for background playback; `LinksBridge`:
   incoming YouTube/Spotify links and opening the YouTube app by package),
   `LinkChooserActivity.kt` (the "Otwórz w…" sheet for tapped links, "Jak odtworzyć?" for shared ones), `LinkTargets.kt`,
-  `LaterLinks.kt` (links saved for later), `ScheduledMusic.kt` (the times of the scheduled starts / stop, each by the key Dart gives it; it also moves a repeating one to its next day itself, as a stop finds no Dart running when the app is closed), `VolumeLeveling.kt` (DynamicsProcessing for "Wyrównywanie głośności" and "Korektor"; also a file's sample rate and channels for the player's panel), `NearbyMusic.kt` and `ShazamSignature.kt` ("Muzyka w pobliżu": the microphone service and the Shazam signature), `LoudnessMeter.kt` (a file's EBU R128 loudness), `Mp3Encoder.kt` ("Pobieraj jako MP3": MediaCodec + jump3r), `DownloadService.kt` (the "Pobieranie utworów"
+  `LaterLinks.kt` (links saved for later), `ScheduledMusic.kt` (the times of the scheduled starts / stop, each by the key Dart gives it; it also moves a repeating one to its next day itself, as a stop finds no Dart running when the app is closed), `VolumeLeveling.kt` (DynamicsProcessing for "Wyrównywanie głośności" and "Korektor"; also a file's sample rate and channels for the player's panel), `NearbyMusic.kt` and `ShazamSignature.kt` ("Muzyka w pobliżu": the microphone service and the Shazam signature), `PcmDecoder.kt` (a whole file decoded with MediaCodec, shared by:), `LoudnessMeter.kt` (a file's EBU R128 loudness), `SpectrumAnalyser.kt` (the panel's analyser bars, FFT on the phone; `RecordingAnalysis` decodes once for both), `Mp3Encoder.kt` ("Pobieraj jako MP3": MediaCodec + jump3r), `DownloadService.kt` (the "Pobieranie utworów"
   foreground service while "Pobierz" works — Dart's `download_notification.dart`),
   `android/app/proguard-rules.pro` and `android/app/src/main/res/raw/keep.xml`.
 - `third_party/audio_service/` — a patched copy of audio_service 0.18.19 (`dependency_overrides`
@@ -359,7 +361,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
 - App-wide state is a `ChangeNotifier` created in `main.dart` and exposed through an
   `InheritedNotifier` scope (`ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
   `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `LyricsOffsetsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `HomeLayoutScope`,
-  `AlbumCoversScope`, `CustomCoversScope`,
+  `AlbumCoversScope`, `CustomCoversScope`, `SpectraScope`,
   `PlayerScope`,
   `PlaybackQueueScope`, `MoodRecorderScope`, `ScheduledMusicScope`, `NearbyMusicScope`, `SourceSettingsScope`; plus
   `YouTubeScope`, an `InheritedWidget` so tests can swap YouTube search, audio and playlist

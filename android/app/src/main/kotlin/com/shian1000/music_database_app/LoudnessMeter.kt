@@ -1,10 +1,5 @@
 package com.shian1000.music_database_app
 
-import android.media.AudioFormat
-import android.media.MediaCodec
-import android.media.MediaExtractor
-import android.media.MediaFormat
-import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.log10
 import kotlin.math.pow
@@ -13,103 +8,18 @@ import kotlin.math.tan
 /**
  * A file's integrated loudness (EBU R128 / ITU-R BS.1770: K-weighting, 400 ms blocks every
  * 100 ms, gated at −70 LUFS and 10 LU below the ungated mean), sample peak and length — for
- * "Wyrównywanie głośności" (`lib/src/playback/loudness_measurer.dart`). Decodes with the
- * phone's own MediaCodec, so it reads whatever the player plays (mp3, m4a, webm/opus, flac).
+ * "Wyrównywanie głośności" (`lib/src/playback/loudness_measurer.dart`), from [PcmDecoder].
  */
 object LoudnessMeter {
     class Result(val lufs: Double?, val peakDb: Double?, val durationMs: Long)
 
-    fun measure(path: String): Result {
-        val extractor = MediaExtractor()
-        try {
-            extractor.setDataSource(path)
-            val track = (0 until extractor.trackCount).firstOrNull {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)
-                    ?.startsWith("audio/") == true
-            } ?: throw IllegalArgumentException("no audio track")
-            extractor.selectTrack(track)
-            val format = extractor.getTrackFormat(track)
-            val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
-            try {
-                codec.configure(format, null, null, 0)
-                codec.start()
-                return decode(extractor, codec, format)
-            } finally {
-                codec.release()
-            }
-        } finally {
-            extractor.release()
-        }
-    }
+    /** A sink measuring what it's fed ([RecordingAnalysis]). */
+    fun meter(rate: Int, channels: Int): PcmSink = Meter(rate, channels)
 
-    private fun decode(extractor: MediaExtractor, codec: MediaCodec, input: MediaFormat): Result {
-        var meter: Meter? = null
-        var float = false
-        // Read in bulk, not a call per sample.
-        var shorts = ShortArray(0)
-        var floats = FloatArray(0)
-        val info = MediaCodec.BufferInfo()
-        var inputDone = false
-        var waitUs = 0L
-        while (true) {
-            // Feed every free input buffer and take every ready output without waiting; only
-            // when no output is ready, wait for the decoder.
-            while (!inputDone) {
-                val index = codec.dequeueInputBuffer(0)
-                if (index < 0) break
-                val size = extractor.readSampleData(codec.getInputBuffer(index)!!, 0)
-                if (size < 0) {
-                    codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                    inputDone = true
-                } else {
-                    codec.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
-                    extractor.advance()
-                }
-            }
-            val out = codec.dequeueOutputBuffer(info, waitUs)
-            waitUs = if (out == MediaCodec.INFO_TRY_AGAIN_LATER) TIMEOUT_US else 0L
-            when {
-                out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    val f = codec.outputFormat
-                    float = f.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
-                        f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                    meter = Meter(
-                        f.getInteger(MediaFormat.KEY_SAMPLE_RATE),
-                        f.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
-                    )
-                }
-                out >= 0 -> {
-                    val m = meter ?: Meter(
-                        input.getInteger(MediaFormat.KEY_SAMPLE_RATE),
-                        input.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
-                    ).also { meter = it }
-                    val buffer = codec.getOutputBuffer(out)!!
-                    buffer.position(info.offset)
-                    buffer.limit(info.offset + info.size)
-                    val ordered = buffer.order(ByteOrder.nativeOrder())
-                    val count = if (float) info.size / 4 else info.size / 2
-                    if (floats.size < count) floats = FloatArray(count)
-                    if (float) {
-                        ordered.asFloatBuffer().get(floats, 0, count)
-                    } else {
-                        if (shorts.size < count) shorts = ShortArray(count)
-                        ordered.asShortBuffer().get(shorts, 0, count)
-                        for (i in 0 until count) floats[i] = shorts[i] / 32768f
-                    }
-                    m.add(floats, count)
-                    codec.releaseOutputBuffer(out, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-                }
-            }
-        }
-        val m = meter ?: throw IllegalStateException("no audio decoded")
-        return m.result()
-    }
-
-    private const val TIMEOUT_US = 10_000L
+    fun resultOf(meter: PcmSink): Result = (meter as Meter).result()
 
     /** BS.1770's two K-weighting stages and block gating, fed interleaved samples. */
-    private class Meter(private val rate: Int, private val channels: Int) {
+    private class Meter(private val rate: Int, private val channels: Int) : PcmSink {
         private val pre = Biquad.shelf(rate)
         private val rlb = Biquad.highPass(rate)
 
@@ -127,7 +37,7 @@ object LoudnessMeter {
         private var peak = 0.0
 
         /** [count] interleaved samples of [samples]; always whole frames. */
-        fun add(samples: FloatArray, count: Int) {
+        override fun add(samples: FloatArray, count: Int) {
             var p = peak
             for (i in 0 until count) {
                 val a = samples[i]

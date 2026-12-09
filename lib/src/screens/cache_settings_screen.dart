@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/album_covers.dart';
 import '../data/source_settings.dart';
+import '../data/spectra.dart';
 import '../data/youtube_library.dart';
 import '../l10n.dart';
 import '../playback/downloads.dart';
@@ -13,16 +14,17 @@ import 'downloaded_songs_screen.dart';
 String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
 /// Everything the phone keeps to play and show without the internet: YouTube audio, the queue's
-/// next songs (downloaded into that audio cache), songs kept with "Pobierz" and album covers, in
-/// bytes.
+/// next songs (downloaded into that audio cache), songs kept with "Pobierz", album covers and
+/// the spectrum analyser's bars, in bytes.
 int cacheBytesOf(BuildContext context) =>
     (YouTubeLibraryScope.maybeOf(context)?.cachedBytes ?? 0) +
     (DownloadsScope.maybeOf(context)?.bytes ?? 0) +
-    (AlbumCoversScope.maybeOf(context)?.cachedBytes ?? 0);
+    (AlbumCoversScope.maybeOf(context)?.cachedBytes ?? 0) +
+    (SpectraScope.maybeOf(context)?.bytes ?? 0);
 
 /// "Ustawienia › Oszczędzanie danych i tryb offline › Pamięć podręczna": every cache setting in
 /// one place — YouTube songs, the queue's songs downloaded ahead, what the phone found out on
-/// YouTube itself, album covers.
+/// YouTube itself, album covers, the spectrum analyser's bars.
 class CacheSettingsScreen extends StatefulWidget {
   const CacheSettingsScreen({super.key});
 
@@ -32,6 +34,7 @@ class CacheSettingsScreen extends StatefulWidget {
 
 class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
   static const _coverLimits = [25, 50, 100, 200, 500];
+  static const _spectrumLimits = [50, 100, 200, 500, 1000];
 
   Future<bool> _confirm(String title, String text, {String? action}) async =>
       await showDialog<bool>(
@@ -168,8 +171,45 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
     _done(l10n.cacheSettingsScreenCoversCleared);
   }
 
+  Future<void> _pickSpectrumLimit(
+    SourceSettings settings,
+    Spectra spectra,
+  ) async {
+    final mb = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(l10n.cacheSettingsScreenSpectrumLimitTitle),
+        children: [
+          for (final mb in _spectrumLimits)
+            ListTile(
+              title: Text('$mb MB'),
+              trailing: mb == settings.spectrumCacheLimitMb
+                  ? Icon(Icons.check, color: context.palette.accent)
+                  : null,
+              onTap: () => Navigator.of(dialogContext).pop(mb),
+            ),
+        ],
+      ),
+    );
+    if (mb == null) return;
+    await settings.setSpectrumCacheLimitMb(mb);
+    await spectra.trim(mb << 20);
+  }
+
+  Future<void> _clearSpectra(Spectra spectra) async {
+    if (!await _confirm(
+      l10n.cacheSettingsScreenClearSpectraTitle,
+      l10n.cacheSettingsScreenClearSpectraBody,
+    )) {
+      return;
+    }
+    await spectra.clear();
+    _done(l10n.cacheSettingsScreenSpectraCleared);
+  }
+
   Future<void> _clearAll(AlbumCovers? covers) async {
     final library = YouTubeLibraryScope.of(context);
+    final spectra = SpectraScope.maybeOf(context);
     if (!await _confirm(
       l10n.cacheSettingsScreenClearAllTitle,
       l10n.cacheSettingsScreenClearAllBody,
@@ -178,6 +218,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
     }
     await library.clearCache();
     await covers?.clear();
+    await spectra?.clear();
     _done(l10n.cacheSettingsScreenAllCleared);
   }
 
@@ -200,6 +241,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
     final downloads = DownloadsScope.maybeOf(context);
     final library = YouTubeLibraryScope.of(context);
     final covers = AlbumCoversScope.maybeOf(context);
+    final spectra = SpectraScope.maybeOf(context);
     final songsOn = settings.playbackMethods.contains(
       YouTubePlaybackMethod.cache,
     );
@@ -353,6 +395,31 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
                 ),
               ),
               onTap: () => _clearCovers(covers),
+            ),
+          ],
+          if (spectra != null) ...[
+            SectionTitle(l10n.cacheSettingsScreenSpectrumSection),
+            ListTile(
+              leading: const Icon(Icons.equalizer),
+              title: Text(l10n.cacheSettingsScreenSpectrumLimit),
+              subtitle: Text('${settings.spectrumCacheLimitMb} MB'),
+              onTap: () => _pickSpectrumLimit(settings, spectra),
+            ),
+            ListTile(
+              enabled: spectra.count > 0,
+              leading: const Icon(Icons.delete_outline),
+              title: Text(l10n.cacheSettingsScreenClearSpectra),
+              subtitle: Text(
+                l10n.cacheSettingsScreenSongsAndSize(
+                  l10n.songsCount(spectra.count),
+                  _mb(spectra.bytes),
+                ),
+              ),
+              onTap: () => _clearSpectra(spectra),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text(l10n.cacheSettingsScreenSpectrumNote, style: hint),
             ),
           ],
           const Divider(height: 32),

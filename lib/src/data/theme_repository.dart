@@ -156,6 +156,10 @@ class ThemeFile {
           lcdBackground: optional('lcdBackground'),
           lcdForeground: optional('lcdForeground'),
           lcdFontFamily: lcdFont?['fontFamily'] as String?,
+          spectrumBars: p['spectrumBars'] == null
+              ? null
+              : _colors(p['spectrumBars'], 'spectrumBars', atLeast: 1),
+          spectrumPeak: optional('spectrumPeak'),
         ),
         id: _id(json['id']),
         fontFamily: json['fontFamily'] as String?,

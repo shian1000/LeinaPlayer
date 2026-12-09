@@ -6,8 +6,10 @@ Panel pod okładką); stage 2 built — the theme's switches and the
 theme, named **Linamp** (user's choice; [`theming.md`](../agent-notes/theming.md)), with
 Pixelify Sans in the whole app; stage 3 built — the equaliser (Ustawienia › Odtwarzanie ›
 Korektor, `screens/equalizer_screen.dart`, and the panel's part, `widgets/equalizer_panel.dart`;
-how it shares the leveling's effect — [`local-library.md`](../agent-notes/local-library.md)).
-The rest is planned with the user, in this order.
+how it shares the leveling's effect — [`local-library.md`](../agent-notes/local-library.md));
+stage 4 built — the spectrum analyser (`widgets/spectrum_analyser.dart`, `data/spectra.dart`,
+`SpectrumAnalyser.kt` — [`local-library.md`](../agent-notes/local-library.md)), and Linamp 3
+with its colours. What's left are ideas set aside.
 
 ## What the user asked for
 
@@ -28,8 +30,8 @@ nothing is computed in the background.
    `lcdFont`, `gripHeaders` (with `panelHeaders`), `ledToggles`, `grooveSlider`, `panelFirst`
    ("Zaczynaj od: Jak w motywie"), `playlistRows` (Kolejka numbered, the song playing lit; no
    lengths or total time — most songs' length isn't known before they play), `thinMiniPlayer`.
-   Done, at format 1 — older apps ignore the new keys. The analyser's bar and peak colours come
-   with stage 4.
+   Done, at format 1 — older apps ignore the new keys. The analyser's `spectrumBars` /
+   `spectrumPeak` came with stage 4.
 3. **Equaliser** — Ustawienia › Odtwarzanie › Korektor (on/off, 10 bands 60 Hz – 16 kHz, preamp,
    built-in and saved presets), and the panel's part with an ON switch and vertical sliders that
    take the drag from the page's scroll. Built on the `DynamicsProcessing` that volume leveling
@@ -48,11 +50,14 @@ nothing is computed in the background.
    limit and "Wyczyść" in Pamięć podręczna; kept when the analyser is switched off). Only songs
    the phone has whole: a stream's bars stand still until it's cached. Bars drawn by a
    `CustomPainter` from the player's position, with falling peaks, only while shown.
-   An oscilloscope mode was set aside (several times the data).
+   An oscilloscope mode was set aside (several times the data). Done: 16 bands 40 Hz–16 kHz,
+   20 frames/s, the cache 200 MB by default (user's choice) and filled in the background only
+   while under it (past it, only the song shown), no bars in the mini player (user's choice);
+   in the panel between the display and the equaliser at half their height.
 5. **The theme itself** — done with stage 2 (`themes/Linamp/` in LeinaThemes); later stages add
    its switches (the analyser's colours) and raise its `version`.
 
-## Still to ask the user
+## Settled with the user
 
-- The analyser cache's default limit (proposed: ~200 MB).
-- Whether the bars also show in the mini player (proposed: no).
+- The analyser cache's default limit: 200 MB.
+- No bars in the mini player.

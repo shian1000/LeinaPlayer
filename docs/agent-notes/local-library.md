@@ -287,7 +287,20 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart`, `combined_search.
   it's measured once it's cached. The gain is set by `JustAudioBackend`'s `onLoading` before a
   song loads on its player, so each of two crossfading songs has its own; a value found while a
   song plays waits for its next play (no jump mid-song). Not in the backup (paths are the
-  phone's — `_cacheTables`). Planned: YouTube's own `loudnessDb` for first plays (if NewPipe
+  phone's — `_cacheTables`).
+  The decoding (`PcmDecoder.kt`) is shared with the full player's spectrum analyser:
+  `RecordingAnalysis.analyse` feeds one pass to the loudness meter, `SpectrumAnalyser.kt` or both,
+  as Dart's `measure` call asks (`MeasurementWanted`). The analyser's bars: mono mix, Hann
+  window of ~1/16 s (2048 samples at 44.1/48 kHz), a radix-2 FFT on the phone (no library), 16
+  log-spaced bands 40 Hz–16 kHz with the power summed per band, −60…0 dB → 0–255, 20 frames/s —
+  ~77 KB per 4-minute song, in `local.db`'s `spectra` (`spectra.dart`, a cache: Pamięć podręczna,
+  default 200 MB, the longest unshown first; a file that failed has an empty row). Worked out
+  only while the panel's analyser is shown (`ThemeController.shownCoverPanelParts`), and while
+  the cache is under its limit — past it only the song the panel shows (`Spectra.want` →
+  `LoudnessMeasurer.prefer`, which also puts that song first), or every file would push another
+  out forever. `SpectrumAnalyser` (the widget) draws them with a `Ticker` (only while the music
+  or falling bars move) at the player's position run on with the clock between its reports,
+  interpolated between frames. Planned: YouTube's own `loudnessDb` for first plays (if NewPipe
   exposes it), later MusicDatabase's values per `files.id` / `video_id` (they'd win, ADR 0003);
   the lengths aren't shown anywhere yet (`playlistTrackLength` could fall back to them).
 - No connection while moving on by itself (`PlayOutcome.offline`, from `isNetworkError` in

@@ -430,7 +430,7 @@
   "cacheSettingsScreenClearCoversBody": "Pobrane okładki zostaną usunięte i pobrane ponownie, gdy będą potrzebne.",
   "cacheSettingsScreenCoversCleared": "Wyczyszczono okładki.",
   "cacheSettingsScreenClearAllTitle": "Wyczyścić całą pamięć podręczną?",
-  "cacheSettingsScreenClearAllBody": "Zapisane utwory z YouTube i pobrane okładki zostaną usunięte. Pobrana baza danych, utwory pobrane przyciskiem „Pobierz” i muzyka z telefonu zostają.",
+  "cacheSettingsScreenClearAllBody": "Zapisane utwory z YouTube, pobrane okładki i słupki analizatora widma zostaną usunięte. Pobrana baza danych, utwory pobrane przyciskiem „Pobierz” i muzyka z telefonu zostają.",
   "cacheSettingsScreenAllCleared": "Wyczyszczono pamięć podręczną.",
   "cacheSettingsScreenRemoveDownloadsTitle": "Usunąć wszystkie pobrane?",
   "cacheSettingsScreenRemoveDownloadsBody": "Utwory pobrane przyciskiem „Pobierz” przestaną być dostępne bez internetu. Pliki z serwera zostaną usunięte z telefonu, utwory z YouTube wrócą do zwykłej pamięci podręcznej.",
@@ -5404,5 +5404,18 @@
   "equalizerPresetLoudness": "Loudness",
   "coverPanelPartEqualizer": "Korektor",
   "coverPanelPartEqualizerSubtitle": "Włącznik, ustawienia i suwaki pasm – te same co w Ustawienia › Odtwarzanie › Korektor",
-  "settingsScreenKwEqualizer": "Korektor, equalizer"
+  "settingsScreenKwEqualizer": "Korektor, equalizer",
+  "coverPanelPartSpectrum": "Analizator widma",
+  "coverPanelPartSpectrumSubtitle": "Słupki poruszające się z muzyką, wyliczone z pliku utworu – tylko gdy utwór jest cały na telefonie",
+  "spectrumAnalysing": "Analizuję utwór…",
+  "spectrumWaitingForFile": "Słupki ruszą, gdy cały utwór będzie na telefonie",
+  "spectrumFailed": "Nie udało się odczytać pliku",
+  "cacheSettingsScreenSpectrumSection": "Analizator widma",
+  "cacheSettingsScreenSpectrumLimit": "Rozmiar",
+  "cacheSettingsScreenSpectrumLimitTitle": "Rozmiar pamięci podręcznej analizatora",
+  "cacheSettingsScreenClearSpectra": "Wyczyść słupki analizatora",
+  "cacheSettingsScreenClearSpectraTitle": "Wyczyścić słupki analizatora?",
+  "cacheSettingsScreenClearSpectraBody": "Słupki wszystkich utworów zostaną usunięte i wyliczone od nowa, gdy analizator będzie znów pokazany.",
+  "cacheSettingsScreenSpectraCleared": "Wyczyszczono słupki analizatora.",
+  "cacheSettingsScreenSpectrumNote": "Słupki są wyliczane w tle z całych plików utworów (pamięć podręczna YouTube, pobrane, muzyka z telefonu), raz na utwór, tylko gdy analizator jest w panelu pod okładką. Zostają po jego wyłączeniu; najdłużej niepokazywane ustępują nowym."
 }

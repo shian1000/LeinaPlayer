@@ -39,6 +39,9 @@ enum CoverPanelPart {
   /// The time, the song's names and its quality, like an old player's LCD.
   lcd,
 
+  /// The spectrum analyser: bars moving with the music, from the file (`spectrum_analyser.dart`).
+  spectrum,
+
   /// "Korektor": its switch, presets and sliders (`widgets/equalizer_bands.dart`).
   equalizer,
 }

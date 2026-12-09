@@ -20,6 +20,12 @@ class PlayerPanel extends StatelessWidget {
   final Widget Function(BuildContext context, CoverPanelPart part) partBuilder;
   final VoidCallback onClose;
 
+  /// The analyser's bars read at half the height the display and the equaliser need.
+  static int _flex(CoverPanelPart part) => switch (part) {
+    CoverPanelPart.lcd || CoverPanelPart.equalizer => 2,
+    CoverPanelPart.spectrum => 1,
+  };
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -37,7 +43,10 @@ class PlayerPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final part in parts)
-                Expanded(child: partBuilder(context, part)),
+                Expanded(
+                  flex: _flex(part),
+                  child: partBuilder(context, part),
+                ),
             ],
           ),
         ),

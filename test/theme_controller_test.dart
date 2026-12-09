@@ -183,10 +183,12 @@ void main() {
     final themes = ThemeController();
     expect(themes.shownCoverPanelParts, [
       CoverPanelPart.lcd,
+      CoverPanelPart.spectrum,
       CoverPanelPart.equalizer,
     ]);
     expect(themes.coverPanelStart, CoverPanelStart.theme);
     await themes.setCoverPanelPart(CoverPanelPart.lcd, false);
+    await themes.setCoverPanelPart(CoverPanelPart.spectrum, false);
     await themes.setCoverPanelPart(CoverPanelPart.equalizer, false);
     await themes.setCoverPanelStart(CoverPanelStart.cover);
     await themes.setCoverPanel(false);
@@ -209,11 +211,26 @@ void main() {
     });
     final themes = ThemeController();
     await themes.load();
-    expect(themes.coverPanelParts, {CoverPanelPart.equalizer});
+    expect(themes.coverPanelParts, {
+      CoverPanelPart.spectrum,
+      CoverPanelPart.equalizer,
+    });
 
     await themes.setCoverPanelPart(CoverPanelPart.equalizer, false);
+    await themes.setCoverPanelPart(CoverPanelPart.spectrum, false);
     final restarted = ThemeController();
     await restarted.load();
     expect(restarted.coverPanelParts, isEmpty);
+
+    SharedPreferences.setMockInitialValues({
+      'appearance.cover_panel_parts': ['lcd'],
+      'appearance.cover_panel_known_parts': ['lcd', 'equalizer'],
+    });
+    final older = ThemeController();
+    await older.load();
+    expect(older.coverPanelParts, {
+      CoverPanelPart.lcd,
+      CoverPanelPart.spectrum,
+    }, reason: 'the analyser came after the equaliser was unticked');
   });
 }

@@ -58,6 +58,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     this.lcdBackground,
     this.lcdForeground,
     this.lcdFontFamily,
+    this.spectrumBars,
+    this.spectrumPeak,
   });
 
   final Color background;
@@ -131,9 +133,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// The display's digits (a theme's `lcdFont`); `monospace` when null.
   final String? lcdFontFamily;
 
+  /// The spectrum analyser's bars, bottom to top (one colour or a gradient), and their falling
+  /// peaks; the display's [lcdFront] when null.
+  final List<Color>? spectrumBars;
+  final Color? spectrumPeak;
+
   /// The digital display's background and digits.
   Color get lcdBack => lcdBackground ?? background;
   Color get lcdFront => lcdForeground ?? accent;
+
+  List<Color> get spectrumBarColors => spectrumBars ?? [lcdFront];
+  Color get spectrumPeakColor => spectrumPeak ?? lcdFront;
 
   BorderRadius radius(double value) =>
       BorderRadius.circular(rounded ? value : 0);

@@ -180,7 +180,7 @@ class LocalLibrary extends ChangeNotifier {
   final String? Function() _downloadFolder;
 
   /// `local.db`'s version; a backup from a newer one isn't restored (`user_backup.dart`).
-  static const schemaVersion = 26;
+  static const schemaVersion = 27;
 
   static const _foldersKey = 'local_music.folders';
   static const _lastScanKey = 'local_music.last_scan_ms';
@@ -293,6 +293,7 @@ class LocalLibrary extends ChangeNotifier {
           await _createMoodTracksTable(db);
           await _createAgeRestrictedTable(db);
           await _createLyricsOffsetsTable(db);
+          await _createSpectraTable(db);
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createYouTubeTables(db);
@@ -319,6 +320,7 @@ class LocalLibrary extends ChangeNotifier {
           if (from < 24) await _renormalizeKeys(db);
           if (from < 25) await _createAgeRestrictedTable(db);
           if (from < 26) await _createLyricsOffsetsTable(db);
+          if (from < 27) await _createSpectraTable(db);
         },
       ),
     );
@@ -400,6 +402,22 @@ class LocalLibrary extends ChangeNotifier {
         youtube_video_id VARCHAR,
         spotify_track_id VARCHAR,
         PRIMARY KEY (mood_id, track_key)
+      )''');
+  }
+
+  /// Version 27: the spectrum analyser's bars of each recording (`spectra.dart`), keyed like
+  /// `recordings`; a cache. `size` 0: the file couldn't be decoded.
+  static Future<void> _createSpectraTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE spectra (
+        source VARCHAR NOT NULL,
+        key VARCHAR NOT NULL,
+        fps INTEGER NOT NULL,
+        bands INTEGER NOT NULL,
+        data BLOB NOT NULL,
+        size INTEGER NOT NULL,
+        used_at INTEGER NOT NULL,
+        PRIMARY KEY (source, key)
       )''');
   }
 

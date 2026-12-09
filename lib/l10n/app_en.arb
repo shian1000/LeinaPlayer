@@ -178,7 +178,7 @@
   "cacheSettingsScreenClearCoversBody": "Downloaded covers will be deleted and downloaded again when they’re needed.",
   "cacheSettingsScreenCoversCleared": "Covers cleared.",
   "cacheSettingsScreenClearAllTitle": "Clear the whole cache?",
-  "cacheSettingsScreenClearAllBody": "Saved songs from YouTube and downloaded covers will be deleted. The downloaded database, songs downloaded with the “Download” button and music from the phone stay.",
+  "cacheSettingsScreenClearAllBody": "Saved songs from YouTube, downloaded covers and the spectrum analyzer's bars will be deleted. The downloaded database, songs downloaded with the “Download” button and music from the phone stay.",
   "cacheSettingsScreenAllCleared": "Cache cleared.",
   "cacheSettingsScreenRemoveDownloadsTitle": "Remove all downloads?",
   "cacheSettingsScreenRemoveDownloadsBody": "Songs downloaded with the “Download” button will no longer be available without internet. Files from the server will be deleted from the phone, songs from YouTube will go back to the regular cache.",
@@ -2103,5 +2103,18 @@
   "equalizerPresetLoudness": "Loudness",
   "coverPanelPartEqualizer": "Equalizer",
   "coverPanelPartEqualizerSubtitle": "Its switch, presets and band sliders – the same as in Settings › Playback › Equalizer",
-  "settingsScreenKwEqualizer": "Equalizer"
+  "settingsScreenKwEqualizer": "Equalizer",
+  "coverPanelPartSpectrum": "Spectrum analyzer",
+  "coverPanelPartSpectrumSubtitle": "Bars moving with the music, worked out from the song's file – only when the whole song is on the phone",
+  "spectrumAnalysing": "Analyzing the song…",
+  "spectrumWaitingForFile": "The bars move once the whole song is on the phone",
+  "spectrumFailed": "Couldn't read the file",
+  "cacheSettingsScreenSpectrumSection": "Spectrum analyzer",
+  "cacheSettingsScreenSpectrumLimit": "Size",
+  "cacheSettingsScreenSpectrumLimitTitle": "Spectrum analyzer cache size",
+  "cacheSettingsScreenClearSpectra": "Clear the analyzer's bars",
+  "cacheSettingsScreenClearSpectraTitle": "Clear the analyzer's bars?",
+  "cacheSettingsScreenClearSpectraBody": "Every song's bars will be deleted and worked out again once the analyzer is shown.",
+  "cacheSettingsScreenSpectraCleared": "Cleared the analyzer's bars.",
+  "cacheSettingsScreenSpectrumNote": "The bars are worked out in the background from whole song files (the YouTube cache, downloads, music on the phone), once per song, only while the analyzer is in the panel behind the cover. They stay after it's switched off; the ones not shown for longest make way for new ones."
 }
