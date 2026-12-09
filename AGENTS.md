@@ -286,7 +286,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   `shownAlbum`, a song's names as screens show them, with the Latin form when switched on).
 - `lib/src/data/` — data: downloading MusicDatabase's files from a server or GitHub (`database_sync.dart`), each synced function's sources and their order (`sync_sources.dart`), reading
   `music.db` and `files.db` (`song_catalog.dart`), the phone's `local.db` and folder scan (`local_library.dart`),
-  search over both (`combined_search.dart`), requests for MusicDatabase waiting to be sent, and their `.zip` packages
+  search over both (`combined_search.dart`), Biblioteka's songs for its search (`library_songs.dart`), requests for MusicDatabase waiting to be sent, and their `.zip` packages
   (`outbox.dart`), the logged-in MusicDatabase user (`account.dart`), YouTube and Spotify links given to the app
   (`incoming_links.dart`, `video_link.dart`), links saved for later from the link sheet
   (`later_links.dart`), YouTube search / matching / audio
@@ -403,6 +403,10 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   code gets its names there, an unknown one shows as the code), `languageValueOfTyped` for a
   correction. Values from before 2026-11-25 were English names ("Polish"): `languageCode` reads
   them, so anything the phone kept with a language (a saved queue, a setting) goes through it.
+- A new search over songs typed into a field searches like Wyszukaj: once typing pauses (250 ms),
+  from 3 characters unless Enter is pressed (`charactersMissingToSearch`) — 1–2 characters match
+  most of the 23k-song catalog and froze the phone (user's decision). Filtering one short list
+  (a playlist's own search) may stay per keystroke.
 - Lists sorted by a name (playlists, folders, moods, artists, track titles) use `compareNames`
   (`text_normalizer.dart`): numbers by value, so "2. Telefon" comes before "10. Pidvalia" —
   not `normalizeForSearch(a).compareTo(…)` (user's request; numbered names are common there).

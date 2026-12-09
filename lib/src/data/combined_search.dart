@@ -281,6 +281,24 @@ SearchHit withPhoneYouTube(SearchHit hit, YouTubeLibrary youTube) {
   return hit.withNotFoundOnYouTube(notFound);
 }
 
+/// Characters [query] still lacks to be searched while typing (song search starts at 3, unless
+/// Enter is pressed); none with Chinese, Japanese or Korean characters, where a single one can
+/// be a whole word.
+int charactersMissingToSearch(String query) {
+  const minLength = 3;
+  final runes = query.runes;
+  if (runes.any(_isCjk)) return 0;
+  return runes.length >= minLength ? 0 : minLength - runes.length;
+}
+
+bool _isCjk(int rune) =>
+    (rune >= 0x3040 && rune <= 0x30ff) ||
+    (rune >= 0x3400 && rune <= 0x4dbf) ||
+    (rune >= 0x4e00 && rune <= 0x9fff) ||
+    (rune >= 0xac00 && rune <= 0xd7af) ||
+    (rune >= 0xf900 && rune <= 0xfaff) ||
+    (rune >= 0x20000 && rune <= 0x2fa1f);
+
 /// Song search over both databases: MusicDatabase's songs (each marked with the phone files that
 /// are that song) plus phone songs MusicDatabase doesn't have and, with [youTube], the songs
 /// outside it that a mood named in the query holds. Ordered like
@@ -311,30 +329,39 @@ List<SearchHit> searchEverywhere(
       SearchHit.phoneOnly(file),
   ];
   final searched = fields ?? catalog.searchFields;
-  if (youTube != null && searched.contains(SearchField.mood)) {
+  final moodTracks = youTube != null && searched.contains(SearchField.mood)
+      ? catalog.moodTracksFor(query)
+      : const <PlaylistTrack>[];
+  if (moodTracks.isNotEmpty) {
     String name(SearchHit hit) =>
         normalizeForSearch('${hit.artistLabel}|${hit.title}');
     final ids = {for (final hit in hits) ?hit.mainSong?.id};
     final names = {for (final hit in hits) name(hit)};
-    for (final track in catalog.moodTracksFor(query)) {
-      final hit = playlistHit(track, catalog, library, youTube);
+    for (final track in moodTracks) {
+      final hit = playlistHit(track, catalog, library, youTube!);
       final id = hit.mainSong?.id;
       if ((id == null || ids.add(id)) && names.add(name(hit))) hits.add(hit);
     }
   }
-  final keys = {
+  final keyed = [
     for (final hit in hits)
-      hit: (
-        titleMatchRank(normalizeForSearch(hit.title), normalizedQuery),
-        normalizeForSearch(hit.title),
-      ),
-  };
-  hits.sort((a, b) {
-    final (rankA, titleA) = keys[a]!;
-    final (rankB, titleB) = keys[b]!;
+      (titleMatchRank(_titleOf(hit), normalizedQuery), _titleOf(hit), hit),
+  ];
+  keyed.sort((a, b) {
+    final (rankA, titleA, _) = a;
+    final (rankB, titleB, _) = b;
     return rankA != rankB ? rankA.compareTo(rankB) : titleA.compareTo(titleB);
   });
-  return hits;
+  return [for (final (_, _, hit) in keyed) hit];
+}
+
+/// [hit]'s title as search compares it: music.db's songs have it worked out already, which
+/// spares normalizing thousands of titles for a short query.
+String _titleOf(SearchHit hit) {
+  final song = hit.mainSong;
+  return song != null && song.title == hit.title
+      ? song.searchTitle
+      : normalizeForSearch(hit.title);
 }
 
 /// An album found by [searchAlbums]: its songs (music.db and the phone), as the album page
@@ -405,6 +432,32 @@ List<FoundAlbum> searchAlbums(
       ).entries)
         FoundAlbum(name, songs, id: id),
   ];
+}
+
+/// What song search shows for one [query]: songs ([searchEverywhere]) and albums
+/// ([searchAlbums], empty when album search is off).
+class SongSearchResults {
+  const SongSearchResults(this.query, this.songs, this.albums);
+
+  final String query;
+  final List<SearchHit> songs;
+  final List<FoundAlbum> albums;
+}
+
+/// Songs and albums for [query], as song search shows them. Asynchronous, so a frame can be
+/// drawn between the two searches; it still runs on this isolate (moving it to another one —
+/// for lyrics or typo-tolerant search — is left for later).
+Future<SongSearchResults> searchSongsAndAlbums(
+  String query,
+  SongCatalog catalog,
+  LocalLibrary library, {
+  YouTubeLibrary? youTube,
+  bool albums = true,
+}) async {
+  final songs = searchEverywhere(query, catalog, library, youTube: youTube);
+  if (!albums) return SongSearchResults(query, songs, const []);
+  await Future<void>(() {});
+  return SongSearchResults(query, songs, searchAlbums(query, catalog, library));
 }
 
 /// The row for YouTube audio kept on the phone: the MusicDatabase song where the video is known,

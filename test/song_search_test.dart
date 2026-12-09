@@ -235,6 +235,8 @@ void main() {
 
   Future<void> type(WidgetTester tester, String query) async {
     await tester.enterText(find.byType(TextField), query);
+    // Songs are searched once typing pauses.
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
   }
 
@@ -489,6 +491,28 @@ void main() {
       expect(find.text('Sortuj'), findsOneWidget);
     },
   );
+
+  testWidgets('one or two characters wait for a third or for Enter', (
+    tester,
+  ) async {
+    await pumpSearch(tester);
+
+    await type(tester, 'Ca');
+    expect(find.text('Wpisz jeszcze 1 znak'), findsOneWidget);
+    expect(row('Going to California'), findsNothing);
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('Wpisz jeszcze 1 znak'), findsNothing);
+    expect(row('Going to California'), findsWidgets);
+
+    await type(tester, 'C');
+    expect(find.text('Wpisz jeszcze 2 znaki'), findsOneWidget);
+    expect(row('Going to California'), findsNothing);
+
+    await type(tester, 'Cal');
+    expect(row('Going to California'), findsWidgets);
+  });
 
   testWidgets(
     'a query used is kept in the recent searches under the empty field',

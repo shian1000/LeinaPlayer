@@ -490,6 +490,12 @@ class PlaylistLibrary extends ChangeNotifier {
     return [for (final row in rows) _track(row)];
   }
 
+  /// The tracks of every saved playlist in one query (Biblioteka's song search).
+  Future<List<PlaylistTrack>> allTracks() async => [
+    for (final row in await (await _database()).query('playlist_tracks'))
+      _track(row),
+  ];
+
   static PlaylistTrack _track(Map<String, Object?> row) => PlaylistTrack(
     position: row['position']! as int,
     title: row['title']! as String,

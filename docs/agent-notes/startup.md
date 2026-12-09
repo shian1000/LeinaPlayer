@@ -38,6 +38,16 @@ guessed — measure again before moving things.
 - **`CatalogSong`'s search texts are lazy** (`_normalizedTitle`, `_normalizedArtists`,
   `_fieldTexts`): `normalizeForSearch` ran ~12 times per song with three regexes each while
   loading. Each is separately lazy — `_byTitle` (name matching) needs only the title.
+  After the queue is back (`_restoreSession` in `main.dart`) `SongCatalog.prepareSearch` builds
+  them all in an isolate: the main isolate only gathers each song's raw fields, 1000 songs per
+  event-loop turn (~80 ms in all on the desktop), and the result is used only if the songs, the
+  "Szukaj w" fields and the moods haven't changed meanwhile. Without it the first query after
+  a start took ~3 s on the Huawei (23k songs); with it ~150 ms. The closure given to
+  `Isolate.run` must not touch `this` (it would copy the whole catalog in) — hence the static
+  `_prepareTexts`. Measure against a real music.db with
+  `SEARCH_BENCH_DIR=<folder with music.db and tag.db> flutter test test/search_benchmark_test.dart`.
+  `normalizeForSearch` is one pass with a per-character class memo rather than four Unicode
+  regexes (~6× faster; verified identical on every name of the 2026-12 music.db).
 - **music.db, files.db and tag.db are read with the `sqlite3` package (FFI) in background
   isolates**, not through sqflite (`SongCatalog._readInBackground`, `MoodLibrary._readTagDb`):
   no platform channel, other cores, the main isolate free (it stayed under ~30 ms late through

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -36,8 +37,8 @@ import '../widgets/song_names.dart';
 
 /// Song search over the downloaded MusicDatabase (`music.db`), opened from the
 /// "Czego chcesz posłuchać?" field on the Wyszukaj tab. Results — songs, Biblioteka
-/// playlists and albums — update on every keystroke; YouTube (videos, playlists) and Spotify (playlists)
-/// are searched only with the button.
+/// playlists and albums — update once typing pauses, from 3 characters on (or at once with
+/// Enter); YouTube (videos, playlists) and Spotify (playlists) are searched only with the button.
 class SongSearchScreen extends StatefulWidget {
   const SongSearchScreen({super.key, this.initialQuery = ''});
 
@@ -60,6 +61,36 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
   /// Where the last touch on the results started, to tell a tap from a scroll.
   Offset? _touchDown;
 
+  /// The last local search; shown until the next one is ready, so results don't blink while
+  /// typing.
+  SongSearchResults? _results;
+
+  /// A query searched whatever its length: Enter, a recent search, the query the screen was
+  /// opened with.
+  late String? _forced = widget.initialQuery.trim().isEmpty
+      ? null
+      : widget.initialQuery.trim();
+
+  /// The search waiting for typing to pause.
+  Timer? _pending;
+
+  /// Counts searches, so an older one finishing late doesn't replace a newer one's results.
+  int _generation = 0;
+
+  late SongCatalog _catalog;
+  late LocalLibrary _library;
+  late YouTubeLibrary _youTube;
+  late bool _albumSearch;
+
+  /// How long typing has to pause before the songs are searched: a search of the whole catalog
+  /// per keystroke held the keyboard up.
+  static const _typingPause = Duration(milliseconds: 250);
+
+  /// Characters a query needs before it's searched without Enter: one or two match most of
+  /// the catalog and are the slowest to list.
+  int _missing(String query) =>
+      query == _forced ? 0 : charactersMissingToSearch(query);
+
   /// Keeps the query in the history once the user does something with it — submits it, taps
   /// a result, searches online — not on every keystroke (YouTube and Spotify alike).
   void _remember() => SearchHistoryScope.maybeOf(context)
@@ -73,14 +104,53 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
       text: query,
       selection: TextSelection.collapsed(offset: query.length),
     );
-    _onQueryChanged();
+    _forced = query.trim();
+    _onQueryChanged(now: true);
     _remember();
   }
 
-  void _onQueryChanged() {
+  void _onQueryChanged({bool now = false}) {
     setState(() {
       if (_online?.query != _query.text.trim()) _online = null;
     });
+    _scheduleSearch(now: now);
+  }
+
+  /// Searches the query once typing pauses, or at once with [now]; a query too short to search
+  /// clears the results.
+  void _scheduleSearch({bool now = false}) {
+    _pending?.cancel();
+    final query = _query.text.trim();
+    if (query.isEmpty || _missing(query) > 0) {
+      _generation++;
+      if (_results != null) setState(() => _results = null);
+      return;
+    }
+    if (now) {
+      _search();
+    } else {
+      _pending = Timer(_typingPause, _search);
+    }
+  }
+
+  Future<void> _search() async {
+    _pending?.cancel();
+    final query = _query.text.trim();
+    final generation = ++_generation;
+    try {
+      final results = await searchSongsAndAlbums(
+        query,
+        _catalog,
+        _library,
+        youTube: _youTube,
+        albums: _albumSearch,
+      );
+      if (mounted && generation == _generation) {
+        setState(() => _results = results);
+      }
+    } catch (e) {
+      debugPrint('Song search for "$query" failed: $e');
+    }
   }
 
   /// Searches whatever the settings switch on — YouTube videos, YouTube playlists, Spotify
@@ -95,9 +165,13 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
     final settings = SourceSettingsScope.of(context);
     final pending = _OnlineResults(
       query,
-      videos: settings.youTubeSearchEnabled ? _Pending() : null,
-      youTubePlaylists: settings.searchesYouTubePlaylists ? _Pending() : null,
-      spotifyPlaylists: settings.searchesSpotifyPlaylists ? _Pending() : null,
+      videos: settings.youTubeSearchEnabled ? _Pending('videos') : null,
+      youTubePlaylists: settings.searchesYouTubePlaylists
+          ? _Pending('youTubePlaylists')
+          : null,
+      spotifyPlaylists: settings.searchesSpotifyPlaylists
+          ? _Pending('spotifyPlaylists')
+          : null,
     );
     setState(() => _online = pending);
 
@@ -105,6 +179,7 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
       if (slot == null) return;
       try {
         slot.value = await work();
+        slot.finished();
       } on YouTubeSearchException catch (e) {
         slot.error = e.message;
       } on SpotifyException catch (e) {
@@ -132,11 +207,18 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    SongCatalogScope.of(context).ensureLoaded();
+    _catalog = SongCatalogScope.of(context)..ensureLoaded();
+    _library = LocalLibraryScope.of(context);
+    _youTube = YouTubeLibraryScope.of(context);
+    _albumSearch = SourceSettingsScope.of(context).albumSearch;
+    // The first time, or the catalog, the phone's files, what's known on YouTube or the
+    // settings changed: the results shown may be out of date.
+    _scheduleSearch();
   }
 
   @override
   void dispose() {
+    _pending?.cancel();
     _query.dispose();
     super.dispose();
   }
@@ -168,12 +250,18 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
             border: InputBorder.none,
           ),
           onChanged: (_) => _onQueryChanged(),
-          onSubmitted: (_) => _remember(),
+          onSubmitted: (_) {
+            _forced = _query.text.trim();
+            _remember();
+            _scheduleSearch(now: true);
+          },
         ),
         actions: [
-          if (_query.text.trim().isNotEmpty)
+          if (_results case final results?
+              when results.query == _query.text.trim() &&
+                  results.songs.isNotEmpty)
             _QueueResultsButton(
-              query: _query.text.trim(),
+              results: results,
               onlyFullAlbums: _onlyFullAlbums,
               onQueued: _remember,
             ),
@@ -201,6 +289,8 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
         child: SongSelectionArea(
           child: _Results(
             query: _query.text,
+            missing: _missing(_query.text.trim()),
+            results: _results,
             online: _online,
             onSearchOnline: _searchOnline,
             onlyFullAlbums: _onlyFullAlbums,
@@ -235,16 +325,16 @@ class SearchEverywhereButton extends StatelessWidget {
   );
 }
 
-/// Replaces the queue with every song found for [query], in the list's order, starting with
+/// Replaces the queue with every song found ([results]), in the list's order, starting with
 /// the first; the online results aren't part of it.
 class _QueueResultsButton extends StatelessWidget {
   const _QueueResultsButton({
-    required this.query,
+    required this.results,
     required this.onlyFullAlbums,
     required this.onQueued,
   });
 
-  final String query;
+  final SongSearchResults results;
   final bool onlyFullAlbums;
   final VoidCallback onQueued;
 
@@ -255,29 +345,23 @@ class _QueueResultsButton extends StatelessWidget {
       icon: const Icon(Icons.playlist_play, size: 28),
       onPressed: () {
         FocusScope.of(context).unfocus();
-        final hits = [
-          for (final hit in searchEverywhere(
-            query,
-            SongCatalogScope.of(context),
-            LocalLibraryScope.of(context),
-            youTube: YouTubeLibraryScope.of(context),
-          ))
-            if (!onlyFullAlbums || hit.isFullAlbum) hit,
+        final fullAlbums = [
+          for (final hit in results.songs)
+            if (hit.isFullAlbum) hit,
         ];
-        if (hits.isEmpty) {
-          ScaffoldMessenger.of(context)
-            ..clearSnackBars()
-            ..showSnackBar(
-              SnackBar(content: Text(l10n.songSearchScreenNoSongsFor(query))),
-            );
-          return;
-        }
+        final hits = onlyFullAlbums && fullAlbums.isNotEmpty
+            ? fullAlbums
+            : results.songs;
         onQueued();
         final queue = PlaybackQueueScope.of(context);
         runQueueAction(
           context,
-          (onStatus) =>
-              queue.start(hits, 0, searchQuery: query, onStatus: onStatus),
+          (onStatus) => queue.start(
+            hits,
+            0,
+            searchQuery: results.query,
+            onStatus: onStatus,
+          ),
         );
       },
     );
@@ -286,10 +370,65 @@ class _QueueResultsButton extends StatelessWidget {
 
 /// One part of an online search: loading until [value] or [error] is set.
 class _Pending<T> {
+  _Pending(this.kind);
+
+  /// Which part: the key of its time in [_lastTimes].
+  final String kind;
+  final started = DateTime.now();
   T? value;
   String? error;
 
   bool get loading => value == null && error == null;
+
+  /// How long this part is expected to take, for its progress bar: how long it took last time
+  /// in this run of the app, else a usual time.
+  Duration get expected =>
+      _lastTimes[kind] ??
+      switch (kind) {
+        'spotifyPlaylists' => const Duration(seconds: 2),
+        'youTubePlaylists' => const Duration(seconds: 4),
+        _ => const Duration(seconds: 3),
+      };
+
+  void finished() => _lastTimes[kind] = DateTime.now().difference(started);
+
+  static final _lastTimes = <String, Duration>{};
+}
+
+/// A progress bar for something that says nothing of its progress (YouTube, Spotify): it fills
+/// as [expected] passes — 60% by then, slower and slower after, never full.
+class _EstimatedProgress extends StatefulWidget {
+  const _EstimatedProgress({required this.started, required this.expected});
+
+  final DateTime started;
+  final Duration expected;
+
+  @override
+  State<_EstimatedProgress> createState() => _EstimatedProgressState();
+}
+
+class _EstimatedProgressState extends State<_EstimatedProgress>
+    with SingleTickerProviderStateMixin {
+  late final _ticker = createTicker((_) => setState(() {}))..start();
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final elapsed = DateTime.now().difference(widget.started).inMilliseconds;
+    final expected = widget.expected.inMilliseconds.clamp(500, 60000);
+    return LinearProgressIndicator(
+      value: 0.95 * (1 - math.exp(-elapsed / expected)),
+      minHeight: 4,
+      borderRadius: context.palette.radius(2),
+      color: context.palette.accent,
+      backgroundColor: context.palette.surfaceHigh,
+    );
+  }
 }
 
 /// One press of the online search button; a part is `null` when it wasn't searched.
@@ -310,6 +449,8 @@ class _OnlineResults {
 class _Results extends StatelessWidget {
   const _Results({
     required this.query,
+    required this.missing,
+    required this.results,
     required this.online,
     required this.onSearchOnline,
     required this.onlyFullAlbums,
@@ -318,6 +459,13 @@ class _Results extends StatelessWidget {
   });
 
   final String query;
+
+  /// Characters [query] lacks to be searched while typing (0: it is searched).
+  final int missing;
+
+  /// The last search's results — for an older query while the next search waits, `null`
+  /// before the first one.
+  final SongSearchResults? results;
   final _OnlineResults? online;
   final VoidCallback onSearchOnline;
   final bool onlyFullAlbums;
@@ -384,13 +532,17 @@ class _Results extends StatelessWidget {
         details: l10n.songSearchScreenTypeHint,
       );
     }
-    final youTubeLibrary = YouTubeLibraryScope.of(context);
-    final found = searchEverywhere(
-      query,
-      catalog,
-      library,
-      youTube: youTubeLibrary,
-    );
+    if (missing > 0) {
+      return _Message(
+        icon: Icons.keyboard_outlined,
+        title: l10n.songSearchScreenTypeMore(missing),
+        details: l10n.songSearchScreenTypeMoreDetails,
+      );
+    }
+    final searched = this.results;
+    if (searched == null) return const SizedBox.shrink();
+    final shownQuery = searched.query;
+    final found = searched.songs;
     final fullAlbums = found.where((hit) => hit.isFullAlbum).length;
     final results = onlyFullAlbums && fullAlbums > 0
         ? [
@@ -411,12 +563,12 @@ class _Results extends StatelessWidget {
         : null;
     final playlists = settings.playlistSearch
         ? searchSavedPlaylists(
-            query,
+            shownQuery,
             PlaylistLibraryScope.of(context).playlists,
           )
         : const <PlaylistSummary>[];
     final albums = settings.albumSearch
-        ? searchAlbums(query, catalog, library)
+        ? searched.albums
         : const <FoundAlbum>[];
     if (results.isEmpty &&
         playlists.isEmpty &&
@@ -424,7 +576,7 @@ class _Results extends StatelessWidget {
         onlineSection == null) {
       return _Message(
         icon: Icons.search_off,
-        title: l10n.songSearchScreenNoResultsFor(query.trim()),
+        title: l10n.songSearchScreenNoResultsFor(shownQuery),
       );
     }
     final header = Padding(
@@ -434,7 +586,7 @@ class _Results extends StatelessWidget {
           Expanded(
             child: Text(
               results.isEmpty
-                  ? l10n.songSearchScreenNoSongsAnywhere(query.trim())
+                  ? l10n.songSearchScreenNoSongsAnywhere(shownQuery)
                   : l10n.songSearchScreenSongsHeader(results.length),
               style: TextStyle(
                 color: context.palette.textSecondary,
@@ -469,7 +621,7 @@ class _Results extends StatelessWidget {
           ? leading[i]
           : SongTile(
               hit: results[i - leading.length],
-              searchQuery: query.trim(),
+              searchQuery: shownQuery,
               trailing: SongMenuButton(
                 hit: results[i - leading.length],
                 idPrefix: 'Wyszukaj › Utwór › Menu (⋮)',
@@ -583,13 +735,11 @@ class _OnlineSection extends StatelessWidget {
             : l10n.songSearchScreenSectionCount(label, value.length),
       ),
       if (part.loading)
-        const Padding(
-          padding: EdgeInsets.all(16),
-          child: Center(
-            child: SizedBox.square(
-              dimension: 28,
-              child: CircularProgressIndicator(strokeWidth: 3),
-            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: _EstimatedProgress(
+            started: part.started,
+            expected: part.expected,
           ),
         )
       else if (part.error != null)

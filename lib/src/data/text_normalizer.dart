@@ -79,14 +79,51 @@ String normalizeForSearch(String? text) {
       buffer.writeCharCode(unit);
     }
   }
-  return buffer
-      .toString()
-      .replaceAll(_marks, '')
-      .replaceAll(_apostrophes, '')
-      .replaceAll(_punctuation, ' ')
-      .replaceAll(_spaces, ' ')
-      .trim()
-      .toLowerCase();
+  // One pass with each character's class remembered, not four Unicode regexes over the whole
+  // text: those were most of the first search's time over the whole catalog.
+  final out = StringBuffer();
+  var ascii = true;
+  var space = false;
+  for (final rune in buffer.toString().runes) {
+    switch (_classOf(rune)) {
+      case _CharClass.dropped:
+        break;
+      case _CharClass.space:
+        space = true;
+      case _CharClass.kept:
+        if (space && out.isNotEmpty) out.writeCharCode(0x20);
+        space = false;
+        out.writeCharCode(rune);
+        if (rune > 0x7f) ascii = false;
+    }
+  }
+  final result = out.toString();
+  return ascii ? _asciiLower(result) : result.toLowerCase();
+}
+
+enum _CharClass { kept, dropped, space }
+
+final _classes = <int, _CharClass>{};
+
+/// What [normalizeForSearch] does with [rune]: marks and apostrophes are dropped, whitespace
+/// and punctuation become a space, letters, digits and "_" stay.
+_CharClass _classOf(int rune) => _classes[rune] ??= () {
+  final char = String.fromCharCode(rune);
+  if (_marks.hasMatch(char) || _apostrophes.hasMatch(char)) {
+    return _CharClass.dropped;
+  }
+  if (_punctuation.hasMatch(char) || _spaces.hasMatch(char)) {
+    return _CharClass.space;
+  }
+  return _CharClass.kept;
+}();
+
+String _asciiLower(String text) {
+  final units = text.codeUnits;
+  if (!units.any((u) => u >= 0x41 && u <= 0x5a)) return text;
+  return String.fromCharCodes([
+    for (final u in units) u >= 0x41 && u <= 0x5a ? u + 0x20 : u,
+  ]);
 }
 
 final _andSign = RegExp(r'\s*[&+]\s*');

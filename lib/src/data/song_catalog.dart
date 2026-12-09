@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
 import 'dart:isolate';
@@ -31,6 +32,12 @@ enum SearchField {
   /// (`artists.synonyms`, e.g. channel names).
   artist,
   album,
+
+  /// `songs.genre`, each of its genres.
+  genre,
+
+  /// The song's year, its album's when that differs (`albums.year`) and their decades in
+  /// every app language ("Lata 90.", "90s", "1990s").
   year,
   language,
 
@@ -45,6 +52,7 @@ enum SearchField {
     title => l10n.songCatalogFieldTitle,
     artist => l10n.songCatalogFieldArtist,
     album => l10n.songCatalogFieldAlbum,
+    genre => l10n.songCatalogFieldGenre,
     year => l10n.songCatalogFieldYear,
     language => l10n.songCatalogFieldLanguage,
     origin => l10n.songCatalogFieldOrigin,
@@ -160,6 +168,7 @@ List<String> artistNamesOf(String label) => [
 typedef _SearchNames = ({
   String? titleLatin,
   String? albumLatin,
+  int? albumYear,
   List<String> artistNames,
   List<String> synonyms,
   List<String> origins,
@@ -186,6 +195,7 @@ class CatalogSong {
     List<String> synonyms = const [],
     String? titleLatin,
     String? albumLatin,
+    int? albumYear,
     this.artistLatin,
     this.otherTitles = const [],
     this.coverOf,
@@ -223,6 +233,7 @@ class CatalogSong {
        _names = (
          titleLatin: titleLatin,
          albumLatin: albumLatin,
+         albumYear: albumYear,
          artistNames: artistNames,
          synonyms: synonyms,
          origins: origins,
@@ -380,8 +391,15 @@ class CatalogSong {
   /// song's names as music.db loaded held the restored queue up for seconds on a slow phone.
   final _SearchNames? _names;
 
-  late final String _normalizedTitle =
-      _fromMusicDb?._normalizedTitle ?? normalizeForSearch(title);
+  String get _normalizedTitle =>
+      _fromMusicDb?._normalizedTitle ??
+      (_preparedTitle ??= normalizeForSearch(title));
+
+  /// [_normalizedTitle] once worked out, here or by [SongCatalog.prepareSearch].
+  String? _preparedTitle;
+
+  /// [title] as search compares it ([normalizeForSearch]), worked out once.
+  String get searchTitle => _normalizedTitle;
 
   /// [title], [titleLatin] and [otherTitles], normalized, each once.
   Set<String> get _normalizedTitles => {
@@ -428,39 +446,140 @@ class CatalogSong {
   }..remove('');
 
   /// Normalized text of each [SearchField], indexed by `SearchField.index`.
-  late final List<String> _fieldTexts =
-      _fromMusicDb?._fieldTexts ?? _fieldTextsOf(_names!);
+  List<String> get _fieldTexts =>
+      _fromMusicDb?._fieldTexts ??
+      (_preparedFieldTexts ??= _fieldTextsOf(
+        _fieldSource,
+        languageText(language),
+        yearText(year, _names!.albumYear),
+      ));
 
-  List<String> _fieldTextsOf(_SearchNames names) => [
+  /// [_fieldTexts] once worked out, here or by [SongCatalog.prepareSearch].
+  List<String>? _preparedFieldTexts;
+
+  /// What [_fieldTexts] are made of, plain values an isolate can be sent.
+  _FieldSource get _fieldSource => (
+    title: title,
+    titleLatin: _names!.titleLatin,
+    coverText: coverOf?.searchText,
+    versionMarker: version?.marker,
+    otherTitles: otherTitles,
+    project: project,
+    artistLabel: artistLabel,
+    artistNames: _names.artistNames,
+    synonyms: _names.synonyms,
+    artistLatin: artistLatin,
+    album: album,
+    albumLatin: _names.albumLatin,
+    genres: genres,
+    origins: _names.origins,
+  );
+
+  /// [source]'s text per field; [language] and [year] are the song's already normalized
+  /// ([languageText], [yearText]).
+  static List<String> _fieldTextsOf(
+    _FieldSource source,
+    String language,
+    String year,
+  ) => [
     for (final field in SearchField.values)
-      normalizeForSearch(switch (field) {
-        SearchField.title => [
-          title,
-          ?names.titleLatin,
-          ?coverOf?.searchText,
-          ?version?.marker,
-        ].join(' '),
-        SearchField.artist => [
-          if (names.artistNames.isEmpty) artistLabel else ...names.artistNames,
-          ...names.synonyms,
-          ?artistLatin,
-        ].join(' '),
-        SearchField.album =>
-          album == null ? null : [album, ?names.albumLatin].join(' '),
-        SearchField.year => year?.toString(),
-        SearchField.language => languageSearchText(language),
-        SearchField.origin => names.origins.join(' '),
-        // Moods change while the song doesn't: SongCatalog adds them when searching.
-        SearchField.mood => null,
-      }),
+      switch (field) {
+        // Normalized once for all the songs sharing a value.
+        SearchField.language => language,
+        SearchField.year => year,
+        _ => normalizeForSearch(switch (field) {
+          SearchField.title => [
+            source.title,
+            ?source.titleLatin,
+            ?source.coverText,
+            ?source.versionMarker,
+            ...source.otherTitles,
+            // "Tiny Desk" finds the song's Tiny Desk recording (user's choice: part of the title).
+            ?source.project,
+          ].join(' '),
+          SearchField.artist => [
+            if (source.artistNames.isEmpty)
+              source.artistLabel
+            else
+              ...source.artistNames,
+            ...source.synonyms,
+            ?source.artistLatin,
+          ].join(' '),
+          SearchField.album =>
+            source.album == null
+                ? null
+                : [source.album, ?source.albumLatin].join(' '),
+          SearchField.genre => source.genres.join(' '),
+          SearchField.origin => source.origins.join(' '),
+          // Moods change while the song doesn't: SongCatalog adds them when searching.
+          SearchField.mood || SearchField.language || SearchField.year => null,
+        }),
+      },
   ];
 
-  String _textFor(Set<SearchField> fields) => [
+  /// A `songs.language` value as search compares it. A few hundred values for all the songs,
+  /// each naming its languages in every language of the app: worked out per song it was most
+  /// of the first search's time.
+  static String languageText(String? language) => _languageTexts[language] ??=
+      normalizeForSearch(languageSearchText(language));
+
+  static final _languageTexts = <String?, String>{};
+
+  /// [year] and [albumYear] (when it differs) as search compares them, each with its decade
+  /// as the app names it in every language ("lata 90", "90s") and as "1990s".
+  static String yearText(int? year, int? albumYear) =>
+      _yearTexts[(year, albumYear)] ??= normalizeForSearch(
+        [
+          for (final y in {?year, ?albumYear}) ...[
+            '$y',
+            '${y - y % 10}s',
+            '${(y % 100 - y % 10).toString().padLeft(2, '0')}s',
+            for (final texts in _allTexts)
+              texts.searchScreenDecade(y % 100 - y % 10),
+          ],
+        ].join(' '),
+      );
+
+  static final _yearTexts = <(int?, int?), String>{};
+
+  static final _allTexts = [
+    for (final locale in AppLocalizations.supportedLocales)
+      lookupAppLocalizations(locale),
+  ];
+
+  static String _joinFields(List<String> texts, Set<SearchField> fields) => [
     for (final field in SearchField.values)
-      if (fields.contains(field) && _fieldTexts[field.index].isNotEmpty)
-        _fieldTexts[field.index],
+      if (fields.contains(field) && texts[field.index].isNotEmpty)
+        texts[field.index],
   ].join(' ');
+
+  /// The text [SongCatalog.search] looks for a query's words in: [texts] of [fields], and
+  /// the names of the song's moods when they're searched.
+  static String _searchTextOf(
+    List<String> texts,
+    Set<SearchField> fields,
+    String? moodNames,
+  ) => moodNames == null
+      ? _joinFields(texts, fields)
+      : '${_joinFields(texts, fields)} ${normalizeForSearch(moodNames)}';
 }
+
+typedef _FieldSource = ({
+  String title,
+  String? titleLatin,
+  String? coverText,
+  String? versionMarker,
+  List<String> otherTitles,
+  String? project,
+  String artistLabel,
+  List<String> artistNames,
+  List<String> synonyms,
+  String? artistLatin,
+  String? album,
+  String? albumLatin,
+  List<String> genres,
+  List<String> origins,
+});
 
 enum CatalogStatus { notLoaded, loading, ready, noDatabase, error }
 
@@ -518,9 +637,10 @@ class SongCatalog extends ChangeNotifier {
 
   Set<SearchField> _searchFields = SearchField.defaults;
 
-  /// Each song's searchable text for [_searchFields], rebuilt only when the fields, the songs
-  /// or the moods change rather than on every keystroke.
-  List<String>? _searchTexts;
+  /// Each song's searchable text per set of fields searched ([_searchFields], a dynamic
+  /// playlist's, albums'), rebuilt only when the songs or the moods change rather than on every
+  /// keystroke; `null` drops them all.
+  Map<String, _SearchTexts>? _searchTexts;
 
   String Function(int songId)? _moodNames;
 
@@ -528,7 +648,11 @@ class SongCatalog extends ChangeNotifier {
   void setMoodNames(String Function(int songId) moodNames) {
     _moodNames = moodNames;
     _searchTexts = null;
+    _moodsVersion++;
   }
+
+  /// Counts mood changes, so texts prepared with older mood names aren't used.
+  int _moodsVersion = 0;
 
   List<PlaylistTrack> Function(String query)? _moodTracks;
 
@@ -541,7 +665,10 @@ class SongCatalog extends ChangeNotifier {
       _moodTracks?.call(query) ?? const [];
 
   /// A mood was made, renamed or got other songs: search sees it from the next keystroke.
-  void moodsChanged() => _searchTexts = null;
+  void moodsChanged() {
+    _searchTexts = null;
+    _moodsVersion++;
+  }
 
   CatalogStatus get status => _status;
 
@@ -750,6 +877,9 @@ class SongCatalog extends ChangeNotifier {
       _loading = null;
       notifyListeners();
     }
+    if (_prepareSearch && _status == CatalogStatus.ready) {
+      unawaited(prepareSearch());
+    }
   }
 
   void _onSyncChanged() {
@@ -880,6 +1010,10 @@ class SongCatalog extends ChangeNotifier {
         columns.contains('album_id') && _hasColumn(db, 'albums', 'title_latin')
         ? '(SELECT al.title_latin FROM albums al WHERE al.id = s.album_id)'
         : 'NULL';
+    final albumYear =
+        columns.contains('album_id') && _hasColumn(db, 'albums', 'year')
+        ? '(SELECT al.year FROM albums al WHERE al.id = s.album_id)'
+        : 'NULL';
     // Before MusicDatabase's migrations 0020 and 0021 the columns aren't there.
     final covers = columns.contains('covered_artist_id');
     // Before its migration 0019 neither songs.project_id nor projects is there.
@@ -908,6 +1042,7 @@ class SongCatalog extends ChangeNotifier {
                ${column('disc_number')} AS disc_number,
                ${column('album_id')} AS album_id,
                $albumLatin AS album_latin,
+               $albumYear AS album_year,
                ${column('covered_title')} AS covered_title,
                ${column('version_kind')} AS version_kind,
                ${column('version_label')} AS version_label,
@@ -1039,6 +1174,7 @@ class SongCatalog extends ChangeNotifier {
       synonyms: otherNames,
       titleLatin: row['title_latin'] as String?,
       albumLatin: row['album_latin'] as String?,
+      albumYear: row['album_year'] as int?,
       artistLatin: artistLatin,
       otherTitles: _otherTitlesOf(row['other_titles'] as String?),
       coverOf: covered,
@@ -1927,38 +2063,133 @@ class SongCatalog extends ChangeNotifier {
     return byName[normalizeForSearch(name)];
   }
 
+  /// Set once [prepareSearch] was asked for: each music.db loaded after it is prepared too.
+  bool _prepareSearch = false;
+
+  /// Works out every song's search texts in a background isolate, so the first search
+  /// doesn't: normalizing ~23k songs' names took ~0.9 s on the Huawei, the screen frozen.
+  /// Called once the restored queue is shown (it would delay it at load); a search before it
+  /// finishes works them out itself, as before.
+  Future<void> prepareSearch() async {
+    _prepareSearch = true;
+    final songs = _songs;
+    final fields = _searchFields;
+    final moodsVersion = _moodsVersion;
+    final key = _fieldsKey(fields);
+    if (songs.isEmpty || _searchTexts?[key] != null) return;
+    try {
+      final moodNames = fields.contains(SearchField.mood) ? _moodNames : null;
+      final sources = <_FieldSource>[];
+      final languages = <String>[];
+      final years = <String>[];
+      final moods = <String?>[];
+      // In parts, a frame drawn between them: all at once it held the main isolate up ~80 ms
+      // on a desktop, so several times that on a slow phone.
+      for (var start = 0; start < songs.length; start += 1000) {
+        for (final song in songs.skip(start).take(1000)) {
+          sources.add(song._fieldSource);
+          languages.add(CatalogSong.languageText(song.language));
+          years.add(CatalogSong.yearText(song.year, song._names!.albumYear));
+          moods.add(moodNames?.call(song.id));
+        }
+        await Future<void>(() {});
+        if (!identical(_songs, songs)) return;
+      }
+      final prepared = await Isolate.run(
+        () => _prepareTexts(sources, languages, years, moods, fields),
+      );
+      if (!identical(_songs, songs)) return;
+      for (var i = 0; i < songs.length; i++) {
+        songs[i]._preparedTitle ??= prepared.titles[i];
+        songs[i]._preparedFieldTexts ??= prepared.fieldTexts[i];
+      }
+      if (identical(_searchFields, fields) && _moodsVersion == moodsVersion) {
+        (_searchTexts ??= {})[key] ??= _SearchTexts(prepared.searchTexts);
+      }
+    } catch (e) {
+      debugPrint('Preparing search texts failed: $e');
+    }
+  }
+
+  static ({
+    List<String> titles,
+    List<List<String>> fieldTexts,
+    List<String> searchTexts,
+  })
+  _prepareTexts(
+    List<_FieldSource> sources,
+    List<String> languages,
+    List<String> years,
+    List<String?> moodNames,
+    Set<SearchField> fields,
+  ) {
+    final fieldTexts = [
+      for (var i = 0; i < sources.length; i++)
+        CatalogSong._fieldTextsOf(sources[i], languages[i], years[i]),
+    ];
+    return (
+      titles: [for (final source in sources) normalizeForSearch(source.title)],
+      fieldTexts: fieldTexts,
+      searchTexts: [
+        for (var i = 0; i < sources.length; i++)
+          CatalogSong._searchTextOf(fieldTexts[i], fields, moodNames[i]),
+      ],
+    );
+  }
+
+  static String _fieldsKey(Set<SearchField> fields) =>
+      (fields.map((f) => f.index).toList()..sort()).join(',');
+
   /// Songs whose selected [searchFields] together contain every word of [query] (after
   /// normalization), best matches first: exact title, then title starting with the query, then
   /// title containing it, then the rest; alphabetical within each group. [fields] instead of
-  /// [searchFields] (a dynamic playlist's own) aren't cached.
+  /// [searchFields] (a dynamic playlist's own, albums').
   List<CatalogSong> search(String query, {Set<SearchField>? fields}) {
     final normalizedQuery = normalizeForSearch(query);
     if (normalizedQuery.isEmpty) return const [];
     final words = normalizedQuery.split(' ');
     final searched = fields ?? _searchFields;
-    final moodNames = searched.contains(SearchField.mood) ? _moodNames : null;
-    List<String> textsFor() => [
-      for (final song in _songs)
-        moodNames == null
-            ? song._textFor(searched)
-            : '${song._textFor(searched)} '
-                  '${normalizeForSearch(moodNames(song.id))}',
+    final key = _fieldsKey(searched);
+    final cache = _searchTexts ??= {};
+    final index = cache[key] ??= () {
+      final moodNames = searched.contains(SearchField.mood) ? _moodNames : null;
+      return _SearchTexts([
+        for (final song in _songs)
+          CatalogSong._searchTextOf(
+            song._fieldTexts,
+            searched,
+            moodNames?.call(song.id),
+          ),
+      ]);
+    }();
+    final texts = index.texts;
+    // Typing on: a text with every word of the longer query also has every word of the
+    // shorter one, so only the last query's songs need looking at.
+    final previous = index.lastQuery;
+    final candidates = previous != null && normalizedQuery.startsWith(previous)
+        ? index.lastHits
+        : null;
+    final found = <int>[
+      for (final i in candidates ?? Iterable<int>.generate(texts.length))
+        if (words.every(texts[i].contains)) i,
     ];
-    final texts = fields == null ? _searchTexts ??= textsFor() : textsFor();
-    final hits = [
-      for (var i = 0; i < _songs.length; i++)
-        if (words.every(texts[i].contains)) _songs[i],
+    index
+      ..lastQuery = normalizedQuery
+      ..lastHits = found;
+    final ranked = [
+      for (final i in found)
+        (
+          titleMatchRank(_songs[i]._normalizedTitle, normalizedQuery),
+          _songs[i],
+        ),
     ];
-    int rank(CatalogSong s) =>
-        titleMatchRank(s._normalizedTitle, normalizedQuery);
-
-    hits.sort((a, b) {
-      final byRank = rank(a).compareTo(rank(b));
+    ranked.sort((a, b) {
+      final byRank = a.$1.compareTo(b.$1);
       return byRank != 0
           ? byRank
-          : a._normalizedTitle.compareTo(b._normalizedTitle);
+          : a.$2._normalizedTitle.compareTo(b.$2._normalizedTitle);
     });
-    return hits;
+    return [for (final (_, song) in ranked) song];
   }
 
   @override
@@ -1966,6 +2197,17 @@ class SongCatalog extends ChangeNotifier {
     _sync.removeListener(_onSyncChanged);
     super.dispose();
   }
+}
+
+/// [SongCatalog.search]'s texts for one set of fields, and the last query searched in them.
+class _SearchTexts {
+  _SearchTexts(this.texts);
+
+  final List<String> texts;
+  String? lastQuery;
+
+  /// Indexes in [texts] of the songs [lastQuery] found.
+  List<int> lastHits = const [];
 }
 
 typedef _Artist = ({

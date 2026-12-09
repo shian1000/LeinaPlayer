@@ -431,6 +431,57 @@ void main() {
       expect(catalog.artistNamed('Nobody'), isNull);
     });
 
+    test('search fields: genre, the album\'s year, decades, other titles and '
+        'the project as part of the title', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final column in [
+        'genre VARCHAR',
+        'album_id INTEGER',
+        'other_titles TEXT',
+        'project_id INTEGER',
+      ]) {
+        await db.execute('ALTER TABLE songs ADD COLUMN $column');
+      }
+      await db.execute(
+        'CREATE TABLE albums (id INTEGER PRIMARY KEY, title VARCHAR NOT NULL, '
+        'year INTEGER)',
+      );
+      await db.execute(
+        'CREATE TABLE projects (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL, '
+        'aliases VARCHAR, channels VARCHAR)',
+      );
+      await db.rawInsert(
+        "INSERT INTO albums VALUES (1, 'Led Zeppelin IV', 1973)",
+      );
+      await db.rawInsert(
+        "INSERT INTO projects VALUES (1, 'Tiny Desk', NULL, NULL)",
+      );
+      await db.execute(
+        "UPDATE songs SET genre = 'folk rock; hard rock', album_id = 1, "
+        "other_titles = 'California Song' WHERE id = 2",
+      );
+      await db.execute('UPDATE songs SET project_id = 1 WHERE id = 4');
+      await db.close();
+      await catalog.ensureLoaded();
+
+      List<int> ids(String query, SearchField field) => [
+        for (final song in catalog.search(query, fields: {field})) song.id,
+      ];
+      expect(ids('hard rock', SearchField.genre), [2]);
+      expect(ids('hard rock', SearchField.title), isEmpty);
+      // The song's 1971 and its album's 1973.
+      expect(ids('1973', SearchField.year), [2]);
+      expect(ids('1971', SearchField.year), [2]);
+      expect(ids('70s', SearchField.year), [2]);
+      expect(ids('1970s', SearchField.year), [2]);
+      expect(ids('lata 70', SearchField.year), [2]);
+      expect(ids('2010s', SearchField.year), [1, 4]);
+      expect(ids('california song', SearchField.title), [2]);
+      expect(ids('tiny desk', SearchField.title), [4]);
+    });
+
     test('name_transliterations: the national form fills a missing Latin '
         'form, the Slavic one is kept by name; both found by search', () async {
       final path = (await sync.localFile('music.db')).path;
@@ -1649,6 +1700,58 @@ void main() {
       // The reload runs in the background and touches the real file system.
       await waitUntil(() => catalog.search('nowa').isNotEmpty);
       expect(catalog.search('nowa').single.id, 6);
+    });
+
+    test('texts prepared in the background find what search finds', () async {
+      await loadSample();
+      const queries = [
+        'california',
+        'zeppelin iv',
+        'cj pitts',
+        'podsiadlo',
+        'a',
+      ];
+      List<int> ids(String query) => [
+        for (final song in catalog.search(query)) song.id,
+      ];
+      final before = {for (final query in queries) query: ids(query)};
+
+      catalog.dispose();
+      catalog = SongCatalog(sync);
+      await catalog.ensureLoaded();
+      await catalog.prepareSearch();
+      for (final query in queries) {
+        expect(ids(query), before[query], reason: query);
+      }
+      expect(catalog.search('california').first.searchTitle, isNotEmpty);
+    });
+
+    test('typing on narrows the last results without changing them', () async {
+      await loadSample();
+      const queries = [
+        'c',
+        'ca',
+        'cal',
+        'cali',
+        'california',
+        'cal',
+        'z',
+        'ze',
+      ];
+      List<int> ids(String query) => [
+        for (final song in catalog.search(query)) song.id,
+      ];
+      final alone = <String, List<int>>{};
+      for (final query in queries) {
+        catalog.moodsChanged();
+        alone[query] = ids(query);
+      }
+      for (final query in queries) {
+        expect(ids(query), alone[query], reason: query);
+        // Another field set searched in between keeps its own last query.
+        catalog.search('led', fields: const {SearchField.album});
+      }
+      expect(alone['california'], isNotEmpty);
     });
 
     test('search fields: defaults are title, artist and album', () async {

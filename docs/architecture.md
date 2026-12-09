@@ -109,8 +109,13 @@ same pattern as `ThemeScope`. `lib/src/data/song_catalog.dart` (`SongCatalog`, e
 `SongCatalogScope`) reads `music.db` read-only at start, with the `sqlite3` package in a background
 isolate (the restored queue waits for it — [`agent-notes/startup.md`](agent-notes/startup.md)) —
 the whole `songs` table with artists (incl. `additional_song_artists`, their origin and
-synonyms), kept in memory and filtered in Dart on every keystroke over the fields chosen in the
-"Szukaj w" sheet (`SearchField`, saved in `shared_preferences`) —
+synonyms), kept in memory and filtered in Dart over the fields chosen in the
+"Szukaj w" sheet (`SearchField`, saved in `shared_preferences`) — each song's text per set of
+fields kept until the songs or moods change, and a query typed on from the last one searched
+only among that one's songs (`SongCatalog.search`); the search screen searches once typing
+pauses, from 3 characters (`charactersMissingToSearch`, shared with Biblioteka's song search
+over `library_songs.dart`), on the UI isolate (only the texts are prepared in another —
+[`agent-notes/startup.md`](agent-notes/startup.md)) —
 and reloads after each successful download. Matching uses `text_normalizer.dart`, a port of
 MusicDatabase's `normalize()`; `tag.db`'s moods are read the same way (`moods.dart`).
 

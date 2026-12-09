@@ -777,15 +777,20 @@ Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce")
 
 - Filter icon (top right, where the reference app has a camera; also in the search screen's app
   bar) **→ sheet "Szukaj w"** (`search_fields_sheet.dart`) — **implemented**: checkboxes for the
-  fields song search looks at — Tytuł, Wykonawca (incl. additional artists and the artists'
-  other names / `synonyms`), Album, Nastrój (a mood's name lists its songs; these four are the
-  default), Rok, Język, Pochodzenie wykonawcy — plus "Przywróć
+  fields song search looks at — Tytuł (also `songs.other_titles` and the project's name, so
+  "tiny desk" finds Tiny Desk recordings — user's choice), Wykonawca (incl. additional artists
+  and the artists' other names / `synonyms`), Album, Nastrój (a mood's name lists its songs;
+  these four are the default), Gatunek (`songs.genre`), Rok (also the album's year when it
+  differs, and decades: "lata 90", "90s", "1990s"), Język, Pochodzenie wykonawcy — plus "Przywróć
   domyślne". At least one stays ticked; the choice is remembered. Below them the switch
   "Wyszukuj playlisty" (on): Biblioteka playlists while typing, and with the button YouTube /
   Spotify playlists as their own settings allow; and "Wyszukuj albumy" (on). A dot on the icon
   means the selection differs from the default (playlists or albums off counts).
 - "Czego chcesz posłuchać?" field **→ song search** (`song_search_screen.dart`) —
-  **implemented**: searches as you type, over the fields chosen in "Szukaj w", in both the
+  **implemented**: searches as you type — once typing pauses (250 ms), from 3 characters on
+  ("Wpisz jeszcze N znaki": 1–2 match most of the catalog; Enter, a recent search or a
+  Chinese / Japanese / Korean character searches at once), the last results staying on screen
+  meanwhile —, over the fields chosen in "Szukaj w", in both the
   downloaded `music.db` and the phone's own `local.db` (`combined_search.dart`): MusicDatabase
   songs plus phone files not in MusicDatabase. Accents and case are ignored, like MusicDatabase's
   search. Shows a hint with a link to Synchronizacja › Baza danych when there's nothing to search.
@@ -827,7 +832,9 @@ Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce")
   - While YouTube search or Spotify playlist search is on, the list starts with a button —
     "Wyszukaj na YouTubie", "Wyszukaj na YouTubie i Spotify" or "Wyszukaj playlisty na Spotify".
     Nothing online is searched while typing; the results replace the button and are dropped when
-    the query changes. All parts are searched at once, each with its own spinner / error with
+    the query changes. All parts are searched at once, each with its own progress bar (estimated:
+    they say nothing of their progress, so it fills by the time the part took last in this run
+    of the app, else 2–4 s, and never quite full) / error with
     retry: "Playlisty na YouTube: N" and "Playlisty na Spotify: N" (rows of covers scrolled
     sideways — picture, name, owner, track count when known; tapping one opens its **preview**,
     see Playlista) and "YouTube: N" (up to 15 videos: artist and title read from the video's
@@ -949,7 +956,12 @@ Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce")
 ## Biblioteka (`library_screen.dart`)
 
 - Wyszukaj w Bibliotece (**implemented**, 🔍 ↔ ×): a field; playlists, moods and folders (also
-  those in folders) and dynamic playlists whose name holds every word typed.
+  those in folders) and dynamic playlists whose name holds every word typed, then "Utwory w
+  Bibliotece: N" — the library's songs (`library_songs.dart`: saved playlists' tracks, Spotify
+  albums too, the user's own moods, liked songs, downloads and the phone's files; not global
+  moods or "Na później", user's choice), music.db's found as song search finds them (the "Szukaj
+  w" fields), the others by title, artist and album; searched like song search, once typing
+  pauses, from 3 characters or Enter.
 - Utwórz (+) **→ sheet "Utwórz"** with prefix `Biblioteka › Utwórz (+)` (see below)
 - Categories (rows with counts, each **→ its own list**, `LibraryCategoryScreen` with the sort
   button and "+"): Polubione utwory **→ Polubione utwory** (`SavedSongsScreen.liked`: liked songs
@@ -970,7 +982,7 @@ Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce")
   (inside, only those); with Foldery every folder, whole, and outside folders only the other kinds
   ticked. The search above ignores them.
 - **Dynamiczne playlisty** (`SmartPlaylists` in `data/smart_playlists.dart`, phone only): a
-  saved filter — a song-search field (Tytuł, Wykonawca, Album, Rok, Język, Pochodzenie
+  saved filter — a song-search field (Tytuł, Wykonawca, Album, Gatunek, Rok, Język, Pochodzenie
   wykonawcy, Nastrój) and a value; its songs are searched in music.db and on the phone each time
   it opens. "Nowa" asks for the field, value and name. A playlist: rule and count, Odtwórz,
   Losowo, song rows; ⋮: Dodaj do kolejki, Odtwórz jako następną, Dodaj do playlisty, Usuń

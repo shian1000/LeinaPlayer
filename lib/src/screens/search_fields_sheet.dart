@@ -99,6 +99,7 @@ class _SearchFieldsSheet extends StatelessWidget {
                 SearchField.language => Text(
                   l10n.searchFieldsSheetLanguageHelp,
                 ),
+                SearchField.year => Text(l10n.searchFieldsSheetYearHelp),
                 SearchField.mood => Text(l10n.searchFieldsSheetMoodHelp),
                 _ => null,
               },

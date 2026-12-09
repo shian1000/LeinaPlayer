@@ -108,7 +108,7 @@ class LocalSong {
          SearchField.title: normalizeForSearch(title),
          SearchField.artist: normalizeForSearch(artist),
          SearchField.album: normalizeForSearch(album),
-         SearchField.year: year?.toString() ?? '',
+         SearchField.year: CatalogSong.yearText(year, null),
        };
 
   final int id;

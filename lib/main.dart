@@ -909,6 +909,9 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     // isolate busy for half a second on a slow phone, which held that frame up.
     await WidgetsBinding.instance.endOfFrame;
     _sessionRestored.complete();
+    // Song search's texts, in an isolate — after the queue's frame: handing it every song's
+    // names still costs the main isolate a moment.
+    unawaited(_songCatalog.prepareSearch());
     await _scheduledMusic.start().catchError(
       (Object e) => debugPrint('Starting the scheduled music failed: $e'),
     );

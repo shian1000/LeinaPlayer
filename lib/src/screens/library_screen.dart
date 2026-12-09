@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/library_folders.dart';
+import '../data/library_songs.dart';
 import '../data/local_library.dart';
 import '../data/moods.dart';
 import '../data/playlist_library.dart';
@@ -11,6 +14,7 @@ import '../data/text_normalizer.dart';
 import '../data/combined_search.dart';
 import '../data/youtube_library.dart';
 import '../l10n.dart';
+import '../playback/downloads.dart';
 import '../playback/playback_queue.dart';
 import '../theme.dart';
 import '../widgets/collection_cover.dart';
@@ -20,6 +24,7 @@ import '../widgets/menu_sheet.dart';
 import '../widgets/mood_sheet.dart';
 import '../widgets/playlist_picker.dart';
 import '../widgets/scrolling_text.dart';
+import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
 import 'create_sheet.dart';
 import 'mood_screen.dart';
@@ -83,10 +88,85 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final _search = TextEditingController();
   bool _searching = false;
 
+  /// Songs are searched like in Wyszukaj: after a pause in typing, from 3 characters or Enter.
+  Timer? _pending;
+  String? _forced;
+  int _generation = 0;
+  List<SearchHit>? _songHits;
+  Future<LibrarySongs>? _librarySongs;
+  late SongCatalog _catalog;
+  late LocalLibrary _local;
+  late YouTubeLibrary _youTube;
+  PlaylistLibrary? _playlists;
+  MoodLibrary? _moods;
+  LikedSongs? _liked;
+  Downloads? _downloads;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _catalog = SongCatalogScope.of(context);
+    _local = LocalLibraryScope.of(context);
+    // Read without depending on them: both notify all the time while songs cache or download,
+    // and each change would gather the library again. Opening the search gathers it anew.
+    _youTube = context
+        .getInheritedWidgetOfExactType<YouTubeLibraryScope>()!
+        .notifier!;
+    _playlists = PlaylistLibraryScope.maybeOf(context);
+    _moods = MoodLibraryScope.maybeOf(context);
+    _liked = LikedSongsScope.maybeOf(context);
+    _downloads = context
+        .getInheritedWidgetOfExactType<DownloadsScope>()
+        ?.notifier;
+    // Something in the library (or music.db) changed: gathered again for the next search.
+    _librarySongs = null;
+    if (_searching) _scheduleSongSearch();
+  }
+
   @override
   void dispose() {
+    _pending?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  int get _missing => _search.text.trim() == _forced
+      ? 0
+      : charactersMissingToSearch(_search.text.trim());
+
+  void _scheduleSongSearch({bool now = false}) {
+    _pending?.cancel();
+    _pending = Timer(
+      now ? Duration.zero : const Duration(milliseconds: 250),
+      _searchSongs,
+    );
+  }
+
+  Future<void> _searchSongs() async {
+    final query = _search.text.trim();
+    final generation = ++_generation;
+    if (query.isEmpty || _missing > 0) {
+      if (_songHits != null) setState(() => _songHits = null);
+      return;
+    }
+    try {
+      final songs = await (_librarySongs ??= LibrarySongs.gather(
+        catalog: _catalog,
+        library: _local,
+        youTube: _youTube,
+        playlists: _playlists,
+        moods: _moods,
+        liked: _liked,
+        downloads: _downloads,
+      ));
+      if (!mounted || generation != _generation) return;
+      setState(
+        () => _songHits = songs.search(query, _catalog, _local, _youTube),
+      );
+    } catch (e) {
+      _librarySongs = null;
+      debugPrint('Searching Biblioteka\'s songs failed: $e');
+    }
   }
 
   @override
@@ -109,6 +189,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 onPressed: () => setState(() {
                   _searching = !_searching;
                   _search.clear();
+                  _librarySongs = null;
+                  _forced = null;
+                  _songHits = null;
+                  _pending?.cancel();
+                  _generation++;
                 }),
               ),
               IconButton(
@@ -129,12 +214,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   hintText: l10n.libraryScreenSearchHint,
                   prefixIcon: const Icon(Icons.search),
                 ),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) {
+                  setState(() {});
+                  _scheduleSongSearch();
+                },
+                onSubmitted: (text) {
+                  _forced = text.trim();
+                  _scheduleSongSearch(now: true);
+                },
               ),
             ),
           Expanded(
             child: _searching
-                ? _SearchResults(query: _search.text, entries: entries)
+                ? _SearchResults(
+                    query: _search.text,
+                    entries: entries,
+                    songs: _songHits,
+                    missing: _missing,
+                  )
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 16),
                     children: [
@@ -302,12 +399,21 @@ class _CategoryRow extends StatelessWidget {
 }
 
 /// Biblioteka's playlists, moods and folders (also those inside folders) whose name holds
-/// every word typed, and its dynamic playlists.
+/// every word typed, its dynamic playlists, then its songs ([LibrarySongs]).
 class _SearchResults extends StatelessWidget {
-  const _SearchResults({required this.query, required this.entries});
+  const _SearchResults({
+    required this.query,
+    required this.entries,
+    required this.songs,
+    required this.missing,
+  });
 
   final String query;
   final List<LibraryEntry> entries;
+
+  /// `null` until searched (or while [missing] characters).
+  final List<SearchHit>? songs;
+  final int missing;
 
   @override
   Widget build(BuildContext context) {
@@ -333,7 +439,18 @@ class _SearchResults extends StatelessWidget {
               const <SmartPlaylist>[])
         if (matches(p.name)) p,
     ];
-    if (found.isEmpty && smart.isEmpty) {
+    final songs = this.songs ?? const <SearchHit>[];
+    Widget note(String text) => Padding(
+      padding: const EdgeInsets.all(32),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: context.palette.textSecondary),
+      ),
+    );
+    if (found.isEmpty && smart.isEmpty && songs.isEmpty) {
+      if (missing > 0) return note(l10n.songSearchScreenTypeMoreDetails);
+      if (this.songs == null) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.all(32),
         child: Text(
@@ -343,11 +460,35 @@ class _SearchResults extends StatelessWidget {
         ),
       );
     }
-    return ListView(
-      children: [
-        for (final entry in found) LibraryEntryTile(entry: entry),
-        for (final p in smart) SmartPlaylistTile(playlist: p),
-      ],
+    return SongSelectionArea(
+      all: () => {for (final hit in songs) SongSelection.keyOf(hit): hit},
+      child: ListView(
+        children: [
+          for (final entry in found) LibraryEntryTile(entry: entry),
+          for (final p in smart) SmartPlaylistTile(playlist: p),
+          if (songs.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text(
+                l10n.libraryScreenSearchSongs(songs.length),
+                style: TextStyle(
+                  color: context.palette.textSecondary,
+                  fontSize: AppFontSize.small,
+                ),
+              ),
+            ),
+          for (final hit in songs)
+            SongTile(
+              hit: hit,
+              searchQuery: query,
+              trailing: SongMenuButton(
+                hit: hit,
+                idPrefix: '$_id › Wyszukaj › Utwór › Menu (⋮)',
+              ),
+              menuIdPrefix: '$_id › Wyszukaj › Utwór › Menu (⋮)',
+            ),
+        ],
+      ),
     );
   }
 }

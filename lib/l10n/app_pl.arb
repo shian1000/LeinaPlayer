@@ -1248,6 +1248,14 @@
   "libraryScreenNoFilterMatch": "Nic w Bibliotece nie pasuje do tych filtrów.",
   "libraryScreenArtists": "Wykonawcy",
   "libraryScreenSmartPlaylists": "Dynamiczne playlisty",
+  "libraryScreenSearchSongs": "Utwory w Bibliotece: {count}",
+  "@libraryScreenSearchSongs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "libraryScreenNoSearchMatch": "Nic w Bibliotece nie pasuje do „{query}”.",
   "@libraryScreenNoSearchMatch": {
     "placeholders": {
@@ -3534,6 +3542,7 @@
   "searchFieldsSheetHelp": "Każde wpisane słowo musi wystąpić w którymś z zaznaczonych pól.",
   "searchFieldsSheetArtistHelp": "Także dodatkowi wykonawcy i inne nazwy wykonawców",
   "searchFieldsSheetLanguageHelp": "np. polski, jap, eng",
+  "searchFieldsSheetYearHelp": "Także rok albumu i dekada, np. lata 90",
   "searchFieldsSheetMoodHelp": "Nazwa nastroju pokazuje wszystkie jego utwory",
   "searchFieldsSheetSearchPlaylists": "Wyszukuj playlisty",
   "searchFieldsSheetSearchPlaylistsHelp": "W Bibliotece, a przyciskiem wyszukiwania także na YouTube i Spotify",
@@ -3876,6 +3885,7 @@
   "songCatalogFieldAlbum": "Album",
   "songCatalogFieldYear": "Rok",
   "songCatalogFieldLanguage": "Język",
+  "songCatalogFieldGenre": "Gatunek",
   "songCatalogFieldOrigin": "Pochodzenie wykonawcy",
   "songCatalogFieldMood": "Nastrój",
   "@songCatalogFieldMood": {
@@ -4195,14 +4205,6 @@
   "songSearchScreenClear": "Wyczyść",
   "songSearchScreenSearchEverywhere": "Szukaj w całej bazie",
   "songSearchScreenQueueResults": "Utwórz kolejkę z wyników",
-  "songSearchScreenNoSongsFor": "Brak utworów dla „{query}”",
-  "@songSearchScreenNoSongsFor": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
   "songSearchScreenLoadingDatabase": "Wczytywanie bazy danych…",
   "songSearchScreenDownloadingDatabase": "Trwa pobieranie bazy danych…",
   "songSearchScreenNoDatabase": "Brak pobranej bazy danych",
@@ -4222,6 +4224,15 @@
   "songSearchScreenRemoveRecent": "Usuń z historii",
   "songSearchScreenClearRecent": "Wyczyść historię wyszukiwania",
   "songSearchScreenTypeHint": "Wpisz tytuł utworu albo wykonawcę.",
+  "songSearchScreenTypeMore": "{count, plural, one{Wpisz jeszcze {count} znak} few{Wpisz jeszcze {count} znaki} many{Wpisz jeszcze {count} znaków} other{Wpisz jeszcze {count} znaku}}",
+  "@songSearchScreenTypeMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songSearchScreenTypeMoreDetails": "Wyszukiwanie zaczyna się od 3 znaków. Naciśnij Enter, żeby szukać od razu.",
   "songSearchScreenNoResultsFor": "Brak wyników dla „{query}”",
   "@songSearchScreenNoResultsFor": {
     "placeholders": {

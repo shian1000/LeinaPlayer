@@ -240,6 +240,51 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Biblioteka\'s search finds the songs of its playlists, '
+      'from 3 characters or Enter', (tester) async {
+    await pumpLibrary(tester);
+    await tester.tap(find.byTooltip('Utwórz (+)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlista'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importuj playlistę'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField),
+      'https://www.youtube.com/playlist?list=PLtest',
+    );
+    await tester.tap(find.text('Importuj'));
+    await settle(tester, until: find.textContaining('Zaimportowano'));
+
+    await tester.tap(find.byTooltip('Wyszukaj w Bibliotece'));
+    await tester.pumpAndSettle();
+    Future<void> type(String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+
+    // A music.db song in the playlist.
+    await type('małomia');
+    await settle(tester, until: find.text('Utwory w Bibliotece: 1'));
+    expect(find.text('Małomiasteczkowy'), findsOneWidget);
+    // A track music.db doesn't have.
+    await type('utwór');
+    await settle(tester, until: find.text('Utwór'));
+    expect(find.text('Utwory w Bibliotece: 1'), findsOneWidget);
+    // In music.db, but not in Biblioteka.
+    await type('california');
+    await settle(
+      tester,
+      until: find.text('Nic w Bibliotece nie pasuje do „california”.'),
+    );
+    // Two characters wait for a third, or for Enter.
+    await type('ut');
+    expect(find.text('Utwór'), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester, until: find.text('Utwór'));
+  });
+
   testWidgets('import a YouTube playlist and open it from Biblioteka', (
     tester,
   ) async {

@@ -24,6 +24,15 @@ void main() {
     expect(normalizeForSearch('ポップ'), 'ホッフ');
   });
 
+  test('normalizeForSearch: punctuation, spaces, apostrophes, case', () {
+    expect(normalizeForSearch("  Don't\tStop_Me--NOW!  "), 'dont stop_me now');
+    expect(normalizeForSearch('a\u00a0b\u3000c\u2028d'), 'a b c d');
+    expect(normalizeForSearch('İstanbul ΣΊΣΥΦΟΣ'), 'istanbul σισυφοσ');
+    expect(normalizeForSearch('½ Ⅻ x²'), '½ ⅻ x²');
+    expect(normalizeForSearch('\u{1F600}x`y\u{1F600}'), 'xy');
+    expect(normalizeForSearch('?!'), '');
+  });
+
   test('normalizeWithAnd reads "&" and "+" as "and"', () {
     expect(
       normalizeWithAnd('Florence + the Machine'),
