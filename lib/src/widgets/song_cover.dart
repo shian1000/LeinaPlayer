@@ -126,9 +126,19 @@ class _SongCoverState extends State<SongCover> {
   /// Looked for and not found, or its picture failed: the placeholder is all there is.
   bool _missing = false;
 
+  /// The placeholder has been on screen: the cover found after it fades in over it.
+  bool _placeholderShown = false;
+
+  /// The cover is fading in: not done yet for [CoverWaits] (a picture taken now would catch
+  /// it half-way).
+  bool _fading = false;
+
+  /// Duration of the cover fading in over the placeholder.
+  static const fadeIn = Duration(milliseconds: 500);
+
   CoverWaits? _waits;
 
-  void _report() => _waits?._set(this, !_shown && !_missing);
+  void _report() => _waits?._set(this, (!_shown && !_missing) || _fading);
 
   @override
   void didChangeDependencies() {
@@ -149,6 +159,8 @@ class _SongCoverState extends State<SongCover> {
       _image = null;
       _shown = false;
       _missing = false;
+      _placeholderShown = false;
+      _fading = false;
       _resolve();
     } else if (isLargeCover(old.size) != isLargeCover(widget.size) ||
         // The same cover, now with the song a video may be searched for (the player's song
@@ -249,7 +261,10 @@ class _SongCoverState extends State<SongCover> {
         seed = standIn.seed;
       }
     }
-    if (image == null) return placeholder;
+    if (image == null) {
+      _placeholderShown = true;
+      return placeholder;
+    }
     final filter = ThemeScope.maybeOf(context)?.coverFilter ?? CoverFilter.none;
     return ClipRRect(
       borderRadius: context.palette.radius(4),
@@ -271,9 +286,24 @@ class _SongCoverState extends State<SongCover> {
         frameBuilder: (context, child, frame, sync) {
           if ((frame != null || sync) && !_shown) {
             _shown = true;
+            _fading = _placeholderShown;
             _report();
           }
-          return _shown ? child : placeholder;
+          if (!_shown) {
+            _placeholderShown = true;
+            return placeholder;
+          }
+          if (!_fading && !_placeholderShown) return child;
+          return _FadeIn(
+            key: ValueKey(widget.cover.identity),
+            placeholder: placeholder,
+            onDone: () {
+              if (!mounted || !_fading) return;
+              _fading = false;
+              _report();
+            },
+            child: child,
+          );
         },
         errorBuilder: (context, error, stack) {
           if (!_missing) {
@@ -283,6 +313,59 @@ class _SongCoverState extends State<SongCover> {
           return placeholder;
         },
       ),
+    );
+  }
+}
+
+/// [child] fading in over [placeholder] once, as it's first built.
+class _FadeIn extends StatefulWidget {
+  const _FadeIn({
+    super.key,
+    required this.placeholder,
+    required this.onDone,
+    required this.child,
+  });
+
+  final Widget placeholder;
+  final VoidCallback onDone;
+  final Widget child;
+
+  @override
+  State<_FadeIn> createState() => _FadeInState();
+}
+
+class _FadeInState extends State<_FadeIn> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: _SongCoverState.fadeIn,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener((status) {
+      if (status != AnimationStatus.completed) return;
+      setState(() {});
+      widget.onDone();
+    });
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_controller.isCompleted) return widget.child;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        widget.placeholder,
+        FadeTransition(opacity: _controller, child: widget.child),
+      ],
     );
   }
 }

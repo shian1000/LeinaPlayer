@@ -73,7 +73,10 @@ Once it has them, the "Prywatny serwer" source should read them too, keyed on `a
   synchronous key when its source's key is synchronous — without them every rebuild (play/pause
   rebuilds all song rows) reloaded each filtered cover with a frame of placeholder; and
   `SongCover`'s `frameBuilder` never goes back to the placeholder once the song's cover was shown.
-  `test/widgets/song_cover_test.dart` guards this.
+  `test/widgets/song_cover_test.dart` guards this. A cover found after its placeholder was on
+  screen fades in over it in 0.5 s (`_FadeIn`, user's request); one ready in the first frame
+  shows at once, so rebuilt rows don't blink. A fading cover still counts as waiting in
+  `CoverWaits`, so `_StartupSnapshot` doesn't catch it half-way.
 - **Last start's covers** (`StartupCovers`, `startup_covers.dart`; read in `main` before the first
   frame, owned by `AlbumCovers.startup`): Home's first 3 cards of its first 3 rows and the mini
   player (`SongCover.startup`: a slot, the song's check, `settled`) remember the cover they showed
