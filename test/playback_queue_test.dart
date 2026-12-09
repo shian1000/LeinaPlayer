@@ -641,6 +641,7 @@ void main() {
   Future<void> showQueue(
     WidgetTester tester, {
     PlaylistLibrary? playlists,
+    AppThemeDef theme = dummifyTheme,
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
@@ -654,7 +655,7 @@ void main() {
           child: YouTubeLibraryScope(
             notifier: youTubeLibrary,
             child: MaterialApp(
-              theme: buildAppTheme(dummifyTheme),
+              theme: buildAppTheme(theme),
               home: playlists == null
                   ? screen
                   : PlaylistLibraryScope(notifier: playlists, child: screen),
@@ -740,32 +741,31 @@ void main() {
     },
   );
 
-  testWidgets(
-    '"Kolejka": a played song swipes too: right queues it once more, '
-    'left takes it out of "Poprzednie" ("Cofnij" puts it back)',
-    (tester) async {
-      await tester.runAsync(() async {
-        await queue.start([_file('a'), _file('b'), _file('c')], 1);
-      });
-      await showQueue(tester);
-      expect(titles(queue.history), ['a']);
-      await tester.drag(find.text('Teraz odtwarzane'), const Offset(0, 1500));
-      await settle(tester);
+  testWidgets('"Kolejka": a played song swipes too: right queues it once more, '
+      'left takes it out of "Poprzednie" ("Cofnij" puts it back)', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await queue.start([_file('a'), _file('b'), _file('c')], 1);
+    });
+    await showQueue(tester);
+    expect(titles(queue.history), ['a']);
+    await tester.drag(find.text('Teraz odtwarzane'), const Offset(0, 1500));
+    await settle(tester);
 
-      await tester.drag(find.text('a'), const Offset(300, 0));
-      await settle(tester);
-      expect(titles(queue.history), ['a']);
-      expect(titles(queue.upcoming), ['a', 'c']);
+    await tester.drag(find.text('a'), const Offset(300, 0));
+    await settle(tester);
+    expect(titles(queue.history), ['a']);
+    expect(titles(queue.upcoming), ['a', 'c']);
 
-      await tester.drag(find.text('a').first, const Offset(-300, 0));
-      await settle(tester);
-      expect(queue.history, isEmpty);
-      expect(titles(queue.upcoming), ['a', 'c']);
-      await tester.tap(find.text('Cofnij'));
-      await settle(tester);
-      expect(titles(queue.history), ['a']);
-    },
-  );
+    await tester.drag(find.text('a').first, const Offset(-300, 0));
+    await settle(tester);
+    expect(queue.history, isEmpty);
+    expect(titles(queue.upcoming), ['a', 'c']);
+    await tester.tap(find.text('Cofnij'));
+    await settle(tester);
+    expect(titles(queue.history), ['a']);
+  });
 
   testWidgets(
     '"Kolejka": a playlist\'s heading can\'t be swiped away, only its button removes it',
@@ -968,6 +968,48 @@ void main() {
     await tester.pump();
     expect(backend.opened.last, '/music/5.mp3');
     expect(titles(queue.upcoming), ['6', '7']);
+  });
+
+  testWidgets('"Kolejka": a theme with playlist rows numbers the whole queue', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await queue.start([for (var i = 0; i < 4; i++) _file('s$i')], 1);
+    });
+    final d = dummifyTheme.palette;
+    await showQueue(
+      tester,
+      theme: AppThemeDef(
+        'Rows',
+        AppPalette(
+          background: d.background,
+          surface: d.surface,
+          surfaceHigh: d.surfaceHigh,
+          chip: d.chip,
+          accent: d.accent,
+          onAccent: d.onAccent,
+          textPrimary: d.textPrimary,
+          textSecondary: d.textSecondary,
+          badge: d.badge,
+          divider: d.divider,
+          navBar: d.navBar,
+          snackBackground: d.snackBackground,
+          snackForeground: d.snackForeground,
+          coverColors: d.coverColors,
+          likedGradient: d.likedGradient,
+          playlistRows: true,
+        ),
+      ),
+    );
+    await tester.drag(find.text('Teraz odtwarzane'), const Offset(0, 800));
+    await settle(tester);
+    for (final n in ['1.', '2.', '3.', '4.']) {
+      expect(find.text(n), findsOneWidget);
+    }
+    expect(
+      tester.getCenter(find.text('2.')).dy,
+      closeTo(tester.getCenter(find.text('s1')).dy, 20),
+    );
   });
 
   testWidgets('"Kolejka": the handle moves a song', (tester) async {

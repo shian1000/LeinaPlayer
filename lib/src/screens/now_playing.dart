@@ -237,6 +237,7 @@ class MiniPlayer extends StatelessWidget {
     final player = PlayerScope.of(context);
     final track = player.current;
     if (track == null) return const SizedBox.shrink();
+    final thin = palette.thinMiniPlayer;
 
     return _FullCoverReady(
       track: track,
@@ -260,7 +261,9 @@ class MiniPlayer extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 4, 6),
+                    padding: thin
+                        ? const EdgeInsets.fromLTRB(6, 2, 2, 2)
+                        : const EdgeInsets.fromLTRB(8, 8, 4, 6),
                     child: Row(
                       children: [
                         Expanded(
@@ -269,7 +272,7 @@ class MiniPlayer extends StatelessWidget {
                               children: [
                                 SongCover(
                                   cover: track.cover,
-                                  size: 40,
+                                  size: thin ? 28 : 40,
                                   startup: (
                                     slot: 'mini',
                                     check: track.cover.identity,
@@ -278,30 +281,39 @@ class MiniPlayer extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      ScrollingText(
-                                        track.shownTitle(context),
-                                        style: const TextStyle(
-                                          fontSize: AppFontSize.body,
-                                          fontWeight: FontWeight.bold,
+                                  child: thin
+                                      ? ScrollingText(
+                                          '${track.shownArtist(context)} - '
+                                          '${track.shownTitle(context)}',
+                                          style: TextStyle(
+                                            fontSize: AppFontSize.small,
+                                            color: palette.accent,
+                                          ),
+                                        )
+                                      : Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            ScrollingText(
+                                              track.shownTitle(context),
+                                              style: const TextStyle(
+                                                fontSize: AppFontSize.body,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                            ScrollingText(
+                                              withFullAlbumLabel(
+                                                PlaybackQueueScope.of(context)
+                                                    .current,
+                                                track.shownArtist(context),
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: AppFontSize.small,
+                                                color: palette.textSecondary,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      ScrollingText(
-                                        withFullAlbumLabel(
-                                          PlaybackQueueScope.of(context)
-                                              .current,
-                                          track.shownArtist(context),
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: AppFontSize.small,
-                                          color: palette.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                 ),
                               ],
                             ),
@@ -309,9 +321,13 @@ class MiniPlayer extends StatelessWidget {
                         ),
                         _AddToPlaylistButton(
                           hit: PlaybackQueueScope.of(context).current,
+                          size: thin ? 20 : null,
+                          compact: thin,
                         ),
                         _LikeButton(
                           hit: PlaybackQueueScope.of(context).current,
+                          size: thin ? 20 : null,
+                          compact: thin,
                         ),
                         IconButton(
                           tooltip: player.playing
@@ -319,8 +335,9 @@ class MiniPlayer extends StatelessWidget {
                               : l10n.commonPlay,
                           icon: Icon(
                             player.playing ? Icons.pause : Icons.play_arrow,
-                            size: 30,
+                            size: thin ? 24 : 30,
                           ),
+                          visualDensity: thin ? VisualDensity.compact : null,
                           onPressed: player.togglePlay,
                         ),
                       ],
@@ -339,16 +356,24 @@ class MiniPlayer extends StatelessWidget {
 
 /// "Dodaj do playlisty" by the song's title.
 class _AddToPlaylistButton extends StatelessWidget {
-  const _AddToPlaylistButton({required this.hit, this.size});
+  const _AddToPlaylistButton({
+    required this.hit,
+    this.size,
+    this.compact = false,
+  });
 
   final SearchHit? hit;
   final double? size;
+
+  /// For the thin mini player ([AppPalette.thinMiniPlayer]).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final hit = this.hit;
     return IconButton(
       tooltip: l10n.nowPlayingAddToPlaylist,
+      visualDensity: compact ? VisualDensity.compact : null,
       icon: Icon(Icons.add_circle_outline, size: size),
       onPressed: () {
         final entry = hit == null ? null : playlistMenuEntry(context, [hit]);
@@ -360,10 +385,13 @@ class _AddToPlaylistButton extends StatelessWidget {
 
 /// The players' heart: one tap likes the song or takes the like back.
 class _LikeButton extends StatelessWidget {
-  const _LikeButton({required this.hit, this.size});
+  const _LikeButton({required this.hit, this.size, this.compact = false});
 
   final SearchHit? hit;
   final double? size;
+
+  /// For the thin mini player ([AppPalette.thinMiniPlayer]).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -377,6 +405,7 @@ class _LikeButton extends StatelessWidget {
         visible: false,
         child: IconButton(
           onPressed: null,
+          visualDensity: compact ? VisualDensity.compact : null,
           icon: Icon(Icons.favorite_border, size: size),
         ),
       );
@@ -384,6 +413,7 @@ class _LikeButton extends StatelessWidget {
     final liked = likedSongs.contains(hit);
     return IconButton(
       tooltip: liked ? l10n.nowPlayingUnlike : l10n.nowPlayingLike,
+      visualDensity: compact ? VisualDensity.compact : null,
       icon: Icon(
         liked ? Icons.favorite : Icons.favorite_border,
         size: size,

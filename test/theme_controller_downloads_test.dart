@@ -107,6 +107,8 @@ void main() {
           'grooveSlider': true,
           'ledToggles': true,
           'panelFirst': true,
+          'playlistRows': true,
+          'thinMiniPlayer': true,
           'lcdBackground': '#000000',
           'lcdForeground': '#00E000',
         },
@@ -126,6 +128,8 @@ void main() {
       p.grooveSlider,
       p.ledToggles,
       p.panelFirst,
+      p.playlistRows,
+      p.thinMiniPlayer,
     ], everyElement(isTrue));
     expect(p.lcdBack, const Color(0xFF000000));
     expect(p.lcdFront, const Color(0xFF00E000));

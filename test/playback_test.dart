@@ -325,6 +325,7 @@ void main() {
           grooveSlider: true,
           ledToggles: true,
           panelFirst: true,
+          thinMiniPlayer: true,
         ),
       );
       await tester.pumpWidget(
@@ -344,7 +345,7 @@ void main() {
       );
       await player.play(_track);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('The Seed'));
+      await tester.tap(find.text('AURORA - The Seed'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('lcd-time')), findsOneWidget);
       expect(tester.takeException(), isNull);

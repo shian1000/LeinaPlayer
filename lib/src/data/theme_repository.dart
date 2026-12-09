@@ -151,6 +151,8 @@ class ThemeFile {
           grooveSlider: p['grooveSlider'] as bool? ?? false,
           ledToggles: p['ledToggles'] as bool? ?? false,
           panelFirst: p['panelFirst'] as bool? ?? false,
+          playlistRows: p['playlistRows'] as bool? ?? false,
+          thinMiniPlayer: p['thinMiniPlayer'] as bool? ?? false,
           lcdBackground: optional('lcdBackground'),
           lcdForeground: optional('lcdForeground'),
           lcdFontFamily: lcdFont?['fontFamily'] as String?,

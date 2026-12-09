@@ -53,6 +53,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     this.grooveSlider = false,
     this.ledToggles = false,
     this.panelFirst = false,
+    this.playlistRows = false,
+    this.thinMiniPlayer = false,
     this.lcdBackground,
     this.lcdForeground,
     this.lcdFontFamily,
@@ -114,6 +116,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// "Panel pod okładką › Zaczynaj od: jak w motywie" opens the full player on the panel.
   final bool panelFirst;
+
+  /// Kolejka as an old player's playlist window: numbered rows, the song playing lit like the
+  /// digital display.
+  final bool playlistRows;
+
+  /// The mini player as one low strip: a small cover and "Artist - Title" on one line.
+  final bool thinMiniPlayer;
 
   /// The panel's digital display; [background] and [accent] when null.
   final Color? lcdBackground;

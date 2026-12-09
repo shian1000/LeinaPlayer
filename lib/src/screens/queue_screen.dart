@@ -304,6 +304,19 @@ class _QueueScreenState extends State<QueueScreen> {
         (note: l10n.queueScreenEnd),
     ];
     final songsUpToNow = previous.length + (current == null ? 0 : 1);
+    // The place in the whole queue, for a theme's numbered rows ([AppPalette.playlistRows]).
+    final numbers = Map<QueueEntry, int>.identity();
+    if (palette.playlistRows) {
+      for (final (i, entry) in previous.indexed) {
+        numbers[entry] = i + 1;
+      }
+      if (queue.currentEntry case final entry?) {
+        numbers[entry] = previous.length + 1;
+      }
+      for (final (i, entry) in upcoming.indexed) {
+        numbers[entry] = songsUpToNow + i + 1;
+      }
+    }
     var clearShown = false;
     for (final (i, entry) in upcoming.indexed) {
       if (i == 0 || !identical(upcoming[i - 1].origin, entry.origin)) {
@@ -425,6 +438,7 @@ class _QueueScreenState extends State<QueueScreen> {
                               key: ValueKey(item.key),
                               hit: item.hit,
                               isCurrent: true,
+                              number: numbers[item],
                               trailing: _DragHandle(index: i),
                             );
                             // Only queued once more: taking it out would stop the music.
@@ -443,12 +457,14 @@ class _QueueScreenState extends State<QueueScreen> {
                               key: ValueKey(item.key),
                               entry: item,
                               index: current == null ? null : i,
+                              number: numbers[item],
                             );
                           }
                           return _UpcomingRow(
                             key: ValueKey(item.key),
                             entry: item,
                             index: i,
+                            number: numbers[item],
                           );
                         }
                         if (item case (heading: final String text)) {
@@ -786,9 +802,10 @@ class _Empty extends StatelessWidget {
 }
 
 class _PreviousRow extends StatelessWidget {
-  const _PreviousRow({super.key, required this.entry, this.index});
+  const _PreviousRow({super.key, required this.entry, this.index, this.number});
 
   final QueueEntry entry;
+  final int? number;
 
   /// Where the row is in the list, for dragging it by the handle; `null`: no handle (nothing
   /// playing to move it around).
@@ -802,6 +819,7 @@ class _PreviousRow extends StatelessWidget {
       opacity: 0.6,
       child: _QueueRow(
         hit: entry.hit,
+        number: number,
         onTap: () => runQueueAction(
           context,
           (onStatus) => queue.jumpBack(entry, onStatus: onStatus),
@@ -824,9 +842,15 @@ class _PreviousRow extends StatelessWidget {
 }
 
 class _UpcomingRow extends StatelessWidget {
-  const _UpcomingRow({super.key, required this.entry, required this.index});
+  const _UpcomingRow({
+    super.key,
+    required this.entry,
+    required this.index,
+    this.number,
+  });
 
   final QueueEntry entry;
+  final int? number;
 
   /// Where the row is in the list, for dragging it by the handle.
   final int index;
@@ -837,6 +861,7 @@ class _UpcomingRow extends StatelessWidget {
     final next = SourceSettingsScope.maybeOf(context)?.swipePlaysNext ?? true;
     final row = _QueueRow(
       hit: entry.hit,
+      number: number,
       selectionKey: entry.key,
       onTap: () => runQueueAction(
         context,
@@ -916,10 +941,15 @@ class _QueueRow extends StatelessWidget {
     this.selectionKey,
     this.onTap,
     this.trailing,
+    this.number,
   });
 
   final SearchHit hit;
   final bool isCurrent;
+
+  /// The song's place in the whole queue, shown before its cover; `null` when the theme numbers
+  /// no rows.
+  final int? number;
 
   /// A song to come, ticked with a long press; the others open the song's menu.
   final Object? selectionKey;
@@ -936,16 +966,41 @@ class _QueueRow extends StatelessWidget {
     final selecting = selection?.active ?? false;
     final ticked = selecting && selection!.contains(key!);
     final palette = context.palette;
+    final number = this.number;
+    final cover = SelectableCover(
+      cover: SongCover(cover: CoverRequest.of(hit), size: SongTile.coverSize),
+      selecting: selecting,
+      ticked: ticked,
+    );
+    final lit = isCurrent && palette.playlistRows;
     return ListTile(
-      contentPadding: const EdgeInsets.only(left: 16, right: 4),
+      contentPadding: EdgeInsets.only(left: number == null ? 16 : 4, right: 4),
       selected: ticked,
       selectedTileColor: palette.accent.withValues(alpha: 0.15),
       selectedColor: palette.textPrimary,
-      leading: SelectableCover(
-        cover: SongCover(cover: CoverRequest.of(hit), size: SongTile.coverSize),
-        selecting: selecting,
-        ticked: ticked,
-      ),
+      tileColor: lit ? palette.lcdBack : null,
+      leading: number == null
+          ? cover
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 40,
+                  child: Text(
+                    '$number.',
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: AppFontSize.small,
+                      color: lit ? palette.lcdFront : palette.textSecondary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                cover,
+              ],
+            ),
       title: CurrentTitle(text: hit.shownTitle(context), isCurrent: isCurrent),
       subtitle: ScrollingText(hit.shownArtist(context)),
       trailing: Row(
