@@ -42,9 +42,10 @@ String? extractPlaylistId(String raw) {
 /// bracket doesn't split: "Summer Paradise (Future Funk - Vaporwave - Electronic Mix)"; a
 /// " -- " goes first: "18.White House Records & Fisz -- Na sznurowadle - KODEX" is Fisz's
 /// "Na sznurowadle", the label's compilation's track number and name dropped), else
-/// "Artist: Title" when the part before the colon is the channel or an artist music.db knows,
-/// else uses the channel name. "Title - Lyric Video (English / French)" — junk only after the
-/// separator — is the left part by the channel. Real version markers (Remix, Live, feat., …) are
+/// "Artist: Title" when the part before the colon is the channel, an artist music.db knows or a
+/// work's soundtrack ("Golden Sun Soundtrack: Isaac Battle Theme"), else uses the channel name.
+/// "Title - Lyric Video (English / French)" — junk only after the separator — is the left part
+/// by the channel. Real version markers (Remix, Live, feat., …) are
 /// kept, with the rest of their bracket: "(Live @ Odra, Wrocław / ZORZA 2025)" isn't junk for its
 /// year. An event's "`<event 2018> | <artist> | <song> | <channel>`" reads as that artist and
 /// song. "Artist- Title", the dash glued to the artist, splits too, and a title in quotes
@@ -57,7 +58,9 @@ String? extractPlaylistId(String raw) {
 /// (シルエット)"), and "(Bob Dylan's 'Man Gave Names…')" names the song it's a version of.
 /// A title in double quotes beside its artist is the song ([_splitQuoted]), a compilation named
 /// first goes ("Fifa 2000 Soundtrack - Gay Dad - Joy!"), so does the channel naming itself at
-/// the end ("… - BBC Arts", [_withoutChannelPart]); a cover the channel plays described after the
+/// the end ("… - BBC Arts", [_withoutChannelPart]), and so do a last part saying the upload has
+/// subtitles ("… - English Sub & Singable Lyrics", [_withoutSubtitlePart]) and a leading square
+/// bracket naming the game ("[ Fatal Frame 2 ] Chou - …", [_withoutLeadingWork]); a cover the channel plays described after the
 /// dash is the channel's ([_styledCover]), and a pipe part made of the channel's words may be
 /// the artist ([_channelPipeArtist]).
 ///
@@ -197,6 +200,8 @@ _readYouTubeTrack(
     song = right;
     fromTitle = true;
   } else {
+    title = _withoutSubtitlePart(title) ?? title;
+    title = _withoutLeadingWork(title, artistNamed) ?? title;
     final withoutChannel = _withoutChannelPart(title, channel);
     title = withoutChannel ?? title;
     final quoted = _splitQuoted(title);
@@ -668,7 +673,9 @@ String _withoutLabel(String artist, String channel) {
 
 /// "Paramore: crushcrushcrush" by Paramore, "dylan.pl: Adam dał imiona zwierzętom" by
 /// dylan.pl: "Artist: Title" when the part before the colon is the channel's name or an artist
-/// music.db knows; `null` otherwise.
+/// music.db knows, or a work's soundtrack ([_soundtrackOfWork]: "Golden Sun Soundtrack: Isaac
+/// Battle Theme" by an uploader — music.db credits such tracks to "`<work> OST`"); `null`
+/// otherwise.
 (String, String)? _splitColon(
   String title,
   String channel,
@@ -684,7 +691,83 @@ String _withoutLabel(String artist, String channel) {
       normalizeForSearch(artist).replaceAll(' ', '') == name) {
     return (artist, song);
   }
+  if (_soundtrackOfWork.hasMatch(artist)) return (artist, song);
   return artistNamed?.call(artist) == null ? null : (artist, song);
+}
+
+// "Golden Sun Soundtrack", "CIVILIZATION III Conquests music" (playlist "Playlista dla Olejnika
+// (2019-06)", 2026-12-09): a work's soundtrack, named by at least one word before the suffix.
+final _soundtrackOfWork = RegExp(
+  r'\S\s+(?:original\s+)?(?:soundtracks?|ost|o\.s\.t\.?|music|themes?)$',
+  caseSensitive: false,
+);
+
+// Words of a part saying the upload has subtitles or sing-along lyrics: "English Sub &
+// Singable Lyrics". Junk only when a whole part is made of them ("Lyrics of Love" is a title).
+const _subtitleWords = {
+  'english',
+  'eng',
+  'sub',
+  'subs',
+  'subbed',
+  'subtitle',
+  'subtitles',
+  'subtitled',
+  'singable',
+  'romaji',
+  'romanized',
+  'kanji',
+  'translation',
+  'translations',
+  'translated',
+  'lyric',
+  'lyrics',
+  'and',
+  'with',
+};
+
+/// [title] without a last " - " part made only of subtitle words ([_subtitleWords]) when what
+/// is left still reads "`<a> - <b>`": "Chou - Amano Tsukiko - English Sub & Singable Lyrics"
+/// (playlist "Playlista dla Olejnika (2019-06)", 2026-12-09) is "Chou - Amano Tsukiko", whose
+/// sides music.db then tells apart. `null` when there's no such part.
+String? _withoutSubtitlePart(String title) {
+  final dashes = [
+    for (final m in RegExp(r'\s[-–—]\s').allMatches(title))
+      if (_depthAt(title, m.start) == 0) m,
+  ];
+  if (dashes.length < 2) return null;
+  if (!_isSubtitleJunk(title.substring(dashes.last.end))) return null;
+  return title.substring(0, dashes.last.start).trim();
+}
+
+/// [text] is made only of [_subtitleWords], not only of "and" / "with".
+bool _isSubtitleJunk(String text) {
+  final words = normalizeForSearch(text).split(' ');
+  return words.every(_subtitleWords.contains) &&
+      words.any((w) => w != 'and' && w != 'with');
+}
+
+final _leadingSquareBracket = RegExp(
+  r'^\s*[\[【［]([^\[\]【】［］]*)[\]】］]\s*(\S.*)$',
+);
+
+/// [title] without a leading square bracket naming the game, film or anime the song is from
+/// ("[ Fatal Frame 2 ] Chou - Amano Tsukiko"), when the rest still reads "`<a> - <b>`" and the
+/// bracket isn't an artist music.db knows ([artistNamed]) — a band named in brackets
+/// ("[Alexandros] - …") has its dash right after it. `null` otherwise.
+String? _withoutLeadingWork(
+  String title,
+  String? Function(String name)? artistNamed,
+) {
+  final m = _leadingSquareBracket.firstMatch(title);
+  if (m == null) return null;
+  final rest = m.group(2)!.trim();
+  if (_splitSpaced(rest) == null ||
+      normalizeForSearch(m.group(1)).isEmpty ||
+      artistNamed?.call(m.group(1)!.trim()) != null) {
+    return null;
+  }
+  return rest;
 }
 
 const _openingBrackets = '([【（［';
@@ -1286,12 +1369,13 @@ final _junkOnlyWords = RegExp(
 );
 
 /// [right] holds nothing but junk words once brackets are dropped ("Lyric Video (English /
-/// French)"). Not when [left] is the channel's own name: then it is the artist ("India.Arie -
+/// French)"), or nothing but subtitle words ([_isSubtitleJunk]: "English Sub"). Not when [left] is the channel's own name: then it is the artist ("India.Arie -
 /// Video" by India.Arie), nor without a channel to take the artist from.
 bool _isJunkOnly(String right, String left, String channel) {
   final words = right.replaceAll(_anyBracket, ' ');
   if (normalizeForSearch(words).isEmpty ||
-      normalizeForSearch(words.replaceAll(_junkOnlyWords, ' ')).isNotEmpty) {
+      (normalizeForSearch(words.replaceAll(_junkOnlyWords, ' ')).isNotEmpty &&
+          !_isSubtitleJunk(words))) {
     return false;
   }
   final name = normalizeForSearch(_cleanChannel(channel)).replaceAll(' ', '');

@@ -1530,15 +1530,21 @@ class SongCatalog extends ChangeNotifier {
 
   /// Whether a song credits [artist] by any name its artists go by, "&" read as "and" too, and
   /// a leading "The" either side not counting ("Velvet Underground" is "The Velvet
-  /// Underground" — MusicDatabase's `name_key()`).
+  /// Underground" — MusicDatabase's `name_key()`), and a soundtrack's suffix not counting either
+  /// ("Golden Sun Soundtrack" is "Golden Sun OST" — [soundtrackArtistKey]).
   bool Function(CatalogSong song) _creditsArtist(String artist) {
     final normalized = normalizeForSearch(artist);
     final withAnd = normalizeWithAnd(artist);
     final bare = _withoutThe(normalized);
+    final soundtrack = soundtrackArtistKey(artist);
     return (s) =>
         s._normalizedArtists.contains(normalized) ||
         s._normalizedArtists.contains(withAnd) ||
-        s._normalizedArtists.any((name) => _withoutThe(name) == bare);
+        s._normalizedArtists.any((name) => _withoutThe(name) == bare) ||
+        (soundtrack != null &&
+            s._normalizedArtists.any(
+              (name) => soundtrackArtistKey(name) == soundtrack,
+            ));
   }
 
   static String _withoutThe(String normalized) =>
@@ -2043,7 +2049,9 @@ class SongCatalog extends ChangeNotifier {
   /// music.db's name of the artist that goes by [name]: its name, its Latin form or one of its
   /// `artists.synonyms` (a channel name — "familyboombox" is "Бумбокс"), compared after
   /// normalization, else with "&" / "+" read as "and" on both sides ([normalizeWithAnd]: "Sonny
-  /// and Cher" is "Sonny & Cher" — the playlist "America (2018-12)", 2026-12-09). `null` when no
+  /// and Cher" is "Sonny & Cher" — the playlist "America (2018-12)", 2026-12-09), else with a
+  /// soundtrack's suffix not counting ([soundtrackArtistKey]: "Golden Sun Soundtrack" is "Golden
+  /// Sun OST" — the playlist "Playlista dla Olejnika (2019-06)", 2026-12-09). `null` when no
   /// artist goes by it, or more than one does.
   String? artistNamed(String name) {
     final byName = _artistByName ??= () {
@@ -2060,6 +2068,9 @@ class SongCatalog extends ChangeNotifier {
             put(normalizeForSearch(other), artist.name);
             // Apart from the plain keys, so "A & B" and another artist "A and B" stay found.
             put('&${normalizeWithAnd(other)}', artist.name);
+            if (soundtrackArtistKey(other) case final soundtrack?) {
+              put('ost:$soundtrack', artist.name);
+            }
           }
         }
       }
@@ -2067,7 +2078,11 @@ class SongCatalog extends ChangeNotifier {
     }();
     final key = normalizeForSearch(name);
     if (byName.containsKey(key)) return byName[key];
-    return key.isEmpty ? null : byName['&${normalizeWithAnd(name)}'];
+    if (key.isEmpty) return null;
+    final withAnd = '&${normalizeWithAnd(name)}';
+    if (byName.containsKey(withAnd)) return byName[withAnd];
+    final soundtrack = soundtrackArtistKey(name);
+    return soundtrack == null ? null : byName['ost:$soundtrack'];
   }
 
   /// Set once [prepareSearch] was asked for: each music.db loaded after it is prepared too.

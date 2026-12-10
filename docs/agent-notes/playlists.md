@@ -173,7 +173,17 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    Artist" upload also swaps when the right part is a joined credit one of whose names music.db
    knows ("I Got You Babe - Sonny and Cher …" with only Cher known: "Sonny and Cher" as written).
    `SongCatalog.artistNamed` reads "&" / "+" as "and" when the plain name isn't found ("Sonny
-   and Cher" is "Sonny & Cher").
+   and Cher" is "Sonny & Cher"), then a soundtrack's suffix as equal (`soundtrackArtistKey`:
+   "Golden Sun Soundtrack" / "… Original Soundtrack" / "… Music" is music.db's "Golden Sun OST";
+   `_creditsArtist` too, so `findByName` finds such a song; only the suffix, never the work).
+   Playlist "Playlista dla Olejnika (2019-06)", 2026-12-09: a last " - " part made only of
+   subtitle words ("English Sub & Singable Lyrics", Romaji, Translation…; `_withoutSubtitlePart`,
+   only when "`<a> - <b>`" is left — "Lyrics of Love" stays) goes, and so does a leading square
+   bracket naming the game ("[ Fatal Frame 2 ] Chou - Amano Tsukiko", `_withoutLeadingWork`;
+   not a bracket music.db knows as an artist, nor one with the dash right after it —
+   "[Alexandros] - …"); the swap then reads music.db's 天野月 (synonym "Amano Tsukiko") on the
+   right as the artist, named as music.db names it. "`<work> Soundtrack|OST|Original
+   Soundtrack|Music|Theme(s)`: `<track>`" splits at the colon (`_soundtrackOfWork`).
    A dash inside a bracket never splits ("Summer Paradise (Future Funk - Vaporwave - …)"), " -- "
    splits first (a label's "18.White House Records & Fisz -- Na sznurowadle - KODEX": track
    number, the label's own name and the compilation after " - " go), "Artist: Title" when the

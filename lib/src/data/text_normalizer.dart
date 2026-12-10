@@ -134,6 +134,23 @@ final _andSign = RegExp(r'\s*[&+]\s*');
 String normalizeWithAnd(String? name) =>
     normalizeForSearch(name?.replaceAll(_andSign, ' and '));
 
+// "Golden Sun OST", "Golden Sun Soundtrack", "Disgaea Original Soundtrack", "… Music", once
+// normalized: how music.db and uploads end the name of a game's or film's soundtrack.
+final _soundtrackSuffix = RegExp(
+  r' (?:original )?(?:soundtracks?|ost|o s t|music)$',
+);
+
+/// A key under which the spellings of one soundtrack "artist" are the same — "Golden Sun
+/// Soundtrack", "Golden Sun Original Soundtrack" and "Golden Sun Music" are music.db's "Golden
+/// Sun OST" —, or `null` for a name not ending in such a suffix after the work's name. Only the
+/// suffix is made equal: "Golden Sun" or "Golden Sun 2 OST" stay other names.
+String? soundtrackArtistKey(String? name) {
+  final key = normalizeForSearch(name);
+  final suffix = _soundtrackSuffix.firstMatch(key);
+  if (suffix == null || suffix.start == 0) return null;
+  return '${key.substring(0, suffix.start)} ost';
+}
+
 final _digitRuns = RegExp(r'\d+|\D+');
 
 /// Orders names as people read them: normalised, with runs of digits compared by value,

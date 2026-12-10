@@ -1214,4 +1214,126 @@ void main() {
       },
     );
   });
+
+  group('the playlist "Playlista dla Olejnika (2019-06)" (2026-12-09)', () {
+    // music.db's 天野月 goes by the synonym "Amano Tsukiko"; "Chou" is the Latin title of her
+    // "蝶" — not an artist.
+    String? artistNamed(String name) => const {
+      'amano tsukiko': '天野月',
+      '天野月': '天野月',
+      'golden sun ost': 'Golden Sun OST',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('a leading bracket naming the game, a subtitles part, the artist '
+        'music.db knows on the right', () {
+      const title =
+          '[ Fatal Frame 2 ] Chou - Amano Tsukiko - English Sub & Singable '
+          'Lyrics';
+      // music.db's name of the artist the synonym stands for, as for any swap.
+      expect(p(title, 'Akane Z'), (artist: '天野月', title: 'Chou'));
+      // The artist on the left: no swap, the name as written.
+      expect(p('[ Fatal Frame 2 ] Amano Tsukiko - Chou - Eng Subs', 'x'), (
+        artist: 'Amano Tsukiko',
+        title: 'Chou',
+      ));
+      // Without music.db nothing tells the sides apart, but the junk still goes.
+      expect(parseYouTubeTrack(title, 'Akane Z'), (
+        artist: 'Chou',
+        title: 'Amano Tsukiko',
+      ));
+    });
+
+    test('subtitle words are junk only as a whole part', () {
+      // A real title with "Lyrics" in it stays.
+      expect(p('Some Band - Lyrics of Love', 'x'), (
+        artist: 'Some Band',
+        title: 'Lyrics of Love',
+      ));
+      expect(p('Some Band - Lyrics of Love - Romaji Translation', 'x'), (
+        artist: 'Some Band',
+        title: 'Lyrics of Love',
+      ));
+      expect(p('Some Band - My Song - English and Love', 'x'), (
+        artist: 'Some Band',
+        title: 'My Song - English and Love',
+      ));
+      // Two parts: the title by the channel, as for "- Lyric Video".
+      expect(p('Chou - English Subbed', 'Akane Z'), (
+        artist: 'Akane Z',
+        title: 'Chou',
+      ));
+    });
+
+    test('a leading bracket stays when nothing else splits, or it is an '
+        'artist', () {
+      expect(p('[Alexandros] - Kaiju', 'x'), (
+        artist: '[Alexandros]',
+        title: 'Kaiju',
+      ));
+      expect(
+        parseYouTubeTrack(
+          '[Alexandros] Kaiju - Live',
+          'x',
+          artistNamed: (name) =>
+              normalizeForSearch(name) == 'alexandros' ? '[Alexandros]' : null,
+        ).artist,
+        '[Alexandros] Kaiju',
+      );
+    });
+
+    test('"<work> Soundtrack: <track>" by an uploader', () {
+      expect(p('Golden Sun Soundtrack: Isaac Battle Theme', 'Reece Parry'), (
+        artist: 'Golden Sun Soundtrack',
+        title: 'Isaac Battle Theme',
+      ));
+      expect(
+        p(
+          'Metal Gear Solid 3 Snake Eater Soundtrack: Snake Eater',
+          'alvaroduck',
+        ),
+        (
+          artist: 'Metal Gear Solid 3 Snake Eater Soundtrack',
+          title: 'Snake Eater',
+        ),
+      );
+      expect(
+        p(
+          'CIVILIZATION III Conquests music:  Japanese Theme 1',
+          'WaywardSquire',
+        ),
+        (artist: 'CIVILIZATION III Conquests music', title: 'Japanese Theme 1'),
+      );
+      // Without music.db too.
+      expect(
+        parseYouTubeTrack(
+          'Golden Sun Soundtrack: Isaac Battle Theme',
+          'Reece Parry',
+        ),
+        (artist: 'Golden Sun Soundtrack', title: 'Isaac Battle Theme'),
+      );
+      expect(parseYouTubeTrack('Tekken 5 OST: Main Theme', 'x'), (
+        artist: 'Tekken 5 OST',
+        title: 'Main Theme',
+      ));
+    });
+
+    test('"Artist: Title" with an unknown prefix that is no soundtrack '
+        'reads as before', () {
+      expect(p('Some Guy: My Song', 'Uploader'), (
+        artist: 'Uploader',
+        title: 'Some Guy: My Song',
+      ));
+      // A lone "Music" names no work.
+      expect(p('Music: My Song', 'Uploader'), (
+        artist: 'Uploader',
+        title: 'Music: My Song',
+      ));
+      expect(p('Uploader: My Song', 'Uploader'), (
+        artist: 'Uploader',
+        title: 'My Song',
+      ));
+    });
+  });
 }

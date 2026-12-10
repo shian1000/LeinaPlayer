@@ -74,4 +74,17 @@ void main() {
     expect(nameResembles('Paramore', 'David Byrne'), isFalse);
     expect(nameResembles('Armia', 'Armja'), isFalse);
   });
+
+  test('soundtrackArtistKey makes only the soundtrack suffix equal', () {
+    const key = 'golden sun ost';
+    expect(soundtrackArtistKey('Golden Sun OST'), key);
+    expect(soundtrackArtistKey('Golden Sun Soundtrack'), key);
+    expect(soundtrackArtistKey('Golden Sun Original Soundtrack'), key);
+    expect(soundtrackArtistKey('Golden Sun O.S.T.'), key);
+    expect(soundtrackArtistKey('Golden Sun Music'), key);
+    expect(soundtrackArtistKey('Golden Sun'), isNull);
+    expect(soundtrackArtistKey('Soundtrack'), isNull);
+    expect(soundtrackArtistKey('Ostatni'), isNull);
+    expect(soundtrackArtistKey('Golden Sun 2 OST'), isNot(key));
+  });
 }

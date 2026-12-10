@@ -1204,6 +1204,76 @@ void main() {
       expect(found('Starless Night', 'Nana'), 50);
     });
 
+    test('the playlist "Playlista dla Olejnika (2019-06)": a soundtrack '
+        'artist\'s suffix does not count; a synonym on the right', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE songs ADD COLUMN title_latin VARCHAR');
+      for (final (id, name, synonyms) in [
+        (30, 'Golden Sun OST', null),
+        (31, 'Disgaea OST', null),
+        (32, 'Disgaea 2 Cursed Memories OST', null),
+        (33, 'Ducktales Remastered Soundtrack', null),
+        (34, 'Golden Sun', null),
+        (35, '天野月', 'Amano Tsukiko'),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+        });
+      }
+      for (final (id, title, artist, latin) in [
+        (60, 'Isaac Battle Theme', 30, null),
+        (61, 'Main Theme', 31, null),
+        (62, 'Main Theme', 32, null),
+        (63, 'The Moon Theme', 33, null),
+        (64, 'Sunrise', 34, null),
+        (65, '蝶', 35, 'Chou'),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'title_latin': latin,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+      int? found(String title, String artist) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+
+      expect(found('Isaac Battle Theme', 'Golden Sun Soundtrack'), 60);
+      expect(found('Isaac Battle Theme', 'Golden Sun Original Soundtrack'), 60);
+      expect(found('Isaac Battle Theme', 'Golden Sun Music'), 60);
+      expect(found('Isaac Battle Theme', 'Golden Sun O.S.T.'), 60);
+      expect(found('The Moon Theme', 'DuckTales Remastered OST'), 63);
+      expect(found('Main Theme', 'Disgaea Soundtrack'), 61);
+      expect(found('Main Theme', 'Disgaea 2 Cursed Memories Soundtrack'), 62);
+      expect(catalog.artistNamed('Golden Sun Soundtrack'), 'Golden Sun OST');
+      expect(catalog.artistNamed('Golden Sun'), 'Golden Sun');
+      // Only the suffix: another work's soundtrack stays apart.
+      expect(found('Main Theme', 'Disgaea 3 Soundtrack'), isNull);
+      expect(found('Isaac Battle Theme', 'Golden Sun 2 Soundtrack'), isNull);
+      expect(catalog.artistNamed('Disgaea 3 OST'), isNull);
+      // The videos as the playlist has them.
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+      expect(
+        video('Golden Sun Soundtrack: Isaac Battle Theme', 'Reece Parry'),
+        60,
+      );
+      expect(
+        video(
+          '[ Fatal Frame 2 ] Chou - Amano Tsukiko - English Sub & Singable '
+              'Lyrics',
+          'Akane Z',
+        ),
+        65,
+      );
+    });
+
     test('the playlist "Preuzeti (2018.05)" tracks music.db has: Latin and '
         'other titles, junk left in stored titles, a joined credit by a '
         'synonym', () async {
