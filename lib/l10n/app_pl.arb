@@ -5417,5 +5417,20 @@
   "cacheSettingsScreenClearSpectraTitle": "Wyczyścić słupki analizatora?",
   "cacheSettingsScreenClearSpectraBody": "Słupki wszystkich utworów zostaną usunięte i wyliczone od nowa, gdy analizator będzie znów pokazany.",
   "cacheSettingsScreenSpectraCleared": "Wyczyszczono słupki analizatora.",
-  "cacheSettingsScreenSpectrumNote": "Słupki są wyliczane w tle z całych plików utworów (pamięć podręczna YouTube, pobrane, muzyka z telefonu), raz na utwór, tylko gdy analizator jest w panelu pod okładką. Zostają po jego wyłączeniu; najdłużej niepokazywane ustępują nowym."
+  "cacheSettingsScreenSpectrumNote": "Słupki są wyliczane w tle z całych plików utworów (pamięć podręczna YouTube, pobrane, muzyka z telefonu), raz na utwór, tylko gdy analizator jest w panelu pod okładką. Zostają po jego wyłączeniu; najdłużej niepokazywane ustępują nowym.",
+  "appearancePlayerBackground": "Jednolite tło odtwarzacza",
+  "appearancePlayerBackgroundSubtitle": "Odtwarzacz i miniodtwarzacz w kolorach motywu, bez koloru z okładki",
+  "themeSuggestionsTitle": "Ustawienia do motywu {name}",
+  "@themeSuggestionsTitle": {"placeholders": {"name": {"type": "String"}}},
+  "themeSuggestionsIntro": "Ten motyw wygląda najlepiej z tymi ustawieniami wyglądu. Odznacz te, których nie chcesz zmieniać.",
+  "themeSuggestionsChange": "Teraz: {now} → {proposed}",
+  "@themeSuggestionsChange": {"placeholders": {"now": {"type": "String"}, "proposed": {"type": "String"}}},
+  "themeSuggestionsReject": "Nie zmieniaj",
+  "themeSuggestionsApply": "Zmień zaznaczone",
+  "themeSuggestionsPlayerBackground": "Tło odtwarzacza",
+  "themeSuggestionsBackgroundCover": "Kolor z okładki",
+  "themeSuggestionsBackgroundSolid": "Jednolite",
+  "themeSuggestionsFilterStrength": "{filter}, intensywność {percent}%",
+  "@themeSuggestionsFilterStrength": {"placeholders": {"filter": {"type": "String"}, "percent": {"type": "int"}}},
+  "themeSuggestionsPanelStart": "Panel pod okładką – zaczynaj od"
 }

@@ -30,6 +30,18 @@
 - `AppPalette.lerp` switches in one step instead of interpolating, because themes also differ in
   shape and font.
 
+- A theme may propose appearance settings it looks best with: `theme.json`'s optional
+  `suggestedSettings` (`ThemeSuggestions`, `lib/src/theme_suggestions.dart`) —
+  `playerBackground` (`cover` / `solid`), `coverFilter` (`none` / `lain` / `monochrome`) with
+  `coverFilterStrength` (0–1) and `monochromeColor` (`#RRGGBB`), `coverPanel` (bool),
+  `coverPanelParts` (`lcd`, `spectrum`, `equalizer`), `coverPanelStart` (`theme` / `last` /
+  `cover` / `panel`). They're never applied by themselves: picking the theme (`pickTheme` in
+  `widgets/theme_suggestions_dialog.dart` — use it wherever a theme is picked) lists the ones
+  that differ from the current settings, all ticked, and the user unticks or turns them all
+  down (user's request). A value this app doesn't know is dropped, not an error, so a theme can
+  propose a newer setting at the same `format`. Built-in themes propose nothing. A new
+  appearance setting a theme could want gets a field and a `SuggestedSetting` row there.
+
 ## Themes
 
 Dummify's two variants are here; Lain, Cyberpunk, Redesign, Tuba and Linamp live in the

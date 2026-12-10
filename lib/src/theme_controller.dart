@@ -14,6 +14,7 @@ import 'data/text_normalizer.dart';
 import 'data/theme_repository.dart';
 import 'l10n.dart';
 import 'theme.dart';
+import 'theme_suggestions.dart';
 
 /// "Ustawienia › Wygląd › Filtry do albumów": a look laid over every album cover.
 enum CoverFilter {
@@ -55,6 +56,15 @@ enum CoverPanelStart {
   last,
   cover,
   panel,
+}
+
+/// "Ustawienia › Wygląd › Jednolite tło odtwarzacza": what the players' background is.
+enum PlayerBackground {
+  /// Tinted with the album cover's colour, like the reference app.
+  cover,
+
+  /// The theme's own colours only.
+  solid,
 }
 
 /// "Ustawienia › Wygląd": the chosen light and dark theme and which of the two is shown.
@@ -101,6 +111,7 @@ class ThemeController extends ChangeNotifier {
   /// The parts there were when [_coverPanelPartsKey] was saved, so a part added since shows.
   static const _coverPanelKnownPartsKey = 'appearance.cover_panel_known_parts';
   static const _coverPanelStartKey = 'appearance.cover_panel_start';
+  static const _playerBackgroundKey = 'appearance.player_background';
   static const maxSavedColors = 8;
   static String _strengthKey(CoverFilter f) =>
       'appearance.cover_filter_strength.${f.name}';
@@ -131,6 +142,14 @@ class ThemeController extends ChangeNotifier {
   bool _coverPanel = true;
   Set<CoverPanelPart> _coverPanelParts = CoverPanelPart.values.toSet();
   CoverPanelStart _coverPanelStart = CoverPanelStart.theme;
+  PlayerBackground _playerBackground = PlayerBackground.cover;
+
+  /// "Jednolite tło odtwarzacza".
+  PlayerBackground get playerBackground => _playerBackground;
+
+  /// The settings [theme] proposes; none for the built-in ones.
+  ThemeSuggestions suggestionsFor(AppThemeDef theme) =>
+      _fileOf(theme.id)?.suggestions ?? const ThemeSuggestions();
 
   /// "Panel pod okładką": a tap on the full player's cover shows the panel instead.
   bool get coverPanel => _coverPanel;
@@ -340,6 +359,11 @@ class ThemeController extends ChangeNotifier {
           _coverPanelStartKey,
         )] ??
         _coverPanelStart;
+    _playerBackground =
+        PlayerBackground.values.asNameMap()[prefs.getString(
+          _playerBackgroundKey,
+        )] ??
+        _playerBackground;
     notifyListeners();
     // A theme chosen when it was still part of the app: Dummify shows until it's here.
     unawaited(
@@ -656,6 +680,15 @@ class ThemeController extends ChangeNotifier {
     notifyListeners();
     await (await SharedPreferences.getInstance()).setString(
       _coverPanelStartKey,
+      value.name,
+    );
+  }
+
+  Future<void> setPlayerBackground(PlayerBackground value) async {
+    _playerBackground = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setString(
+      _playerBackgroundKey,
       value.name,
     );
   }

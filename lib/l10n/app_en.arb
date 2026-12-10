@@ -2116,5 +2116,17 @@
   "cacheSettingsScreenClearSpectraTitle": "Clear the analyzer's bars?",
   "cacheSettingsScreenClearSpectraBody": "Every song's bars will be deleted and worked out again once the analyzer is shown.",
   "cacheSettingsScreenSpectraCleared": "Cleared the analyzer's bars.",
-  "cacheSettingsScreenSpectrumNote": "The bars are worked out in the background from whole song files (the YouTube cache, downloads, music on the phone), once per song, only while the analyzer is in the panel behind the cover. They stay after it's switched off; the ones not shown for longest make way for new ones."
+  "cacheSettingsScreenSpectrumNote": "The bars are worked out in the background from whole song files (the YouTube cache, downloads, music on the phone), once per song, only while the analyzer is in the panel behind the cover. They stay after it's switched off; the ones not shown for longest make way for new ones.",
+  "appearancePlayerBackground": "Solid player background",
+  "appearancePlayerBackgroundSubtitle": "The player and mini player in the theme's colors, without the cover's color",
+  "themeSuggestionsTitle": "Settings for the {name} theme",
+  "themeSuggestionsIntro": "This theme looks best with these appearance settings. Untick the ones you don't want to change.",
+  "themeSuggestionsChange": "Now: {now} → {proposed}",
+  "themeSuggestionsReject": "Don't change",
+  "themeSuggestionsApply": "Change ticked",
+  "themeSuggestionsPlayerBackground": "Player background",
+  "themeSuggestionsBackgroundCover": "The cover's color",
+  "themeSuggestionsBackgroundSolid": "Solid",
+  "themeSuggestionsFilterStrength": "{filter}, strength {percent}%",
+  "themeSuggestionsPanelStart": "Panel behind the cover – start with"
 }

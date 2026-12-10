@@ -660,6 +660,16 @@ import, Wyświetlanie, Dane, Aplikacja.
     `widgets/color_picker.dart`). A picked colour that isn't a preset is saved (newest first, at
     most 8, shared by both rows). Applies to every `SongCover` and the player tint (see
     [`agent-notes/covers.md`](agent-notes/covers.md)).
+  - "Jednolite tło odtwarzacza" (switch, off by default) — **implemented**: the full player
+    on the theme's `background` and the mini player on its `surfaceHigh`, with no colour from
+    the cover (`PlayerBackground`, `appearance.player_background`).
+  - Picking a downloaded theme (Motyw jasny / ciemny, or "Użyj" after "Pobierz motyw") whose
+    `suggestedSettings` differ from the current ones opens **"Ustawienia do motywu <name>"**
+    (`widgets/theme_suggestions_dialog.dart`): one ticked checkbox per differing setting
+    (Tło odtwarzacza, Filtry do albumów, Panel pod okładką, Panel pod okładką – zaczynaj od),
+    each "Teraz: … → …"; "Nie zmieniaj" turns all down, "Zmień zaznaczone" applies the ticked
+    ones. Tapping the theme already chosen doesn't ask; "Użyj" after a download or update
+    asks even then (an update may bring new suggestions).
 
   Themes are defined in `lib/src/theme.dart` (see [`agent-notes/theming.md`](agent-notes/theming.md)).
 - Okładki albumów **→ Okładki albumów** (`cover_sources_screen.dart`) — **implemented**: the cover

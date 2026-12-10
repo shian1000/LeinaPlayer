@@ -6,6 +6,7 @@ import '../data/theme_repository.dart';
 import '../theme.dart';
 import '../theme_controller.dart';
 import '../widgets/scrolling_text.dart';
+import '../widgets/theme_suggestions_dialog.dart';
 import '../widgets/theme_swatch.dart';
 
 /// "Ustawienia › Wygląd › Pobierz motyw": the themes on GitHub, to download, update or remove.
@@ -57,9 +58,9 @@ class _ThemeBrowserScreenState extends State<ThemeBrowserScreen> {
           content: Text(l10n.themeBrowserScreenDownloaded(listing.name)),
           action: SnackBarAction(
             label: l10n.themeBrowserScreenUse,
-            onPressed: () => theme.brightness == Brightness.dark
-                ? controller.setDark(theme)
-                : controller.setLight(theme),
+            onPressed: () {
+              if (mounted) pickTheme(context, theme, askIfPicked: true);
+            },
           ),
         ),
       );

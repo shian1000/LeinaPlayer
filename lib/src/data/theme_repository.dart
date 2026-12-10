@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../theme_suggestions.dart';
 
 /// The newest file format this version understands; anything newer is left out of the browser.
 const supportedThemeFormat = 1;
@@ -88,6 +89,7 @@ class ThemeFile {
     required this.fonts,
     required this.lcdFonts,
     required this.license,
+    required this.suggestions,
   });
 
   /// Throws a [FormatException] (or a cast's [TypeError]) when [raw] isn't a theme.
@@ -119,6 +121,7 @@ class ThemeFile {
       fonts: fonts,
       lcdFonts: lcdFonts,
       license: license,
+      suggestions: ThemeSuggestions.fromJson(json['suggestedSettings']),
       def: AppThemeDef(
         json['name'] as String,
         AppPalette(
@@ -180,6 +183,9 @@ class ThemeFile {
 
   /// The fonts' licence, a text file next to `theme.json`, for Licencje bibliotek.
   final String? license;
+
+  /// The appearance settings the theme proposes when it's picked (`suggestedSettings`).
+  final ThemeSuggestions suggestions;
 
   /// Every file next to `theme.json`.
   List<String> get files => [...fonts, ...lcdFonts, ?license];

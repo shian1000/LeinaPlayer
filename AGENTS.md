@@ -26,7 +26,7 @@ dummy (the old `Atrapa: <ID>` snackbar) any more — what couldn't be built was 
 decision, 2026-10-16); [`docs/menu-map.md`](docs/menu-map.md) lists every element. Home's
 recommendation rows come from the listening stats and music.db (`home_recommendations.dart`). Real so
 far: themes (Ustawienia › Wygląd; only Dummify is built in, the others are downloaded from the
-`shian1000/LeinaThemes` repository with "Pobierz motyw" — [ADR 0016](docs/decisions/0016-downloadable-themes.md)), downloading MusicDatabase's `music.db` / `tag.db` from a remote
+`shian1000/LeinaThemes` repository with "Pobierz motyw" — [ADR 0016](docs/decisions/0016-downloadable-themes.md); one may propose appearance settings, offered to tick off when it's picked — [`theming.md`](docs/agent-notes/theming.md)), downloading MusicDatabase's `music.db` / `tag.db` from a remote
 or home-network address ([ADR 0002](docs/decisions/0002-database-download.md)) or, with no server
 answering, from a GitHub Release (`shian1000/LeinaMusicDatabase`; a fresh install's first start asks
 whether to use it — `first_run_screen.dart`, shown by `AppShell`), outbox requests
@@ -329,7 +329,9 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   `PlayerController.positionChanges`, for the stats). Never pause between songs — see
   [`local-library.md`](docs/agent-notes/local-library.md) (Android 12+ freezes the app).
 - `lib/src/theme.dart`, `lib/src/theme_controller.dart` — the built-in theme and the appearance
-  settings, incl. downloaded themes; `lib/src/data/theme_repository.dart` — the theme file format
+  settings, incl. downloaded themes; `lib/src/theme_suggestions.dart` — the appearance settings a
+  theme proposes (`suggestedSettings`), asked about by `pickTheme` in
+  `widgets/theme_suggestions_dialog.dart` wherever a theme is picked; `lib/src/data/theme_repository.dart` — the theme file format
   and fetching from GitHub; `screens/theme_browser_screen.dart` — "Pobierz motyw".
 - `test/` — widget/unit tests, mirrors `lib/`; `test/support/` holds shared test helpers.
 - `tool/` — scripts run on the computer: `build_release_apk.sh` and `build_info.sh` (the numbered release build), `prepare_release.sh` (a GitHub release's APK and tag), `youtube_match_benchmark.dart`, `generate_icons.py`

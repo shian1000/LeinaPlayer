@@ -4,6 +4,7 @@ import '../data/latin_names.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../theme_controller.dart';
+import '../widgets/theme_suggestions_dialog.dart';
 import '../widgets/theme_swatch.dart';
 import 'cover_filter_screen.dart';
 import 'cover_panel_screen.dart';
@@ -100,6 +101,15 @@ class AppearanceScreen extends StatelessWidget {
               MaterialPageRoute<void>(builder: (_) => const CoverPanelScreen()),
             ),
           ),
+          SwitchListTile(
+            secondary: const Icon(Icons.format_color_fill),
+            title: Text(l10n.appearancePlayerBackground),
+            subtitle: Text(l10n.appearancePlayerBackgroundSubtitle),
+            value: themes.playerBackground == PlayerBackground.solid,
+            onChanged: (on) => themes.setPlayerBackground(
+              on ? PlayerBackground.solid : PlayerBackground.cover,
+            ),
+          ),
           const Divider(height: 24),
           SwitchListTile(
             secondary: const Icon(Icons.contrast),
@@ -181,8 +191,7 @@ class _ThemeListScreen extends StatelessWidget {
                     ? palette.accent
                     : palette.textSecondary,
               ),
-              onTap: () =>
-                  dark ? controller.setDark(theme) : controller.setLight(theme),
+              onTap: () => pickTheme(context, theme),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

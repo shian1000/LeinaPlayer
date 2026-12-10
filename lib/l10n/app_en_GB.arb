@@ -48,5 +48,7 @@
   "cacheSettingsScreenClearSpectraBody": "Every song's bars will be deleted and worked out again once the analyser is shown.",
   "cacheSettingsScreenSpectraCleared": "Cleared the analyser's bars.",
   "cacheSettingsScreenSpectrumNote": "The bars are worked out in the background from whole song files (the YouTube cache, downloads, music on the phone), once per song, only while the analyser is in the panel behind the cover. They stay after it's switched off; the ones not shown for longest make way for new ones.",
-  "cacheSettingsScreenClearAllBody": "Saved songs from YouTube, downloaded covers and the spectrum analyser's bars will be deleted. The downloaded database, songs downloaded with the “Download” button and music from the phone stay."
+  "cacheSettingsScreenClearAllBody": "Saved songs from YouTube, downloaded covers and the spectrum analyser's bars will be deleted. The downloaded database, songs downloaded with the “Download” button and music from the phone stay.",
+  "appearancePlayerBackgroundSubtitle": "The player and mini player in the theme's colours, without the cover's colour",
+  "themeSuggestionsBackgroundCover": "The cover's colour"
 }

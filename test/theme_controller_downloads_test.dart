@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/theme_repository.dart';
 import 'package:music_database_app/src/screens/theme_browser_screen.dart';
 import 'package:music_database_app/src/theme.dart';
+import 'package:music_database_app/src/screens/appearance_screen.dart';
 import 'package:music_database_app/src/theme_controller.dart';
+import 'package:music_database_app/src/theme_suggestions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/waiting.dart';
@@ -20,7 +22,9 @@ String _themeJson({
   int format = 1,
   String brightness = 'dark',
   Map<String, Object?> palette = const {},
+  Map<String, Object?>? suggested,
 }) => jsonEncode({
+  'suggestedSettings': ?suggested,
   'format': format,
   'id': id,
   'name': id,
@@ -186,6 +190,124 @@ void main() {
     expect([for (final l in listings) l.id], ['Dobry']);
   });
 
+  test(
+    'suggested settings: unknown values left out, only differences offered',
+    () async {
+      final theme = ThemeFile.parse(
+        _themeJson(
+          suggested: {
+            'playerBackground': 'solid',
+            'coverFilter': 'hologram',
+            'coverPanel': true,
+            'coverPanelParts': ['lcd', 'radar'],
+            'coverPanelStart': 'panel',
+          },
+        ),
+      );
+      final s = theme.suggestions;
+      expect(s.playerBackground, PlayerBackground.solid);
+      expect(s.coverFilter, isNull);
+      expect(s.coverPanelParts, {CoverPanelPart.lcd});
+      expect(
+        ThemeFile.parse(_themeJson()).suggestions
+            .differences(ThemeController()),
+        isEmpty,
+      );
+
+      SharedPreferences.setMockInitialValues({});
+      final themes = ThemeController();
+      await themes.load();
+      expect(s.differences(themes), [
+        SuggestedSetting.playerBackground,
+        SuggestedSetting.coverPanel,
+        SuggestedSetting.coverPanelStart,
+      ]);
+      await s.apply(themes, {
+        SuggestedSetting.playerBackground,
+        SuggestedSetting.coverPanel,
+      });
+      expect(themes.playerBackground, PlayerBackground.solid);
+      expect(themes.shownCoverPanelParts, [CoverPanelPart.lcd]);
+      expect(themes.coverPanelStart, CoverPanelStart.theme);
+      expect(s.differences(themes), [SuggestedSetting.coverPanelStart]);
+
+      final restarted = ThemeController();
+      await restarted.load();
+      expect(restarted.playerBackground, PlayerBackground.solid);
+    },
+  );
+
+  test(
+    'a suggested filter counts its strength and monochrome colour',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final themes = ThemeController();
+      await themes.load();
+      await themes.setCoverFilter(CoverFilter.monochrome);
+      const same = ThemeSuggestions(coverFilter: CoverFilter.monochrome);
+      expect(same.differences(themes), isEmpty);
+      final amber = ThemeSuggestions.fromJson({
+        'coverFilter': 'monochrome',
+        'coverFilterStrength': 0.5,
+        'monochromeColor': '#FFB000',
+      });
+      expect(amber.differences(themes), [SuggestedSetting.coverFilter]);
+      await amber.apply(themes, {SuggestedSetting.coverFilter});
+      expect(themes.coverFilterStrength, 0.5);
+      expect(themes.monochromeColor, const Color(0xFFFFB000));
+      expect(amber.differences(themes), isEmpty);
+    },
+  );
+
+  testWidgets('picking a theme asks about its settings; unticked ones stay', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'appearance.dark_theme': 'Dummify',
+    });
+    final themes = controller(
+      _repository({
+        '/themes/Neon/theme.json': _themeJson(
+          suggested: {'playerBackground': 'solid', 'coverPanel': false},
+        ),
+      }),
+    );
+    await tester.runAsync(() async {
+      await themes.load();
+      await themes.install('Neon');
+    });
+    await tester.pumpWidget(
+      ThemeScope(
+        notifier: themes,
+        child: MaterialApp(
+          theme: buildAppTheme(dummifyTheme),
+          home: const AppearanceScreen(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Motyw ciemny'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Neon'));
+    await pumpUntil(
+      tester,
+      () => find.text('Ustawienia do motywu Neon').evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Teraz: Kolor z okładki → Jednolite'), findsOneWidget);
+    expect(find.text('Panel pod okładką'), findsOneWidget);
+    await tester.tap(find.text('Panel pod okładką'));
+    await tester.pump();
+    await tester.tap(find.text('Zmień zaznaczone'));
+    await tester.pumpAndSettle();
+    expect(themes.dark.id, 'Neon');
+    expect(themes.playerBackground, PlayerBackground.solid);
+    expect(themes.coverPanel, isTrue);
+
+    await tester.tap(find.text('Neon'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ustawienia do motywu Neon'), findsNothing);
+  });
+
   test('a downloaded theme is offered, remembered and removable', () async {
     SharedPreferences.setMockInitialValues({
       'appearance.dark_theme': 'Dummify',
@@ -310,4 +432,51 @@ void main() {
     expect(find.byTooltip('Aktualizuj'), findsOneWidget);
     expect(find.text('Pobrano motyw Neon'), findsOneWidget);
   });
+
+  testWidgets(
+    '"Użyj" after updating the theme in use asks about its settings',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'appearance.dark_theme': 'Neon'});
+      final files = {
+        '/index.json': jsonEncode({
+          'themes': [_listing('Neon')],
+        }),
+        '/themes/Neon/theme.json': _themeJson(),
+      };
+      final themes = controller(_repository(files));
+      await tester.runAsync(() async {
+        await themes.load();
+        await themes.install('Neon');
+        await themes.setDark(themes.availableDark.last);
+      });
+      files['/themes/Neon/theme.json'] = _themeJson(
+        version: 2,
+        suggested: {'playerBackground': 'solid'},
+      );
+      await tester.pumpWidget(
+        ThemeScope(
+          notifier: themes,
+          child: MaterialApp(
+            theme: buildAppTheme(dummifyTheme),
+            home: const ThemeBrowserScreen(),
+          ),
+        ),
+      );
+      await pumpUntil(
+        tester,
+        () => find.byTooltip('Aktualizuj').evaluate().isNotEmpty,
+      );
+      await tester.tap(find.byTooltip('Aktualizuj'));
+      await pumpUntil(tester, () => find.text('Użyj').evaluate().isNotEmpty);
+      // The waiting above may outlast the snackbar's own timeout.
+      tester.widget<SnackBarAction>(find.byType(SnackBarAction)).onPressed();
+      await pumpUntil(
+        tester,
+        () => find.text('Ustawienia do motywu Neon').evaluate().isNotEmpty,
+      );
+      await tester.tap(find.text('Zmień zaznaczone'));
+      await tester.pumpAndSettle();
+      expect(themes.playerBackground, PlayerBackground.solid);
+    },
+  );
 }

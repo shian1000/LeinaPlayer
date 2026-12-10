@@ -43,10 +43,14 @@ class _CoverTint extends StatefulWidget {
   const _CoverTint({
     required this.track,
     required this.builder,
+    required this.solid,
     this.startupSlot,
   });
 
   final NowPlaying track;
+
+  /// The colour under "Jednolite tło odtwarzacza" ([PlayerBackground.solid]).
+  final Color solid;
   final Widget Function(BuildContext context, Color tint) builder;
 
   /// Set for the mini player: its colour is remembered with its cover ([StartupCovers]) and
@@ -126,7 +130,9 @@ class _CoverTintState extends State<_CoverTint> {
           )
           .toColor();
     }
-    final tint = Color.lerp(base, palette.background, 0.45)!;
+    final tint = themes?.playerBackground == PlayerBackground.solid
+        ? widget.solid
+        : Color.lerp(base, palette.background, 0.45)!;
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: tint),
       duration: const Duration(milliseconds: 400),
@@ -246,6 +252,7 @@ class MiniPlayer extends StatelessWidget {
       child: _CoverTint(
         track: track,
         startupSlot: 'mini',
+        solid: palette.surfaceHigh,
         builder: (context, tint) => Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
           child: Material(
@@ -770,6 +777,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
     return _CoverTint(
       track: track,
+      solid: palette.background,
       builder: (context, tint) => Scaffold(
         body: DecoratedBox(
           decoration: BoxDecoration(
