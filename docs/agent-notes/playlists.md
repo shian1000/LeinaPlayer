@@ -214,7 +214,13 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    not a version marker or junk after it — `gluedCollaborator()`) joins an artist read from the
    title as "feat." — "Kayah feat. Bregovic" still finds Kayah's song by name; a channel's own
    upload keeps it. A "- Topic" channel's video title is the whole song title, dash and all ("В
-   Питере — пить" by "Ленинград - Topic").
+   Питере — пить" by "Ленинград - Topic"). An uploaded file's extension at the title's very end
+   goes (`_withoutUploadJunk`, `_mediaExtension`: "Geriam Degtine.mov"; glued to a word, so
+   "Mr. Blue Sky" stays). With `artistNamed`, an artist music.db doesn't know that is only a
+   stylised spelling of the channel's name takes the channel's (`_channelSpelling`: "Šventinão
+   bankuchenão" on "Šventinis bankuchenas" — letters only, no diacritics, Levenshtein ≥ 0.8,
+   not equal, the shorter ≥ 6 letters so "Kina" / "Kino" stay; MusicDatabase's review has the
+   same rule, `channel_spelling_reading()` — playlist of 2026-12-10).
    The same parse names unknown videos everywhere (search, links, song requests). ADR 0003.
    A track's stored title changes only by a re-import, so `SongRequest.of` asks for a YouTube
    track's title through `requestTitleOfVideo()` — the junk brackets and the credits after one

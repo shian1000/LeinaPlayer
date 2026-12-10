@@ -68,7 +68,9 @@ String? extractPlaylistId(String raw) {
 /// video whose artist could only come from a channel music.db doesn't know as an artist is
 /// read by [channelVideoReadings] ("General Woo U mom zivotu" by a fan's channel), a title that
 /// is only a known artist takes its first hashtag as the song ("Łona #hot16challenge"), and
-/// "The Cure | Talk Talk | Foghorn - muzyka na jesień" names those artists.
+/// "The Cure | Talk Talk | Foghorn - muzyka na jesień" names those artists; an unknown artist
+/// that is only a stylised spelling of the channel's name takes the channel's
+/// ([_channelSpelling]).
 ({String artist, String title}) parseYouTubeTrack(
   String videoTitle,
   String channel, {
@@ -86,8 +88,59 @@ String? extractPlaylistId(String raw) {
     final readings = channelVideoReadings(videoTitle, channel, artistNamed);
     if (readings.isNotEmpty) return readings.first;
   }
+  if (artistNamed != null) {
+    if (_channelSpelling(read.artist, channel, artistNamed) case final name?) {
+      return (artist: name, title: read.title);
+    }
+  }
   return (artist: read.artist, title: read.title);
 }
+
+/// The channel's name as the artist, when [artist] — read from the title, one music.db
+/// doesn't know ([artistNamed]) — is only a stylised spelling of it: "Šventinão bankuchenão –
+/// Vãsaraš atostogaš" on the channel "Šventinis bankuchenas" is the band's "Vãsaraš atostogaš"
+/// (2026-12-10). The channel is read without " - Topic" or an affix ([_cleanChannel]); both
+/// names are compared by their letters only, without diacritics, and must be alike
+/// ([_channelSpellingMinSimilarity]) but not equal, the shorter one with at least
+/// [_channelSpellingMinLetters] letters ("Kina" / "Kino" stay). A guest's "feat. X" stays.
+/// `null` otherwise — an unrelated channel ("Zas - Cepelinai" on "Dat Guy"), an artist music.db
+/// knows, the artist's own Topic / VEVO channel. MusicDatabase's `channel_spelling_reading()`.
+String? _channelSpelling(
+  String artist,
+  String channel,
+  String? Function(String name) artistNamed,
+) {
+  final guest = _featSuffix.firstMatch(artist);
+  final main = guest == null ? artist : artist.substring(0, guest.start);
+  if (main.trim().isEmpty || artistNamed(main) != null) return null;
+  final name = _cleanChannel(
+    channel.replaceFirst(RegExp(r'\s*-\s*topic$', caseSensitive: false), ''),
+  );
+  final asked = _lettersKey(main);
+  final named = _lettersKey(name);
+  if (asked.isEmpty ||
+      named.isEmpty ||
+      asked == named ||
+      asked == _lettersKey(channel)) {
+    return null;
+  }
+  final shorter = asked.length < named.length ? asked.length : named.length;
+  if (shorter < _channelSpellingMinLetters) return null;
+  if (levenshteinSimilarity(asked, named) < _channelSpellingMinSimilarity) {
+    return null;
+  }
+  final spelled = artistNamed(name) ?? name;
+  return guest == null ? spelled : '$spelled${guest.group(0)!}';
+}
+
+// MusicDatabase's SONG_REQUEST_CHANNEL_SPELLING_MIN_SIMILARITY / _MIN_LETTERS.
+const _channelSpellingMinSimilarity = 0.8;
+const _channelSpellingMinLetters = 6;
+final _notLetter = RegExp(r'\P{L}', unicode: true);
+
+/// [name] normalised ([normalizeForSearch]: no diacritics, lower case) with letters only.
+String _lettersKey(String name) =>
+    normalizeForSearch(name).replaceAll(_notLetter, '');
 
 /// Other readings of a video whose artist [parseYouTubeTrack] could only take from the channel,
 /// for when its reading names no song — a lite part of MusicDatabase's title parsing (ADR 0003):
@@ -354,12 +407,14 @@ final _starredQuality = RegExp(
 final _plusLyrics = RegExp(r'\s*\+\s*lyrics?\.?\s*$', caseSensitive: false);
 
 /// [title] without the upload junk no bracket holds: the quality between asterisks ("Bullets -
-/// Archive (Controlling Crowds) *CD Quality*") and a trailing "+ Lyrics"; [title] itself when
-/// nothing would be left.
+/// Archive (Controlling Crowds) *CD Quality*"), a trailing "+ Lyrics" and an uploaded file's
+/// extension at the end ("Isjunk Sviesa - Geriam Degtine.mov" — [_mediaExtension], also when a
+/// junk bracket came after it); [title] itself when nothing would be left.
 String _withoutUploadJunk(String title) => _orIfEmpty(
   title
       .replaceAll(_starredQuality, ' ')
       .replaceFirst(_plusLyrics, '')
+      .replaceFirst(_mediaExtension, '')
       .replaceAll(_spaces, ' ')
       .trim(),
   title,
@@ -854,9 +909,10 @@ final _uploadQuality = RegExp(
 );
 // "MYRTLE {Official Music Video}": a curly bracket read as a round one.
 final _curlyBracket = RegExp(r'\{([^{}]*)\}');
-// "platt opus.wmv": an uploaded file's name (MusicDatabase's MEDIA_EXTENSION_RE).
+// "platt opus.wmv": an uploaded file's name (MusicDatabase's MEDIA_EXTENSION_RE), only at the
+// very end and glued to a word, so "Mr. Blue Sky" or a lone ".mp3" stay.
 final _mediaExtension = RegExp(
-  r'\.(?:mpg|mpeg|mp4|m4v|avi|wmv|flv|mkv|webm|mov|3gp|mp3|wav|flac|ogg|m4a|wma)\s*$',
+  r'(?<=\S)\.(?:mpg|mpeg|mp4|m4v|avi|wmv|flv|mkv|webm|mov|3gp|mp3|wav|flac|ogg|m4a|wma)\s*$',
   caseSensitive: false,
 );
 final _guestWord = RegExp(r'\s+gość\s+', caseSensitive: false);

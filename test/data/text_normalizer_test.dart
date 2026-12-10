@@ -87,4 +87,18 @@ void main() {
     expect(soundtrackArtistKey('Ostatni'), isNull);
     expect(soundtrackArtistKey('Golden Sun 2 OST'), isNot(key));
   });
+
+  test('levenshteinSimilarity', () {
+    expect(
+      levenshteinSimilarity('sventinaobankuchenao', 'sventinisbankuchenas'),
+      closeTo(0.85, 1e-9),
+    );
+    expect(levenshteinSimilarity('kina', 'kino'), 0.75);
+    expect(levenshteinSimilarity('abc', 'abc'), 1);
+    expect(levenshteinSimilarity('', 'abc'), 0);
+    expect(
+      levenshteinSimilarity('kitten', 'sitting'),
+      closeTo(1 - 3 / 7, 1e-9),
+    );
+  });
 }

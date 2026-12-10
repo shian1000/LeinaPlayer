@@ -1336,4 +1336,128 @@ void main() {
       ));
     });
   });
+  group('the playlist "Lietuva 2019 vasara" (2026-12-10)', () {
+    String? artistNamed(String name) => const {
+      'kino': 'Kino',
+      'zas': 'Zas',
+      'sventinis bankuchenas known': 'Šventinis bankuchenas known',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('an uploaded file\'s extension at the title\'s end goes', () {
+      expect(p('Isjunk Sviesa - Geriam Degtine.mov', 'BETABU ir KO'), (
+        artist: 'Isjunk Sviesa',
+        title: 'Geriam Degtine',
+      ));
+      expect(parseYouTubeTrack('Isjunk Sviesa - Geriam Degtine.MP4', 'x'), (
+        artist: 'Isjunk Sviesa',
+        title: 'Geriam Degtine',
+      ));
+      for (final ext in [
+        'mov', 'mp4', 'avi', 'wmv', 'mkv', 'flv', 'webm', '3gp', 'mpg', //
+        'mpeg', 'm4v', 'mp3', 'wav', 'm4a', 'flac', 'ogg',
+      ]) {
+        expect(
+          p('Some Band - My Song.$ext', 'x').title,
+          'My Song',
+          reason: ext,
+        );
+      }
+      // Before a junk bracket too.
+      expect(p('Some Band - My Song.avi (Official Video)', 'x'), (
+        artist: 'Some Band',
+        title: 'My Song',
+      ));
+      // A stored title asked for again loses it as well.
+      expect(requestTitleOfVideo('Geriam Degtine.mov'), 'Geriam Degtine');
+    });
+
+    test('a dot-word that is no extension stays', () {
+      expect(p('Some Band - Mr. Blue Sky', 'x').title, 'Mr. Blue Sky');
+      expect(
+        p('Some Band - Visit example.com', 'x').title,
+        'Visit example.com',
+      );
+      expect(p('Some Band - My Song.movie', 'x').title, 'My Song.movie');
+      // An extension in the middle isn't the file's.
+      expect(p('Some Band - Mp3.mov Blues', 'x').title, 'Mp3.mov Blues');
+    });
+
+    test(
+      'a stylised spelling of the channel\'s name takes the channel\'s name',
+      () {
+        expect(
+          p(
+            'Šventinão bankuchenão – Vãsaraš atostogaš',
+            'Šventinis bankuchenas',
+          ),
+          (artist: 'Šventinis bankuchenas', title: 'Vãsaraš atostogaš'),
+        );
+        // The channel read without its affixes.
+        expect(
+          p(
+            'Šventinão bankuchenão – Vãsaraš atostogaš',
+            'Šventinis bankuchenas Official',
+          ),
+          (artist: 'Šventinis bankuchenas', title: 'Vãsaraš atostogaš'),
+        );
+        expect(
+          p(
+            'Šventinão bankuchenão – Vãsaraš atostogaš',
+            'ŠventinisbankuchenasVEVO',
+          ),
+          (artist: 'Šventinisbankuchenas', title: 'Vãsaraš atostogaš'),
+        );
+        // Without music.db nothing says the title's artist is unknown: as written.
+        expect(
+          parseYouTubeTrack(
+            'Šventinão bankuchenão – Vãsaraš atostogaš',
+            'Šventinis bankuchenas',
+          ),
+          (artist: 'Šventinão bankuchenão', title: 'Vãsaraš atostogaš'),
+        );
+      },
+    );
+
+    test('the channel\'s name doesn\'t replace an unrelated, known, equal or '
+        'short artist', () {
+      // Unrelated channels.
+      expect(p('Zas - Cepelinai', 'Dat Guy'), (
+        artist: 'Zas',
+        title: 'Cepelinai',
+      ));
+      expect(p('Zaz - Cepelinai', 'Dat Guy'), (
+        artist: 'Zaz',
+        title: 'Cepelinai',
+      ));
+      expect(
+        p('Isjunk Sviesa - Geriam Degtine', 'BETABU ir KO').artist,
+        'Isjunk Sviesa',
+      );
+      // An artist music.db knows.
+      expect(
+        p('Šventinis bankuchenas known - Daina', 'Šventinis bankuchenai known'),
+        (artist: 'Šventinis bankuchenas known', title: 'Daina'),
+      );
+      // The same name on its VEVO / Official channel, spelt with diacritics or not.
+      expect(
+        p(
+          'Šventinis Bankuchenas - Daina',
+          'Sventinis bankuchenas Official',
+        ).artist,
+        'Šventinis Bankuchenas',
+      );
+      expect(
+        p('Sventinis bankuchenas - Daina', 'SventinisbankuchenasVEVO').artist,
+        'Sventinis bankuchenas',
+      );
+      // Too short to tell: "Kina" isn't "Kino"'s spelling.
+      expect(p('Kina - Gruppa krovi', 'Kino'), (
+        artist: 'Kina',
+        title: 'Gruppa krovi',
+      ));
+      expect(p('Kinas - Daina', 'Kinos').artist, 'Kinas');
+    });
+  });
 }

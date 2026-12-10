@@ -203,3 +203,26 @@ int _commonSubsequence(String a, String b) {
   }
   return previous[b.length];
 }
+
+/// 1 − the Levenshtein distance of [a] and [b] over the longer one's length (by UTF-16 code
+/// units): 1 for equal texts, 0 for nothing in common. Compare normalised texts.
+double levenshteinSimilarity(String a, String b) {
+  if (a == b) return 1;
+  if (a.isEmpty || b.isEmpty) return 0;
+  var previous = List<int>.generate(b.length + 1, (j) => j);
+  for (var i = 1; i <= a.length; i++) {
+    final row = List<int>.filled(b.length + 1, 0)..[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      final replaced = previous[j - 1] + cost;
+      final deleted = previous[j] + 1;
+      final inserted = row[j - 1] + 1;
+      row[j] = replaced < deleted
+          ? (replaced < inserted ? replaced : inserted)
+          : (deleted < inserted ? deleted : inserted);
+    }
+    previous = row;
+  }
+  final longer = a.length > b.length ? a.length : b.length;
+  return 1 - previous[b.length] / longer;
+}
