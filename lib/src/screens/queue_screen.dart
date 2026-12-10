@@ -972,13 +972,19 @@ class _QueueRow extends StatelessWidget {
       selecting: selecting,
       ticked: ticked,
     );
-    final lit = isCurrent && palette.playlistRows;
+    // An old player's playlist window: every row on the display's colours.
+    final rows = palette.playlistRows;
+    final rowText = isCurrent ? palette.playlistCurrentColor : palette.lcdFront;
     return ListTile(
       contentPadding: EdgeInsets.only(left: number == null ? 16 : 4, right: 4),
       selected: ticked,
-      selectedTileColor: palette.accent.withValues(alpha: 0.15),
-      selectedColor: palette.textPrimary,
-      tileColor: lit ? palette.lcdBack : null,
+      selectedTileColor: rows
+          ? palette.playlistSelectedColor
+          : palette.accent.withValues(alpha: 0.15),
+      selectedColor: rows ? rowText : palette.textPrimary,
+      tileColor: rows ? palette.lcdBack : null,
+      textColor: rows ? rowText : null,
+      iconColor: rows ? palette.lcdFront : null,
       leading: number == null
           ? cover
           : Row(
@@ -992,7 +998,7 @@ class _QueueRow extends StatelessWidget {
                     maxLines: 1,
                     style: TextStyle(
                       fontSize: AppFontSize.small,
-                      color: lit ? palette.lcdFront : palette.textSecondary,
+                      color: rows ? rowText : palette.textSecondary,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -1001,8 +1007,15 @@ class _QueueRow extends StatelessWidget {
                 cover,
               ],
             ),
-      title: CurrentTitle(text: hit.shownTitle(context), isCurrent: isCurrent),
-      subtitle: ScrollingText(hit.shownArtist(context)),
+      title: CurrentTitle(
+        text: hit.shownTitle(context),
+        isCurrent: isCurrent,
+        color: rows ? rowText : null,
+      ),
+      subtitle: ScrollingText(
+        hit.shownArtist(context),
+        style: rows ? TextStyle(color: rowText.withValues(alpha: 0.7)) : null,
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -418,6 +418,9 @@ class ThemeController extends ChangeNotifier {
     final theme = fetched.theme;
     _downloaded = _sorted([..._downloaded.where((f) => f.id != id), theme]);
     await _saveDownloaded();
+    // A theme in use shows its new version at once, so a font family it now names must load
+    // first (Linamp 5 changed both of its families).
+    if (_dark.id == id || _light.id == id) await _loadFonts(theme.def);
     if (_dark.id == id) _dark = theme.def;
     if (_light.id == id) _light = theme.def;
     notifyListeners();
@@ -463,7 +466,10 @@ class ThemeController extends ChangeNotifier {
     List<String> files,
   ) async {
     if (family == null || files.isEmpty) return;
-    if (!_loadedFonts.add(family)) return;
+    // By its files too: a new version of a theme may add one to a family already loaded (Linamp
+    // Pixel's bold).
+    final key = '$family:${files.join(',')}';
+    if (!_loadedFonts.add(key)) return;
     try {
       final loader = FontLoader(family);
       for (final name in files) {
@@ -472,7 +478,7 @@ class ThemeController extends ChangeNotifier {
       }
       await loader.load();
     } catch (e) {
-      _loadedFonts.remove(family);
+      _loadedFonts.remove(key);
       debugPrint('Loading the fonts of theme ${theme.id} failed: $e');
     }
   }

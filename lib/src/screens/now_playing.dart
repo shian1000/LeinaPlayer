@@ -17,6 +17,7 @@ import '../playback/playback_queue.dart';
 import '../playback/player_controller.dart';
 import '../playback/youtube_playback.dart';
 import '../theme.dart';
+import '../widgets/common.dart';
 import '../widgets/equalizer_panel.dart';
 import '../widgets/spectrum_analyser.dart';
 import '../widgets/lcd_display.dart';
@@ -843,63 +844,72 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                         ),
                         Expanded(
                           child: Center(
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
-                              child: showPanel
-                                  ? PlayerPanel(
-                                      key: const ValueKey('panel'),
-                                      size: coverSize,
-                                      parts: panelParts,
-                                      onClose: () => _showPanel(false),
-                                      partBuilder: (context, part) =>
-                                          switch (part) {
-                                            CoverPanelPart.lcd =>
-                                              ValueListenableBuilder<bool>(
-                                                valueListenable:
-                                                    _RemainingTime.shown,
-                                                builder:
-                                                    (
-                                                      context,
-                                                      remaining,
-                                                      _,
-                                                    ) => LcdDisplay(
-                                                      player: player,
-                                                      track: track,
-                                                      names:
-                                                          '${track.shownArtist(context)} - ${track.shownTitle(context)}',
-                                                      quality: playingQuality(
-                                                        track,
-                                                        serverPath: queue
-                                                            .current
-                                                            ?.serverFile
-                                                            ?.path,
-                                                        duration:
-                                                            player.duration,
-                                                      ).short,
-                                                      showRemaining: remaining,
-                                                      onToggleRemaining:
-                                                          _RemainingTime.toggle,
-                                                    ),
-                                              ),
-                                            CoverPanelPart.spectrum =>
-                                              SpectrumAnalyser(
-                                                player: player,
-                                                track: track,
-                                              ),
-                                            CoverPanelPart.equalizer =>
-                                              const EqualizerPanel(),
-                                          },
-                                    )
-                                  : GestureDetector(
-                                      key: const ValueKey('cover'),
-                                      onTap: panelParts.isEmpty
-                                          ? null
-                                          : () => _showPanel(true),
-                                      child: SongCover(
-                                        cover: track.cover,
+                            child: _CoverWindow(
+                              show: palette.windowTitleBar,
+                              width: coverSize,
+                              panelShown: showPanel,
+                              canShowPanel: panelParts.isNotEmpty,
+                              onShowPanel: _showPanel,
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                child: showPanel
+                                    ? PlayerPanel(
+                                        key: const ValueKey('panel'),
                                         size: coverSize,
+                                        parts: panelParts,
+                                        onClose: () => _showPanel(false),
+                                        partBuilder: (context, part) =>
+                                            switch (part) {
+                                              CoverPanelPart.lcd =>
+                                                ValueListenableBuilder<bool>(
+                                                  valueListenable:
+                                                      _RemainingTime.shown,
+                                                  builder:
+                                                      (
+                                                        context,
+                                                        remaining,
+                                                        _,
+                                                      ) => LcdDisplay(
+                                                        player: player,
+                                                        track: track,
+                                                        names:
+                                                            '${track.shownArtist(context)} - ${track.shownTitle(context)}',
+                                                        quality: playingQuality(
+                                                          track,
+                                                          serverPath: queue
+                                                              .current
+                                                              ?.serverFile
+                                                              ?.path,
+                                                          duration:
+                                                              player.duration,
+                                                        ).short,
+                                                        showRemaining:
+                                                            remaining,
+                                                        onToggleRemaining:
+                                                            _RemainingTime
+                                                                .toggle,
+                                                      ),
+                                                ),
+                                              CoverPanelPart.spectrum =>
+                                                SpectrumAnalyser(
+                                                  player: player,
+                                                  track: track,
+                                                ),
+                                              CoverPanelPart.equalizer =>
+                                                const EqualizerPanel(),
+                                            },
+                                      )
+                                    : GestureDetector(
+                                        key: const ValueKey('cover'),
+                                        onTap: panelParts.isEmpty
+                                            ? null
+                                            : () => _showPanel(true),
+                                        child: SongCover(
+                                          cover: track.cover,
+                                          size: coverSize,
+                                        ),
                                       ),
-                                    ),
+                              ),
                             ),
                           ),
                         ),
@@ -951,7 +961,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            IconButton(
+                            _PlayerKey(
+                              toggle: true,
                               tooltip: queue.shuffle
                                   ? l10n.nowPlayingShuffleOn
                                   : l10n.nowPlayingShuffleOff,
@@ -961,7 +972,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                               ),
                               onPressed: () => queue.setShuffle(!queue.shuffle),
                             ),
-                            IconButton(
+                            _PlayerKey(
                               tooltip: l10n.nowPlayingPrevious,
                               icon: const Icon(Icons.skip_previous, size: 40),
                               // Restarts the song, or near its start goes back (PlaybackQueue.previous).
@@ -989,7 +1000,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                 onPressed: player.togglePlay,
                               ),
                             ),
-                            IconButton(
+                            _PlayerKey(
                               tooltip: l10n.nowPlayingNext,
                               icon: const Icon(Icons.skip_next, size: 40),
                               onPressed: queue.hasNext
@@ -1001,7 +1012,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   : null,
                             ),
                             // The sleep timer moved to the song's menu.
-                            IconButton(
+                            _PlayerKey(
+                              toggle: true,
                               tooltip: switch (queue.repeat) {
                                 QueueRepeat.off => l10n.nowPlayingRepeatOff,
                                 QueueRepeat.all => l10n.nowPlayingRepeatAll,
@@ -1126,7 +1138,7 @@ class _LyricsScreenControls extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconButton(
+              _PlayerKey(
                 tooltip: l10n.nowPlayingPrevious,
                 icon: const Icon(Icons.skip_previous, size: 32),
                 onPressed: () => runQueueAction(
@@ -1149,7 +1161,7 @@ class _LyricsScreenControls extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 16),
-              IconButton(
+              _PlayerKey(
                 tooltip: l10n.nowPlayingNext,
                 icon: const Icon(Icons.skip_next, size: 32),
                 onPressed: queue.hasNext
@@ -1287,6 +1299,103 @@ class _SeekBarState extends State<_SeekBar> {
           ],
         );
       },
+    );
+  }
+}
+
+/// The cover or the panel, under a [WindowTitleBar] when the theme draws one: ˅ collapses the
+/// player, the other button swaps the panel and the cover (or is left out with no panel).
+class _CoverWindow extends StatelessWidget {
+  const _CoverWindow({
+    required this.show,
+    required this.width,
+    required this.panelShown,
+    required this.canShowPanel,
+    required this.onShowPanel,
+    required this.child,
+  });
+
+  final bool show;
+  final double width;
+  final bool panelShown;
+  final bool canShowPanel;
+  final ValueChanged<bool> onShowPanel;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!show) return child;
+    final themes = ThemeScope.maybeOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final name = themes == null
+        ? ''
+        : dark
+        ? themes.dark.name
+        : themes.light.name;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        WindowTitleBar(
+          title: name,
+          width: width,
+          leading: WindowTitleButton(
+            icon: Icons.keyboard_arrow_down,
+            tooltip: l10n.nowPlayingCollapse,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          trailing: canShowPanel
+              ? WindowTitleButton(
+                  icon: panelShown ? Icons.close : Icons.dashboard_outlined,
+                  tooltip: panelShown
+                      ? l10n.nowPlayingShowCover
+                      : l10n.nowPlayingShowPanel,
+                  onTap: () => onShowPanel(!panelShown),
+                )
+              : null,
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+/// A button of the player's row: a plain icon, or — with [AppPalette.bevel] — a raised key like
+/// an old desktop player's, light like play's, or darker for shuffle and repeat ([toggle]).
+class _PlayerKey extends StatelessWidget {
+  const _PlayerKey({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.toggle = false,
+  });
+
+  final String tooltip;
+  final Widget icon;
+  final VoidCallback? onPressed;
+  final bool toggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    if (!palette.bevel) {
+      return IconButton(tooltip: tooltip, icon: icon, onPressed: onPressed);
+    }
+    final face = toggle ? palette.chip : palette.textPrimary;
+    final glyph = toggle ? palette.textPrimary : palette.background;
+    return Material(
+      color: onPressed == null ? face.withValues(alpha: 0.5) : face,
+      shape: const BevelBorder(),
+      child: IconButton(
+        tooltip: tooltip,
+        color: glyph,
+        disabledColor: glyph.withValues(alpha: 0.5),
+        padding: EdgeInsets.symmetric(
+          horizontal: toggle ? 12 : 8,
+          vertical: toggle ? 8 : 6,
+        ),
+        icon: icon,
+        onPressed: onPressed,
+      ),
     );
   }
 }

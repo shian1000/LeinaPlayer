@@ -217,6 +217,104 @@ class _GripTitleBar extends StatelessWidget {
   }
 }
 
+/// The title bar of an old desktop player's window ([AppPalette.windowTitleBar]): [title]
+/// between grip stripes, a small square button at each end.
+class WindowTitleBar extends StatelessWidget {
+  const WindowTitleBar({
+    super.key,
+    required this.title,
+    required this.width,
+    required this.leading,
+    this.trailing,
+  });
+
+  final String title;
+  final double width;
+  final WindowTitleButton leading;
+
+  /// None keeps its place empty, so the title stays in the middle.
+  final WindowTitleButton? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    Widget stripes() => Expanded(
+      child: SizedBox(
+        height: 11,
+        child: CustomPaint(painter: _GripPainter(palette.badge)),
+      ),
+    );
+    return SizedBox(
+      width: width,
+      height: 32,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: palette.surface,
+          shape: palette.boxShape(0),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            children: [
+              leading,
+              const SizedBox(width: 8),
+              stripes(),
+              const SizedBox(width: 8),
+              Text(
+                title.toUpperCase(),
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: AppFontSize.caption,
+                  letterSpacing: 1.5,
+                  color: palette.badge,
+                ),
+              ),
+              const SizedBox(width: 8),
+              stripes(),
+              const SizedBox(width: 8),
+              trailing ?? const SizedBox(width: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small raised square button of a [WindowTitleBar].
+class WindowTitleButton extends StatelessWidget {
+  const WindowTitleButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: palette.chip,
+        shape: palette.boxShape(0),
+        child: InkWell(
+          customBorder: palette.boxShape(0),
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: 22,
+            child: Icon(icon, size: 16, color: palette.textPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GripPainter extends CustomPainter {
   const _GripPainter(this.color);
 

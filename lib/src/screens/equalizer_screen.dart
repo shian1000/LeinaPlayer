@@ -59,6 +59,7 @@ class EqualizerScreen extends StatelessWidget {
                       color: palette.accent,
                       labelColor: palette.textSecondary,
                       dimmed: !on,
+                      curve: true,
                     ),
                   ),
                 ),

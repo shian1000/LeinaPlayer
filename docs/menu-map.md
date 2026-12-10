@@ -74,7 +74,8 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     — ▶ / ❚❚, the time (tapped: what's left, switched together with the seek bar's), "Artist -
     Title", and "MP3 · 256 kb/s · 44.1 kHz · stereo" (`AudioQuality.short`; the sample rate and
     channels only for a file on the phone, read from its header — no connection for a stream);
-    Korektor (`widgets/equalizer_panel.dart`) — ON with a lamp (switches the equaliser), PRESETY
+    Korektor (`widgets/equalizer_panel.dart`) — ON with a lamp (switches the equaliser), a small
+    graph of the bands' gains (`EqualizerCurvePainter`, the analyser's colours), PRESETY
     with the preset's name (**→ the presets menu** of Odtwarzanie › Korektor) and the same
     sliders in the display's colours; a slider takes a drag at once, so the page doesn't scroll
     from it ("Korektor niedostępny na tym telefonie" without DynamicsProcessing);
@@ -84,6 +85,9 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     (`spectra.dart`); without them a note: "Analizuję utwór…" (a phone file — asked to be worked
     out next), "Słupki ruszą, gdy cały utwór będzie na telefonie" (a stream), "Nie udało się
     odczytać pliku". Not in the mini player (user's choice).
+  - With a theme's `windowTitleBar` (Linamp), the cover / panel sits under a window's title bar
+    (`WindowTitleBar`, **implemented**): ˅ — Zwiń (collapses the player) and, on the right, × —
+    Pokaż okładkę on the panel / Pokaż panel on the cover; left out with the panel switched off.
   - Otwórz w YouTube (**implemented**, first in the bottom row; opens
     the song in the YouTube app from where this player is (`t=` in the link) — inside its
     YouTube playlist when it plays from an imported one, so YouTube then has the whole playlist;
@@ -550,7 +554,7 @@ import, Wyświetlanie, Dane, Aplikacja.
   Więcej basu, Więcej sopranów, Wokal, Loudness — ✓ on the current one; picking one switches the
   equaliser on), Zapisane › (the user's)), the sliders "Wzm." (preamp) and 60 Hz … 16K, −12…+12
   dB in 0.5 dB steps (upright, `widgets/equalizer_bands.dart`; the sound follows a drag, saved
-  on release; fainter while off but still movable), "Wyzeruj" (= Płaski) and a note
+  on release; fainter while off but still movable) under a graph of the bands' gains, "Wyzeruj" (= Płaski) and a note
   (`SourceSettings.equalizer*`, `playback.equalizer*`, `data/equalizer.dart`). Section
   *Przeciągnięcie utworu w prawo*: Odtwórz jako następny (default) / Dodaj do kolejki (na sam
   koniec) — what dragging a song row right does (also in Kolejka: play next / move to the end).

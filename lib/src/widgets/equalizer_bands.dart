@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -18,9 +19,14 @@ class EqualizerBands extends StatelessWidget {
     required this.color,
     this.labelColor,
     this.dimmed = false,
+    this.curve = false,
   });
 
   final SourceSettings settings;
+
+  /// A small graph of the bands' gains over their sliders, as an old desktop player's
+  /// equaliser has; in the display's spectrum colours.
+  final bool curve;
 
   /// The sliders' fill and thumb.
   final Color color;
@@ -76,7 +82,7 @@ class EqualizerBands extends StatelessWidget {
         ],
       ),
     );
-    return Row(
+    final sliders = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         column(
@@ -96,7 +102,117 @@ class EqualizerBands extends StatelessWidget {
           ),
       ],
     );
+    if (!curve) return sliders;
+    final palette = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 26,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              const SizedBox(width: 8),
+              // Over the bands' columns, each point above its slider.
+              Expanded(
+                flex: Equalizer.bandHertz.length,
+                child: CustomPaint(
+                  key: const ValueKey('eq-curve'),
+                  painter: EqualizerCurvePainter(
+                    gains: gains,
+                    preamp: settings.equalizerPreamp,
+                    colors: dimmed ? [shown] : palette.spectrumBarColors,
+                    frame: color.withValues(alpha: 0.3),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Expanded(child: sliders),
+      ],
+    );
   }
+}
+
+/// The bands' gains as one smooth line in a frame (±12 dB top to bottom), the preamp as a
+/// faint level line; [colors] bottom to top, like the spectrum analyser's bars.
+class EqualizerCurvePainter extends CustomPainter {
+  const EqualizerCurvePainter({
+    required this.gains,
+    required this.preamp,
+    required this.colors,
+    required this.frame,
+  });
+
+  final List<double> gains;
+  final double preamp;
+  final List<Color> colors;
+  final Color frame;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    final line = Paint()
+      ..color = frame
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawRect(box.deflate(0.5), line);
+    double y(double db) =>
+        size.height / 2 -
+        (db.clamp(-Equalizer.maxDb, Equalizer.maxDb) / Equalizer.maxDb) *
+            (size.height / 2 - 3);
+    canvas.drawLine(Offset(0, y(preamp)), Offset(size.width, y(preamp)), line);
+    if (gains.isEmpty) return;
+    final points = [
+      for (final (i, gain) in gains.indexed)
+        Offset((i + 0.5) / gains.length * size.width, y(gain)),
+    ];
+    // Catmull-Rom through the points, flat beyond the first and last.
+    final path = Path()
+      ..moveTo(0, points.first.dy)
+      ..lineTo(points.first.dx, points.first.dy);
+    for (var i = 0; i < points.length - 1; i++) {
+      final p0 = points[i == 0 ? 0 : i - 1];
+      final p1 = points[i];
+      final p2 = points[i + 1];
+      final p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+      path.cubicTo(
+        p1.dx + (p2.dx - p0.dx) / 6,
+        p1.dy + (p2.dy - p0.dy) / 6,
+        p2.dx - (p3.dx - p1.dx) / 6,
+        p2.dy - (p3.dy - p1.dy) / 6,
+        p2.dx,
+        p2.dy,
+      );
+    }
+    path.lineTo(size.width, points.last.dy);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    if (colors.length == 1) {
+      stroke.color = colors.single;
+    } else {
+      stroke.shader = LinearGradient(
+        begin: Alignment.bottomCenter,
+        end: Alignment.topCenter,
+        colors: colors,
+      ).createShader(box);
+    }
+    canvas.save();
+    canvas.clipRect(box);
+    canvas.drawPath(path, stroke);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(EqualizerCurvePainter old) =>
+      old.preamp != preamp ||
+      old.frame != frame ||
+      !listEquals(old.gains, gains) ||
+      !listEquals(old.colors, colors);
 }
 
 typedef ValueChanged2 = void Function(double value, {required bool end});

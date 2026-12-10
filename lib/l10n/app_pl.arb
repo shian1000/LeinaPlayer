@@ -2236,6 +2236,8 @@
   "nowPlayingMusicVideoOnYouTube": "Teledysk na YouTube",
   "nowPlayingMusicVideoOnYouTubeSubtitle": "Od początku",
   "nowPlayingCollapse": "Zwiń",
+  "nowPlayingShowCover": "Pokaż okładkę",
+  "nowPlayingShowPanel": "Pokaż panel",
   "nowPlayingFromPlaylist": "Odtwarzanie z playlisty",
   "nowPlayingFromSearch": "Odtwarzanie z wyników wyszukiwania",
   "nowPlayingNowPlaying": "Teraz odtwarzane",

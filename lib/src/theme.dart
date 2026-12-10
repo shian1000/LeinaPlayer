@@ -55,11 +55,14 @@ class AppPalette extends ThemeExtension<AppPalette> {
     this.panelFirst = false,
     this.playlistRows = false,
     this.thinMiniPlayer = false,
+    this.windowTitleBar = false,
     this.lcdBackground,
     this.lcdForeground,
     this.lcdFontFamily,
     this.spectrumBars,
     this.spectrumPeak,
+    this.playlistCurrent,
+    this.playlistSelected,
   });
 
   final Color background;
@@ -119,12 +122,16 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// "Panel pod okładką › Zaczynaj od: jak w motywie" opens the full player on the panel.
   final bool panelFirst;
 
-  /// Kolejka as an old player's playlist window: numbered rows, the song playing lit like the
-  /// digital display.
+  /// Kolejka as an old player's playlist window: numbered rows on the digital display's
+  /// colours, the song playing in [playlistCurrent], ticked rows on [playlistSelected].
   final bool playlistRows;
 
   /// The mini player as one low strip: a small cover and "Artist - Title" on one line.
   final bool thinMiniPlayer;
+
+  /// The full player's cover / panel as a window of an old desktop player: a title bar above it
+  /// with the theme's name between grip stripes and small square buttons.
+  final bool windowTitleBar;
 
   /// The panel's digital display; [background] and [accent] when null.
   final Color? lcdBackground;
@@ -144,6 +151,15 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   List<Color> get spectrumBarColors => spectrumBars ?? [lcdFront];
   Color get spectrumPeakColor => spectrumPeak ?? lcdFront;
+
+  /// With [playlistRows], the song playing's title and the ticked rows' background;
+  /// [textPrimary] and a shade of [accent] when null.
+  final Color? playlistCurrent;
+  final Color? playlistSelected;
+
+  Color get playlistCurrentColor => playlistCurrent ?? textPrimary;
+  Color get playlistSelectedColor =>
+      playlistSelected ?? accent.withValues(alpha: 0.15);
 
   BorderRadius radius(double value) =>
       BorderRadius.circular(rounded ? value : 0);

@@ -9,7 +9,10 @@ Korektor, `screens/equalizer_screen.dart`, and the panel's part, `widgets/equali
 how it shares the leveling's effect — [`local-library.md`](../agent-notes/local-library.md));
 stage 4 built — the spectrum analyser (`widgets/spectrum_analyser.dart`, `data/spectra.dart`,
 `SpectrumAnalyser.kt` — [`local-library.md`](../agent-notes/local-library.md)), and Linamp 3
-with its colours. What's left are ideas set aside.
+with its colours. Linamp 5 (2026-12-10): its own fonts (Linamp Pixel, Linamp Digits), the
+player's buttons as raised keys, Kolejka in a playlist window's colours and the equaliser's
+curve (in the panel between ON and the presets, in Korektor's screen over the sliders). What's
+left are ideas set aside.
 
 ## What the user asked for
 

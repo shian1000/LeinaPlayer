@@ -156,6 +156,7 @@ class ThemeFile {
           panelFirst: p['panelFirst'] as bool? ?? false,
           playlistRows: p['playlistRows'] as bool? ?? false,
           thinMiniPlayer: p['thinMiniPlayer'] as bool? ?? false,
+          windowTitleBar: p['windowTitleBar'] as bool? ?? false,
           lcdBackground: optional('lcdBackground'),
           lcdForeground: optional('lcdForeground'),
           lcdFontFamily: lcdFont?['fontFamily'] as String?,
@@ -163,6 +164,8 @@ class ThemeFile {
               ? null
               : _colors(p['spectrumBars'], 'spectrumBars', atLeast: 1),
           spectrumPeak: optional('spectrumPeak'),
+          playlistCurrent: optional('playlistCurrent'),
+          playlistSelected: optional('playlistSelected'),
         ),
         id: _id(json['id']),
         fontFamily: json['fontFamily'] as String?,
@@ -199,12 +202,16 @@ class ThemeRepository {
   ThemeRepository({
     Uri? base,
     Future<Uint8List> Function(Uri url, int limit)? download,
-  }) : _base =
-           base ??
-           Uri.parse(
-             'https://raw.githubusercontent.com/shian1000/LeinaThemes/main/',
-           ),
+  }) : _base = base ?? Uri.parse(_defaultBase),
        _download = download ?? _get;
+
+  // `--dart-define=THEMES_BASE=http://127.0.0.1:8765/` (with `adb reverse`) tries themes from a
+  // local LeinaThemes checkout before they're pushed.
+  static const _defaultBase = String.fromEnvironment(
+    'THEMES_BASE',
+    defaultValue:
+        'https://raw.githubusercontent.com/shian1000/LeinaThemes/main/',
+  );
 
   static const _jsonLimit = 1 << 20;
   static const _fileLimit = 8 << 20;

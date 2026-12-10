@@ -60,7 +60,27 @@ class EqualizerPanel extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  // Between ON and the presets, as an old desktop player's equaliser has it.
                   Expanded(
+                    flex: 2,
+                    child: SizedBox(
+                      height: 26,
+                      child: CustomPaint(
+                        key: const ValueKey('eq-curve'),
+                        painter: EqualizerCurvePainter(
+                          gains: settings.equalizerGains,
+                          preamp: settings.equalizerPreamp,
+                          colors: on
+                              ? palette.spectrumBarColors
+                              : [front.withValues(alpha: 0.45)],
+                          frame: front.withValues(alpha: 0.3),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 3,
                     child: _PanelButton(
                       key: const ValueKey('eq-panel-presets'),
                       onTap: () => showEqualizerPresets(context, settings),

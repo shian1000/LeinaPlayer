@@ -40,10 +40,18 @@ import 'song_names.dart';
 
 /// Result title; the song in the player is highlighted like in the reference app.
 class CurrentTitle extends StatelessWidget {
-  const CurrentTitle({super.key, required this.text, required this.isCurrent});
+  const CurrentTitle({
+    super.key,
+    required this.text,
+    required this.isCurrent,
+    this.color,
+  });
 
   final String text;
   final bool isCurrent;
+
+  /// The title's colour; the song playing's is [AppPalette.accent] unless this is given.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -53,14 +61,18 @@ class CurrentTitle extends StatelessWidget {
         if (isCurrent) ...[
           PlayingBars(
             playing: PlayerScope.of(context).playing,
-            color: palette.accent,
+            color: color ?? palette.accent,
           ),
           const SizedBox(width: 6),
         ],
         Expanded(
           child: ScrollingText(
             text,
-            style: isCurrent ? TextStyle(color: palette.accent) : null,
+            style: color != null
+                ? TextStyle(color: color)
+                : isCurrent
+                ? TextStyle(color: palette.accent)
+                : null,
           ),
         ),
       ],

@@ -825,6 +825,8 @@
   "nowPlayingMusicVideoOnYouTube": "Music video on YouTube",
   "nowPlayingMusicVideoOnYouTubeSubtitle": "From the beginning",
   "nowPlayingCollapse": "Collapse",
+  "nowPlayingShowCover": "Show the cover",
+  "nowPlayingShowPanel": "Show the panel",
   "nowPlayingFromPlaylist": "Playing from playlist",
   "nowPlayingFromSearch": "Playing from search results",
   "nowPlayingNowPlaying": "Now playing",
