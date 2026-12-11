@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'common.dart';
 import 'scrolling_text.dart';
 import 'themed_icon.dart';
 
@@ -182,18 +183,22 @@ Future<void> showMenuSheet(
   );
 }
 
-/// Header shown at the top of item context menus (cover + title + subtitle).
+/// Header shown at the top of item context menus (cover + title + subtitle). A long press
+/// copies [copyText] — the item's raw name ([copyName]) — and closes the menu, as an entry
+/// does, so the note isn't hidden under the sheet.
 class MenuSheetHeader extends StatelessWidget {
   const MenuSheetHeader({
     super.key,
     required this.cover,
     required this.title,
     required this.subtitle,
+    this.copyText,
   });
 
   final Widget cover;
   final String title;
   final String subtitle;
+  final String? copyText;
 
   @override
   Widget build(BuildContext context) {
@@ -202,6 +207,12 @@ class MenuSheetHeader extends StatelessWidget {
       leading: cover,
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
       subtitle: Text(subtitle),
+      onLongPress: copyText == null
+          ? null
+          : () {
+              copyName(context, copyText!);
+              Navigator.of(context).pop();
+            },
     );
   }
 }

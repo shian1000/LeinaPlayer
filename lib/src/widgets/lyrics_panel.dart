@@ -302,18 +302,24 @@ class _LyricsPanelState extends State<LyricsPanel> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ScrollingText(
-                        title.shownTitle(context),
-                        style: const TextStyle(
-                          fontSize: AppFontSize.listTitle,
-                          fontWeight: FontWeight.bold,
+                      CopyableName(
+                        text: '${title.artist} - ${title.title}',
+                        child: ScrollingText(
+                          title.shownTitle(context),
+                          style: const TextStyle(
+                            fontSize: AppFontSize.listTitle,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                      ScrollingText(
-                        title.shownArtist(context),
-                        style: TextStyle(
-                          fontSize: AppFontSize.listSubtitle,
-                          color: palette.textSecondary,
+                      CopyableName(
+                        text: title.artist,
+                        child: ScrollingText(
+                          title.shownArtist(context),
+                          style: TextStyle(
+                            fontSize: AppFontSize.listSubtitle,
+                            color: palette.textSecondary,
+                          ),
                         ),
                       ),
                     ],

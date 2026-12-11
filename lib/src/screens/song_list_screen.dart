@@ -5,6 +5,7 @@ import '../l10n.dart';
 import '../playback/playback_queue.dart';
 import '../theme.dart';
 import '../data/album_covers.dart';
+import '../widgets/common.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/scrolling_text.dart';
 import '../widgets/song_cover.dart';
@@ -69,7 +70,7 @@ class SongListScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: ScrollingText(title),
+        title: CopyableName(text: title, child: ScrollingText(title)),
         actions: [
           if (hits.isNotEmpty)
             IconButton(
@@ -84,6 +85,7 @@ class SongListScreen extends StatelessWidget {
                     size: 56,
                   ),
                   title: title,
+                  copyText: title,
                   subtitle: subtitle,
                 ),
                 entries: [

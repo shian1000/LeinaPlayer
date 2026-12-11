@@ -2311,8 +2311,8 @@
       }
     }
   },
-  "nowPlayingCopied": "Skopiowano: {text}",
-  "@nowPlayingCopied": {
+  "commonCopied": "Skopiowano: {text}",
+  "@commonCopied": {
     "placeholders": {
       "text": {
         "type": "String"

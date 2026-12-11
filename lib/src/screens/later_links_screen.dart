@@ -243,6 +243,7 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
       header: MenuSheetHeader(
         cover: _ServiceIcon(service: link.service),
         title: link.title ?? link.kind,
+        copyText: link.title,
         subtitle: link.url,
       ),
       entries: [
@@ -432,6 +433,7 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
       header: MenuSheetHeader(
         cover: _Initial(name: person.name),
         title: person.name,
+        copyText: person.name,
         subtitle: l10n.laterLinksScreenLinkCount(
           later.links.where((l) => l.personId == person.id).length,
         ),

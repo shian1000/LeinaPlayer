@@ -905,6 +905,7 @@ Future<void> showFolderMenu(
     header: MenuSheetHeader(
       cover: const FolderCover(size: 48),
       title: folder.name,
+      copyText: folder.name,
       subtitle: l10n.libraryScreenFolder,
     ),
     entries: [
@@ -1157,6 +1158,7 @@ Future<void> showLibraryEntryMenu(
     header: MenuSheetHeader(
       cover: cover,
       title: entry.name,
+      copyText: entry.name,
       subtitle: subtitle,
     ),
     entries: [

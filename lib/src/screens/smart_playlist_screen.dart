@@ -7,6 +7,7 @@ import '../data/song_catalog.dart';
 import '../data/youtube_library.dart';
 import '../playback/playback_queue.dart';
 import '../theme.dart';
+import '../widgets/common.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/playlist_picker.dart';
 import '../widgets/scrolling_text.dart';
@@ -228,7 +229,10 @@ class SmartPlaylistScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: ScrollingText(playlist.name),
+        title: CopyableName(
+          text: playlist.name,
+          child: ScrollingText(playlist.name),
+        ),
         actions: [
           IconButton(
             tooltip: l10n.smartPlaylistScreenMenu,

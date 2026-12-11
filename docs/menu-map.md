@@ -800,6 +800,17 @@ Zgłoszenia poprawek); Odtwarzanie › Źródła › YouTube (Sposoby odtwarzani
 youtube_explode; YouTube › NewPipeExtractor, youtube_explode and "Korzystaj z API"; Spotify ›
 Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce").
 
+## Copying a name on a long press (`CopyableName` / `copyName` in `common.dart`)
+
+A long press copies the raw name (not its Latin form, version marker or cover credit) and shows
+"Skopiowano: …": the full player's title ("Artist - Title") and artist, the same two over the
+lyrics' full screen, the big name of a playlist and of a mood, the app bar title of a song list
+(album, artist's songs, Przeglądaj category) and of a dynamic playlist, and the header of a ⋮
+menu given a `copyText` (song — "Artist - Title" —, playlist, mood, folder, album, a link and
+a person in Na później), which also closes the menu so the note isn't under it. List rows keep
+their own long press (menu, ticking songs, explanations); "Informacje o utworze" copies each
+value its own way ("Skopiowano do schowka.").
+
 ## Home (`home_screen.dart`)
 
 - Filters (**implemented**, not remembered): Wszystko, Utwory (the rows of songs: Ostatnio

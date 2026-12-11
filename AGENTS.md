@@ -290,7 +290,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   adding to the queue; `mood_sheet.dart` — "Dodaj do nastroju", "Nastrój dla wszystkich utworów", the "Filtr nastrojów" sheet and `moodIcon` (the crescent moon used for moods everywhere); `SongInfoCard` — everything about a song under the full player (also from a song's menu, `showSongInfoSheet`); `SongCover` — a song's album cover, with the cover
   filters from `cover_filters.dart`; `CollectionCover` — a playlist's or mood's cover (picked or
   collage); `color_picker.dart`; `TextInputDialog` and
-  `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) and `WindowTitleBar` (a theme's window title bar over the full player's cover) in `common.dart`; `listening_charts.dart` — the stats' hour and month charts;
+  `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) and `CopyableName` / `copyName` (a name copied on a long press) and `WindowTitleBar` (a theme's window title bar over the full player's cover) in `common.dart`; `listening_charts.dart` — the stats' hour and month charts;
   `PlayerPanel` — what a tap on the full player's cover shows (`player_panel.dart`, parts like `LcdDisplay`, `SpectrumAnalyser` and `EqualizerPanel`); `equalizer_bands.dart` — Korektor's upright sliders and its presets menu (`showEqualizerPresets`); `ScrollingText` — a text that slides when it does not fit; `showShareSheet` in `share_sheet.dart`; `sleep_timer_sheet.dart` — "Wyłącznik czasowy"; `lyrics_panel.dart` — the lyrics card under the full player and its full screen; `KeepScreenOn` — the screen kept on while it's shown (the lyrics' full screen; `ScreenBridge` in `MainActivity.kt`); `update_dialog.dart` — "Dostępna nowa wersja"; `feature_info.dart` — the long-press explanation sheet (`showFeatureInfo`, texts in `screens/feature_infos.dart`); `song_names.dart` — `shownTitle` / `shownArtist` /
   `shownAlbum`, a song's names as screens show them, with the Latin form when switched on).
 - `lib/src/data/` — data: downloading MusicDatabase's files from a server or GitHub (`database_sync.dart`), each synced function's sources and their order (`sync_sources.dart`), reading
@@ -485,6 +485,10 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
 - Gestures work the same wherever they can (user's rule): any list row that can be queued or
   taken out swipes like a song row — `SwipeActions`, right as `swipePlaysNext` says, left
   `removeSwipe` (Na później's link rows too, `later_links_screen.dart`). A new list gets them.
+  Likewise a name shown as a screen's or a ⋮ menu's heading (the player's title, a playlist's,
+  mood's or album's name) copies its raw name on a long press — `CopyableName` in `common.dart`,
+  `MenuSheetHeader.copyText` (which also closes the menu, else the note is hidden under it); a
+  new heading gets it. List rows keep their own long press (menu, ticking songs).
 - Every connection the app makes is listed on Ustawienia › Prywatność i połączenia
   (`privacy_screen.dart`) with why, when and what it sends, and with a way to the switch that
   stops it (or "Tylko gdy sam tego użyjesz") — a new service or a new kind of data sent goes

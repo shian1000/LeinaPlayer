@@ -598,6 +598,7 @@ Future<void> showSongMenu(
       cover: SongCover(cover: CoverRequest.of(hit)),
       title: hit.shownTitle(context),
       subtitle: hit.shownArtist(context),
+      copyText: '${hit.artistLabel} - ${hit.title}',
     ),
     quickEntries: [
       ?downloadEntry(context, hit),
@@ -884,7 +885,12 @@ Future<void> showSongsMenu(
 }) => showMenuSheet(
   context,
   idPrefix: '$title › Menu',
-  header: MenuSheetHeader(cover: cover, title: title, subtitle: subtitle),
+  header: MenuSheetHeader(
+    cover: cover,
+    title: title,
+    subtitle: subtitle,
+    copyText: title,
+  ),
   entries: [
     ...queueAllEntries(context, hits, origin: QueueOrigin(playlistName: title)),
     if (onShare != null)

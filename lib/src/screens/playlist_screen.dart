@@ -648,6 +648,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       header: MenuSheetHeader(
         cover: _cover(hits, 56),
         title: _playlist.name,
+        copyText: _playlist.name,
         subtitle: '$_kind • $_owner',
       ),
       entries: _preview
@@ -944,11 +945,14 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                           children: [
                             Center(child: _cover(hits, 220)),
                             const SizedBox(height: 20),
-                            Text(
-                              _playlist.name,
-                              style: const TextStyle(
-                                fontSize: AppFontSize.largeTitle,
-                                fontWeight: FontWeight.bold,
+                            CopyableName(
+                              text: _playlist.name,
+                              child: Text(
+                                _playlist.name,
+                                style: const TextStyle(
+                                  fontSize: AppFontSize.largeTitle,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),

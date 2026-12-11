@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/album_covers.dart';
@@ -920,11 +919,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  GestureDetector(
-                                    onLongPress: () => _copyName(
-                                      context,
-                                      '${track.artist} - ${track.title}',
-                                    ),
+                                  CopyableName(
+                                    text: '${track.artist} - ${track.title}',
                                     child: ScrollingText(
                                       track.shownTitle(context),
                                       style: const TextStyle(
@@ -933,9 +929,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                       ),
                                     ),
                                   ),
-                                  GestureDetector(
-                                    onLongPress: () =>
-                                        _copyName(context, track.artist),
+                                  CopyableName(
+                                    text: track.artist,
                                     child: ScrollingText(
                                       withFullAlbumLabel(
                                         queue.current,
@@ -1466,12 +1461,4 @@ class _BlockThumbShape extends SliderComponentShape {
     context.canvas.drawRect(rect, Paint()..color = color);
     const BevelBorder().paint(context.canvas, rect);
   }
-}
-
-/// The raw names, not the Latin form shown with them: what's copied goes into searches and
-/// messages, like a song's sharing text.
-void _copyName(BuildContext context, String text) {
-  final messenger = ScaffoldMessenger.of(context);
-  Clipboard.setData(ClipboardData(text: text));
-  messenger.showSnackBar(SnackBar(content: Text(l10n.nowPlayingCopied(text))));
 }

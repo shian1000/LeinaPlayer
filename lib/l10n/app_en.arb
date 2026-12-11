@@ -859,7 +859,7 @@
   "nowPlayingLyricsOffsetReset": "Lyrics shift – hold to reset",
   "nowPlayingLyricsFullScreen": "Lyrics on full screen",
   "nowPlayingMoodNames": "Mood: {names}",
-  "nowPlayingCopied": "Copied: {text}",
+  "commonCopied": "Copied: {text}",
   "outboxNoServerAddress": "No MusicDatabase server address set",
   "outboxLoginRejected": "The server didn’t accept the login — log in again (Settings › Account)",
   "outboxInboxFull": "MusicDatabase’s inbox is full",

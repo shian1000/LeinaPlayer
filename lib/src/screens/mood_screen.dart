@@ -130,12 +130,15 @@ class _MoodScreenState extends State<MoodScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ScrollingText(
-                          mood.name,
-                          maxLines: 2,
-                          style: const TextStyle(
-                            fontSize: AppFontSize.largeTitle,
-                            fontWeight: FontWeight.bold,
+                        CopyableName(
+                          text: mood.name,
+                          child: ScrollingText(
+                            mood.name,
+                            maxLines: 2,
+                            style: const TextStyle(
+                              fontSize: AppFontSize.largeTitle,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -227,6 +230,7 @@ class _MoodScreenState extends State<MoodScreen> {
       header: MenuSheetHeader(
         cover: MoodCover(mood: mood),
         title: mood.name,
+        copyText: mood.name,
         subtitle: mood.global
             ? l10n.moodScreenGlobalMood
             : l10n.moodScreenOwnMood,

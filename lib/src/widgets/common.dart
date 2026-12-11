@@ -569,3 +569,29 @@ String dayMonthLabel(DateTime d, {bool year = false}) => year
 void showWorkInProgress(BuildContext context) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(l10n.commonWorkInProgress)));
+
+/// Copies a name held down on screen and says so. [text] is the raw name, not the Latin form,
+/// version marker or cover credit shown with it: what's copied goes into searches and
+/// messages, like a song's sharing text.
+void copyName(BuildContext context, String text) {
+  final messenger = ScaffoldMessenger.of(context);
+  Clipboard.setData(ClipboardData(text: text));
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(l10n.commonCopied(text))));
+}
+
+/// A name (a song's title, a playlist's, an album's…) copied by a long press — see [copyName].
+class CopyableName extends StatelessWidget {
+  const CopyableName({super.key, required this.text, required this.child});
+
+  final String text;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onLongPress: () => copyName(context, text),
+    child: child,
+  );
+}
