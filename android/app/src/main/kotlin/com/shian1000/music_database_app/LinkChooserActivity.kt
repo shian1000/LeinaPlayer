@@ -75,6 +75,19 @@ class LinkChooserActivity : Activity() {
             return
         }
         val data = intent?.data
+        if (data?.host == LEINA_HOST) {
+            // Leina Player's own link: nothing to choose.
+            try {
+                startActivity(
+                    Intent(Intent.ACTION_VIEW, data, this, MainActivity::class.java)
+                        .addFlags(MAIN_FLAGS),
+                )
+            } catch (e: Exception) {
+                Toast.makeText(this, getString(R.string.link_open_failed), Toast.LENGTH_SHORT).show()
+            }
+            finishNow()
+            return
+        }
         val linkService = data?.let { LinkService.of(it) }
         if (data == null || linkService == null) {
             finish()
@@ -644,6 +657,8 @@ class LinkChooserActivity : Activity() {
         const val PLAY_NEXT = "next"
         const val PLAY_END = "end"
 
+        /** Dart's `leinaLinkHost` (`album_link.dart`). */
+        private const val LEINA_HOST = "shian1000.github.io"
         private const val MAIN_FLAGS = Intent.FLAG_ACTIVITY_NEW_TASK or
             Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
     }

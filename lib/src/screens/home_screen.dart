@@ -27,6 +27,7 @@ import '../data/youtube_library.dart';
 import '../l10n.dart';
 import '../playback/playback_queue.dart';
 import '../theme.dart';
+import '../widgets/share_sheet.dart';
 import '../widgets/collection_cover.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
@@ -1258,13 +1259,22 @@ class _AlbumCard extends StatelessWidget {
       title: album.name,
       subtitle: album.detail ?? l10n.homeScreenAlbum,
       onTap: () => openAlbumSongs(context, album.name, id: album.albumId),
-      onLongPress: () => showSongsMenu(
-        context,
-        cover: CoverArt(seed: album.name, size: 56, icon: Icons.album),
-        title: album.name,
-        subtitle: album.detail ?? l10n.homeScreenAlbum,
-        hits: albumSongs(context, album.name, id: album.albumId),
-      ),
+      onLongPress: () {
+        final hits = albumSongs(context, album.name, id: album.albumId);
+        showSongsMenu(
+          context,
+          cover: CoverArt(seed: album.name, size: 56, icon: Icons.album),
+          title: album.name,
+          subtitle: album.detail ?? l10n.homeScreenAlbum,
+          hits: hits,
+          onShare: () => showAlbumShareSheet(
+            context,
+            album: album.name,
+            albumId: album.albumId,
+            hits: hits,
+          ),
+        );
+      },
     );
   }
 }

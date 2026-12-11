@@ -1,0 +1,2 @@
+# Jekyll leaves out folders starting with a dot; Android reads /.well-known/assetlinks.json.
+include: [".well-known"]

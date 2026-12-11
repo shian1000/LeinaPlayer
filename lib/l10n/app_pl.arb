@@ -3791,6 +3791,8 @@
     "description": "Share the song as its audio file"
   },
   "shareSheetNoFile": "Telefon nie ma pliku tego utworu — pobierz go („Pobierz utwór”) albo odtwórz, żeby trafił do pamięci podręcznej.",
+  "shareSheetAlbumNoLink": "Tego albumu nie ma w MusicDatabase, więc nie ma do niego linku Leina Player.",
+  "shareSheetAlbumNoSpotifyLink": "MusicDatabase nie zna tego albumu na Spotify.",
   "sleepTimerSheetLeftSongEnd": "koniec utworu",
   "@sleepTimerSheetLeftSongEnd": {
     "description": "What's left of the sleep timer when it stops at the current song's end; shown after 'Wyłącznik czasowy: ' / 'Muzyka zatrzyma się za: '"
@@ -4185,6 +4187,7 @@
   },
   "songInfoCopied": "Skopiowano do schowka.",
   "songListScreenMenu": "Menu (⋮)",
+  "songListScreenAlbumEmpty": "Nie znaleziono utworów tego albumu. Jeśli przyszedł z linku, pobierz nowszą bazę MusicDatabase (Ustawienia › Synchronizacja).",
   "songListScreenSubtitle": "{subtitle} • {count} utw.",
   "@songListScreenSubtitle": {
     "description": "utw. = utworów (songs), abbreviated",

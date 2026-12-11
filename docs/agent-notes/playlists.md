@@ -421,8 +421,8 @@ playlist or the user's own mood from a song list someone wrote or copied from a 
 ## Sharing
 
 A song's "Udostępnij" (search/Ostatnie ⋮, playlist track ⋮, full player) opens
-`showSongShareSheet`: Leina Player and MP3 are dummies (user's decision, for now); YouTube and
-Spotify share the song's link through the phone's share sheet. `SearchHit.spotifyUri` prefers
+`showSongShareSheet`: YouTube and Spotify share the song's link through the phone's share sheet,
+Plik the audio file the phone has. `SearchHit.spotifyUri` prefers
 MusicDatabase's `spotify_url` (`CatalogSong.spotifyTrackId`, only when it's a track page — it may
 be an album page) over the Spotify playlist's track. `SearchHit` copies go through
 `SearchHit._copy`, so a new field survives `withPhoneYouTube`.
@@ -431,6 +431,35 @@ The playlist's share icon and ⋮ › Udostępnij open `showShareSheet` (modelle
 app's sheet: preview card + round buttons): Kopiuj link (clipboard), Otwórz w YouTube / Spotify
 (`openInYouTube` / url_launcher), Więcej (`share_plus` → the phone's share sheet). The link is
 the source playlist's page; a playlist made on the phone (a saved queue) has no link and says so.
+
+### Albums and Leina Player links
+
+A music.db album (the song list "Przejdź do albumu" opens — `albumSongsRoute` — its ⋮ ›
+Udostępnij, and Home's album card's long-press menu) opens `showAlbumShareSheet`: Kopiuj link and
+Więcej share its **Leina Player link**, Spotify its `albums.spotify_album_id` (read on demand by
+`readAlbumSpotifyLink`; few albums have one). An album with no `albums.id` (only the phone's
+files name it) has no link.
+
+The link (`AlbumLink` in `data/album_link.dart`) is
+`https://shian1000.github.io/leina/album/?id=<albums.id>&title=…&artist=…` — an https address
+because chat apps don't make a custom scheme clickable (user's choice: GitHub Pages). The id is
+what the receiving phone opens (every phone's music.db shares it); the title is for a music.db
+that renamed the album (`albumTitleIn`, `albumSongs`' fallback) or doesn't have it, and for the
+page. `AppShell._onLink` parses it before YouTube / Spotify and pushes the album into the tab
+shown; a music.db without it shows `songListScreenAlbumEmpty`.
+
+On Android the link goes to `LinkChooserActivity` (an `autoVerify` filter for the host,
+`/leina/` prefix), which passes it straight on to `MainActivity` with its task flags — not to
+MainActivity itself, which a chat app could start a second time in its own task. Android 12+
+opens it without asking only once it has verified the site: `tool/link_site/` is the site
+(the user's `shian1000.github.io` repository — copy it to that repo's root and push):
+`.well-known/assetlinks.json` names the release key's SHA-256 (`signing.md`; a debug build's
+key doesn't match, so there the link opens the browser), `_config.yml` lets Jekyll publish the
+dot folder, and `leina/album/index.html` is what someone without the app sees — the album's
+names, "Open in Leina Player" (an `intent:` link, for a phone that didn't verify) and the
+releases page. Check the verification with `adb shell pm get-app-links
+com.shian1000.music_database_app` (`verified` for the host); `pm verify-app-links --re-verify
+<package>` asks again after the site changed.
 
 ## Android build
 

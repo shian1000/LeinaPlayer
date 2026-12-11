@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.shian1000.music_database_app",
+      "sha256_cert_fingerprints": [
+        "1F:C5:A9:63:64:D0:88:5C:CE:6B:0E:C9:55:64:04:CA:2E:E5:75:E4:08:A9:6C:B2:75:A1:56:1A:EB:1C:E6:9B"
+      ]
+    }
+  }
+]

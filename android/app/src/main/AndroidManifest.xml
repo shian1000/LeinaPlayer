@@ -106,6 +106,16 @@
                 <data android:host="spotify.link"/>
                 <data android:host="spotify.app.link"/>
             </intent-filter>
+            <!-- Leina Player's own links (an album shared from the app, album_link.dart): passed
+                 straight on to MainActivity. The site's /.well-known/assetlinks.json
+                 (tool/link_site/) names the release key, so Android 12+ opens them here without
+                 asking. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="shian1000.github.io" android:pathPrefix="/leina/"/>
+            </intent-filter>
             <!-- "Udostępnij" from YouTube or Spotify (or anything sharing a link as text): a
                  video or track link asks only "Jak odtworzyć?"; anything else goes on to
                  MainActivity (Dart's incoming_links.dart), a playlist or album to be imported. -->

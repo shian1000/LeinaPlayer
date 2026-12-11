@@ -6,13 +6,16 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/album_covers.dart';
+import '../data/album_link.dart';
 import '../data/combined_search.dart';
+import '../data/database_sync.dart';
 import '../data/song_catalog.dart';
 import '../data/youtube_library.dart';
 import '../l10n.dart';
 import '../playback/downloads.dart';
 import '../playback/youtube_playback.dart';
 import '../theme.dart';
+import 'cover_art.dart';
 import 'scrolling_text.dart';
 import 'song_cover.dart';
 import 'song_names.dart';
@@ -248,6 +251,85 @@ Future<void> showSongShareSheet(
       ),
     ],
   );
+}
+
+/// A music.db album ([album], `albums.id` [albumId], its songs [hits]): its Leina Player link —
+/// "Kopiuj link" and "Więcej" (the phone's share sheet) — which opens the album in the app of
+/// whoever taps it, and its Spotify album when music.db has one. An album music.db doesn't
+/// know (only the phone's files name it) has no link.
+Future<void> showAlbumShareSheet(
+  BuildContext context, {
+  required String album,
+  required int? albumId,
+  required List<SearchHit> hits,
+}) async {
+  final sync = DatabaseSyncScope.maybeOf(context);
+  final artistHit = albumArtistHit(hits);
+  final artist = artistHit?.artistLabel;
+  final link = albumId == null
+      ? null
+      : AlbumLink(id: albumId, title: album, artist: artist).toUri();
+  final spotify = albumId == null || sync == null
+      ? null
+      : await readAlbumSpotifyLink(sync, albumId);
+  if (!context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final first = hits.firstOrNull;
+  final title = first?.shownAlbum(context) ?? album;
+  final subject = artist == null ? title : '$artist – $title';
+  final noLink = l10n.shareSheetAlbumNoLink;
+  return showShareSheet(
+    context,
+    title: title,
+    subtitle: artistHit?.shownArtist(context) ?? l10n.songTileAlbum,
+    cover: first == null
+        ? CoverArt(seed: album, size: 160, icon: Icons.album)
+        : SongCover(cover: CoverRequest.of(first), size: 160),
+    tint: context.palette.colorForSeed(album),
+    options: [
+      ShareOption(
+        icon: Icons.link,
+        label: l10n.shareSheetCopyLink,
+        onTap: link == null
+            ? null
+            : () async {
+                await Clipboard.setData(ClipboardData(text: link.toString()));
+                messenger.showSnackBar(
+                  SnackBar(content: Text(l10n.shareSheetLinkCopied)),
+                );
+              },
+        unavailable: noLink,
+      ),
+      ShareOption(
+        icon: Icons.graphic_eq,
+        label: 'Spotify',
+        onTap: spotify == null ? null : () => _shareLink(spotify, subject),
+        unavailable: l10n.shareSheetAlbumNoSpotifyLink,
+      ),
+      ShareOption(
+        icon: Icons.more_horiz,
+        label: l10n.shareSheetMore,
+        onTap: link == null ? null : () => _shareLink(link, subject),
+        unavailable: noLink,
+      ),
+    ],
+  );
+}
+
+/// A song of [hits] by the album's artist: the artist of at least half of its songs (a guest
+/// on one song — "A, B" — doesn't make it a various-artists album); `null` for a compilation.
+@visibleForTesting
+SearchHit? albumArtistHit(List<SearchHit> hits) {
+  final counts = <String, int>{};
+  for (final hit in hits) {
+    counts[hit.artistLabel] = (counts[hit.artistLabel] ?? 0) + 1;
+  }
+  final top = counts.entries.fold<MapEntry<String, int>?>(
+    null,
+    (best, e) => best == null || e.value > best.value ? e : best,
+  );
+  if (top == null || top.value * 2 < hits.length) return null;
+  return hits.firstWhere((hit) => hit.artistLabel == top.key);
 }
 
 Future<void> _shareLink(Uri link, String subject) => SharePlus.instance.share(

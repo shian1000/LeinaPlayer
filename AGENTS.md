@@ -101,7 +101,9 @@ maybe looked up on Spotify / YouTube; [`playlists.md`](docs/agent-notes/playlist
 folders for playlists and moods (synced with the account like playlists —
 [ADR 0011](docs/decisions/0011-folder-sync.md)) and a working
 "Sortuj wg" and filter chips, several at once (phone only); song search also finds Biblioteka playlists and albums (music.db's by `songs.album_id`, so other artists' albums of one title stay apart, songs without one by name — `albumsById`, as "Przejdź do albumu" does), and its online button YouTube and
-Spotify playlists, opened as a preview before saving; songs can be shared as their YouTube or Spotify link
+Spotify playlists, opened as a preview before saving; songs can be shared as their YouTube or Spotify link,
+music.db albums as a Leina Player link (`shian1000.github.io/leina/album/…`, an App Link verified
+by `tool/link_site/`'s `assetlinks.json` — opens the album in the app; `album_link.dart`) or Spotify
 ([`playlists.md`](docs/agent-notes/playlists.md)). A logged-in user's playlists sync with their
 MusicDatabase account, both ways ([ADR 0007](docs/decisions/0007-playlist-sync.md)).
 The layout follows Juxtopposed's Spotify redesign
@@ -334,7 +336,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   `widgets/theme_suggestions_dialog.dart` wherever a theme is picked; `lib/src/data/theme_repository.dart` — the theme file format
   and fetching from GitHub; `screens/theme_browser_screen.dart` — "Pobierz motyw".
 - `test/` — widget/unit tests, mirrors `lib/`; `test/support/` holds shared test helpers.
-- `tool/` — scripts run on the computer: `build_release_apk.sh` and `build_info.sh` (the numbered release build), `prepare_release.sh` (a GitHub release's APK and tag), `youtube_match_benchmark.dart`, `generate_icons.py`
+- `tool/` — scripts run on the computer (and `link_site/`, the GitHub Pages site behind Leina Player's links): `build_release_apk.sh` and `build_info.sh` (the numbered release build), `prepare_release.sh` (a GitHub release's APK and tag), `youtube_match_benchmark.dart`, `generate_icons.py`
   (draws the app icon and writes every Android/iOS size — rerun it instead of editing the PNGs),
   `generate_icon_variants.py` (each Material icon's Material Symbols for themes' `iconStyle`, and
   which icons are the full / empty halves of a state pair — `lib/src/icon_variants.dart`).

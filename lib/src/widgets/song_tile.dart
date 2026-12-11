@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 export '../data/song_catalog.dart' show artistNamesOf;
 
+import '../data/album_link.dart';
 import '../data/saved_songs.dart';
 import '../data/combined_search.dart';
 import '../data/local_library.dart';
@@ -829,12 +830,20 @@ Future<void> openSongRadio(BuildContext context, CatalogSong seed) {
 /// (`songs.album_id`; other artists' albums of that title left out), else every song carrying
 /// the name — a full album of it first, to listen to it whole.
 Future<void> openAlbumSongs(BuildContext context, String album, {int? id}) =>
-    SongListScreen.open(
-      context,
-      title: album,
-      subtitle: l10n.songTileAlbum,
-      songs: (context) => albumSongs(context, album, id: id),
-    );
+    Navigator.of(context).push(albumSongsRoute(album, id: id));
+
+/// The screen [openAlbumSongs] opens, for a navigator reached without a context below it (a
+/// Leina Player link opened in the current tab). Its ⋮ menu shares the album.
+Route<void> albumSongsRoute(String album, {int? id}) => MaterialPageRoute<void>(
+  builder: (_) => SongListScreen(
+    title: album,
+    subtitle: l10n.songTileAlbum,
+    songs: (context) => albumSongs(context, album, id: id),
+    emptyNote: l10n.songListScreenAlbumEmpty,
+    onShare: (context, hits) =>
+        showAlbumShareSheet(context, album: album, albumId: id, hits: hits),
+  ),
+);
 
 /// The songs [openAlbumSongs] lists, split by [albumsById] as the search's album tiles are: a
 /// full album recording first.
@@ -849,6 +858,14 @@ List<SearchHit> albumSongs(BuildContext context, String album, {int? id}) {
     ))
       if (hit.album == album) hit,
   ];
+  // A link's album may have been renamed in this phone's music.db since.
+  if (named.isEmpty && id != null) {
+    final current = albumTitleIn(
+      SongCatalogScope.of(context),
+      AlbumLink(id: id, title: album),
+    );
+    if (current != album) return albumSongs(context, current, id: id);
+  }
   final hits = albumsById(named)[id] ?? named;
   return [
     ...hits.where((hit) => hit.isFullAlbum),
@@ -863,11 +880,14 @@ Future<void> showSongsMenu(
   required String title,
   required String subtitle,
   required List<SearchHit> hits,
+  VoidCallback? onShare,
 }) => showMenuSheet(
   context,
   idPrefix: '$title › Menu',
   header: MenuSheetHeader(cover: cover, title: title, subtitle: subtitle),
   entries: [
     ...queueAllEntries(context, hits, origin: QueueOrigin(playlistName: title)),
+    if (onShare != null)
+      MenuSheetEntry(Icons.share_outlined, l10n.songTileShare, onTap: onShare),
   ],
 );

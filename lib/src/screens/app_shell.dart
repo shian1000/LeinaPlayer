@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/album_link.dart';
 import '../data/app_updates.dart';
 import '../data/combined_search.dart';
 import '../data/database_sync.dart';
@@ -161,6 +162,7 @@ class AppShellState extends State<AppShell> {
     if (play == LinkPlay.now) {
       Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     }
+    if (AlbumLink.parse(text) case final album?) return _openAlbum(album);
     if (text.contains('spotify.') || text.contains('spotify:')) {
       return _onSpotifyLink(text, play);
     }
@@ -240,6 +242,15 @@ class AppShellState extends State<AppShell> {
   void _tell(String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
+
+  /// A Leina Player album link: the album's songs in the tab shown, as "Przejdź do albumu"
+  /// opens them.
+  Future<void> _openAlbum(AlbumLink link) async {
+    final title = albumTitleIn(SongCatalogScope.maybeOf(context), link);
+    await _navigatorKeys[_currentTab].currentState!.push(
+      albumSongsRoute(title, id: link.id),
+    );
+  }
 
   Future<void> _importAndOpen(String link) async {
     final playlist = await runPlaylistImport(context, link);

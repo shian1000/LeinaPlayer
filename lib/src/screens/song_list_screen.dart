@@ -20,6 +20,8 @@ class SongListScreen extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.songs,
+    this.onShare,
+    this.emptyNote,
   });
 
   final String title;
@@ -28,15 +30,26 @@ class SongListScreen extends StatelessWidget {
   /// Read when the screen builds, so it follows a new music.db.
   final List<SearchHit> Function(BuildContext context) songs;
 
+  /// "Udostępnij" in the ⋮ menu (an album), with the songs shown.
+  final void Function(BuildContext context, List<SearchHit> hits)? onShare;
+
+  /// Shown instead of the rows when there are no songs.
+  final String? emptyNote;
+
   static Future<void> open(
     BuildContext context, {
     required String title,
     required String subtitle,
     required List<SearchHit> Function(BuildContext context) songs,
+    void Function(BuildContext context, List<SearchHit> hits)? onShare,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          SongListScreen(title: title, subtitle: subtitle, songs: songs),
+      builder: (_) => SongListScreen(
+        title: title,
+        subtitle: subtitle,
+        songs: songs,
+        onShare: onShare,
+      ),
     ),
   );
 
@@ -73,11 +86,19 @@ class SongListScreen extends StatelessWidget {
                   title: title,
                   subtitle: subtitle,
                 ),
-                entries: queueAllEntries(
-                  context,
-                  hits,
-                  origin: QueueOrigin(playlistName: title),
-                ),
+                entries: [
+                  ...queueAllEntries(
+                    context,
+                    hits,
+                    origin: QueueOrigin(playlistName: title),
+                  ),
+                  if (onShare case final onShare?)
+                    MenuSheetEntry(
+                      Icons.share_outlined,
+                      l10n.songTileShare,
+                      onTap: () => onShare(context, hits),
+                    ),
+                ],
               ),
             ),
         ],
@@ -114,6 +135,14 @@ class SongListScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (hits.isEmpty && emptyNote != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  emptyNote!,
+                  style: TextStyle(color: palette.textSecondary),
+                ),
+              ),
             for (final (i, hit) in hits.indexed)
               SongTile(
                 hit: hit,

@@ -813,7 +813,8 @@ Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce")
   (saved songs); rows added from Biblioteka (a playlist's / mood's first 12 songs). Song cards
   play the row from the tapped song; playlist / mood cards open it. A long press: a song card
   **→ the song's menu**, a playlist / mood card **→ its Biblioteka menu** (below), an artist /
-  album card a menu with Dodaj do kolejki / Odtwórz jako następny for all its songs. Then the recommendations
+  album card a menu with Dodaj do kolejki / Odtwórz jako następny for all its songs (an album
+  card also Udostępnij — `showAlbumShareSheet`). Then the recommendations
   (**implemented**, ids `rec:…`, `HomeRecommendations` in `data/home_recommendations.dart` from
   the listening stats over everything and music.db; each left out while it has nothing):
   Twoi najczęściej słuchani wykonawcy (round covers of their most played song **→ the artist's
@@ -922,7 +923,9 @@ Spotify API (both APIs marked "W budowie — jeszcze nie sprawdzone w praktyce")
     (**implemented → sheet "Dodaj do nastroju"** below), Zapisz na później / Usuń z „Na później” (**implemented**),
     Przejdź do albumu (**implemented**: the album's songs in a song list, a full album of it
     first — `openAlbumSongs`, by the song's `songs.album_id` when it has one, else by name; left
-    out for songs with no album), Przejdź do wykonawców ›, Przejdź do radia utworu (**implemented**,
+    out for songs with no album; its ⋮: Dodaj do kolejki, Odtwórz jako następny, Udostępnij →
+    `showAlbumShareSheet`: Kopiuj link / Więcej — the album's Leina Player link, opened in the
+    app by whoever taps it — and Spotify, `playlists.md`), Przejdź do wykonawców ›, Przejdź do radia utworu (**implemented**,
     music.db songs: `songRadio` in `song_radio.dart` — the song, then up to 50 songs like it by
     shared artist, genres (`songs.genre`, once music.db has it — hand-off
     [`musicdatabase-genres.md`](handoffs/musicdatabase-genres.md)), moods, language, country and
