@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/latin_names.dart';
 import 'package:music_database_app/src/data/lyrics_transliteration.dart';
+import 'package:music_database_app/src/theme.dart';
 import 'package:music_database_app/src/theme_controller.dart';
+import 'package:music_database_app/src/theme_suggestions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -181,6 +183,9 @@ void main() {
 
   test('the cover panel\'s settings are kept', () async {
     final themes = ThemeController();
+    expect(themes.coverPanel, isFalse);
+    expect(themes.shownCoverPanelParts, isEmpty);
+    await themes.setCoverPanel(true);
     expect(themes.shownCoverPanelParts, [
       CoverPanelPart.lcd,
       CoverPanelPart.spectrum,
@@ -232,5 +237,30 @@ void main() {
       CoverPanelPart.lcd,
       CoverPanelPart.spectrum,
     }, reason: 'the analyser came after the equaliser was unticked');
+  });
+
+  test('Dummify proposes the app\'s appearance defaults', () async {
+    final themes = ThemeController();
+    await themes.load();
+    expect(themes.coverFilter, CoverFilter.none);
+    expect(themes.coverPanel, isFalse);
+    expect(themes.playerBackground, PlayerBackground.cover);
+    for (final theme in [dummifyTheme, dummifyLightTheme]) {
+      expect(themes.suggestionsFor(theme).differences(themes), isEmpty);
+    }
+
+    await themes.setCoverFilter(CoverFilter.lain);
+    await themes.setCoverPanel(true);
+    await themes.setPlayerBackground(PlayerBackground.solid);
+    final dummify = themes.suggestionsFor(dummifyTheme);
+    expect(dummify.differences(themes), [
+      SuggestedSetting.playerBackground,
+      SuggestedSetting.coverFilter,
+      SuggestedSetting.coverPanel,
+    ]);
+    await dummify.apply(themes, dummify.differences(themes).toSet());
+    expect(themes.coverFilter, CoverFilter.none);
+    expect(themes.coverPanel, isFalse);
+    expect(themes.playerBackground, PlayerBackground.cover);
   });
 }

@@ -25,6 +25,14 @@ class ThemeSuggestions {
     this.coverPanelStart,
   });
 
+  /// The app's own appearance defaults (no cover filter, no panel, the cover's background),
+  /// proposed by the built-in themes so picking Dummify brings them back (user's request).
+  static const defaults = ThemeSuggestions(
+    playerBackground: PlayerBackground.cover,
+    coverFilter: CoverFilter.none,
+    coverPanel: false,
+  );
+
   factory ThemeSuggestions.fromJson(Object? value) {
     if (value is! Map) return const ThemeSuggestions();
     T? named<T extends Enum>(List<T> values, Object? name) =>

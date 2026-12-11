@@ -213,6 +213,7 @@ void main() {
       );
       addTearDown(queue.dispose);
       final themes = ThemeController();
+      await themes.setCoverPanel(true);
       await tester.pumpWidget(
         ThemeScope(
           notifier: themes,
@@ -332,7 +333,7 @@ void main() {
       );
       await tester.pumpWidget(
         ThemeScope(
-          notifier: ThemeController(),
+          notifier: ThemeController()..setCoverPanel(true),
           child: PlayerScope(
             notifier: player,
             child: PlaybackQueueScope(

@@ -646,8 +646,8 @@ import, Wyświetlanie, Dane, Aplikacja.
     ticked language ("jpn / eng") shows no Latin form (`ThemeController.latinNamesFor`,
     also the notification and the stats via the song's language) and no lyrics button.
   - Panel pod okładką **→ Panel pod okładką** (`cover_panel_screen.dart`, **implemented**;
-    subtitle: the parts shown or "Wyłączony"): "Panel po stuknięciu w okładkę" (switch, on by
-    default; off, the full player's cover doesn't react to a tap), "Co pokazuje panel"
+    subtitle: the parts shown or "Wyłączony"): "Panel po stuknięciu w okładkę" (switch, off by
+    default since 2026-12-11; off, the full player's cover doesn't react to a tap), "Co pokazuje panel"
     (checkboxes: Wyświetlacz cyfrowy, Analizator widma, Korektor — all by default; a part added in a later version
     shows even when the ticks were saved before it, `appearance.cover_panel_known_parts`; nothing ticked — a note that the tap will do nothing),
     "Zaczynaj od" (Jak w motywie — default: the panel when the theme says so (`panelFirst`),

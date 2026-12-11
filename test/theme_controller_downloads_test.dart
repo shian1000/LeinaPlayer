@@ -298,7 +298,7 @@ void main() {
     final themes = controller(
       _repository({
         '/themes/Neon/theme.json': _themeJson(
-          suggested: {'playerBackground': 'solid', 'coverPanel': false},
+          suggested: {'playerBackground': 'solid', 'coverPanel': true},
         ),
       }),
     );
@@ -331,7 +331,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(themes.dark.id, 'Neon');
     expect(themes.playerBackground, PlayerBackground.solid);
-    expect(themes.coverPanel, isTrue);
+    expect(themes.coverPanel, isFalse);
 
     await tester.tap(find.text('Neon'));
     await tester.pumpAndSettle();

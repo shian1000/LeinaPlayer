@@ -57,7 +57,7 @@
   `widgets/theme_suggestions_dialog.dart` — use it wherever a theme is picked) lists the ones
   that differ from the current settings, all ticked, and the user unticks or turns them all
   down (user's request). A value this app doesn't know is dropped, not an error, so a theme can
-  propose a newer setting at the same `format`. Built-in themes propose nothing. A new
+  propose a newer setting at the same `format`. Built-in themes (Dummify) propose the app's defaults — no cover filter, the panel off, the cover's background (`ThemeSuggestions.defaults`; user's request, 2026-12-11), and those are also what a fresh install starts with. A new
   appearance setting a theme could want gets a field and a `SuggestedSetting` row there.
 
 ## Themes

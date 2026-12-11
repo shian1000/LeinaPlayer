@@ -139,7 +139,7 @@ class ThemeController extends ChangeNotifier {
   UkrainianTransliteration _ukrainianTransliteration =
       UkrainianTransliteration.national;
   Set<String> _excludedLanguages = const {};
-  bool _coverPanel = true;
+  bool _coverPanel = false;
   Set<CoverPanelPart> _coverPanelParts = CoverPanelPart.values.toSet();
   CoverPanelStart _coverPanelStart = CoverPanelStart.theme;
   PlayerBackground _playerBackground = PlayerBackground.cover;
@@ -147,9 +147,12 @@ class ThemeController extends ChangeNotifier {
   /// "Jednolite tło odtwarzacza".
   PlayerBackground get playerBackground => _playerBackground;
 
-  /// The settings [theme] proposes; none for the built-in ones.
+  /// The settings [theme] proposes; the built-in Dummify ones propose the app's defaults.
   ThemeSuggestions suggestionsFor(AppThemeDef theme) =>
-      _fileOf(theme.id)?.suggestions ?? const ThemeSuggestions();
+      _fileOf(theme.id)?.suggestions ??
+      ([...lightThemes, ...darkThemes].any((t) => t.id == theme.id)
+          ? ThemeSuggestions.defaults
+          : const ThemeSuggestions());
 
   /// "Panel pod okładką": a tap on the full player's cover shows the panel instead.
   bool get coverPanel => _coverPanel;

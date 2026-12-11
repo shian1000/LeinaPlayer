@@ -100,6 +100,7 @@ void main() {
     tester,
   ) async {
     final themes = ThemeController();
+    await themes.setCoverPanel(true);
     await tester.pumpWidget(app(themes));
     await tester.scrollUntilVisible(find.text('Panel pod okładką'), 200);
     await tester.pump();
