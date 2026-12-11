@@ -243,7 +243,9 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    Dew", "Pigs (Three different Ones)" "Pigs", "Khrystyna Soloviy" "Христина Соловій"; also a
    band named after the artist, an artist with a channel's "Official", spacing ("rokenrol"), a
    title censored with "*" and names split at a title's dash (playlist of 2026-12-02 —
-   `local-library.md`). The core reads a dropped "g" as written out ("Lovin'" is "Loving",
+   `local-library.md`); a known artist's title with upload junk after it, a cleaned artist
+   (Latin gloss, ": Music Video", a joined credit's first name) and a known artist named inside
+   the title (playlist of 2026-12-11 — `local-library.md`). The core reads a dropped "g" as written out ("Lovin'" is "Loving",
    `withDroppedG`, not inside single quotes), `titlesToMatch` also tries "A / B" as "A (B)" (Dream
    Theater's "Losing Time / Grande Finale" is "Losing Time (Grand Finale)" by its core), and
    names stored swapped are tried by the core swapped when the title is a known artist and the

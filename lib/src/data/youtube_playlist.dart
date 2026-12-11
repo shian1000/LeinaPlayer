@@ -964,6 +964,7 @@ List<String> titlesToMatch(String title) {
     if (clean.isNotEmpty) clean,
     if (gluedCollaborator(clean) case (:final title, guest: _)) title,
     ?_slashAsBracket(clean),
+    ?withoutLatinGloss(clean),
   }.toList();
 }
 
@@ -1033,6 +1034,66 @@ String? titleCoreKey(String title) {
   if (words.length > 1 && words.first == 'the') words.removeAt(0);
   return words.isEmpty ? null : words.join(' ');
 }
+
+/// The ways [title] may be a song's title with an upload's own words after it, as (the title
+/// before, what follows): cut where a separator starts ("Hora Din Moldova - Moldova - Official
+/// Music Video - Eurovision 2009", "-The Long Face -Icelandic Rock & Roll legends" — a leading
+/// dash dropped first), at a bracket ("… (Episode One)"), a featured artist ("Momentary Bliss ft.
+/// slowthai & Slaves") or a junk word ("Tubthumping Officiel official Soundtrack World Cup 98").
+/// For `SongCatalog.findByName`'s title-prefix step, a lite version of MusicDatabase's
+/// `LocalSongMatcher._title_prefix()`; the caller keeps versions apart.
+List<(String, String)> titlePrefixReadings(String title) {
+  final whole = title.trim().replaceFirst(_leadingDash, '').trim();
+  final cuts = {
+    for (final m in _prefixCut.allMatches(whole)) m.start,
+    for (final m in _prefixJunkWord.allMatches(whole)) m.start,
+  };
+  return [
+    for (final at in cuts.toList()..sort())
+      if (whole.substring(0, at).trim() case final head when head.isNotEmpty)
+        (head, whole.substring(at).trim()),
+  ];
+}
+
+final _leadingDash = RegExp(r'^[-–—:|]+');
+// " - ", " -Icelandic", " | ", ": ", "(", "[", " ft. ", " feat. ".
+final _prefixCut = RegExp(
+  r'\s+[-–—|]|:\s|\s*[(\[【（［]|\s+(?:ft|feat|featuring)\.?\s',
+  caseSensitive: false,
+);
+// "Tubthumping Officiel official …", "… music video": a word only an upload says.
+final _prefixJunkWord = RegExp(
+  r'\s+(?=(?:official|officiel|oficial|offizielles|video|videoclip|clip|'
+  r'soundtrack|ost|lyrics?|audio|hd|hq|teledysk|music\s+video)\b)',
+  caseSensitive: false,
+);
+
+/// [text] without a Latin transliteration in brackets after a name in another alphabet —
+/// "Меч Арея (Mech Areya)" is "Меч Арея", "Тінь Сонця (Tin' Sontsya)" "Тінь Сонця" — else
+/// `null`. Never a version's, a cover's or a junk bracket ("(Instrumental)" stays a version).
+String? withoutLatinGloss(String text) {
+  final m = _glossed.firstMatch(text.trim());
+  if (m == null) return null;
+  final name = m.group(1)!.trim();
+  final gloss = m.group(2)!.trim();
+  if (!_letter.hasMatch(name) ||
+      _anyLatinLetter.hasMatch(name) ||
+      !_latinOnly.hasMatch(gloss) ||
+      _versionMarker.hasMatch(gloss) ||
+      _isMatchingJunk(gloss) ||
+      readVersion('x ($gloss)') != null) {
+    return null;
+  }
+  return name;
+}
+
+final _glossed = RegExp(r'^(.*\S)\s*[(（]([^()（）]+)[)）]$');
+final _letter = RegExp(r'\p{L}', unicode: true);
+final _anyLatinLetter = RegExp(r'\p{Script=Latin}', unicode: true);
+final _latinOnly = RegExp(
+  r"^[\p{Script=Latin}][\p{Script=Latin}\s'’.\-]*$",
+  unicode: true,
+);
 
 // "Lovin'", "Goin’": a word ending in "in" with its "g" left out, the apostrophe for it.
 final _droppedG = RegExp(r"(?<=\p{L}in)['’](?!\p{L})", unicode: true);

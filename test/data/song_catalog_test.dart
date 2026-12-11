@@ -1700,6 +1700,221 @@ void main() {
       expect(found('Виктор Цой', 'Звезда по имени Солнце'), isNull);
     });
 
+    test('the playlist "Preuzimati (2019-10)": 26 tracks "outside the '
+        'database" that music.db had, matched by name only', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE artists ADD COLUMN name_latin VARCHAR');
+      await db.execute('ALTER TABLE songs ADD COLUMN title_latin VARCHAR');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_kind TEXT');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_label TEXT');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_of INTEGER');
+      await db.execute('ALTER TABLE songs ADD COLUMN kind TEXT');
+      await db.execute(
+        'ALTER TABLE songs ADD COLUMN covered_artist_id INTEGER',
+      );
+      for (final (id, name, latin) in [
+        (101, 'Nelly Ciobanu', null),
+        (102, 'Span', null),
+        (103, 'Chumbawamba', null),
+        (104, 'Mínus', null),
+        (105, 'Gorillaz', null),
+        (106, 'Fkj', null),
+        (107, 'Тінь Сонця', null),
+        (108, 'Kollektivet', null),
+        (109, 'Jennifer Paige', null),
+        (110, 'Silverchair', null),
+        (111, 'Men Women & Children', null),
+        (112, 'Stanisław Moniuszko', null),
+        (113, 'Junna', null),
+        (114, 'Евгений Дога', 'Evgeny Doga'),
+        (115, 'Karl Jenkins', null),
+        (116, 'Grand Theft Auto Advance Soundtrack', null),
+        (117, 'UkrTrashDub', null),
+        (118, 'Toto', null),
+        (119, 'alt-J', null),
+        (120, 'Stevie Wonder', null),
+        (121, 'Justin Timberlake', null),
+        (122, 'Pink Floyd', null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'name_latin': latin,
+        });
+      }
+      for (final (id, title, artist, latin, version, kind) in [
+        (2001, 'Hora Din Moldova', 101, null, null, null),
+        (2002, "Baby's Come Back", 102, null, null, null),
+        (2003, 'Tubthumping', 103, null, null, null),
+        (2004, 'The Long Face', 104, null, null, null),
+        (2005, 'Momentary Bliss', 105, null, null, null),
+        (2006, 'Losing My Way', 106, null, null, null),
+        (2007, 'Меч Арея', 107, null, null, null),
+        (2008, 'Меч Арея', 107, null, 'instrumental', null),
+        (2009, 'Compliments', 108, null, null, null),
+        (2010, 'Crush', 109, null, null, null),
+        (2011, 'Do You Feel the Same', 110, null, null, null),
+        (2012, 'Anthem for the Year 2000', 110, null, null, null),
+        (2013, 'Dance in My Blood', 111, null, null, null),
+        (2014, 'Aria Skoluby (Straszny dwór, III akt)', 112, null, null, null),
+        (2015, 'コノユビトマレ', 113, 'Kono yubi tomare', null, null),
+        (2016, 'Вальс', 114, 'Vals', null, null),
+        (2017, "L'homme armé - The Armed Man", 115, null, null, null),
+        (2018, 'Intro Theme "This Life"', 116, null, null, null),
+        (2019, 'Африка', 117, null, null, null),
+        (2020, 'Africa', 118, null, null, null),
+        (2021, 'An Awesome Wave', 119, null, null, 'full_album'),
+        (2022, 'Superstition', 120, null, null, null),
+        (2023, 'Losing My Way', 121, null, null, null),
+        (2024, 'Tomorrow', 110, null, null, null),
+        (2025, 'Feel Good Inc.', 105, null, null, null),
+        (2026, 'Anna', 105, null, null, null),
+        (2027, 'Anna - Open', 105, null, null, null),
+        (2028, 'Time', 122, null, null, null),
+        (2029, 'Time', 110, null, null, null),
+        (2030, 'Wish You Were Here Again', 110, null, null, null),
+        (2031, 'Wish You Were Here Again', 122, null, null, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'title_latin': latin,
+          'album': id == 2015 ? 'Kakegurui OST' : null,
+          'version_kind': version,
+          'version_of': version == null ? null : 2007,
+          'kind': kind,
+          'covered_artist_id': id == 2019 ? 118 : null,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+
+      int? found(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+      // A. A known artist's song, the title with an upload's junk after it.
+      expect(
+        found(
+          'Nelly Ciobanu',
+          'Hora Din Moldova - Moldova - Official Music Video - Eurovision 2009',
+        ),
+        2001,
+      );
+      expect(
+        found('Span', "Baby's Come Back - UEFA EURO 2004 Soundtrack"),
+        2002,
+      );
+      expect(
+        found(
+          'Chumbawamba',
+          'Tubthumping Officiel official Soundtrack World Cup 98 Coupe du '
+              'monde 98',
+        ),
+        2003,
+      );
+      expect(
+        found('Mínus', '-The Long Face -Icelandic Rock & Roll legends'),
+        2004,
+      );
+      expect(
+        found(
+          'Gorillaz',
+          'Momentary Bliss ft. slowthai & Slaves (Episode One)',
+        ),
+        2005,
+      );
+      expect(
+        found('Stevie Wonder', 'Superstition (Todd Terje Edit)'),
+        isNull,
+        reason: 'a version',
+      );
+      expect(found('Stevie Wonder', 'Superstition - Live at Wembley'), isNull);
+      expect(found('Gorillaz', 'Feel Good Inc. - Live'), isNull);
+      expect(
+        found('Gorillaz', 'Anna - Open - Eurovision 2009'),
+        isNull,
+        reason: 'two songs fit',
+      );
+      expect(
+        found('Silverchair', 'Tomorrow Never Knows'),
+        isNull,
+        reason: 'no separator or junk after the title',
+      );
+      expect(found('Span', 'Tubthumping - Official Video'), isNull);
+      // B. An artist named with more than music.db's name.
+      expect(found('Fkj & Tom Misch', 'Losing My Way'), 2006);
+      expect(
+        found('Тінь Сонця (Tin\' Sontsya)', 'Меч Арея (Mech Areya)'),
+        2007,
+      );
+      expect(found('Тінь Сонця', 'Меч Арея (Mech Areya)'), 2007);
+      expect(found('Kollektivet: Music Video', 'Compliments'), 2009);
+      expect(found("JENNIFER PAIGE 'CRUSH'", 'Original Version'), 2010);
+      expect(found("JENNIFER PAIGE 'SHMUSH'", 'Original Version'), isNull);
+      // C. A channel's name as the artist.
+      expect(found('KianLowes', 'Do You Feel The Same'), 2011);
+      expect(found('KianLowes', 'Anthem For The Year 2000'), 2012);
+      expect(found('BlasphemousFilms', 'Dance In My Blood'), 2013);
+      expect(
+        found(
+          'tufutufu ałaała',
+          '12 Aria Skoluby (Straszny dwór, III akt) Stanisław Moniuszko',
+        ),
+        2014,
+      );
+      expect(
+        found(
+          'Roy Blackstone',
+          'Kakegurui S2 OP FULL [Kono Yubi Tomare] JUNNA',
+        ),
+        2015,
+      );
+      expect(found('Евгений Поливанов', 'ВАЛЬС Евгений Дога'), 2016);
+      expect(found('KianLowes', 'Tomorrow'), isNull, reason: 'too short');
+      expect(found('KianLowes', 'Time'), isNull, reason: 'two songs, short');
+      expect(
+        found('KianLowes', 'Wish You Were Here Again'),
+        isNull,
+        reason: 'two songs',
+      );
+      expect(found('KianLowes', 'Dance In My Blood (Live)'), isNull);
+      expect(
+        found('Pink Floyd', 'Do You Feel The Same'),
+        isNull,
+        reason: 'a known artist without that song',
+      );
+      // D. Names swapped or split.
+      expect(found("L'homme armé", 'The Armed Man - Karl Jenkins'), 2017);
+      expect(found('Intro Theme', 'This Life'), 2018);
+      expect(
+        found('Toto', 'Африка (Africa Ukrainian Cover) [UkrTrashDub]'),
+        2019,
+      );
+      expect(found('alt-J', 'An Awesome Wave'), 2021);
+      expect(found('Toto', 'Africa'), 2020);
+      // The videos themselves.
+      int? byVideo(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+      expect(
+        byVideo('Mínus -The Long Face -Icelandic Rock & Roll legends', 'x'),
+        2004,
+      );
+      expect(
+        byVideo(
+          "JENNIFER PAIGE 'CRUSH' - Original Version (Official Video) HQ",
+          'earMUSIC',
+        ),
+        2010,
+      );
+      expect(
+        byVideo('Dance In My Blood music video', 'BlasphemousFilms'),
+        isNull,
+        reason: 'a video\'s names never by the title alone',
+      );
+    });
+
     test(
       'without soundtrack_works only the albums say what a work is',
       () async {

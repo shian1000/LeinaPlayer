@@ -65,6 +65,28 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart`, `combined_search.
   "(Full Ukrainian Version)" / "(Full Version)" (`readVersion` alone reads an `other` version),
   a release year after a dash, block-letter art and a collaborator glued before the title
   ("Bregovic -Byłam Różą", `gluedCollaborator`).
+- Playlist "Preuzimati (2019-10)" (2026-12-11: all 26 tracks "outside the database" were
+  music.db songs without a link) added, after those: a title that is a known artist's one song
+  plus upload junk (`_byTitlePrefix`, `titlePrefixReadings()`: cut at " - ", " -", "(", "[",
+  ": ", " ft." or before a junk word — "Hora Din Moldova - … Eurovision 2009", "-The Long Face
+  -Icelandic …"; core of 4 letters or more, one song only, never when the title or the cut-off
+  rest reads a version: "Superstition (Todd Terje Edit)" stays apart from "Superstition").
+  Then, only when the cleaned artist is one music.db knows, other readings of the artist
+  (`_byOtherReadings` / `_artistReadings`): a Latin gloss in brackets dropped
+  (`withoutLatinGloss`: "Тінь Сонця (Tin' Sontsya)"), junk after ":" / "|" / " -" ("Kollektivet:
+  Music Video"), an artist with its title in quotes ("JENNIFER PAIGE 'CRUSH'"), and the first
+  name of a joined credit ("Fkj & Tom Misch" — not when another name of it is a known artist:
+  "Tiësto & The Weeknd" stays unmatched). For an unknown artist (a channel): a known artist's
+  whole name at the title's start or end, or a cover credited to a known performer in a final
+  bracket (`_byArtistInTitle`: "12 Aria Skoluby (…) Stanisław Moniuszko", "Африка (… Cover)
+  [UkrTrashDub]"); last, the one song of the whole catalog with that title core
+  (`_byDistinctiveTitle`, MusicDatabase's `is_distinctive_title`: 3 words and 15 characters at
+  least, and refused when the given artist shares a word of 3+ letters with the song's artist,
+  so "The Ball" / "Golden Sun 2 Soundtrack" / "Krzysztof" stay apart). Known trade-off: an
+  unknown uploader's cover with a distinctive title is taken for the original. That title-only
+  guess is `findByName`'s only (playlists, files, Spotify) — `findByVideoTitle` never uses it.
+  `_byJoinedNames` also takes a stored title whose last part is quoted ('Intro Theme "This
+  Life"').
 - Versions (music.db's `songs.version_kind` / `version_label` / `version_of`, MusicDatabase's
   migration 0022 and ADR-0007) are rows of their own titled **without** the marker, so the
   normalized title alone would match the studio row and the live one alike. `findExact` asks
