@@ -18,6 +18,7 @@ import '../playback/player_controller.dart';
 import '../theme.dart';
 import '../theme_controller.dart';
 import 'common.dart';
+import 'keep_screen_on.dart';
 import 'scrolling_text.dart';
 import 'song_names.dart';
 import 'themed_icon.dart';
@@ -572,14 +573,17 @@ class _LyricsScreen extends StatelessWidget {
         if (context.mounted) Navigator.of(context).maybePop();
       });
     }
-    return Scaffold(
-      backgroundColor: context.palette.background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 16, 8),
-          child: LyricsPanel._fullScreen(
-            latinChoice,
-            fullScreenControls: controls,
+    // Read along with the song without the phone going dark (user's request).
+    return KeepScreenOn(
+      child: Scaffold(
+        backgroundColor: context.palette.background,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 16, 8),
+            child: LyricsPanel._fullScreen(
+              latinChoice,
+              fullScreenControls: controls,
+            ),
           ),
         ),
       ),

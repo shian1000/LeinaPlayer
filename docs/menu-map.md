@@ -205,7 +205,8 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     `lyrics-offsets-for-musicdatabaseapp.md`). "Tekst na pełnym ekranie" (fullscreen icon)
     opens the lyrics over the whole screen (**implemented**): the song's title and artist, the
     same buttons, bigger text a pinch sizes (remembered on the phone), the current line in the
-    middle, the seek bar and previous / play / next under it; "Zwiń" or Back closes it.
+    middle, the seek bar and previous / play / next under it; "Zwiń" or Back closes it. While
+    it's open the screen doesn't go off (`KeepScreenOn`, user's choice: playing or paused).
     Then Informacje o utworze.
   - Kolejka
     (`queue_screen.dart`) — **implemented** (rows show videos found since the queue was filled,

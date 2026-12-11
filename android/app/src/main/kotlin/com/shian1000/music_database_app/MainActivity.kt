@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.BinaryMessenger
@@ -46,6 +47,9 @@ class MainActivity : AudioServiceActivity() {
         if (ScheduledMusic.bridge?.messenger !== messenger) {
             ScheduledMusic.bridge = ScheduledMusicBridge(messenger, applicationContext)
         }
+        if (screen?.messenger !== messenger) {
+            screen = ScreenBridge(messenger)
+        }
         // Dart tells the activity it handles Back only when its routes change, so a new activity
         // on an engine that already runs Dart (the old one removed while music played) would be
         // left without the callback, and Back would close the app from any screen.
@@ -64,6 +68,9 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        shown = WeakReference(this)
+        // The engine (and Dart's lyrics screen) may outlive the activity that got the flag.
+        applyKeepScreenOn()
         if (intent?.action == ScheduledMusic.START_ACTION) ScheduledMusic.showOverLockScreen(this)
         // A new activity on an engine that already runs Dart (music kept it alive) gets the
         // link pushed; on a cold start Dart asks for it once it's ready.
@@ -82,8 +89,42 @@ class MainActivity : AudioServiceActivity() {
         links?.receive(intent)
     }
 
+    private fun applyKeepScreenOn() {
+        if (keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    /**
+     * Keeps the screen from going off while Dart asks for it (the lyrics on the whole screen —
+     * `lib/src/widgets/keep_screen_on.dart`), on the `music_database_app/screen` channel.
+     */
+    private class ScreenBridge(val messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
+        init {
+            MethodChannel(messenger, "music_database_app/screen").setMethodCallHandler(this)
+        }
+
+        override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+            when (call.method) {
+                "keepScreenOn" -> {
+                    keepScreenOn = call.argument<Boolean>("on") == true
+                    shown?.get()?.applyKeepScreenOn()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
     companion object {
         private var newPipe: NewPipeBridge? = null
+        private var screen: ScreenBridge? = null
+
+        /** Whether Dart wants the screen kept on; outlives the activity, like the engine. */
+        private var keepScreenOn = false
+        private var shown: WeakReference<MainActivity>? = null
         private var links: LinksBridge? = null
         private var downloads: DownloadBridge? = null
         private var leveling: VolumeLevelingBridge? = null
