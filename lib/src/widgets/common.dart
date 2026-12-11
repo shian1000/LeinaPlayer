@@ -5,6 +5,7 @@ import '../data/account.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import 'scrolling_text.dart';
+import 'themed_icon.dart';
 
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({super.key, this.radius = 16, this.onTap});
@@ -23,7 +24,11 @@ class ProfileAvatar extends StatelessWidget {
         radius: radius,
         backgroundColor: palette.accent,
         child: name == null
-            ? Icon(Icons.person, color: palette.onAccent, size: radius * 1.2)
+            ? ThemedIcon(
+                Icons.person,
+                color: palette.onAccent,
+                size: radius * 1.2,
+              )
             : Text(
                 name.characters.first.toUpperCase(),
                 style: TextStyle(
@@ -103,7 +108,7 @@ class SectionTitle extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 20, color: palette.accent),
+            ThemedIcon(icon, size: 20, color: palette.accent),
             const SizedBox(width: 6),
           ],
           Expanded(
@@ -140,7 +145,7 @@ class _PanelTitleBar extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 16, color: palette.textPrimary),
+            ThemedIcon(icon, size: 16, color: palette.textPrimary),
             const SizedBox(width: 6),
           ],
           Expanded(
@@ -193,7 +198,7 @@ class _GripTitleBar extends StatelessWidget {
           stripes,
           const SizedBox(width: 8),
           if (icon != null) ...[
-            Icon(icon, size: 16, color: palette.badge),
+            ThemedIcon(icon, size: 16, color: palette.badge),
             const SizedBox(width: 6),
           ],
           Flexible(
@@ -217,8 +222,10 @@ class _GripTitleBar extends StatelessWidget {
   }
 }
 
-/// The title bar of an old desktop player's window ([AppPalette.windowTitleBar]): [title]
-/// between grip stripes, a small square button at each end.
+/// The title bar of an old desktop player's window ([AppPalette.windowTitleBar]), drawn like the
+/// theme's section headings ([SectionTitle]): [title] between grip stripes ([AppPalette.gripHeaders]),
+/// on a tab with a cut corner and a line ([AppPalette.chamfered]), or on a bar of the frames'
+/// colour; a small square button at each end.
 class WindowTitleBar extends StatelessWidget {
   const WindowTitleBar({
     super.key,
@@ -238,18 +245,76 @@ class WindowTitleBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final frame = palette.outline ?? palette.surfaceHigh;
+    final grip = palette.gripHeaders || !palette.panelHeaders;
+    final bar = !grip && !palette.chamfered;
     Widget stripes() => Expanded(
       child: SizedBox(
         height: 11,
         child: CustomPaint(painter: _GripPainter(palette.badge)),
       ),
     );
+    final name = title.toUpperCase();
+    final List<Widget> middle;
+    if (grip) {
+      middle = [
+        stripes(),
+        const SizedBox(width: 8),
+        Text(
+          name,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: AppFontSize.caption,
+            letterSpacing: 1.5,
+            color: palette.badge,
+          ),
+        ),
+        const SizedBox(width: 8),
+        stripes(),
+      ];
+    } else if (bar) {
+      middle = [
+        Expanded(
+          child: Text(
+            name,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: AppFontSize.caption,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.5,
+              color: palette.textPrimary,
+            ),
+          ),
+        ),
+      ];
+    } else {
+      middle = [
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 2, 14, 2),
+          decoration: ShapeDecoration(
+            color: frame,
+            shape: const ChamferedBorder(cut: 8),
+          ),
+          child: Text(
+            name,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: AppFontSize.caption,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.5,
+              color: palette.textPrimary,
+            ),
+          ),
+        ),
+        Expanded(child: Divider(color: frame, height: 1)),
+      ];
+    }
     return SizedBox(
       width: width,
       height: 32,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: palette.surface,
+          color: bar ? frame : palette.surface,
           shape: palette.boxShape(0),
         ),
         child: Padding(
@@ -258,19 +323,7 @@ class WindowTitleBar extends StatelessWidget {
             children: [
               leading,
               const SizedBox(width: 8),
-              stripes(),
-              const SizedBox(width: 8),
-              Text(
-                title.toUpperCase(),
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: AppFontSize.caption,
-                  letterSpacing: 1.5,
-                  color: palette.badge,
-                ),
-              ),
-              const SizedBox(width: 8),
-              stripes(),
+              ...middle,
               const SizedBox(width: 8),
               trailing ?? const SizedBox(width: 22),
             ],
@@ -307,7 +360,7 @@ class WindowTitleButton extends StatelessWidget {
           onTap: onTap,
           child: SizedBox.square(
             dimension: 22,
-            child: Icon(icon, size: 16, color: palette.textPrimary),
+            child: ThemedIcon(icon, size: 16, color: palette.textPrimary),
           ),
         ),
       ),
@@ -361,7 +414,7 @@ class _TabTitleBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 16, color: palette.textPrimary),
+                    ThemedIcon(icon, size: 16, color: palette.textPrimary),
                     const SizedBox(width: 6),
                   ],
                   Flexible(

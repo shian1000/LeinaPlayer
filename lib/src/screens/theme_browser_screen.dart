@@ -8,6 +8,7 @@ import '../theme_controller.dart';
 import '../widgets/scrolling_text.dart';
 import '../widgets/theme_suggestions_dialog.dart';
 import '../widgets/theme_swatch.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Wygląd › Pobierz motyw": the themes on GitHub, to download, update or remove.
 class ThemeBrowserScreen extends StatefulWidget {
@@ -91,7 +92,7 @@ class _ThemeBrowserScreenState extends State<ThemeBrowserScreen> {
     if (installed == null) {
       return IconButton(
         tooltip: l10n.themeBrowserScreenDownload,
-        icon: const Icon(Icons.download_outlined),
+        icon: const ThemedIcon(Icons.download_outlined),
         onPressed: () => _install(listing),
       );
     }
@@ -101,12 +102,12 @@ class _ThemeBrowserScreenState extends State<ThemeBrowserScreen> {
         if (installed < listing.version)
           IconButton(
             tooltip: l10n.themeBrowserScreenUpdate,
-            icon: const Icon(Icons.update),
+            icon: const ThemedIcon(Icons.update),
             onPressed: () => _install(listing),
           ),
         IconButton(
           tooltip: l10n.commonDelete,
-          icon: const Icon(Icons.delete_outline),
+          icon: const ThemedIcon(Icons.delete_outline),
           onPressed: () => controller.remove(listing.id),
         ),
       ],

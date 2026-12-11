@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/feature_info.dart';
 import 'feature_infos.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › YouTube": searching YouTube ([YouTubeMethod]s, tried top to bottom). Playing it
 /// is in Ustawienia › Odtwarzanie.
@@ -63,7 +64,7 @@ class YouTubeSourceScreen extends StatelessWidget {
         children: [
           SectionTitle(l10n.youtubeSourceScreenSearchSection),
           SwitchListTile(
-            secondary: const Icon(Icons.travel_explore),
+            secondary: const ThemedIcon(Icons.travel_explore),
             title: Text(l10n.youtubeSourceScreenSearchSwitch),
             value: enabled,
             onChanged: settings.setYouTubeSearchEnabled,
@@ -77,7 +78,7 @@ class YouTubeSourceScreen extends StatelessWidget {
                 YouTubeMethod.ytDlpServer => null,
               },
               child: SwitchListTile(
-                secondary: Icon(switch (method) {
+                secondary: ThemedIcon(switch (method) {
                   YouTubeMethod.newPipe => Icons.smartphone,
                   YouTubeMethod.explode => Icons.smartphone_outlined,
                   YouTubeMethod.ytDlpServer => Icons.dns_outlined,
@@ -94,12 +95,12 @@ class YouTubeSourceScreen extends StatelessWidget {
               ),
             ),
           ListTile(
-            leading: const Icon(Icons.key),
+            leading: const ThemedIcon(Icons.key),
             title: Text(l10n.youtubeSourceScreenApiKey),
             subtitle: Text(
               apiKey == null ? l10n.youtubeSourceScreenNotSet : _masked(apiKey),
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => _editApiKey(context, settings),
           ),
           Padding(
@@ -108,7 +109,7 @@ class YouTubeSourceScreen extends StatelessWidget {
           ),
           SectionTitle(l10n.youtubeSourceScreenPlaylistsSection),
           SwitchListTile(
-            secondary: const Icon(Icons.playlist_play),
+            secondary: const ThemedIcon(Icons.playlist_play),
             title: Text(l10n.youtubeSourceScreenPlaylistSearch),
             subtitle: Text(
               settings.playlistSearch

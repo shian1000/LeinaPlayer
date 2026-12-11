@@ -6,6 +6,7 @@ import '../l10n.dart';
 import '../playback/volume_leveling.dart';
 import '../theme.dart';
 import '../widgets/equalizer_bands.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Odtwarzanie › Korektor": the switch, the presets and the sliders (the same ones
 /// as the full player's panel).
@@ -30,7 +31,7 @@ class EqualizerScreen extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 24),
             children: [
               SwitchListTile(
-                secondary: const Icon(Icons.equalizer),
+                secondary: const ThemedIcon(Icons.equalizer),
                 title: Text(l10n.playbackSettingsScreenEqualizer),
                 subtitle: Text(
                   supported
@@ -42,10 +43,10 @@ class EqualizerScreen extends StatelessWidget {
               ),
               ListTile(
                 enabled: supported,
-                leading: const Icon(Icons.tune),
+                leading: const ThemedIcon(Icons.tune),
                 title: Text(l10n.equalizerPreset),
                 subtitle: Text(equalizerPresetName(settings)),
-                trailing: const Icon(Icons.expand_more),
+                trailing: const ThemedIcon(Icons.expand_more),
                 onTap: () => showEqualizerPresets(context, settings),
               ),
               Padding(
@@ -69,7 +70,7 @@ class EqualizerScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: TextButton.icon(
-                    icon: const Icon(Icons.restart_alt),
+                    icon: const ThemedIcon(Icons.restart_alt),
                     label: Text(l10n.equalizerReset),
                     onPressed: supported
                         ? () => settings.useEqualizerPreset(

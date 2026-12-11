@@ -14,6 +14,7 @@ import '../widgets/scrolling_text.dart';
 import '../widgets/song_names.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/swipe_actions.dart';
+import '../widgets/themed_icon.dart';
 
 List<String> get _dayNames => [
   l10n.scheduledMusicScreenMon,
@@ -123,17 +124,17 @@ class ScheduledMusicScreen extends StatelessWidget {
       body: ListView(
         children: [
           ListTile(
-            leading: const Icon(Icons.alarm, size: 26),
+            leading: const ThemedIcon(Icons.alarm, size: 26),
             title: Text(l10n.scheduledMusicScreenStart),
             subtitle: Text(_startsLabel(scheduled)),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => push(const ScheduledStartsScreen()),
           ),
           ListTile(
-            leading: const Icon(Icons.alarm_off, size: 26),
+            leading: const ThemedIcon(Icons.alarm_off, size: 26),
             title: Text(l10n.scheduledMusicScreenStop),
             subtitle: Text(scheduledLabel(scheduled.stopTime)),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => push(const ScheduledStopScreen()),
           ),
         ],
@@ -385,7 +386,7 @@ class _WontStartWarningState extends State<_WontStartWarning> {
   Widget build(BuildContext context) {
     if (!widget.shown || _canStartApp) return const SizedBox.shrink();
     return ListTile(
-      leading: Icon(
+      leading: ThemedIcon(
         Icons.warning_amber_rounded,
         color: Theme.of(context).colorScheme.error,
       ),
@@ -466,7 +467,7 @@ class ScheduledStartsScreen extends StatelessWidget {
         foregroundColor: palette.onAccent,
         shape: palette.buttonShape,
         onPressed: () => _add(context, scheduled),
-        child: const Icon(Icons.add),
+        child: const ThemedIcon(Icons.add),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 88),
@@ -571,13 +572,15 @@ class _ScheduledStartScreenState extends State<ScheduledStartScreen> {
   }) {
     final palette = context.palette;
     return ListTile(
-      leading: Icon(icon, color: selected ? palette.accent : null),
+      leading: ThemedIcon(icon, color: selected ? palette.accent : null),
       title: Text(label),
       subtitle: ScrollingText(
         subtitle,
         style: TextStyle(color: palette.textSecondary),
       ),
-      trailing: selected ? Icon(Icons.check, color: palette.accent) : null,
+      trailing: selected
+          ? ThemedIcon(Icons.check, color: palette.accent)
+          : null,
       onTap: onTap,
     );
   }
@@ -593,7 +596,7 @@ class _ScheduledStartScreenState extends State<ScheduledStartScreen> {
         actions: [
           IconButton(
             tooltip: l10n.scheduledMusicScreenDeleteStart,
-            icon: const Icon(Icons.delete_outline),
+            icon: const ThemedIcon(Icons.delete_outline),
             onPressed: () => _delete(scheduled),
           ),
         ],
@@ -740,7 +743,7 @@ class PlaylistPickerScreen extends StatelessWidget {
               children: [
                 for (final playlist in playlists)
                   ListTile(
-                    leading: const Icon(Icons.queue_music),
+                    leading: const ThemedIcon(Icons.queue_music),
                     title: ScrollingText(playlist.name),
                     onTap: () => Navigator.of(context).pop(playlist),
                   ),

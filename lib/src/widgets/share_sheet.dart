@@ -16,6 +16,7 @@ import '../theme.dart';
 import 'scrolling_text.dart';
 import 'song_cover.dart';
 import 'song_names.dart';
+import 'themed_icon.dart';
 
 /// One round button of the share sheet; [onTap] `null` shows it dimmed, and tapping it then
 /// shows [unavailable] (why it can't be used).
@@ -290,7 +291,7 @@ class _ShareButton extends StatelessWidget {
               CircleAvatar(
                 radius: 26,
                 backgroundColor: palette.chip,
-                child: Icon(option.icon, color: color),
+                child: ThemedIcon(option.icon, color: color),
               ),
               const SizedBox(height: 8),
               Text(

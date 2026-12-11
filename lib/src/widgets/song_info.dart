@@ -21,6 +21,7 @@ import '../playback/youtube_playback.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'song_tile.dart';
+import 'themed_icon.dart';
 
 /// "Wyświetl informacje o utworze" from a song's menu: the same [SongInfoCard] as under the
 /// full player, in a sheet that can be dragged up to the whole screen.
@@ -718,7 +719,7 @@ class _SongInfoCardState extends State<SongInfoCard> {
                   children: [
                     Expanded(child: Text(name)),
                     if (key == '${shown ?? ''}')
-                      Icon(Icons.check, color: context.palette.accent),
+                      ThemedIcon(Icons.check, color: context.palette.accent),
                   ],
                 ),
               ),
@@ -1415,7 +1416,7 @@ class _Field extends StatelessWidget {
                 radius: 18,
                 child: Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  child: Icon(
+                  child: ThemedIcon(
                     Icons.edit_outlined,
                     size: 16,
                     color: palette.textSecondary,

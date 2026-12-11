@@ -16,6 +16,7 @@ import 'outbox_settings_screen.dart';
 import 'private_server_screen.dart';
 import 'problems_screen.dart';
 import 'sync_tiles.dart';
+import '../widgets/themed_icon.dart';
 
 /// The name of each synced function, as Synchronizacja lists it.
 String syncFeatureName(SyncFeature feature) => switch (feature) {
@@ -75,10 +76,10 @@ class SyncSettingsScreen extends StatelessWidget {
           const SyncEverythingTile(),
           for (final feature in SyncFeature.values)
             ListTile(
-              leading: Icon(_featureIcon(feature), size: 28),
+              leading: ThemedIcon(_featureIcon(feature), size: 28),
               title: Text(syncFeatureName(feature)),
               subtitle: Text(summary(sync, feature)),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const ThemedIcon(Icons.chevron_right),
               onLongPress: feature == SyncFeature.requests
                   ? () => showFeatureInfo(context, FeatureInfos.outbox)
                   : null,
@@ -206,10 +207,10 @@ class SyncSourcesScreen extends StatelessWidget {
           ? const [AccountSyncTile(), PhoneOnlyRows()]
           : [
               ListTile(
-                leading: const Icon(Icons.account_circle_outlined),
+                leading: const ThemedIcon(Icons.account_circle_outlined),
                 title: Text(l10n.syncSettingsScreenNotLoggedIn),
                 subtitle: Text(l10n.syncSettingsScreenLibraryAfterLogin),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const ThemedIcon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const AccountScreen(),
@@ -266,7 +267,7 @@ class SyncSourcesScreen extends StatelessWidget {
               final source = order[index];
               return ListTile(
                 key: rowKey(source),
-                leading: Icon(_sourceIcon(source)),
+                leading: ThemedIcon(_sourceIcon(source)),
                 title: Text(_sourceName(source)),
                 subtitle: Text(_subtitle(context, sync, source)),
                 onTap: () => _open(context, source),
@@ -287,7 +288,7 @@ class SyncSourcesScreen extends StatelessWidget {
                       index: index,
                       child: Padding(
                         padding: const EdgeInsets.only(left: 8),
-                        child: Icon(
+                        child: ThemedIcon(
                           Icons.drag_handle,
                           semanticLabel: l10n.syncSettingsScreenMove,
                           color: palette.textSecondary,
@@ -305,10 +306,10 @@ class SyncSourcesScreen extends StatelessWidget {
               children: [
                 SectionTitle(l10n.syncSettingsScreenPhoneData),
                 ListTile(
-                  leading: const Icon(Icons.smartphone),
+                  leading: const ThemedIcon(Icons.smartphone),
                   title: Text(l10n.syncSettingsScreenPhone),
                   subtitle: Text(phone.subtitle),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const ThemedIcon(Icons.chevron_right),
                   onTap: phone.onTap,
                   onLongPress: phone.info == null
                       ? null

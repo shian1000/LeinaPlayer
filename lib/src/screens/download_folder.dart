@@ -10,6 +10,7 @@ import '../l10n.dart';
 import '../playback/downloads.dart';
 import '../theme.dart';
 import '../widgets/menu_sheet.dart';
+import '../widgets/themed_icon.dart';
 
 /// [path] as the user knows it: the phone's own storage and an SD card by name.
 String shownDownloadFolder(String path) => path
@@ -32,14 +33,14 @@ class DownloadFolderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final folder = SourceSettingsScope.of(context).downloadFolder;
     return ListTile(
-      leading: const Icon(Icons.download_for_offline_outlined),
+      leading: const ThemedIcon(Icons.download_for_offline_outlined),
       title: Text(l10n.downloadFolderTitle),
       subtitle: Text(
         folder == null
             ? l10n.downloadFolderInAppSubtitle
             : shownDownloadFolder(folder),
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const ThemedIcon(Icons.chevron_right),
       onTap: () => _choose(context),
     );
   }

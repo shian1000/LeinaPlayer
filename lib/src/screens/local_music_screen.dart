@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../data/album_covers.dart';
 import '../widgets/scrolling_text.dart';
 import '../widgets/song_cover.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Odtwarzanie › Źródła › Telefon" — folders on the phone that hold music, the
 /// scan that records their files in the phone's `local.db`, and the files not yet in
@@ -91,7 +92,7 @@ class LocalMusicScreen extends StatelessWidget {
           SectionTitle(l10n.localMusicScreenFolders),
           if (library.folders.isEmpty)
             ListTile(
-              leading: Icon(
+              leading: ThemedIcon(
                 Icons.folder_off_outlined,
                 color: palette.textSecondary,
               ),
@@ -99,17 +100,17 @@ class LocalMusicScreen extends StatelessWidget {
             ),
           for (final folder in library.folders)
             ListTile(
-              leading: const Icon(Icons.folder),
+              leading: const ThemedIcon(Icons.folder),
               title: Text(folder.split('/').last),
               subtitle: Text(folder),
               trailing: IconButton(
                 tooltip: l10n.localMusicScreenRemoveFolder,
-                icon: Icon(Icons.close, color: palette.textSecondary),
+                icon: ThemedIcon(Icons.close, color: palette.textSecondary),
                 onPressed: () => library.removeFolder(folder),
               ),
             ),
           ListTile(
-            leading: Icon(
+            leading: ThemedIcon(
               Icons.create_new_folder_outlined,
               color: palette.accent,
             ),
@@ -121,7 +122,7 @@ class LocalMusicScreen extends StatelessWidget {
           ),
           SectionTitle(l10n.localMusicScreenScanning),
           ListTile(
-            leading: const Icon(Icons.history),
+            leading: const ThemedIcon(Icons.history),
             title: Text(l10n.localMusicScreenLastScan),
             subtitle: Text(
               lastScan == null
@@ -146,7 +147,7 @@ class LocalMusicScreen extends StatelessWidget {
                         color: palette.onAccent,
                       ),
                     )
-                  : const Icon(Icons.manage_search),
+                  : const ThemedIcon(Icons.manage_search),
               label: Text(
                 library.scanning
                     ? l10n.localMusicScreenScanInProgress
@@ -159,13 +160,16 @@ class LocalMusicScreen extends StatelessWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.library_music_outlined),
+            leading: const ThemedIcon(Icons.library_music_outlined),
             title: Text(l10n.localMusicScreenSongsOnDevice(library.songCount)),
           ),
           ListTile(
-            leading: Icon(Icons.fiber_new_outlined, color: palette.accent),
+            leading: ThemedIcon(
+              Icons.fiber_new_outlined,
+              color: palette.accent,
+            ),
             title: Text(l10n.localMusicScreenNewSongs(library.pendingCount)),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const PendingSongsScreen(),

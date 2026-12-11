@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
+import 'app_icons.dart';
+
 /// Font sizes calibrated by measuring the reference app and this app on the same phone, so text
 /// density matches it. Android's dp/sp already adapt to screen density, so these are not scaled
 /// further by screen size.
@@ -56,6 +58,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     this.playlistRows = false,
     this.thinMiniPlayer = false,
     this.windowTitleBar = false,
+    this.iconStyle = AppIconStyle.filled,
+    this.iconWeight = 400,
+    this.iconFill = false,
     this.lcdBackground,
     this.lcdForeground,
     this.lcdFontFamily,
@@ -132,6 +137,14 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// The full player's cover / panel as a window of an old desktop player: a title bar above it
   /// with the theme's name between grip stripes and small square buttons.
   final bool windowTitleBar;
+
+  /// Which icons the app is drawn with (`ThemedIcon`).
+  final AppIconStyle iconStyle;
+
+  /// The Material Symbols styles' stroke, 100 (thin) – 700 (bold), and whether icons are
+  /// filled (the empty one of a state pair never is).
+  final double iconWeight;
+  final bool iconFill;
 
   /// The panel's digital display; [background] and [accent] when null.
   final Color? lcdBackground;

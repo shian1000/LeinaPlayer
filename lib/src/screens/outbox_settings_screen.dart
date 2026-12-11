@@ -9,6 +9,7 @@ import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'outbox_contents_screen.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Zgłoszenia poprawek" (Synchronizacja › Prośby do bazy danych › Telefon): the requests for MusicDatabase waiting in the phone's
 /// outbox (e.g. links YouTube no longer plays) and sending them — to the server, or as a package
@@ -97,7 +98,7 @@ class OutboxSettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.only(top: 12, bottom: 24),
         children: [
           SwitchListTile(
-            secondary: const Icon(Icons.forward_to_inbox_outlined),
+            secondary: const ThemedIcon(Icons.forward_to_inbox_outlined),
             title: Text(l10n.outboxSettingsScreenAutoSend),
             subtitle: Text(
               outbox.autoSend
@@ -109,7 +110,7 @@ class OutboxSettingsScreen extends StatelessWidget {
           ),
           const OutboxSendTiles(),
           ListTile(
-            leading: const Icon(Icons.badge_outlined),
+            leading: const ThemedIcon(Icons.badge_outlined),
             title: Text(l10n.outboxSettingsScreenSender),
             subtitle: Text(switch (outbox.typedSender) {
               _ when account != null => l10n.outboxSettingsScreenSenderAccount(
@@ -158,7 +159,7 @@ class OutboxSendTiles extends StatelessWidget {
     return Column(
       children: [
         ListTile(
-          leading: const Icon(Icons.outbox_outlined),
+          leading: const ThemedIcon(Icons.outbox_outlined),
           title: Text(l10n.outboxSettingsScreenWaiting),
           subtitle: Text(
             outbox.sending
@@ -173,7 +174,7 @@ class OutboxSendTiles extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : outbox.waiting > 0
-              ? const Icon(Icons.chevron_right)
+              ? const ThemedIcon(Icons.chevron_right)
               : null,
           onTap: outbox.waiting > 0
               ? () => Navigator.of(context).push(
@@ -185,7 +186,7 @@ class OutboxSendTiles extends StatelessWidget {
         ),
         if (result != null && !outbox.sending)
           ListTile(
-            leading: Icon(
+            leading: ThemedIcon(
               result.problem == null ? Icons.check : Icons.error_outline,
               color: result.problem == null
                   ? palette.accent
@@ -205,7 +206,7 @@ class OutboxSendTiles extends StatelessWidget {
           ),
         ListTile(
           enabled: canSend,
-          leading: Icon(
+          leading: ThemedIcon(
             Icons.send,
             color: canSend ? palette.accent : palette.textSecondary,
           ),
@@ -220,7 +221,7 @@ class OutboxSendTiles extends StatelessWidget {
         ),
         ListTile(
           enabled: canExport,
-          leading: Icon(
+          leading: ThemedIcon(
             Icons.archive_outlined,
             color: canExport ? palette.accent : palette.textSecondary,
           ),
@@ -239,7 +240,7 @@ class OutboxSendTiles extends StatelessWidget {
         ),
         if (outbox.lastPackage.isNotEmpty)
           ListTile(
-            leading: const Icon(Icons.replay),
+            leading: const ThemedIcon(Icons.replay),
             title: Text(l10n.outboxSettingsScreenExportAgain),
             subtitle: Text(
               OutboxSettingsScreen.requestsLabel(outbox.lastPackage.length),

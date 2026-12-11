@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/error_log.dart';
 import '../l10n.dart';
 import '../theme.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Problemy › Dziennik błędów" (Synchronizacja › Raportowanie błędów › Telefon): what went wrong lately (newest first), kept only on
 /// the phone ([ErrorLog]), with "Wyczyść".
@@ -49,7 +50,7 @@ class ErrorLogScreen extends StatelessWidget {
               if (entries.isNotEmpty)
                 IconButton(
                   tooltip: l10n.errorLogScreenClear,
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const ThemedIcon(Icons.delete_outline),
                   onPressed: () => _clear(context, log),
                 ),
             ],

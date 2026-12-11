@@ -11,6 +11,7 @@ import '../widgets/song_names.dart';
 import '../widgets/song_tile.dart';
 import 'playlist_screen.dart';
 import 'scheduled_music_screen.dart';
+import '../widgets/themed_icon.dart';
 
 String _clock(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
@@ -127,7 +128,7 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
             ListTile(
               title: Text(_everyLabel(interval)),
               trailing: interval == nearby.interval
-                  ? Icon(Icons.check, color: context.palette.accent)
+                  ? ThemedIcon(Icons.check, color: context.palette.accent)
                   : null,
               onTap: () => Navigator.of(context).pop(interval),
             ),
@@ -170,13 +171,13 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
     final palette = context.palette;
     final granted = status?.isGranted ?? false;
     return ListTile(
-      leading: Icon(icon),
+      leading: ThemedIcon(icon),
       title: Text(label),
       subtitle: Text(
         '${_permissionLabel(status)} • $why',
         style: TextStyle(color: palette.textSecondary),
       ),
-      trailing: Icon(
+      trailing: ThemedIcon(
         granted ? Icons.check_circle_outline : Icons.error_outline,
         color: granted ? palette.accent : Theme.of(context).colorScheme.error,
       ),
@@ -202,13 +203,15 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
   }) {
     final palette = context.palette;
     return ListTile(
-      leading: Icon(icon, color: selected ? palette.accent : null),
+      leading: ThemedIcon(icon, color: selected ? palette.accent : null),
       title: Text(label),
       subtitle: ScrollingText(
         subtitle,
         style: TextStyle(color: palette.textSecondary),
       ),
-      trailing: selected ? Icon(Icons.check, color: palette.accent) : null,
+      trailing: selected
+          ? ThemedIcon(Icons.check, color: palette.accent)
+          : null,
       onTap: onTap,
     );
   }
@@ -238,7 +241,7 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           SwitchListTile(
-            secondary: Icon(
+            secondary: ThemedIcon(
               Icons.hearing,
               color: nearby.listening ? palette.accent : null,
             ),
@@ -249,10 +252,10 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
           ),
           if (current != null)
             ListTile(
-              leading: const Icon(Icons.queue_music),
+              leading: const ThemedIcon(Icons.queue_music),
               title: ScrollingText(current.name),
               subtitle: Text(l10n.nearbyMusicScreenOpenPlaylist),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const ThemedIcon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => PlaylistScreen(playlist: current),
@@ -280,14 +283,14 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
 
           SectionTitle(l10n.nearbyMusicScreenListeningSection),
           ListTile(
-            leading: const Icon(Icons.timer_outlined),
+            leading: const ThemedIcon(Icons.timer_outlined),
             title: Text(l10n.nearbyMusicScreenInterval),
             subtitle: Text(
               l10n.nearbyMusicScreenIntervalSubtitle(
                 _everyLabel(nearby.interval),
               ),
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => _pickInterval(nearby),
           ),
 
@@ -307,9 +310,9 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
             ask: () async => Permission.notification.request(),
           ),
           ListTile(
-            leading: const Icon(Icons.settings_outlined),
+            leading: const ThemedIcon(Icons.settings_outlined),
             title: Text(l10n.nearbyMusicScreenAppSettings),
-            trailing: const Icon(Icons.open_in_new),
+            trailing: const ThemedIcon(Icons.open_in_new),
             onTap: openAppSettings,
           ),
 

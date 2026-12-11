@@ -41,6 +41,7 @@ import 'listening_stats_screen.dart';
 import 'mood_screen.dart';
 import 'playlist_screen.dart';
 import 'search_screen.dart';
+import '../widgets/themed_icon.dart';
 
 const _id = 'Home';
 
@@ -209,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 actions: [
                   IconButton(
                     tooltip: l10n.homeScreenCustomize,
-                    icon: const Icon(Icons.tune),
+                    icon: const ThemedIcon(Icons.tune),
                     onPressed: () => CustomizeHomeScreen.open(context, layout),
                   ),
                 ],
@@ -575,7 +576,7 @@ class _SectionRow extends StatelessWidget {
             radius: 20,
             child: Padding(
               padding: const EdgeInsets.all(6),
-              child: Icon(
+              child: ThemedIcon(
                 Icons.more_horiz,
                 semanticLabel: l10n.homeScreenSectionMenu,
                 color: context.palette.textSecondary,
@@ -611,7 +612,7 @@ Future<void> _showSectionMenu(
     context,
     idPrefix: '$_id › Sekcja › Menu (⋯)',
     header: MenuSheetHeader(
-      cover: const Icon(Icons.view_agenda_outlined, size: 40),
+      cover: const ThemedIcon(Icons.view_agenda_outlined, size: 40),
       title: section.title,
       subtitle: l10n.homeScreenSectionSubtitle,
     ),
@@ -672,7 +673,7 @@ class _NothingShown extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           FilledButton.icon(
-            icon: const Icon(Icons.tune),
+            icon: const ThemedIcon(Icons.tune),
             label: Text(l10n.homeScreenCustomize),
             onPressed: () => CustomizeHomeScreen.open(context, layout),
           ),
@@ -1303,7 +1304,7 @@ class CustomizeHomeScreen extends StatelessWidget {
                     onChanged: layout.setRecommendations,
                   ),
                   ListTile(
-                    leading: const Icon(Icons.add),
+                    leading: const ThemedIcon(Icons.add),
                     title: Text(l10n.homeScreenAddFromLibrary),
                     subtitle: Text(l10n.homeScreenAddFromLibrarySubtitle),
                     onTap: () => _addFromLibrary(context),
@@ -1355,7 +1356,7 @@ class CustomizeHomeScreen extends StatelessWidget {
                             tooltip: layout.isPinned(id)
                                 ? l10n.homeScreenUnpin
                                 : l10n.homeScreenPin,
-                            icon: Icon(
+                            icon: ThemedIcon(
                               layout.isPinned(id)
                                   ? Icons.push_pin
                                   : Icons.push_pin_outlined,
@@ -1369,14 +1370,16 @@ class CustomizeHomeScreen extends StatelessWidget {
                           if (layout.isAdded(id))
                             IconButton(
                               tooltip: l10n.homeScreenRemoveSection,
-                              icon: const Icon(Icons.remove_circle_outline),
+                              icon: const ThemedIcon(
+                                Icons.remove_circle_outline,
+                              ),
                               onPressed: () => layout.remove(id),
                             ),
                           ReorderableDragStartListener(
                             index: i,
                             child: const Padding(
                               padding: EdgeInsets.all(8),
-                              child: Icon(Icons.drag_handle),
+                              child: ThemedIcon(Icons.drag_handle),
                             ),
                           ),
                         ],

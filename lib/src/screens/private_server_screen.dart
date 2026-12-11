@@ -7,6 +7,7 @@ import '../data/sync_sources.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../l10n.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Synchronizacja › … › Prywatny serwer" (and Odtwarzanie › Źródła) — the addresses of the
 /// user's MusicDatabase server (remote, and local for the home Wi-Fi) and its certificate; one
@@ -333,7 +334,7 @@ class _PrivateServerScreenState extends State<PrivateServerScreen> {
           if (ServerTrust.instance.hasPins) ...[
             SectionTitle(l10n.privateServerScreenCertificate),
             ListTile(
-              leading: const Icon(Icons.verified_user_outlined),
+              leading: const ThemedIcon(Icons.verified_user_outlined),
               title: Text(l10n.privateServerScreenCertificateTrusted),
               subtitle: Text(l10n.privateServerScreenCertificateHelp),
               trailing: TextButton(
@@ -344,7 +345,7 @@ class _PrivateServerScreenState extends State<PrivateServerScreen> {
           ],
           SectionTitle(l10n.privateServerScreenLocalWifi),
           ListTile(
-            leading: Icon(wifi == null ? Icons.wifi_off : Icons.wifi),
+            leading: ThemedIcon(wifi == null ? Icons.wifi_off : Icons.wifi),
             title: Text(wifi ?? l10n.privateServerScreenNoWifiPicked),
             subtitle: Text(
               wifi == null
@@ -355,7 +356,7 @@ class _PrivateServerScreenState extends State<PrivateServerScreen> {
                 ? null
                 : IconButton(
                     tooltip: l10n.privateServerScreenRemoveWifi,
-                    icon: Icon(Icons.close, color: palette.textSecondary),
+                    icon: ThemedIcon(Icons.close, color: palette.textSecondary),
                     onPressed: () => sync.setLocalWifi(null),
                   ),
           ),
@@ -385,7 +386,7 @@ class _PrivateServerScreenState extends State<PrivateServerScreen> {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.wifi_find),
+                  : const ThemedIcon(Icons.wifi_find),
               label: Text(
                 _searchingServer
                     ? l10n.privateServerScreenSearchingServer

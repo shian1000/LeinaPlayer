@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'themed_icon.dart';
 
 /// Gradient placeholder instead of real artwork — cheap to draw on the old target phone.
 class CoverArt extends StatelessWidget {
@@ -36,7 +37,7 @@ class CoverArt extends StatelessWidget {
           colors: [base, Color.lerp(base, palette.background, 0.55)!],
         ),
       ),
-      child: Icon(
+      child: ThemedIcon(
         icon,
         color: palette.textPrimary.withValues(alpha: 0.7),
         size: size * 0.4,

@@ -12,6 +12,7 @@ import '../widgets/menu_sheet.dart';
 import '../widgets/playlist_picker.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/themed_icon.dart';
 
 /// Biblioteka › Polubione utwory ([LikedSongs]): the songs, newest first. Songs saved "Na
 /// później" are shown only by Home's row of that name, so Biblioteka has no list of them to
@@ -43,7 +44,7 @@ class SavedSongsScreen extends StatelessWidget {
           if (hits.isNotEmpty)
             IconButton(
               tooltip: l10n.savedSongsScreenMenu,
-              icon: const Icon(Icons.more_vert),
+              icon: const ThemedIcon(Icons.more_vert),
               onPressed: () => showMenuSheet(
                 context,
                 idPrefix: '$id › Menu (⋮)',
@@ -76,7 +77,7 @@ class SavedSongsScreen extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: FilledButton.icon(
-                    icon: const Icon(Icons.play_arrow),
+                    icon: const ThemedIcon(Icons.play_arrow),
                     label: Text(l10n.commonPlay),
                     onPressed: () {
                       final queue = PlaybackQueueScope.of(context);
@@ -101,7 +102,7 @@ class SavedSongsScreen extends StatelessWidget {
                 playlistName: id,
                 trailing: IconButton(
                   tooltip: l10n.savedSongsScreenSongMenu,
-                  icon: const Icon(Icons.more_vert),
+                  icon: const ThemedIcon(Icons.more_vert),
                   onPressed: () => showSongMenu(
                     context,
                     hit,

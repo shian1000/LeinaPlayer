@@ -8,6 +8,7 @@ import '../data/problem_report.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Problemy › Zgłoś problem" (Synchronizacja › Raportowanie błędów › Telefon): what happened (optional), the report as it will be sent
 /// — version, phone, the error log — and "Wyślij", which hands a `.txt` to "Udostępnij". Nothing
@@ -121,7 +122,7 @@ class _ProblemReportScreenState extends State<ProblemReportScreen> {
               shape: palette.pillShape,
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
-            icon: const Icon(Icons.send),
+            icon: const ThemedIcon(Icons.send),
             label: Text(l10n.problemReportScreenSend),
             onPressed: report == null ? null : _send,
           ),

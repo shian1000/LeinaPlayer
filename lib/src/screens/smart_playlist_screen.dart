@@ -12,6 +12,7 @@ import '../widgets/playlist_picker.dart';
 import '../widgets/scrolling_text.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/themed_icon.dart';
 
 const _id = 'Dynamiczna playlista';
 
@@ -33,7 +34,7 @@ class SmartPlaylistsScreen extends StatelessWidget {
       floatingActionButton: playlists == null
           ? null
           : FloatingActionButton.extended(
-              icon: const Icon(Icons.add),
+              icon: const ThemedIcon(Icons.add),
               label: Text(l10n.smartPlaylistScreenNew),
               onPressed: () => createSmartPlaylist(context),
             ),
@@ -76,7 +77,7 @@ class SmartPlaylistTile extends StatelessWidget {
           color: palette.chip,
           borderRadius: palette.radius(4),
         ),
-        child: Icon(Icons.auto_mode, color: palette.textSecondary),
+        child: ThemedIcon(Icons.auto_mode, color: palette.textSecondary),
       ),
       title: ScrollingText(playlist.name),
       subtitle: Text(l10n.smartPlaylistScreenTileSubtitle(playlist.rule)),
@@ -231,7 +232,7 @@ class SmartPlaylistScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: l10n.smartPlaylistScreenMenu,
-            icon: const Icon(Icons.more_vert),
+            icon: const ThemedIcon(Icons.more_vert),
             onPressed: () => showMenuSheet(
               context,
               idPrefix: '$_id › Menu (⋮)',
@@ -279,7 +280,7 @@ class SmartPlaylistScreen extends StatelessWidget {
               child: Row(
                 children: [
                   FilledButton.icon(
-                    icon: const Icon(Icons.play_arrow),
+                    icon: const ThemedIcon(Icons.play_arrow),
                     label: Text(l10n.commonPlay),
                     onPressed: hits.isEmpty
                         ? null
@@ -287,7 +288,7 @@ class SmartPlaylistScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
-                    icon: const Icon(Icons.shuffle),
+                    icon: const ThemedIcon(Icons.shuffle),
                     label: Text(l10n.smartPlaylistScreenShuffle),
                     onPressed: hits.isEmpty ? null : () => play(shuffled: true),
                   ),

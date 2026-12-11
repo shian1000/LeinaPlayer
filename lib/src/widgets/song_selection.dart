@@ -10,6 +10,7 @@ import 'playlist_picker.dart';
 import 'scrolling_text.dart';
 import 'song_tile.dart';
 import '../l10n.dart';
+import 'themed_icon.dart';
 
 /// Songs ticked in a list after a long press on one of them, for doing the same to all of them.
 /// Keys tell rows apart ([SongSelection.keyOf], or a row's position where one song may be listed
@@ -280,7 +281,7 @@ class _SelectionBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
                 children: [
-                  Icon(action.icon, color: palette.textPrimary),
+                  ThemedIcon(action.icon, color: palette.textPrimary),
                   const SizedBox(height: 4),
                   ScrollingText(
                     action.label,
@@ -312,7 +313,7 @@ class _SelectionBar extends StatelessWidget {
                 children: [
                   IconButton(
                     tooltip: l10n.songSelectionCancelSelection,
-                    icon: const Icon(Icons.close),
+                    icon: const ThemedIcon(Icons.close),
                     onPressed: selection.clear,
                   ),
                   Expanded(
@@ -369,7 +370,7 @@ class SelectableCover extends StatelessWidget {
                 ? palette.background.withValues(alpha: 0.55)
                 : Colors.transparent,
             child: ticked
-                ? Icon(Icons.check_circle, color: palette.accent)
+                ? ThemedIcon(Icons.check_circle, color: palette.accent)
                 : null,
           ),
         ),

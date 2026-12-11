@@ -8,6 +8,7 @@ import '../data/youtube_library.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Odtwarzanie › Ukryte utwory": the songs hidden with "Ukryj utwór", newest first,
 /// each with "Przestań ukrywać".
@@ -47,7 +48,7 @@ class HiddenSongsScreen extends StatelessWidget {
                     hit: hit,
                     trailing: IconButton(
                       tooltip: l10n.hiddenSongsScreenUnhide,
-                      icon: const Icon(Icons.visibility_outlined),
+                      icon: const ThemedIcon(Icons.visibility_outlined),
                       onPressed: () => hidden?.toggle(hit),
                     ),
                   ),

@@ -10,6 +10,7 @@ import '../widgets/scrolling_text.dart';
 import '../widgets/song_cover.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/themed_icon.dart';
 
 /// A plain list of songs picked by something other than a playlist (a decade, a language, a
 /// country in Wyszukaj's "Przeglądaj"): "Odtwórz", "Losowo" and the song rows.
@@ -60,7 +61,7 @@ class SongListScreen extends StatelessWidget {
           if (hits.isNotEmpty)
             IconButton(
               tooltip: l10n.songListScreenMenu,
-              icon: const Icon(Icons.more_vert),
+              icon: const ThemedIcon(Icons.more_vert),
               onPressed: () => showMenuSheet(
                 context,
                 idPrefix: '$title › Menu (⋮)',
@@ -98,7 +99,7 @@ class SongListScreen extends StatelessWidget {
               child: Row(
                 children: [
                   FilledButton.icon(
-                    icon: const Icon(Icons.play_arrow),
+                    icon: const ThemedIcon(Icons.play_arrow),
                     label: Text(l10n.commonPlay),
                     onPressed: hits.isEmpty
                         ? null
@@ -106,7 +107,7 @@ class SongListScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
-                    icon: const Icon(Icons.shuffle),
+                    icon: const ThemedIcon(Icons.shuffle),
                     label: Text(l10n.songListScreenShuffle),
                     onPressed: hits.isEmpty ? null : () => play(shuffled: true),
                   ),

@@ -16,6 +16,7 @@ import '../widgets/scrolling_text.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/song_names.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Wyświetl utwory, których nie ma w bazie danych" from a playlist's or an own mood's ⋮: its
 /// tracks not recognised as MusicDatabase songs, with "Poproś MusicDatabase o dodanie" asking for all of
@@ -171,7 +172,7 @@ class _MissingTracksScreenState extends State<MissingTracksScreen> {
                           ),
                         ),
                       ),
-                      Icon(
+                      ThemedIcon(
                         _showRejected ? Icons.expand_less : Icons.expand_more,
                         size: 20,
                         color: palette.accent,
@@ -333,7 +334,7 @@ class _RequestMissingButtonState extends State<_RequestMissingButton> {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.playlist_add_check),
+                  : const ThemedIcon(Icons.playlist_add_check),
               label: Text(l10n.missingTracksScreenRequestButton),
               onPressed: _busy ? null : _request,
             ),

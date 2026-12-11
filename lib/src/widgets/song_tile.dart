@@ -37,6 +37,7 @@ import 'song_cover.dart';
 import 'swipe_actions.dart';
 import 'song_info.dart';
 import 'song_names.dart';
+import 'themed_icon.dart';
 
 /// Result title; the song in the player is highlighted like in the reference app.
 class CurrentTitle extends StatelessWidget {
@@ -410,7 +411,7 @@ class SongTile extends StatelessWidget {
             if (fullAlbum) ...[
               const WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
-                child: Icon(Icons.album, size: 14),
+                child: ThemedIcon(Icons.album, size: 14),
               ),
               const TextSpan(text: ' '),
             ],
@@ -426,7 +427,7 @@ class SongTile extends StatelessWidget {
                 if (bookmarked)
                   Tooltip(
                     message: l10n.songTileBookmark,
-                    child: Icon(
+                    child: ThemedIcon(
                       Icons.bookmark,
                       size: 18,
                       color: palette.accent,
@@ -525,7 +526,7 @@ class SourceIcons extends StatelessWidget {
                   ? null
                   : Tooltip(
                       message: tooltip,
-                      child: Icon(icon, size: 16, color: color),
+                      child: ThemedIcon(icon, size: 16, color: color),
                     ),
             ),
             if (!hit.inMainDatabase)
@@ -560,7 +561,7 @@ class SourceIcons extends StatelessWidget {
                       color: palette.background,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
+                    child: ThemedIcon(
                       Icons.offline_pin,
                       size: 10,
                       color: palette.accent,
@@ -679,7 +680,7 @@ class SongMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: l10n.songTileSongMenu,
-    icon: const Icon(Icons.more_vert),
+    icon: const ThemedIcon(Icons.more_vert),
     onPressed: () => showSongMenu(context, hit, idPrefix: idPrefix),
   );
 }

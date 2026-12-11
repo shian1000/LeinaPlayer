@@ -39,6 +39,7 @@ import 'playlist_add_screen.dart';
 import 'playlist_edit_screen.dart';
 import 'song_search_screen.dart';
 import '../widgets/song_names.dart';
+import '../widgets/themed_icon.dart';
 
 const _id = 'Playlista';
 
@@ -757,7 +758,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     backgroundColor: Color.lerp(tint, palette.background, 0.4),
     leading: IconButton(
       tooltip: l10n.playlistScreenCloseSearch,
-      icon: const Icon(Icons.arrow_back),
+      icon: const ThemedIcon(Icons.arrow_back),
       onPressed: () => Navigator.of(context).pop(),
     ),
     titleSpacing: 0,
@@ -777,7 +778,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       if (_query.text.isNotEmpty)
         IconButton(
           tooltip: l10n.playlistScreenClear,
-          icon: const Icon(Icons.close),
+          icon: const ThemedIcon(Icons.close),
           onPressed: () => setState(_query.clear),
         ),
     ],
@@ -846,7 +847,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     subtitle: hit.shownArtist(context),
     trailing: IconButton(
       tooltip: l10n.playlistScreenSongMenu,
-      icon: Icon(Icons.more_vert, color: context.palette.textSecondary),
+      icon: ThemedIcon(Icons.more_vert, color: context.palette.textSecondary),
       onPressed: () => _showTrackMenu(hit, i),
     ),
     onLongPress: () => _showTrackMenu(hit, i),
@@ -895,18 +896,18 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   : null,
               leading: IconButton(
                 tooltip: l10n.playlistScreenBack,
-                icon: const Icon(Icons.arrow_back),
+                icon: const ThemedIcon(Icons.arrow_back),
                 onPressed: () => Navigator.of(context).pop(),
               ),
               actions: [
                 IconButton(
                   tooltip: l10n.playlistScreenSearch,
-                  icon: const Icon(Icons.search),
+                  icon: const ThemedIcon(Icons.search),
                   onPressed: tracks == null ? null : _startSearch,
                 ),
                 IconButton(
                   tooltip: l10n.playlistScreenPlaylistMenu,
-                  icon: const Icon(Icons.more_vert),
+                  icon: const ThemedIcon(Icons.more_vert),
                   onPressed: () => _showPlaylistMenu(hits),
                 ),
               ],
@@ -978,7 +979,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                Icon(
+                                ThemedIcon(
                                   _fromSpotify
                                       ? Icons.graphic_eq
                                       : Icons.smart_display_outlined,
@@ -1009,13 +1010,16 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                               _DownloadButton(hits: hits, name: _playlist.name),
                             IconButton(
                               tooltip: l10n.playlistScreenShare,
-                              icon: const Icon(Icons.share_outlined, size: 28),
+                              icon: const ThemedIcon(
+                                Icons.share_outlined,
+                                size: 28,
+                              ),
                               onPressed: () => _share(hits),
                             ),
                             const Spacer(),
                             IconButton(
                               tooltip: l10n.playlistScreenShuffle,
-                              icon: Icon(
+                              icon: ThemedIcon(
                                 Icons.shuffle,
                                 color: palette.accent,
                                 size: 30,
@@ -1058,7 +1062,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                             onStatus: onStatus,
                                           ),
                                     ),
-                              child: const Icon(Icons.play_arrow, size: 36),
+                              child: const ThemedIcon(
+                                Icons.play_arrow,
+                                size: 36,
+                              ),
                             ),
                           ],
                         ),
@@ -1245,7 +1252,7 @@ class _DownloadButton extends StatelessWidget {
         DownloadState.some => l10n.playlistScreenDownloadRest,
         DownloadState.none => l10n.playlistScreenDownload,
       },
-      icon: Icon(
+      icon: ThemedIcon(
         state == DownloadState.all
             ? Icons.download_for_offline
             : Icons.download_for_offline_outlined,
@@ -1276,7 +1283,7 @@ class _ActionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return ActionChip(
-      avatar: Icon(icon, size: 20, color: palette.accent),
+      avatar: ThemedIcon(icon, size: 20, color: palette.accent),
       label: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
       backgroundColor: palette.chip,
       side: palette.outlineSide,

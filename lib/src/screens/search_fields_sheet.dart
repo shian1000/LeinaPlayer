@@ -4,6 +4,7 @@ import '../data/song_catalog.dart';
 import '../data/source_settings.dart';
 import '../theme.dart';
 import '../l10n.dart';
+import '../widgets/themed_icon.dart';
 
 /// Filter icon that opens the "Szukaj w" sheet; shows a dot while the selection differs from
 /// the defaults (Tytuł, Wykonawca, Album, Nastrój, playlists and albums searched).
@@ -24,7 +25,7 @@ class SearchFieldsButton extends StatelessWidget {
         isLabelVisible: customised,
         smallSize: 8,
         backgroundColor: context.palette.accent,
-        child: const Icon(Icons.tune, size: 28),
+        child: const ThemedIcon(Icons.tune, size: 28),
       ),
       onPressed: () => showSearchFieldsSheet(context),
     );

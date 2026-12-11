@@ -11,6 +11,7 @@ import 'feature_infos.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../l10n.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Konto" (also the profile card in "Ja"): logging in with a MusicDatabase
 /// user, or who is logged in and "Wyloguj" ([ADR 0006](../../../docs/decisions/0006-musicdatabase-login.md)),
@@ -164,7 +165,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   SectionTitle(l10n.accountScreenSignInTitle),
                   if (account.needsLogin)
                     ListTile(
-                      leading: Icon(
+                      leading: ThemedIcon(
                         Icons.error_outline,
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -307,7 +308,7 @@ class _YouTubeAccountSection extends StatelessWidget {
         const SizedBox(height: 16),
         SectionTitle(l10n.accountScreenGoogleAccount),
         ListTile(
-          leading: const Icon(Icons.smart_display_outlined),
+          leading: const ThemedIcon(Icons.smart_display_outlined),
           title: Text(email),
           onLongPress: () =>
               showFeatureInfo(context, FeatureInfos.googleAccount),

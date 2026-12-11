@@ -10,6 +10,7 @@ import '../data/user_backup.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/themed_icon.dart';
 
 /// Ustawienia › Kopia zapasowa: the user's data in one file kept outside the phone, and
 /// restoring it (`user_backup.dart`).
@@ -119,7 +120,7 @@ class BackupScreen extends StatelessWidget {
         children: [
           ListTile(
             enabled: !backup.busy,
-            leading: Icon(Icons.save_alt, color: palette.accent),
+            leading: ThemedIcon(Icons.save_alt, color: palette.accent),
             title: Text(
               l10n.backupScreenExport,
               style: TextStyle(color: palette.accent),
@@ -134,7 +135,7 @@ class BackupScreen extends StatelessWidget {
             onTap: () => _export(context),
           ),
           ListTile(
-            leading: const Icon(Icons.history),
+            leading: const ThemedIcon(Icons.history),
             title: Text(l10n.backupScreenLastExport),
             subtitle: Text(
               lastExport == null
@@ -144,7 +145,7 @@ class BackupScreen extends StatelessWidget {
           ),
           ListTile(
             enabled: !backup.busy,
-            leading: const Icon(Icons.settings_backup_restore),
+            leading: const ThemedIcon(Icons.settings_backup_restore),
             title: Text(l10n.backupScreenRestoreFromFile),
             subtitle: Text(
               restoredFrom == null

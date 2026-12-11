@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/play_history.dart';
 import '../l10n.dart';
 import '../theme.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Historia odtwarzania": how long "Ostatnie" keeps plays, and clearing it.
 class HistorySettingsScreen extends StatelessWidget {
@@ -21,14 +22,14 @@ class HistorySettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.only(top: 12),
         children: [
           ListTile(
-            leading: const Icon(Icons.timer_outlined),
+            leading: const ThemedIcon(Icons.timer_outlined),
             title: Text(l10n.historySettingsScreenKeep),
             subtitle: Text(keepDaysLabel(history.keepDays)),
             onTap: () => _pickKeepDays(context, history),
           ),
           ListTile(
             enabled: history.entries.isNotEmpty,
-            leading: const Icon(Icons.delete_outline),
+            leading: const ThemedIcon(Icons.delete_outline),
             title: Text(l10n.historySettingsScreenClear),
             onTap: () => confirmClearHistory(context),
           ),
@@ -57,7 +58,7 @@ class HistorySettingsScreen extends StatelessWidget {
             ListTile(
               title: Text(keepDaysLabel(choice)),
               trailing: choice == history.keepDays
-                  ? Icon(Icons.check, color: context.palette.accent)
+                  ? ThemedIcon(Icons.check, color: context.palette.accent)
                   : null,
               onTap: () => Navigator.of(dialogContext).pop(choice),
             ),

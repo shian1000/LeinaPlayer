@@ -34,6 +34,7 @@ import 'sync_settings_screen.dart';
 import '../data/album_covers.dart';
 import '../widgets/song_cover.dart';
 import '../widgets/song_names.dart';
+import '../widgets/themed_icon.dart';
 
 /// Song search over the downloaded MusicDatabase (`music.db`), opened from the
 /// "Czego chcesz posłuchać?" field on the Wyszukaj tab. Results — songs, Biblioteka
@@ -232,7 +233,7 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
         titleSpacing: 0,
         leading: IconButton(
           tooltip: l10n.songSearchScreenBack,
-          icon: const Icon(Icons.arrow_back),
+          icon: const ThemedIcon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: TextField(
@@ -269,7 +270,7 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
           if (_query.text.isNotEmpty)
             IconButton(
               tooltip: l10n.songSearchScreenClear,
-              icon: const Icon(Icons.close),
+              icon: const ThemedIcon(Icons.close),
               onPressed: () {
                 _query.clear();
                 _onQueryChanged();
@@ -313,7 +314,7 @@ class SearchEverywhereButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: l10n.songSearchScreenSearchEverywhere,
-    icon: const Icon(Icons.travel_explore),
+    icon: const ThemedIcon(Icons.travel_explore),
     onPressed: () {
       FocusScope.of(context).unfocus();
       Navigator.of(context).push(
@@ -342,7 +343,7 @@ class _QueueResultsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: l10n.songSearchScreenQueueResults,
-      icon: const Icon(Icons.playlist_play, size: 28),
+      icon: const ThemedIcon(Icons.playlist_play, size: 28),
       onPressed: () {
         FocusScope.of(context).unfocus();
         final fullAlbums = [
@@ -666,7 +667,7 @@ class _OnlineSection extends StatelessWidget {
             side: BorderSide(color: palette.outline ?? palette.textSecondary),
             padding: const EdgeInsets.symmetric(vertical: 12),
           ),
-          icon: Icon(
+          icon: ThemedIcon(
             youTube && spotify
                 ? Icons.travel_explore
                 : youTube
@@ -744,19 +745,22 @@ class _OnlineSection extends StatelessWidget {
         )
       else if (part.error != null)
         ListTile(
-          leading: Icon(
+          leading: ThemedIcon(
             Icons.error_outline,
             color: Theme.of(context).colorScheme.error,
           ),
           title: Text(part.error!),
           trailing: IconButton(
             tooltip: l10n.commonRetry,
-            icon: const Icon(Icons.refresh),
+            icon: const ThemedIcon(Icons.refresh),
             onPressed: onSearch,
           ),
         )
       else if (value!.isEmpty)
-        ListTile(leading: const Icon(Icons.search_off), title: Text(empty))
+        ListTile(
+          leading: const ThemedIcon(Icons.search_off),
+          title: Text(empty),
+        )
       else
         ...found(value),
     ];
@@ -791,11 +795,11 @@ class _RecentSearches extends StatelessWidget {
             ),
             child: ListTile(
               contentPadding: const EdgeInsets.only(left: 16, right: 4),
-              leading: Icon(Icons.history, color: palette.textSecondary),
+              leading: ThemedIcon(Icons.history, color: palette.textSecondary),
               title: ScrollingText(query),
               trailing: IconButton(
                 tooltip: l10n.songSearchScreenRemoveRecent,
-                icon: Icon(Icons.close, color: palette.textSecondary),
+                icon: ThemedIcon(Icons.close, color: palette.textSecondary),
                 onPressed: () => _forget(() => history.remove(query)),
               ),
               onTap: () => onTap(query),
@@ -1148,7 +1152,7 @@ class _Message extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 3),
               )
             else
-              Icon(icon, size: 48, color: palette.textSecondary),
+              ThemedIcon(icon, size: 48, color: palette.textSecondary),
             const SizedBox(height: 16),
             Text(
               title,

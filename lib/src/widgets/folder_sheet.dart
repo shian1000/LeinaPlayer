@@ -7,6 +7,7 @@ import 'common.dart';
 import 'menu_sheet.dart';
 import 'scrolling_text.dart';
 import '../l10n.dart';
+import 'themed_icon.dart';
 
 /// "Przenieś do folderu" for a playlist's or mood's menu; `null` where there are no folders
 /// (widget tests).
@@ -57,9 +58,9 @@ Future<void> showMoveToFolderSheet(BuildContext context, String itemKey) {
         required VoidCallback onTap,
       }) => ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-        leading: Icon(icon, color: palette.textSecondary),
+        leading: ThemedIcon(icon, color: palette.textSecondary),
         title: ScrollingText(title),
-        trailing: here ? Icon(Icons.check, color: palette.accent) : null,
+        trailing: here ? ThemedIcon(Icons.check, color: palette.accent) : null,
         onTap: () {
           Navigator.of(sheetContext).pop();
           onTap();
@@ -75,14 +76,14 @@ Future<void> showMoveToFolderSheet(BuildContext context, String itemKey) {
           padding: const EdgeInsets.only(bottom: 16),
           children: [
             MenuSheetHeader(
-              cover: Icon(Icons.drive_file_move_outline, size: 40),
+              cover: ThemedIcon(Icons.drive_file_move_outline, size: 40),
               title: l10n.folderSheetMoveToFolder,
               subtitle: l10n.folderSheetPhoneOnly,
             ),
             const Divider(),
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              leading: Icon(
+              leading: ThemedIcon(
                 Icons.create_new_folder_outlined,
                 color: palette.textSecondary,
               ),

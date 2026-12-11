@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/database_sync.dart';
 import '../theme.dart';
 import '../l10n.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ostatnie pobranie", the last error, "Serwer udostępnia pustą bazę" and "Pobierz teraz" —
 /// at the end of Synchronizacja › Baza danych.
@@ -49,7 +50,7 @@ class DatabaseDownloadTiles extends StatelessWidget {
     return Column(
       children: [
         ListTile(
-          leading: const Icon(Icons.history),
+          leading: const ThemedIcon(Icons.history),
           title: Text(l10n.databaseDownloadTilesLastDownload),
           subtitle: Text(
             sync.downloading
@@ -67,7 +68,7 @@ class DatabaseDownloadTiles extends StatelessWidget {
         ),
         if (error != null && !sync.downloading)
           ListTile(
-            leading: Icon(
+            leading: ThemedIcon(
               Icons.error_outline,
               color: Theme.of(context).colorScheme.error,
             ),
@@ -76,7 +77,7 @@ class DatabaseDownloadTiles extends StatelessWidget {
           ),
         if (sync.serverEmpty && !sync.downloading)
           ListTile(
-            leading: Icon(Icons.info_outline, color: palette.accent),
+            leading: ThemedIcon(Icons.info_outline, color: palette.accent),
             title: Text(l10n.databaseDownloadTilesServerEmpty),
             subtitle: Text(
               sync.lastSource == DatabaseSource.github && error == null
@@ -90,7 +91,7 @@ class DatabaseDownloadTiles extends StatelessWidget {
           ),
         ListTile(
           enabled: canDownload,
-          leading: Icon(Icons.download, color: palette.accent),
+          leading: ThemedIcon(Icons.download, color: palette.accent),
           title: Text(
             l10n.databaseDownloadTilesDownloadNow,
             style: TextStyle(

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_database_app/src/app_icons.dart';
 import 'package:music_database_app/src/data/theme_repository.dart';
 import 'package:music_database_app/src/screens/theme_browser_screen.dart';
 import 'package:music_database_app/src/theme.dart';
@@ -164,6 +165,28 @@ void main() {
       'fonts': ['../evil.ttf'],
     };
     expect(() => ThemeFile.parse(jsonEncode(raw)), throwsFormatException);
+  });
+
+  test('a theme\'s icon style is read, an unknown one is the default', () {
+    final sharp = ThemeFile.parse(_themeJson(palette: {'iconStyle': 'sharp'}))
+        .def
+        .palette;
+    expect(sharp.iconStyle, AppIconStyle.sharp);
+    expect(sharp.iconWeight, 400);
+    expect(sharp.iconFill, isFalse);
+    final heavy = ThemeFile.parse(
+      _themeJson(palette: {'iconWeight': 900, 'iconFill': true}),
+    ).def.palette;
+    expect(heavy.iconWeight, 700);
+    expect(heavy.iconFill, isTrue);
+    final future = ThemeFile.parse(_themeJson(palette: {'iconStyle': 'pixel'}))
+        .def
+        .palette;
+    expect(future.iconStyle, AppIconStyle.filled);
+    expect(
+      ThemeFile.parse(_themeJson()).def.palette.iconStyle,
+      AppIconStyle.filled,
+    );
   });
 
   test('bad theme files are refused', () {

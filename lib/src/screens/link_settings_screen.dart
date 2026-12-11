@@ -6,6 +6,7 @@ import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/scrolling_text.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Otwieranie linków": what a tapped YouTube or Spotify link does — the sheet
 /// asking each time (`LinkChooserActivity.kt`) or a remembered choice —, which apps stand for
@@ -45,7 +46,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
             ListTile(
               title: Text(linkChoiceLabel(service, choice)),
               trailing: choice == current
-                  ? Icon(Icons.check, color: context.palette.accent)
+                  ? ThemedIcon(Icons.check, color: context.palette.accent)
                   : null,
               onTap: () => Navigator.of(dialogContext).pop(choice),
             ),
@@ -63,7 +64,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
     final apps = await linkAppsFor(target);
     if (!mounted) return;
     final current = _defaultApps[target]?.package;
-    final check = Icon(Icons.check, color: context.palette.accent);
+    final check = ThemedIcon(Icons.check, color: context.palette.accent);
     // An empty package stands for "Automatycznie"; null is a dismissed dialog.
     final picked = await showDialog<String>(
       context: context,
@@ -71,7 +72,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
         title: Text(_defaultAppTitle(target)),
         children: [
           ListTile(
-            leading: const Icon(Icons.auto_awesome_outlined),
+            leading: const ThemedIcon(Icons.auto_awesome_outlined),
             title: Text(l10n.linkSettingsScreenAutomatic),
             subtitle: Text(_automaticApp(target)),
             trailing: current == null ? check : null,
@@ -85,7 +86,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
           for (final app in apps)
             ListTile(
               leading: app.icon == null
-                  ? const Icon(Icons.apps)
+                  ? const ThemedIcon(Icons.apps)
                   : Image.memory(app.icon!, width: 40, height: 40),
               title: ScrollingText(app.label ?? app.package),
               trailing: app.package == current ? check : null,
@@ -141,7 +142,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
           for (final service in LinkService.values)
             ListTile(
               enabled: choices != null,
-              leading: Icon(
+              leading: ThemedIcon(
                 service == LinkService.youtube
                     ? Icons.smart_display_outlined
                     : Icons.graphic_eq,
@@ -157,7 +158,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
           for (final target in DefaultLinkApp.values)
             ListTile(
               enabled: choices != null,
-              leading: Icon(switch (target) {
+              leading: ThemedIcon(switch (target) {
                 DefaultLinkApp.youtube => Icons.smart_display_outlined,
                 DefaultLinkApp.spotify => Icons.graphic_eq,
                 DefaultLinkApp.browser => Icons.public,
@@ -170,7 +171,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
           SectionTitle(l10n.linkSettingsScreenPhoneSettings),
           paragraph(l10n.linkSettingsScreenPhoneSettingsHowTo(appName)),
           ListTile(
-            leading: const Icon(Icons.open_in_new),
+            leading: const ThemedIcon(Icons.open_in_new),
             title: Text(l10n.linkSettingsScreenOpenLinksIn(appName)),
             subtitle: Text(l10n.linkSettingsScreenOpenByDefaultPath),
             onTap: () async {

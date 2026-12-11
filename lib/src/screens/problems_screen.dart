@@ -5,6 +5,7 @@ import '../theme.dart';
 import 'error_log_screen.dart';
 import 'problem_report_screen.dart';
 import '../l10n.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Synchronizacja › Raportowanie błędów › Telefon › Problemy": the error log kept on the phone
 /// and "Zgłoś problem", which hands a report to the share sheet.
@@ -22,10 +23,10 @@ class ProblemsScreen extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           ListTile(
-            leading: const Icon(Icons.bug_report_outlined),
+            leading: const ThemedIcon(Icons.bug_report_outlined),
             title: Text(l10n.problemsScreenReport),
             subtitle: Text(l10n.problemsScreenReportHelp),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const ProblemReportScreen(),
@@ -35,7 +36,7 @@ class ProblemsScreen extends StatelessWidget {
           ListenableBuilder(
             listenable: ErrorLog.instance,
             builder: (context, _) => ListTile(
-              leading: const Icon(Icons.receipt_long_outlined),
+              leading: const ThemedIcon(Icons.receipt_long_outlined),
               title: Text(l10n.problemsScreenErrorLog),
               subtitle: Text(
                 ErrorLog.instance.entries.isEmpty
@@ -45,7 +46,7 @@ class ProblemsScreen extends StatelessWidget {
                         ErrorLog.keepFor.inDays,
                       ),
               ),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const ThemedIcon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const ErrorLogScreen()),
               ),

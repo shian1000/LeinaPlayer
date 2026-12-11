@@ -16,6 +16,7 @@ import 'history_settings_screen.dart';
 import 'playlist_screen.dart';
 import 'song_search_screen.dart';
 import '../widgets/song_names.dart';
+import '../widgets/themed_icon.dart';
 
 const _id = 'Ostatnie';
 
@@ -103,7 +104,7 @@ class _RecentsScreenState extends State<RecentsScreen> {
     backgroundColor: palette.background,
     leading: IconButton(
       tooltip: l10n.recentsScreenCloseSearch,
-      icon: const Icon(Icons.arrow_back),
+      icon: const ThemedIcon(Icons.arrow_back),
       onPressed: () => Navigator.of(context).pop(),
     ),
     titleSpacing: 0,
@@ -123,7 +124,7 @@ class _RecentsScreenState extends State<RecentsScreen> {
       if (_query.text.isNotEmpty)
         IconButton(
           tooltip: l10n.recentsScreenClear,
-          icon: const Icon(Icons.close),
+          icon: const ThemedIcon(Icons.close),
           onPressed: () => setState(_query.clear),
         ),
     ],
@@ -203,12 +204,12 @@ class _RecentsScreenState extends State<RecentsScreen> {
               actions: [
                 IconButton(
                   tooltip: l10n.recentsScreenSearch,
-                  icon: const Icon(Icons.search),
+                  icon: const ThemedIcon(Icons.search),
                   onPressed: days.isEmpty ? null : _startSearch,
                 ),
                 IconButton(
                   tooltip: l10n.recentsScreenClearHistory,
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const ThemedIcon(Icons.delete_outline),
                   onPressed: days.isEmpty
                       ? null
                       : () => confirmClearHistory(context),

@@ -4,6 +4,7 @@ import '../app_name.dart';
 import '../data/database_sync.dart';
 import '../l10n.dart';
 import '../theme.dart';
+import '../widgets/themed_icon.dart';
 
 /// The first start's question: may the music catalog come from GitHub? "Tak" leaves
 /// Synchronizacja › Baza danych › GitHub on and downloads it at once, "Nie" switches it off. Shown by
@@ -45,7 +46,7 @@ class FirstRunScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
             children: [
-              Icon(Icons.library_music, size: 56, color: palette.accent),
+              ThemedIcon(Icons.library_music, size: 56, color: palette.accent),
               const SizedBox(height: 24),
               Text(
                 l10n.firstRunScreenWelcome(appName),

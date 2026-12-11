@@ -22,6 +22,7 @@ import '../widgets/song_names.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
 import 'listening_summary_screen.dart';
+import '../widgets/themed_icon.dart';
 
 /// Ja › Statystyki słuchania: what was listened to over a period, from the plays the phone
 /// records (`listening_log.dart`, synced with the MusicDatabase account) — minutes, top songs,
@@ -606,7 +607,7 @@ class _HighlightRow extends StatelessWidget {
               h.kind == HighlightKind.artistMilestone ||
               h.kind == HighlightKind.discovery;
           final cover = hit == null
-              ? Icon(icon, size: 32, color: palette.accent)
+              ? ThemedIcon(icon, size: 32, color: palette.accent)
               : SongCover(cover: CoverRequest.of(hit), size: _cover);
           return Material(
             color: palette.surface,
@@ -645,7 +646,11 @@ class _HighlightRow extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Icon(icon, size: 16, color: palette.accent),
+                                ThemedIcon(
+                                  icon,
+                                  size: 16,
+                                  color: palette.accent,
+                                ),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: ScrollingText(

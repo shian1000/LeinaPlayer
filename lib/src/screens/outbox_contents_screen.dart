@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../widgets/scrolling_text.dart';
 import '../widgets/song_info.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Czeka na wysłanie" in Zgłoszenia poprawek (Synchronizacja › Prośby do bazy danych › Telefon): the songs reported in the
 /// requests still waiting in the outbox, with the video the phone found instead, the videos found
@@ -132,7 +133,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                     _Note(l10n.outboxContentsScreenSongRequests),
                     for (final song in songs)
                       ListTile(
-                        leading: const Icon(Icons.playlist_add),
+                        leading: const ThemedIcon(Icons.playlist_add),
                         title: ScrollingText(song.title),
                         subtitle: ScrollingText(
                           song.artist ?? l10n.outboxContentsScreenUnknownArtist,
@@ -143,7 +144,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                     _Note(l10n.outboxContentsScreenAlbumRequests),
                     for (final album in albums)
                       ListTile(
-                        leading: const Icon(Icons.album_outlined),
+                        leading: const ThemedIcon(Icons.album_outlined),
                         title: ScrollingText(album.album),
                         subtitle: ScrollingText(album.artist),
                       ),
@@ -152,7 +153,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                     _Note(l10n.outboxContentsScreenLyricsOffsets),
                     for (final offset in offsets)
                       ListTile(
-                        leading: const Icon(Icons.lyrics_outlined),
+                        leading: const ThemedIcon(Icons.lyrics_outlined),
                         title: ScrollingText(offset.title),
                         subtitle: ScrollingText(
                           '${offset.artist ?? l10n.outboxContentsScreenUnknownArtist}'
@@ -191,7 +192,7 @@ class _SongReportTile extends StatelessWidget {
     // Gone from the downloaded music.db (merged or deleted since): shown as reported.
     if (song == null) {
       return ListTile(
-        leading: const Icon(Icons.music_note_outlined),
+        leading: const ThemedIcon(Icons.music_note_outlined),
         title: ScrollingText(title),
         subtitle: ScrollingText(subtitle, maxLines: 2),
       );
@@ -285,7 +286,7 @@ class _CorrectionTile extends StatelessWidget {
     };
     final unlike = _unlikeRename;
     return ListTile(
-      leading: const Icon(Icons.edit_outlined),
+      leading: const ThemedIcon(Icons.edit_outlined),
       title: ScrollingText(
         // old_value is an artists.id in both; the song's artist is in the subtitle.
         c.table == 'songs' && c.column == 'artist_id'

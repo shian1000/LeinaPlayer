@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'cache_contents_screen.dart';
 import 'downloaded_songs_screen.dart';
+import '../widgets/themed_icon.dart';
 
 String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
@@ -129,7 +130,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
             ListTile(
               title: Text(_nextSongs(n)),
               trailing: n == settings.queuePrefetch
-                  ? Icon(Icons.check, color: context.palette.accent)
+                  ? ThemedIcon(Icons.check, color: context.palette.accent)
                   : null,
               onTap: () => Navigator.of(dialogContext).pop(n),
             ),
@@ -149,7 +150,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
             ListTile(
               title: Text('$mb MB'),
               trailing: mb == settings.coverCacheLimitMb
-                  ? Icon(Icons.check, color: context.palette.accent)
+                  ? ThemedIcon(Icons.check, color: context.palette.accent)
                   : null,
               onTap: () => Navigator.of(dialogContext).pop(mb),
             ),
@@ -184,7 +185,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
             ListTile(
               title: Text('$mb MB'),
               trailing: mb == settings.spectrumCacheLimitMb
-                  ? Icon(Icons.check, color: context.palette.accent)
+                  ? ThemedIcon(Icons.check, color: context.palette.accent)
                   : null,
               onTap: () => Navigator.of(dialogContext).pop(mb),
             ),
@@ -268,7 +269,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           if (downloads != null) ...[
             SectionTitle(l10n.cacheSettingsScreenDownloadsSection),
             ListTile(
-              leading: const Icon(Icons.download_for_offline_outlined),
+              leading: const ThemedIcon(Icons.download_for_offline_outlined),
               title: Text(l10n.cacheSettingsScreenDownloadedSongs),
               subtitle: Text(
                 l10n.cacheSettingsScreenSongsAndSize(
@@ -276,7 +277,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
                   _mb(downloads.bytes),
                 ),
               ),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const ThemedIcon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const DownloadedSongsScreen(),
@@ -285,7 +286,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
             ),
             ListTile(
               enabled: downloads.count > 0,
-              leading: const Icon(Icons.delete_outline),
+              leading: const ThemedIcon(Icons.delete_outline),
               title: Text(l10n.cacheSettingsScreenRemoveDownloads),
               onTap: () => _removeDownloads(downloads),
             ),
@@ -297,18 +298,18 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           SectionTitle(l10n.cacheSettingsScreenYouTubeSongsSection),
           ListTile(
             enabled: songsOn,
-            leading: const Icon(Icons.library_music_outlined),
+            leading: const ThemedIcon(Icons.library_music_outlined),
             title: Text(l10n.cacheSettingsScreenSongLimit),
             subtitle: Text(
               songsOn
                   ? '${settings.cacheLimit}'
                   : l10n.cacheSettingsScreenSongsOff,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => _editSongLimit(settings),
           ),
           ListTile(
-            leading: const Icon(Icons.sd_storage_outlined),
+            leading: const ThemedIcon(Icons.sd_storage_outlined),
             title: Text(l10n.cacheSettingsScreenUsedSpace),
             subtitle: Text(
               l10n.cacheSettingsScreenSongsAndSize(
@@ -316,7 +317,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
                 _mb(library.cachedBytes),
               ),
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const CacheContentsScreen(),
@@ -325,7 +326,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           ),
           ListTile(
             enabled: library.cachedCount > 0,
-            leading: const Icon(Icons.delete_outline),
+            leading: const ThemedIcon(Icons.delete_outline),
             title: Text(l10n.cacheSettingsScreenClearSongs),
             onTap: _clearSongs,
           ),
@@ -335,7 +336,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           ),
           SectionTitle(l10n.cacheSettingsScreenQueueSection),
           SwitchListTile(
-            secondary: const Icon(Icons.download_outlined),
+            secondary: const ThemedIcon(Icons.download_outlined),
             title: Text(l10n.cacheSettingsScreenPrefetch),
             subtitle: Text(
               songsOn
@@ -347,7 +348,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           ),
           ListTile(
             enabled: settings.queuePrefetchEnabled,
-            leading: const Icon(Icons.queue_music),
+            leading: const ThemedIcon(Icons.queue_music),
             title: Text(l10n.cacheSettingsScreenPrefetchCount),
             subtitle: Text(_nextSongs(settings.queuePrefetch)),
             onTap: () => _pickPrefetch(settings),
@@ -355,7 +356,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           SectionTitle(l10n.cacheSettingsScreenMatchesSection),
           ListTile(
             enabled: library.phoneMatchCount > 0,
-            leading: const Icon(Icons.youtube_searched_for),
+            leading: const ThemedIcon(Icons.youtube_searched_for),
             title: Text(l10n.cacheSettingsScreenForgetMatches),
             subtitle: Text(
               l10n.cacheSettingsScreenMatchesCount(
@@ -366,7 +367,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           ),
           ListTile(
             enabled: library.notFoundCount > 0,
-            leading: const Icon(Icons.search_off),
+            leading: const ThemedIcon(Icons.search_off),
             title: Text(l10n.cacheSettingsScreenForgetNotFound),
             subtitle: Text(
               l10n.cacheSettingsScreenNotFoundCount(
@@ -379,14 +380,14 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           if (covers != null) ...[
             SectionTitle(l10n.cacheSettingsScreenCoversSection),
             ListTile(
-              leading: const Icon(Icons.photo_size_select_large_outlined),
+              leading: const ThemedIcon(Icons.photo_size_select_large_outlined),
               title: Text(l10n.cacheSettingsScreenCoverSize),
               subtitle: Text('${settings.coverCacheLimitMb} MB'),
               onTap: () => _pickCoverLimit(settings),
             ),
             ListTile(
               enabled: covers.cachedCount > 0,
-              leading: const Icon(Icons.delete_outline),
+              leading: const ThemedIcon(Icons.delete_outline),
               title: Text(l10n.cacheSettingsScreenClearCovers),
               subtitle: Text(
                 l10n.cacheSettingsScreenCoversUsed(
@@ -400,14 +401,14 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           if (spectra != null) ...[
             SectionTitle(l10n.cacheSettingsScreenSpectrumSection),
             ListTile(
-              leading: const Icon(Icons.equalizer),
+              leading: const ThemedIcon(Icons.equalizer),
               title: Text(l10n.cacheSettingsScreenSpectrumLimit),
               subtitle: Text('${settings.spectrumCacheLimitMb} MB'),
               onTap: () => _pickSpectrumLimit(settings, spectra),
             ),
             ListTile(
               enabled: spectra.count > 0,
-              leading: const Icon(Icons.delete_outline),
+              leading: const ThemedIcon(Icons.delete_outline),
               title: Text(l10n.cacheSettingsScreenClearSpectra),
               subtitle: Text(
                 l10n.cacheSettingsScreenSongsAndSize(
@@ -424,7 +425,10 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           ],
           const Divider(height: 32),
           ListTile(
-            leading: Icon(Icons.delete_sweep_outlined, color: palette.accent),
+            leading: ThemedIcon(
+              Icons.delete_sweep_outlined,
+              color: palette.accent,
+            ),
             title: Text(l10n.cacheSettingsScreenClearAll),
             subtitle: Text(l10n.cacheSettingsScreenClearAllSubtitle),
             onTap: () => _clearAll(covers),

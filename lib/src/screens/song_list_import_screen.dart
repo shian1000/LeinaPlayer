@@ -20,6 +20,7 @@ import '../widgets/scrolling_text.dart';
 import '../widgets/song_names.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/swipe_actions.dart';
+import '../widgets/themed_icon.dart';
 
 /// What "Dodaj z pliku" makes.
 enum SongListTarget { playlist, mood }
@@ -356,14 +357,14 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
         _ReadingPreview(_reading),
         const SizedBox(height: 16),
         FilledButton.icon(
-          icon: const Icon(Icons.check),
+          icon: const ThemedIcon(Icons.check),
           label: Text(l10n.songListImportYes),
           onPressed: _confirm,
         ),
         if (swapped != null) ...[
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            icon: const Icon(Icons.swap_vert),
+            icon: const ThemedIcon(Icons.swap_vert),
             label: Text(l10n.songListImportSwap),
             onPressed: () => setState(() => _reading = swapped),
           ),
@@ -371,7 +372,9 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
         if (others.isNotEmpty) ...[
           const SizedBox(height: 8),
           TextButton.icon(
-            icon: Icon(_showOthers ? Icons.expand_less : Icons.expand_more),
+            icon: ThemedIcon(
+              _showOthers ? Icons.expand_less : Icons.expand_more,
+            ),
             label: Text(l10n.songListImportOtherReadings),
             onPressed: () => setState(() => _showOthers = !_showOthers),
           ),
@@ -643,7 +646,7 @@ class _ItemTile extends StatelessWidget {
     };
     return ListTile(
       onTap: onTap,
-      leading: Icon(icon, color: included ? palette.accent : error),
+      leading: ThemedIcon(icon, color: included ? palette.accent : error),
       title: ScrollingText(
         title,
         style: TextStyle(color: included ? null : palette.textSecondary),
@@ -657,7 +660,7 @@ class _ItemTile extends StatelessWidget {
       ),
       trailing: IconButton(
         tooltip: l10n.songListImportRemove,
-        icon: const Icon(Icons.close),
+        icon: const ThemedIcon(Icons.close),
         onPressed: onRemove,
       ),
     );

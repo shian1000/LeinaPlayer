@@ -13,6 +13,7 @@ import '../widgets/scrolling_text.dart';
 import '../widgets/song_names.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Pamięć podręczna › Pobrane utwory": the songs kept with "Pobierz", by title. Tapping one plays
 /// it and then the rest of the list; ⊖ or dragging it left takes it out of the downloads. A server
@@ -100,7 +101,10 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
 
     Widget removeButton(VoidCallback onPressed) => IconButton(
       tooltip: l10n.downloadedSongsScreenRemove,
-      icon: Icon(Icons.remove_circle_outline, color: palette.textSecondary),
+      icon: ThemedIcon(
+        Icons.remove_circle_outline,
+        color: palette.textSecondary,
+      ),
       onPressed: onPressed,
     );
 
@@ -143,7 +147,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
             for (final download in orphans)
               ListTile(
                 key: ValueKey('file-${download.fileId}'),
-                leading: const Icon(Icons.audio_file_outlined),
+                leading: const ThemedIcon(Icons.audio_file_outlined),
                 title: ScrollingText(download.file.uri.pathSegments.last),
                 subtitle: Text(
                   l10n.downloadedSongsScreenNotInDatabase(

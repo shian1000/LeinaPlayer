@@ -7,6 +7,7 @@ import '../screens/equalizer_screen.dart';
 import '../theme.dart';
 import 'equalizer_bands.dart';
 import 'scrolling_text.dart';
+import 'themed_icon.dart';
 
 /// The full player's panel's "Korektor": ON with its lamp, the preset (a tap opens the presets)
 /// and the sliders, in the display's colours.
@@ -96,7 +97,11 @@ class EqualizerPanel extends StatelessWidget {
                               ),
                             ),
                           ),
-                          Icon(Icons.arrow_drop_down, color: front, size: 18),
+                          ThemedIcon(
+                            Icons.arrow_drop_down,
+                            color: front,
+                            size: 18,
+                          ),
                         ],
                       ),
                     ),

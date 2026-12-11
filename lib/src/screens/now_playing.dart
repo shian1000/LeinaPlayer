@@ -35,6 +35,7 @@ import '../widgets/song_cover.dart';
 import '../widgets/song_info.dart';
 import 'queue_screen.dart';
 import '../widgets/song_names.dart';
+import '../widgets/themed_icon.dart';
 
 const _id = 'Odtwarzacz';
 
@@ -343,7 +344,7 @@ class MiniPlayer extends StatelessWidget {
                           tooltip: player.playing
                               ? l10n.nowPlayingPause
                               : l10n.commonPlay,
-                          icon: Icon(
+                          icon: ThemedIcon(
                             player.playing ? Icons.pause : Icons.play_arrow,
                             size: thin ? 24 : 30,
                           ),
@@ -384,7 +385,7 @@ class _AddToPlaylistButton extends StatelessWidget {
     return IconButton(
       tooltip: l10n.nowPlayingAddToPlaylist,
       visualDensity: compact ? VisualDensity.compact : null,
-      icon: Icon(Icons.add_circle_outline, size: size),
+      icon: ThemedIcon(Icons.add_circle_outline, size: size),
       onPressed: () {
         final entry = hit == null ? null : playlistMenuEntry(context, [hit]);
         entry?.onTap?.call();
@@ -416,7 +417,7 @@ class _LikeButton extends StatelessWidget {
         child: IconButton(
           onPressed: null,
           visualDensity: compact ? VisualDensity.compact : null,
-          icon: Icon(Icons.favorite_border, size: size),
+          icon: ThemedIcon(Icons.favorite_border, size: size),
         ),
       );
     }
@@ -424,7 +425,7 @@ class _LikeButton extends StatelessWidget {
     return IconButton(
       tooltip: liked ? l10n.nowPlayingUnlike : l10n.nowPlayingLike,
       visualDensity: compact ? VisualDensity.compact : null,
-      icon: Icon(
+      icon: ThemedIcon(
         liked ? Icons.favorite : Icons.favorite_border,
         size: size,
         color: liked ? context.palette.accent : null,
@@ -470,7 +471,7 @@ Future<void> _showQuickActions(BuildContext context, SearchHit hit) {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(icon),
+                        ThemedIcon(icon),
                         const SizedBox(height: 4),
                         ScrollingText(
                           label,
@@ -802,7 +803,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           children: [
                             IconButton(
                               tooltip: l10n.nowPlayingCollapse,
-                              icon: const Icon(
+                              icon: ThemedIcon(
                                 Icons.keyboard_arrow_down,
                                 size: 32,
                               ),
@@ -974,7 +975,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             ),
                             _PlayerKey(
                               tooltip: l10n.nowPlayingPrevious,
-                              icon: const Icon(Icons.skip_previous, size: 40),
+                              icon: ThemedIcon(Icons.skip_previous, size: 40),
                               // Restarts the song, or near its start goes back (PlaybackQueue.previous).
                               onPressed: () => runQueueAction(
                                 context,
@@ -992,7 +993,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                 iconSize: 44,
                                 padding: const EdgeInsets.all(12),
                                 color: palette.background,
-                                icon: Icon(
+                                icon: ThemedIcon(
                                   player.playing
                                       ? Icons.pause
                                       : Icons.play_arrow,
@@ -1002,7 +1003,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             ),
                             _PlayerKey(
                               tooltip: l10n.nowPlayingNext,
-                              icon: const Icon(Icons.skip_next, size: 40),
+                              icon: ThemedIcon(Icons.skip_next, size: 40),
                               onPressed: queue.hasNext
                                   ? () => runQueueAction(
                                       context,
@@ -1038,7 +1039,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           children: [
                             IconButton(
                               tooltip: l10n.nowPlayingOpenInYouTube,
-                              icon: const Icon(Icons.smart_display_outlined),
+                              icon: ThemedIcon(Icons.smart_display_outlined),
                               onPressed:
                                   youTubeUri == null && musicVideoUri == null
                                   ? null
@@ -1053,7 +1054,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                               tooltip: moodFilter?.active ?? false
                                   ? l10n.nowPlayingMoodFilterOn
                                   : l10n.nowPlayingMoodFilterOff,
-                              icon: Icon(
+                              icon: ThemedIcon(
                                 Icons.filter_list,
                                 color: moodFilter?.active ?? false
                                     ? palette.accent
@@ -1065,7 +1066,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             ),
                             IconButton(
                               tooltip: l10n.nowPlayingShare,
-                              icon: const Icon(Icons.share_outlined),
+                              icon: ThemedIcon(Icons.share_outlined),
                               onPressed: queue.current == null
                                   ? null
                                   : () => showSongShareSheet(
@@ -1076,12 +1077,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             ),
                             IconButton(
                               tooltip: l10n.nowPlayingQueue,
-                              icon: const Icon(Icons.queue_music),
+                              icon: ThemedIcon(Icons.queue_music),
                               onPressed: () => QueueScreen.open(context),
                             ),
                             IconButton(
                               tooltip: l10n.nowPlayingMenu,
-                              icon: const Icon(Icons.more_vert),
+                              icon: ThemedIcon(Icons.more_vert),
                               onPressed: () {
                                 final hit = queue.current;
                                 if (hit == null) return;
@@ -1140,7 +1141,7 @@ class _LyricsScreenControls extends StatelessWidget {
             children: [
               _PlayerKey(
                 tooltip: l10n.nowPlayingPrevious,
-                icon: const Icon(Icons.skip_previous, size: 32),
+                icon: ThemedIcon(Icons.skip_previous, size: 32),
                 onPressed: () => runQueueAction(
                   context,
                   (onStatus) => queue.previous(onStatus: onStatus),
@@ -1156,14 +1157,16 @@ class _LyricsScreenControls extends StatelessWidget {
                       : l10n.commonPlay,
                   iconSize: 32,
                   color: palette.background,
-                  icon: Icon(player.playing ? Icons.pause : Icons.play_arrow),
+                  icon: ThemedIcon(
+                    player.playing ? Icons.pause : Icons.play_arrow,
+                  ),
                   onPressed: player.togglePlay,
                 ),
               ),
               const SizedBox(width: 16),
               _PlayerKey(
                 tooltip: l10n.nowPlayingNext,
-                icon: const Icon(Icons.skip_next, size: 32),
+                icon: ThemedIcon(Icons.skip_next, size: 32),
                 onPressed: queue.hasNext
                     ? () => runQueueAction(
                         context,
@@ -1192,7 +1195,7 @@ class _MoodButton extends StatelessWidget {
       tooltip: names.isEmpty
           ? l10n.nowPlayingMood
           : l10n.nowPlayingMoodNames(names.join(', ')),
-      icon: Icon(
+      icon: ThemedIcon(
         moodIcon,
         size: 28,
         color: names.isEmpty ? null : context.palette.accent,
@@ -1412,12 +1415,12 @@ class _ToggleIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     if (!palette.ledToggles) {
-      return Icon(icon, size: 28, color: on ? palette.accent : null);
+      return ThemedIcon(icon, size: 28, color: on ? palette.accent : null);
     }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 24),
+        ThemedIcon(icon, size: 24),
         const SizedBox(height: 3),
         Container(
           width: 14,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../theme_controller.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Wygląd › Język": the phone's language (Polish when the app doesn't know it) or
 /// one chosen for good. Each language is named in itself.
@@ -28,7 +29,7 @@ class LanguageScreen extends StatelessWidget {
       return ListTile(
         title: Text(title),
         subtitle: subtitle == null ? null : Text(subtitle),
-        trailing: Icon(
+        trailing: ThemedIcon(
           selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
           color: selected ? palette.accent : palette.textSecondary,
         ),

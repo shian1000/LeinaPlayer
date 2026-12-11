@@ -16,6 +16,7 @@ import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/feature_info.dart';
 import 'feature_infos.dart';
+import '../widgets/themed_icon.dart';
 
 /// One part of the account that syncs with MusicDatabase.
 typedef _SyncPart = ({
@@ -127,7 +128,7 @@ class AccountSyncTile extends StatelessWidget {
     }
 
     return ListTile(
-      leading: Icon(
+      leading: ThemedIcon(
         failed.isEmpty ? Icons.sync : Icons.sync_problem,
         color: failed.isEmpty ? null : error,
       ),
@@ -136,7 +137,7 @@ class AccountSyncTile extends StatelessWidget {
       onLongPress: () => showFeatureInfo(context, FeatureInfos.accountSync),
       trailing: IconButton(
         tooltip: l10n.syncTilesSyncNow,
-        icon: const Icon(Icons.refresh),
+        icon: const ThemedIcon(Icons.refresh),
         onPressed: syncing
             ? null
             : () async {
@@ -255,7 +256,7 @@ class SyncEverythingTileState extends State<SyncEverythingTile> {
     final problem = failed != null && failed.isNotEmpty && !_running;
     return ListTile(
       enabled: !_running,
-      leading: Icon(
+      leading: ThemedIcon(
         problem ? Icons.sync_problem : Icons.cloud_sync_outlined,
         color: problem ? error : palette.accent,
       ),
@@ -290,7 +291,7 @@ class PhoneOnlyRows extends StatelessWidget {
     final moodCount = moods?.phoneOnlyCount ?? 0;
     final folderCount = folders?.phoneOnlyCount ?? 0;
     Widget row(String title, VoidCallback onTap) => ListTile(
-      leading: const Icon(Icons.phone_android),
+      leading: const ThemedIcon(Icons.phone_android),
       title: Text(title),
       subtitle: Text(l10n.syncTilesPhoneOnlyTap),
       onTap: onTap,

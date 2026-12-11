@@ -24,6 +24,7 @@ import '../widgets/scrolling_text.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/swipe_actions.dart';
 import 'app_shell.dart';
+import '../widgets/themed_icon.dart';
 
 const _id = 'Na później';
 
@@ -130,7 +131,7 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
         actions: [
           IconButton(
             tooltip: l10n.laterLinksScreenSettings,
-            icon: const Icon(Icons.settings_outlined),
+            icon: const ThemedIcon(Icons.settings_outlined),
             onPressed: _openSettings,
           ),
         ],
@@ -506,7 +507,7 @@ class _LaterSettingsSheet extends StatelessWidget {
             ),
           ),
           SwitchListTile(
-            secondary: const Icon(Icons.check_circle_outline),
+            secondary: const ThemedIcon(Icons.check_circle_outline),
             title: Text(l10n.laterLinksScreenMarkHeardWhenQueued),
             value: settings.laterQueuedListened,
             onChanged: settings.setLaterQueuedListened,
@@ -548,7 +549,7 @@ class _LaterRow extends StatelessWidget {
           if (!link.opened) ...[
             Tooltip(
               message: l10n.laterLinksScreenUnheard,
-              child: Icon(Icons.circle, size: 10, color: palette.accent),
+              child: ThemedIcon(Icons.circle, size: 10, color: palette.accent),
             ),
             const SizedBox(width: 6),
           ],
@@ -566,7 +567,7 @@ class _LaterRow extends StatelessWidget {
       subtitle: ScrollingText(details.join(' • ')),
       trailing: IconButton(
         tooltip: l10n.laterLinksScreenLinkMenu,
-        icon: const Icon(Icons.more_vert),
+        icon: const ThemedIcon(Icons.more_vert),
         onPressed: onMenu,
       ),
       onTap: onTap,
@@ -590,7 +591,7 @@ class _ServiceIcon extends StatelessWidget {
         color: palette.chip,
         borderRadius: palette.radius(4),
       ),
-      child: Icon(
+      child: ThemedIcon(
         service == LinkService.youtube
             ? Icons.smart_display_outlined
             : Icons.graphic_eq,

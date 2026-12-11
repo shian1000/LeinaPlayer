@@ -7,6 +7,7 @@ import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/feature_info.dart';
 import 'feature_infos.dart';
+import '../widgets/themed_icon.dart';
 
 /// Short name of a playback method for lists ("1. Pamięć podręczna, 2. NewPipe, ...").
 String shortPlaybackLabel(YouTubePlaybackMethod m) => switch (m) {
@@ -71,7 +72,7 @@ class YouTubePlaybackScreen extends StatelessWidget {
             child: ReorderableListView(
               buildDefaultDragHandles: false,
               footer: SwitchListTile(
-                secondary: const Icon(Icons.eighteen_up_rating_outlined),
+                secondary: const ThemedIcon(Icons.eighteen_up_rating_outlined),
                 title: Text(l10n.youtubePlaybackScreenAgeRestrictedStandIn),
                 subtitle: Text(
                   l10n.youtubePlaybackScreenAgeRestrictedStandInNote,
@@ -91,7 +92,7 @@ class YouTubePlaybackScreen extends StatelessWidget {
                 for (final (i, method) in order.indexed)
                   ListTile(
                     key: ValueKey(method),
-                    leading: Icon(icon(method)),
+                    leading: ThemedIcon(icon(method)),
                     title: Text(method.label),
                     subtitle: Text(note(method)),
                     onLongPress: switch (method) {
@@ -120,7 +121,7 @@ class YouTubePlaybackScreen extends StatelessWidget {
                           index: i,
                           child: const Padding(
                             padding: EdgeInsets.only(left: 8),
-                            child: Icon(Icons.drag_handle),
+                            child: ThemedIcon(Icons.drag_handle),
                           ),
                         ),
                       ],

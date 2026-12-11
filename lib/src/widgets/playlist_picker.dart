@@ -11,6 +11,7 @@ import 'collection_cover.dart';
 import 'common.dart';
 import 'menu_sheet.dart';
 import 'scrolling_text.dart';
+import 'themed_icon.dart';
 
 /// "Dodaj do playlisty" for a song's menu; `null` where there are no playlists (widget tests).
 MenuSheetEntry? playlistMenuEntry(
@@ -200,7 +201,11 @@ class LikedSongsCover extends StatelessWidget {
           color: palette.accent,
           borderRadius: palette.radius(4),
         ),
-        child: Icon(Icons.favorite, color: palette.onAccent, size: size / 2),
+        child: ThemedIcon(
+          Icons.favorite,
+          color: palette.onAccent,
+          size: size / 2,
+        ),
       ),
     );
   }
@@ -256,8 +261,11 @@ Future<void> showAddToPlaylistSheet(
               _playlistLine(playlist, held[playlist.id] ?? 0, hits.length),
             ),
             trailing: held[playlist.id] == hits.length
-                ? Icon(Icons.check_circle, color: palette.accent)
-                : Icon(Icons.add_circle_outline, color: palette.textSecondary),
+                ? ThemedIcon(Icons.check_circle, color: palette.accent)
+                : ThemedIcon(
+                    Icons.add_circle_outline,
+                    color: palette.textSecondary,
+                  ),
             onTap: () async {
               Navigator.of(sheetContext).pop();
               said(await togglePlaylist(library, playlist, hits));
@@ -274,7 +282,7 @@ Future<void> showAddToPlaylistSheet(
             padding: const EdgeInsets.only(bottom: 16),
             children: [
               MenuSheetHeader(
-                cover: const Icon(Icons.playlist_add, size: 40),
+                cover: const ThemedIcon(Icons.playlist_add, size: 40),
                 title: l10n.playlistPickerAddToPlaylist,
                 subtitle: what,
               ),
@@ -291,7 +299,7 @@ Future<void> showAddToPlaylistSheet(
                       leading: const LikedSongsCover(),
                       title: Text(likedSongsLabel),
                       subtitle: Text(l10n.songsCount(liked.songs.length)),
-                      trailing: Icon(
+                      trailing: ThemedIcon(
                         all ? Icons.favorite : Icons.favorite_border,
                         color: all ? palette.accent : palette.textSecondary,
                       ),
@@ -304,7 +312,7 @@ Future<void> showAddToPlaylistSheet(
                 ),
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                leading: Icon(Icons.add, color: palette.textSecondary),
+                leading: ThemedIcon(Icons.add, color: palette.textSecondary),
                 title: Text(l10n.playlistPickerNewPlaylist),
                 onTap: () async {
                   final navigator = Navigator.of(sheetContext);
@@ -324,7 +332,7 @@ Future<void> showAddToPlaylistSheet(
                     leading: const FolderCover(size: 48),
                     title: ScrollingText(folder.name),
                     subtitle: Text(_folderLine(playlists, held, hits.length)),
-                    trailing: Icon(
+                    trailing: ThemedIcon(
                       open.contains(folder.id)
                           ? Icons.expand_less
                           : Icons.expand_more,

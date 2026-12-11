@@ -24,6 +24,7 @@ import 'mood_screen.dart';
 import 'playlist_screen.dart';
 import '../widgets/song_names.dart';
 import '../widgets/song_selection.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Kolejka", opened from the full player: every song before the current one (above, scrolled
 /// to; tapping one goes back to it), the song playing, then everything after it, under a
@@ -376,7 +377,7 @@ class _QueueScreenState extends State<QueueScreen> {
                       trackCountLabel(replaced.songCount),
                     ].join(', '),
                   ),
-                  icon: const Icon(Icons.restore),
+                  icon: const ThemedIcon(Icons.restore),
                   onPressed: () => runQueueAction(
                     context,
                     (onStatus) => queue.playReplaced(onStatus: onStatus),
@@ -388,7 +389,7 @@ class _QueueScreenState extends State<QueueScreen> {
                 Builder(
                   builder: (context) => IconButton(
                     tooltip: l10n.queueScreenSaveAsPlaylist,
-                    icon: const Icon(Icons.playlist_add),
+                    icon: const ThemedIcon(Icons.playlist_add),
                     onPressed: () => QueueScreen._saveAsPlaylist(context, [
                       for (final entry in previous) entry.hit,
                       current,
@@ -399,7 +400,7 @@ class _QueueScreenState extends State<QueueScreen> {
               if (current != null && MoodLibraryScope.maybeOf(context) != null)
                 IconButton(
                   tooltip: l10n.queueScreenMoodForAll,
-                  icon: const Icon(moodIcon),
+                  icon: const ThemedIcon(moodIcon),
                   // The songs listed: the ones the mood filter hides stay out.
                   onPressed: () => showMoodPickerForAll(context, [
                     for (final entry in previous) entry.hit,
@@ -498,17 +499,23 @@ class _QueueScreenState extends State<QueueScreen> {
                               if (playlistGroup) ...[
                                 IconButton(
                                   tooltip: l10n.queueScreenShuffleGroup,
-                                  icon: const Icon(Icons.shuffle, size: 20),
+                                  icon: const ThemedIcon(
+                                    Icons.shuffle,
+                                    size: 20,
+                                  ),
                                   onPressed: () => queue.shuffleGroup(group),
                                 ),
                                 IconButton(
                                   tooltip: l10n.queueScreenRepeatGroup,
-                                  icon: const Icon(Icons.repeat, size: 20),
+                                  icon: const ThemedIcon(
+                                    Icons.repeat,
+                                    size: 20,
+                                  ),
                                   onPressed: () => queue.repeatGroup(group),
                                 ),
                                 IconButton(
                                   tooltip: l10n.queueScreenRemoveGroup,
-                                  icon: const Icon(
+                                  icon: const ThemedIcon(
                                     Icons.playlist_remove,
                                     size: 22,
                                   ),
@@ -577,7 +584,7 @@ class _QueueScreenState extends State<QueueScreen> {
                         children: [
                           TextButton.icon(
                             onPressed: () => queue.setShuffle(!queue.shuffle),
-                            icon: Icon(
+                            icon: ThemedIcon(
                               Icons.shuffle,
                               color: queue.shuffle ? palette.accent : null,
                             ),
@@ -595,7 +602,7 @@ class _QueueScreenState extends State<QueueScreen> {
                           if (moodFilter != null)
                             TextButton.icon(
                               onPressed: () => showMoodFilterSheet(context),
-                              icon: Icon(
+                              icon: ThemedIcon(
                                 Icons.filter_list,
                                 color: filtering ? palette.accent : null,
                               ),
@@ -639,7 +646,7 @@ class _RecordMoodButton extends StatelessWidget {
       onPressed: () => recording
           ? _stop(context, recorder, moods)
           : _start(context, recorder, moods),
-      icon: Icon(
+      icon: ThemedIcon(
         recording ? Icons.fiber_manual_record : Icons.radio_button_checked,
         color: recording ? Theme.of(context).colorScheme.error : null,
       ),
@@ -760,7 +767,7 @@ class _Heading extends StatelessWidget {
           if (onTap != null)
             Padding(
               padding: const EdgeInsets.only(right: 4),
-              child: Icon(
+              child: ThemedIcon(
                 folded ? Icons.chevron_right : Icons.expand_more,
                 semanticLabel: folded
                     ? l10n.queueScreenExpandGroup
@@ -909,7 +916,7 @@ class _DragHandle extends StatelessWidget {
         padding: large
             ? const EdgeInsets.symmetric(horizontal: 16, vertical: 16)
             : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: const Icon(Icons.drag_handle),
+        child: const ThemedIcon(Icons.drag_handle),
       ),
     ),
   );

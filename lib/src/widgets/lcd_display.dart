@@ -5,6 +5,7 @@ import '../l10n.dart';
 import '../playback/player_controller.dart';
 import '../theme.dart';
 import 'scrolling_text.dart';
+import 'themed_icon.dart';
 
 /// The full player's panel's LCD, after old desktop players: whether it plays and the time (a
 /// tap shows what's left instead, like the seek bar's — [showRemaining]), the song's names and
@@ -95,7 +96,7 @@ class _LcdDisplayState extends State<LcdDisplay> {
           Expanded(
             child: Row(
               children: [
-                Icon(
+                ThemedIcon(
                   widget.player.playing ? Icons.play_arrow : Icons.pause,
                   color: palette.lcdFront,
                   size: 32,

@@ -31,6 +31,7 @@ import 'mood_screen.dart';
 import 'playlist_screen.dart';
 import 'saved_songs_screen.dart';
 import 'smart_playlist_screen.dart';
+import '../widgets/themed_icon.dart';
 
 const _id = 'Biblioteka';
 
@@ -185,7 +186,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 tooltip: _searching
                     ? l10n.libraryScreenCloseSearch
                     : l10n.libraryScreenSearchTooltip,
-                icon: Icon(_searching ? Icons.close : Icons.search, size: 30),
+                icon: ThemedIcon(
+                  _searching ? Icons.close : Icons.search,
+                  size: 30,
+                ),
                 onPressed: () => setState(() {
                   _searching = !_searching;
                   _search.clear();
@@ -198,7 +202,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
               IconButton(
                 tooltip: l10n.libraryScreenCreate,
-                icon: const Icon(Icons.add, size: 32),
+                icon: const ThemedIcon(Icons.add, size: 32),
                 onPressed: () =>
                     showCreateSheet(context, idPrefix: '$_id › Utwórz (+)'),
               ),
@@ -212,7 +216,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 autofocus: true,
                 decoration: InputDecoration(
                   hintText: l10n.libraryScreenSearchHint,
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const ThemedIcon(Icons.search),
                 ),
                 onChanged: (_) {
                   setState(() {});
@@ -375,7 +379,7 @@ class _CategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon),
+    leading: ThemedIcon(icon),
     title: Text(
       label,
       style: const TextStyle(
@@ -391,7 +395,7 @@ class _CategoryRow extends StatelessWidget {
             '$count',
             style: TextStyle(color: context.palette.textSecondary),
           ),
-        const Icon(Icons.chevron_right),
+        const ThemedIcon(Icons.chevron_right),
       ],
     ),
     onTap: onTap,
@@ -535,7 +539,7 @@ class _ArtistsScreenState extends State<ArtistsScreen> {
             child: TextField(
               decoration: InputDecoration(
                 hintText: l10n.libraryScreenSearchArtist,
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const ThemedIcon(Icons.search),
               ),
               onChanged: (text) => setState(() => _query = text),
             ),
@@ -546,7 +550,7 @@ class _ArtistsScreenState extends State<ArtistsScreen> {
               itemBuilder: (context, i) => ListTile(
                 leading: CircleAvatar(
                   backgroundColor: context.palette.chip,
-                  child: Icon(
+                  child: ThemedIcon(
                     Icons.person_outline,
                     color: context.palette.textSecondary,
                   ),
@@ -581,7 +585,7 @@ class LibraryCategoryScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: l10n.libraryScreenCreate,
-            icon: const Icon(Icons.add),
+            icon: const ThemedIcon(Icons.add),
             onPressed: () =>
                 showCreateSheet(context, idPrefix: '$_id › Utwórz (+)'),
           ),
@@ -658,7 +662,7 @@ class _ViewRow extends StatelessWidget {
         tooltip: folders.grid
             ? l10n.libraryScreenListView
             : l10n.libraryScreenGridView,
-        icon: Icon(folders.grid ? Icons.view_list : Icons.grid_view),
+        icon: ThemedIcon(folders.grid ? Icons.view_list : Icons.grid_view),
         onPressed: () => folders.setGrid(!folders.grid),
       ),
     ],
@@ -766,7 +770,7 @@ class _SortButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton.icon(
     style: TextButton.styleFrom(foregroundColor: context.palette.textPrimary),
-    icon: const Icon(Icons.swap_vert),
+    icon: const ThemedIcon(Icons.swap_vert),
     label: Text(
       folders.sortOf(folderId).label,
       style: const TextStyle(fontWeight: FontWeight.bold),
@@ -992,7 +996,7 @@ class FolderScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: l10n.libraryScreenFolderMenu,
-            icon: const Icon(Icons.more_vert),
+            icon: const ThemedIcon(Icons.more_vert),
             onPressed: () => showFolderMenu(
               context,
               folder,
@@ -1033,7 +1037,7 @@ class _EmptyMoods extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(32, 48, 32, 0),
       child: Column(
         children: [
-          Icon(moodIcon, size: 48, color: palette.textSecondary),
+          ThemedIcon(moodIcon, size: 48, color: palette.textSecondary),
           const SizedBox(height: 16),
           Text(
             l10n.libraryScreenNoMoods,
@@ -1064,7 +1068,7 @@ class _EmptyLibrary extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(32, 48, 32, 0),
       child: Column(
         children: [
-          Icon(
+          ThemedIcon(
             Icons.library_music_outlined,
             size: 48,
             color: palette.textSecondary,

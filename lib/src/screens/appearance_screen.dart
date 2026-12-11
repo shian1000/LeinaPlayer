@@ -11,6 +11,7 @@ import 'cover_panel_screen.dart';
 import 'language_screen.dart';
 import 'theme_browser_screen.dart';
 import 'transliteration_screen.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Wygląd". A light and a dark theme are chosen separately; the two switches
 /// decide which of them is shown — by hand ("Przełącz na tryb ciemny") or following the phone's
@@ -40,35 +41,35 @@ class AppearanceScreen extends StatelessWidget {
         padding: const EdgeInsets.only(top: 12),
         children: [
           ListTile(
-            leading: const Icon(Icons.language),
+            leading: const ThemedIcon(Icons.language),
             title: Text(l10n.languageTitle),
             subtitle: Text(
               languageByTag(themes.languageTag)?.name ?? l10n.languageSystem,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const LanguageScreen()),
             ),
           ),
           const Divider(height: 24),
           ListTile(
-            leading: const Icon(Icons.light_mode_outlined),
+            leading: const ThemedIcon(Icons.light_mode_outlined),
             title: Text(l10n.appearanceLightTheme),
             subtitle: Text(themes.light.name),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => _open(context, dark: false),
           ),
           ListTile(
-            leading: const Icon(Icons.dark_mode_outlined),
+            leading: const ThemedIcon(Icons.dark_mode_outlined),
             title: Text(l10n.appearanceDarkTheme),
             subtitle: Text(themes.dark.name),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => _open(context, dark: true),
           ),
           ListTile(
-            leading: const Icon(Icons.download_outlined),
+            leading: const ThemedIcon(Icons.download_outlined),
             title: Text(l10n.appearanceDownloadTheme),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const ThemeBrowserScreen(),
@@ -76,10 +77,10 @@ class AppearanceScreen extends StatelessWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.filter_vintage_outlined),
+            leading: const ThemedIcon(Icons.filter_vintage_outlined),
             title: Text(l10n.appearanceCoverFilters),
             subtitle: Text(themes.coverFilter.label),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const CoverFilterScreen(),
@@ -87,7 +88,7 @@ class AppearanceScreen extends StatelessWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.dashboard_customize_outlined),
+            leading: const ThemedIcon(Icons.dashboard_customize_outlined),
             title: Text(l10n.coverPanelTitle),
             subtitle: Text(
               themes.shownCoverPanelParts.isEmpty
@@ -96,13 +97,13 @@ class AppearanceScreen extends StatelessWidget {
                         .map(coverPanelPartName)
                         .join(', '),
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const CoverPanelScreen()),
             ),
           ),
           SwitchListTile(
-            secondary: const Icon(Icons.format_color_fill),
+            secondary: const ThemedIcon(Icons.format_color_fill),
             title: Text(l10n.appearancePlayerBackground),
             subtitle: Text(l10n.appearancePlayerBackgroundSubtitle),
             value: themes.playerBackground == PlayerBackground.solid,
@@ -112,7 +113,7 @@ class AppearanceScreen extends StatelessWidget {
           ),
           const Divider(height: 24),
           SwitchListTile(
-            secondary: const Icon(Icons.contrast),
+            secondary: const ThemedIcon(Icons.contrast),
             title: Text(l10n.appearanceDarkModeSwitch),
             subtitle: themes.followSystem
                 ? Text(
@@ -127,7 +128,7 @@ class AppearanceScreen extends StatelessWidget {
             onChanged: themes.followSystem ? null : themes.setDarkMode,
           ),
           SwitchListTile(
-            secondary: const Icon(Icons.settings_suggest_outlined),
+            secondary: const ThemedIcon(Icons.settings_suggest_outlined),
             title: Text(l10n.appearanceFollowSystem),
             subtitle: Text(l10n.appearanceFollowSystemSubtitle),
             value: themes.followSystem,
@@ -135,14 +136,14 @@ class AppearanceScreen extends StatelessWidget {
           ),
           const Divider(height: 24),
           ListTile(
-            leading: const Icon(Icons.translate),
+            leading: const ThemedIcon(Icons.translate),
             title: Text(l10n.transliterationTitle),
             subtitle: Text(switch (themes.latinNames) {
               LatinNames.original => l10n.appearanceLatinNamesOriginal,
               LatinNames.inBrackets => l10n.appearanceLatinNamesInBrackets,
               LatinNames.instead => l10n.appearanceLatinNamesInstead,
             }),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const TransliterationScreen(),
@@ -183,7 +184,7 @@ class _ThemeListScreen extends StatelessWidget {
             ListTile(
               leading: ThemeSwatch(theme.preview),
               title: Text(theme.name),
-              trailing: Icon(
+              trailing: ThemedIcon(
                 theme.id == selected.id
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,

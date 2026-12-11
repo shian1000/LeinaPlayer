@@ -23,6 +23,7 @@ import '../widgets/share_sheet.dart';
 import '../widgets/song_cover.dart';
 import '../widgets/song_names.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/themed_icon.dart';
 
 const _id = 'Odkrywaj';
 const _deckSize = 30;
@@ -128,7 +129,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   ),
                 IconButton(
                   tooltip: l10n.discoverScreenShuffle,
-                  icon: const Icon(Icons.casino_outlined),
+                  icon: const ThemedIcon(Icons.casino_outlined),
                   onPressed: () => setState(() {
                     _seed++;
                     _decks.clear();
@@ -302,7 +303,7 @@ class _DiscoverCard extends StatelessWidget {
                                   shape: BoxShape.circle,
                                 ),
                                 padding: const EdgeInsets.all(8),
-                                child: Icon(
+                                child: ThemedIcon(
                                   playing ? Icons.graphic_eq : Icons.play_arrow,
                                   size: 40,
                                   semanticLabel: l10n.commonPlay,
@@ -422,13 +423,13 @@ class _DiscoverCard extends StatelessWidget {
               Row(
                 children: [
                   FilledButton.tonalIcon(
-                    icon: const Icon(Icons.graphic_eq),
+                    icon: const ThemedIcon(Icons.graphic_eq),
                     label: Text(l10n.discoverScreenFragment),
                     onPressed: () => onPlay(fragment: true),
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
-                    icon: const Icon(Icons.play_arrow),
+                    icon: const ThemedIcon(Icons.play_arrow),
                     label: Text(l10n.discoverScreenFromStart),
                     onPressed: () => onPlay(fragment: false),
                   ),
@@ -472,7 +473,7 @@ class _SideButton extends StatelessWidget {
         width: 84,
         child: Column(
           children: [
-            Icon(icon, size: 28, color: color),
+            ThemedIcon(icon, size: 28, color: color),
             const SizedBox(height: 2),
             ScrollingText(
               label,

@@ -9,6 +9,7 @@ import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Dodaj" on a saved playlist: song search (music.db and the phone, as Wyszukaj
 /// finds them), each song with ⊕ putting it at the playlist's end at once, ✓ once it's there.
@@ -122,7 +123,7 @@ class _PlaylistAddScreenState extends State<PlaylistAddScreen> {
           if (_query.text.isNotEmpty)
             IconButton(
               tooltip: l10n.playlistAddScreenClear,
-              icon: const Icon(Icons.close),
+              icon: const ThemedIcon(Icons.close),
               onPressed: () => setState(_query.clear),
             ),
         ],
@@ -144,7 +145,7 @@ class _PlaylistAddScreenState extends State<PlaylistAddScreen> {
                     trailing: _present.contains(SongSelection.keyOf(hit))
                         ? IconButton(
                             tooltip: l10n.playlistAddScreenOnPlaylist,
-                            icon: Icon(
+                            icon: ThemedIcon(
                               Icons.check_circle,
                               color: palette.accent,
                             ),
@@ -152,7 +153,7 @@ class _PlaylistAddScreenState extends State<PlaylistAddScreen> {
                           )
                         : IconButton(
                             tooltip: l10n.playlistAddScreenAddToPlaylist,
-                            icon: const Icon(Icons.add_circle_outline),
+                            icon: const ThemedIcon(Icons.add_circle_outline),
                             onPressed: () => _add(hit),
                           ),
                   ),

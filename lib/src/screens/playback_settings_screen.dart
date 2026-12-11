@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import 'equalizer_screen.dart';
 import 'hidden_songs_screen.dart';
 import 'playback_sources_screen.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Odtwarzanie": which source plays a song (and through it each source's
 /// settings), "Przenikanie utworów", "Wyrównywanie głośności", "Korektor", and what dragging a song row
@@ -42,7 +43,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           ListTile(
-            leading: const Icon(Icons.low_priority),
+            leading: const ThemedIcon(Icons.low_priority),
             title: Text(l10n.playbackSettingsScreenSources),
             subtitle: Text(
               order.isEmpty
@@ -52,7 +53,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                         '${i + 1}. ${source.label}',
                     ].join(', '),
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const PlaybackSourcesScreen(),
@@ -61,7 +62,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
           ),
           if (HiddenSongsScope.maybeOf(context) case final hidden?)
             ListTile(
-              leading: const Icon(Icons.block),
+              leading: const ThemedIcon(Icons.block),
               title: Text(l10n.playbackSettingsScreenHiddenSongs),
               subtitle: Text(
                 hidden.songs.isEmpty
@@ -70,7 +71,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                         hidden.songs.length,
                       ),
               ),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const ThemedIcon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const HiddenSongsScreen(),
@@ -79,7 +80,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
             ),
           SectionTitle(l10n.playbackSettingsScreenTransitions),
           ListTile(
-            leading: const Icon(Icons.join_inner),
+            leading: const ThemedIcon(Icons.join_inner),
             title: Text(l10n.playbackSettingsScreenCrossfade),
             subtitle: Text(crossfadeLabel(seconds)),
           ),
@@ -122,7 +123,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 _leveling(settings, supported: snapshot.data ?? true),
           ),
           ListTile(
-            leading: const Icon(Icons.graphic_eq),
+            leading: const ThemedIcon(Icons.graphic_eq),
             title: Text(l10n.playbackSettingsScreenEqualizer),
             subtitle: Text(
               settings.equalizer
@@ -131,7 +132,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                     )
                   : l10n.playbackSettingsScreenEqualizerOff,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const EqualizerScreen()),
             ),
@@ -146,12 +147,12 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
               children: [
                 RadioListTile<bool>(
                   value: true,
-                  secondary: const Icon(Icons.playlist_play),
+                  secondary: const ThemedIcon(Icons.playlist_play),
                   title: Text(l10n.playbackSettingsScreenPlayNext),
                 ),
                 RadioListTile<bool>(
                   value: false,
-                  secondary: const Icon(Icons.queue_music),
+                  secondary: const ThemedIcon(Icons.queue_music),
                   title: Text(l10n.playbackSettingsScreenAddToQueue),
                   subtitle: Text(l10n.playbackSettingsScreenAddToQueueSubtitle),
                 ),
@@ -180,7 +181,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     return Column(
       children: [
         SwitchListTile(
-          secondary: const Icon(Icons.equalizer),
+          secondary: const ThemedIcon(Icons.equalizer),
           title: Text(l10n.playbackSettingsScreenLeveling),
           subtitle: Text(
             supported
@@ -192,7 +193,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
         ),
         ListTile(
           enabled: on,
-          leading: const Icon(Icons.tune),
+          leading: const ThemedIcon(Icons.tune),
           title: Text(l10n.playbackSettingsScreenStrength),
           subtitle: Text('$percent%'),
         ),
@@ -232,7 +233,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
           ),
         ),
         SwitchListTile(
-          secondary: const Icon(Icons.graphic_eq),
+          secondary: const ThemedIcon(Icons.graphic_eq),
           title: Text(l10n.playbackSettingsScreenMeasure),
           subtitle: Text(l10n.playbackSettingsScreenMeasureSubtitle),
           value: on && settings.levelingMeasure,

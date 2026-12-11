@@ -18,6 +18,7 @@ import 'menu_sheet.dart';
 import 'mood_sheet.dart';
 import 'song_cover.dart';
 import '../l10n.dart';
+import 'themed_icon.dart';
 
 /// The cover of a playlist or mood: the one the user picked ([CustomCovers]), else a collage
 /// of its first songs' covers — four different albums in a 2×2 grid, as the reference app does
@@ -155,7 +156,7 @@ class CollectionFrame extends StatelessWidget {
                   color: palette.background.withValues(alpha: 0.75),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
+                child: ThemedIcon(
                   moodIcon,
                   size: (size / 4).clamp(10.0, 18.0),
                   color: palette.textPrimary,
@@ -291,7 +292,7 @@ class FolderCover extends StatelessWidget {
         color: palette.chip,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Icon(
+      child: ThemedIcon(
         Icons.folder_outlined,
         size: size * 0.5,
         color: palette.textSecondary,

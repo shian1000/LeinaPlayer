@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/update_dialog.dart';
 import 'cache_settings_screen.dart';
 import '../l10n.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Informacje i pomoc": the app's version and the terms it may be shared under.
 /// Mostly a reminder for the owner — the app is for private use only and must never go to an
@@ -77,14 +78,14 @@ class AboutScreen extends StatelessWidget {
           _ApkVariantTile(packageInfo: packageInfo ?? PackageInfo.fromPlatform),
           paragraph(l10n.aboutScreenCacheText),
           ListTile(
-            leading: const Icon(Icons.sd_storage_outlined),
+            leading: const ThemedIcon(Icons.sd_storage_outlined),
             title: Text(l10n.aboutScreenCache),
             subtitle: Text(
               l10n.aboutScreenCacheUsed(
                 (cacheBytesOf(context) / (1024 * 1024)).toStringAsFixed(1),
               ),
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const CacheSettingsScreen(),
@@ -96,20 +97,20 @@ class AboutScreen extends StatelessWidget {
           SectionTitle(l10n.aboutScreenLicense),
           paragraph('GNU General Public License v3 (GPLv3)'),
           ListTile(
-            leading: const Icon(Icons.code),
+            leading: const ThemedIcon(Icons.code),
             title: Text(l10n.aboutScreenSourceCode),
             subtitle: Text(sourceUrl.toString()),
             trailing: IconButton(
               tooltip: l10n.aboutScreenCopyLink,
-              icon: const Icon(Icons.copy),
+              icon: const ThemedIcon(Icons.copy),
               onPressed: () => _copySource(context),
             ),
             onTap: () => _openSource(context),
           ),
           ListTile(
-            leading: const Icon(Icons.description_outlined),
+            leading: const ThemedIcon(Icons.description_outlined),
             title: Text(l10n.aboutScreenLibraryLicenses),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () =>
                 showLicensePage(context: context, applicationName: appName),
           ),
@@ -124,7 +125,7 @@ class AboutScreen extends StatelessWidget {
 List<Widget> _updateTiles(BuildContext context, AppUpdates updates) => [
   updateCheckTile(context, updates),
   SwitchListTile(
-    secondary: const Icon(Icons.schedule),
+    secondary: const ThemedIcon(Icons.schedule),
     title: Text(l10n.aboutScreenAutoCheck),
     subtitle: Text(l10n.aboutScreenAutoCheckSubtitle),
     value: updates.autoCheck,
@@ -151,7 +152,7 @@ Widget updateCheckTile(BuildContext context, AppUpdates updates) {
                     '${two(last.hour)}:${two(last.minute)}',
                   ));
   return ListTile(
-    leading: Icon(
+    leading: ThemedIcon(
       Icons.system_update_outlined,
       color: release != null ? palette.accent : null,
     ),
@@ -162,7 +163,7 @@ Widget updateCheckTile(BuildContext context, AppUpdates updates) {
     ),
     trailing: IconButton(
       tooltip: l10n.aboutScreenCheckNow,
-      icon: const Icon(Icons.refresh),
+      icon: const ThemedIcon(Icons.refresh),
       onPressed: updates.checking ? null : updates.check,
     ),
     onTap: updates.checking
@@ -210,7 +211,7 @@ class _VersionTileState extends State<_VersionTile> {
     builder: (context, snapshot) {
       final info = snapshot.data;
       return ListTile(
-        leading: const Icon(Icons.info_outline),
+        leading: const ThemedIcon(Icons.info_outline),
         title: Text(l10n.aboutScreenVersion(appName)),
         subtitle: Text(
           snapshot.connectionState != ConnectionState.done
@@ -251,7 +252,7 @@ class _ApkVariantTileState extends State<_ApkVariantTile> {
       final universal = info == null ? null : isUniversalApk(info.buildNumber);
       if (universal == null) return const SizedBox.shrink();
       return ListTile(
-        leading: const Icon(Icons.inventory_2_outlined),
+        leading: const ThemedIcon(Icons.inventory_2_outlined),
         title: Text(
           universal
               ? l10n.aboutScreenInstalledLarge

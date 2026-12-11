@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import 'themed_icon.dart';
 
 /// What dragging a row one way does: shown under the row, done on release past the threshold.
 class SwipeAction {
@@ -151,7 +152,7 @@ class _SwipeActionsState extends State<SwipeActions>
                                   child: AnimatedScale(
                                     scale: _armed ? 1.2 : 1,
                                     duration: const Duration(milliseconds: 120),
-                                    child: Icon(
+                                    child: ThemedIcon(
                                       action.icon,
                                       color: _armed
                                           ? action.foreground ??

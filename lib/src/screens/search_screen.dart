@@ -21,6 +21,7 @@ import 'mood_screen.dart';
 import 'search_fields_sheet.dart';
 import 'song_list_screen.dart';
 import 'song_search_screen.dart';
+import '../widgets/themed_icon.dart';
 
 class SearchScreen extends StatelessWidget {
   const SearchScreen({super.key});
@@ -58,7 +59,11 @@ class SearchScreen extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.search, color: palette.background, size: 28),
+                        ThemedIcon(
+                          Icons.search,
+                          color: palette.background,
+                          size: 28,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: ScrollingText(
@@ -460,7 +465,11 @@ class _CategoryTile extends StatelessWidget {
               bottom: -8,
               child: Transform.rotate(
                 angle: 0.4,
-                child: const Icon(Icons.album, size: 70, color: Colors.black26),
+                child: const ThemedIcon(
+                  Icons.album,
+                  size: 70,
+                  color: Colors.black26,
+                ),
               ),
             ),
             Padding(

@@ -33,6 +33,7 @@ import 'playlist_import.dart';
 import 'playlist_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
+import '../widgets/themed_icon.dart';
 
 class _TabSpec {
   const _TabSpec(this.label, this.icon, this.activeIcon);
@@ -408,7 +409,7 @@ class _BottomBar extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
+                        ThemedIcon(
                           i == currentIndex
                               ? _tabs[i].activeIcon
                               : _tabs[i].icon,

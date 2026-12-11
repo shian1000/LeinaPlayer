@@ -9,6 +9,7 @@ import '../l10n.dart';
 import '../theme.dart';
 import '../theme_controller.dart';
 import '../widgets/common.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Wygląd › Transliteracja": names in another alphabet with their Latin form,
 /// lyrics in Latin letters, and the languages left out of both.
@@ -118,7 +119,7 @@ class TransliterationScreen extends StatelessWidget {
               UkrainianTransliteration.slavic =>
                 l10n.appearanceTransliterationSlavic,
             }),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const _UkrainianTransliterationScreen(),
@@ -127,7 +128,7 @@ class TransliterationScreen extends StatelessWidget {
           ),
           const Divider(height: 24),
           ListTile(
-            leading: const Icon(Icons.block),
+            leading: const ThemedIcon(Icons.block),
             title: Text(l10n.transliterationExcludedLanguages),
             subtitle: Text(
               excluded.isEmpty
@@ -136,7 +137,7 @@ class TransliterationScreen extends StatelessWidget {
                           ..sort(compareNames))
                         .join(', '),
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const _ExcludedLanguagesScreen(),

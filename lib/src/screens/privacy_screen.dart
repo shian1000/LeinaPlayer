@@ -21,6 +21,7 @@ import 'playback_sources_screen.dart';
 import 'spotify_source_screen.dart';
 import 'youtube_source_screen.dart';
 import '../l10n.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Prywatność i połączenia": who the app talks to, why, when and what they get,
 /// each with a way to the switch that stops it — or a note that it only happens when the user
@@ -69,7 +70,7 @@ class PrivacyScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Row(
         children: [
-          Icon(
+          ThemedIcon(
             Icons.touch_app_outlined,
             size: 18,
             color: palette.textSecondary,
@@ -89,9 +90,9 @@ class PrivacyScreen extends StatelessWidget {
     );
     Widget goTo(String label, Widget Function() screen) => ListTile(
       dense: true,
-      leading: Icon(Icons.tune, color: palette.accent),
+      leading: ThemedIcon(Icons.tune, color: palette.accent),
       title: Text(label),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const ThemedIcon(Icons.chevron_right),
       onTap: () =>
           Navigator.of(context)
               .push(MaterialPageRoute<void>(builder: (_) => screen())),

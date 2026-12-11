@@ -20,6 +20,7 @@ import '../theme_controller.dart';
 import 'common.dart';
 import 'scrolling_text.dart';
 import 'song_names.dart';
+import 'themed_icon.dart';
 
 /// The Latin text (true) or the original for [hit], as the button last switched it.
 typedef _LatinChoice = ({SearchHit hit, bool latin});
@@ -291,7 +292,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
           if (widget.fullScreen)
             IconButton(
               tooltip: l10n.nowPlayingCollapse,
-              icon: const Icon(Icons.keyboard_arrow_down, size: 32),
+              icon: const ThemedIcon(Icons.keyboard_arrow_down, size: 32),
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           Expanded(
@@ -337,7 +338,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
             IconButton(
               visualDensity: VisualDensity.compact,
               tooltip: l10n.nowPlayingLyricsFullScreen,
-              icon: const Icon(Icons.fullscreen),
+              icon: const ThemedIcon(Icons.fullscreen),
               onPressed: _openFullScreen,
             ),
         ],
@@ -351,7 +352,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
     final latinShown = _latinShown(found) != null;
     return IconButton(
       visualDensity: VisualDensity.compact,
-      icon: const Icon(Icons.translate),
+      icon: const ThemedIcon(Icons.translate),
       color: latinShown ? context.palette.accent : null,
       tooltip: latinShown
           ? l10n.nowPlayingLyricsShowOriginal
@@ -381,7 +382,11 @@ class _LyricsPanelState extends State<LyricsPanel> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.lyrics_outlined, size: 48, color: palette.textSecondary),
+          ThemedIcon(
+            Icons.lyrics_outlined,
+            size: 48,
+            color: palette.textSecondary,
+          ),
           const SizedBox(height: 12),
           Text(
             text,
@@ -399,7 +404,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
       return note(
         l10n.nowPlayingLyricsFailed,
         action: OutlinedButton.icon(
-          icon: const Icon(Icons.refresh),
+          icon: const ThemedIcon(Icons.refresh),
           label: Text(l10n.commonRetry),
           onPressed: () => setState(() {
             _lyrics = LyricsFinder.instance.find(_hit!, servers: _servers);
@@ -523,7 +528,7 @@ class _OffsetControls extends StatelessWidget {
         IconButton(
           visualDensity: VisualDensity.compact,
           tooltip: l10n.nowPlayingLyricsEarlier,
-          icon: const Icon(Icons.remove),
+          icon: const ThemedIcon(Icons.remove),
           onPressed: () => onShift(-LyricsOffsets.step),
         ),
         Semantics(
@@ -544,7 +549,7 @@ class _OffsetControls extends StatelessWidget {
         IconButton(
           visualDensity: VisualDensity.compact,
           tooltip: l10n.nowPlayingLyricsLater,
-          icon: const Icon(Icons.add),
+          icon: const ThemedIcon(Icons.add),
           onPressed: () => onShift(LyricsOffsets.step),
         ),
       ],

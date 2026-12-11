@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../app_icons.dart';
 import '../theme.dart';
 import '../theme_suggestions.dart';
 
@@ -157,6 +158,12 @@ class ThemeFile {
           playlistRows: p['playlistRows'] as bool? ?? false,
           thinMiniPlayer: p['thinMiniPlayer'] as bool? ?? false,
           windowTitleBar: p['windowTitleBar'] as bool? ?? false,
+          iconStyle: AppIconStyle.named(p['iconStyle']),
+          iconWeight: switch (p['iconWeight']) {
+            final num weight => weight.toDouble().clamp(100, 700),
+            _ => 400,
+          },
+          iconFill: p['iconFill'] as bool? ?? false,
           lcdBackground: optional('lcdBackground'),
           lcdForeground: optional('lcdForeground'),
           lcdFontFamily: lcdFont?['fontFamily'] as String?,

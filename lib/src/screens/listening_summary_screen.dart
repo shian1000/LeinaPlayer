@@ -18,6 +18,7 @@ import '../widgets/scrolling_text.dart';
 import '../widgets/song_cover.dart';
 import '../widgets/song_names.dart';
 import 'listening_stats_screen.dart';
+import '../widgets/themed_icon.dart';
 
 /// A year's or a season's summary as full-screen cards, after Spotify Wrapped: a tap on the
 /// right goes on, on the left back (swiping too); the last card can be shared as a picture.
@@ -163,7 +164,7 @@ class _ListeningSummaryScreenState extends State<ListeningSummaryScreen> {
                     ),
                   IconButton(
                     tooltip: l10n.commonClose,
-                    icon: const Icon(Icons.close),
+                    icon: const ThemedIcon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -177,7 +178,7 @@ class _ListeningSummaryScreenState extends State<ListeningSummaryScreen> {
                 child: Center(
                   child: FilledButton.icon(
                     onPressed: _sharing ? null : _share,
-                    icon: const Icon(Icons.share),
+                    icon: const ThemedIcon(Icons.share),
                     label: Text(l10n.listeningSummaryScreenShare),
                   ),
                 ),

@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/feature_info.dart';
 import 'feature_infos.dart';
 import '../widgets/common.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Spotify": searching for Spotify playlists and where they come
 /// from. Spotify isn't a place to play from — its tracks are found in MusicDatabase, on the phone
@@ -33,13 +34,13 @@ class SpotifySourceScreen extends StatelessWidget {
         children: [
           SectionTitle(l10n.spotifySourceScreenSearchSection),
           SwitchListTile(
-            secondary: const Icon(Icons.queue_music),
+            secondary: const ThemedIcon(Icons.queue_music),
             title: Text(l10n.spotifySourceScreenPlaylistSearch),
             value: settings.spotifyPlaylistSearch,
             onChanged: settings.setSpotifyPlaylistSearch,
           ),
           ListTile(
-            leading: const Icon(Icons.api),
+            leading: const ThemedIcon(Icons.api),
             title: const Text('Spotify API'),
             onLongPress: () =>
                 showFeatureInfo(context, FeatureInfos.spotifyApi),
@@ -48,7 +49,7 @@ class SpotifySourceScreen extends StatelessWidget {
                   ? l10n.spotifySourceScreenNoKey
                   : 'Client ID ${_masked(clientId!)}',
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => showDialog<void>(
               context: context,
               builder: (_) => _ApiKeyDialog(settings: settings),
@@ -138,7 +139,7 @@ class _ApiKeyDialogState extends State<_ApiKeyDialog> {
                   tooltip: _showSecret
                       ? l10n.spotifySourceScreenHideSecret
                       : l10n.spotifySourceScreenShowSecret,
-                  icon: Icon(
+                  icon: ThemedIcon(
                     _showSecret ? Icons.visibility_off : Icons.visibility,
                   ),
                   onPressed: () => setState(() => _showSecret = !_showSecret),

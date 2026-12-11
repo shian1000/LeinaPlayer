@@ -4,6 +4,7 @@ import '../l10n.dart';
 import '../theme.dart';
 import '../theme_controller.dart';
 import '../widgets/common.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Wygląd › Panel pod okładką": what a tap on the full player's cover shows in its
 /// place, and which of the two the player opens on.
@@ -47,7 +48,10 @@ class CoverPanelScreen extends StatelessWidget {
             ),
           if (on && themes.coverPanelParts.isEmpty)
             ListTile(
-              leading: Icon(Icons.info_outline, color: palette.textSecondary),
+              leading: ThemedIcon(
+                Icons.info_outline,
+                color: palette.textSecondary,
+              ),
               title: Text(
                 l10n.coverPanelNothingTicked,
                 style: TextStyle(color: palette.textSecondary),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'scrolling_text.dart';
+import 'themed_icon.dart';
 
 class MenuSheetEntry {
   const MenuSheetEntry(
@@ -60,17 +61,17 @@ Future<void> showMenuSheet(
           Widget innerTile(MenuSheetEntry inner, double indent) => ListTile(
             dense: true,
             contentPadding: EdgeInsets.only(left: indent, right: 20),
-            leading: Icon(inner.icon, color: palette.textSecondary),
+            leading: ThemedIcon(inner.icon, color: palette.textSecondary),
             title: ScrollingText(inner.label),
             subtitle: inner.subtitle == null ? null : Text(inner.subtitle!),
             trailing: inner.submenu != null
-                ? Icon(
+                ? ThemedIcon(
                     openInner == inner.label
                         ? Icons.expand_less
                         : Icons.chevron_right,
                   )
                 : inner.checked
-                ? Icon(Icons.check_circle, color: palette.accent)
+                ? ThemedIcon(Icons.check_circle, color: palette.accent)
                 : null,
             onTap: inner.submenu != null
                 ? () => setState(
@@ -101,7 +102,7 @@ Future<void> showMenuSheet(
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 20,
                       ),
-                      leading: Icon(
+                      leading: ThemedIcon(
                         entry.icon,
                         color: palette.textSecondary,
                         size: 22,
@@ -124,9 +125,12 @@ Future<void> showMenuSheet(
                         ? CircleAvatar(
                             radius: 24,
                             backgroundColor: palette.chip,
-                            child: Icon(entry.icon, color: palette.textPrimary),
+                            child: ThemedIcon(
+                              entry.icon,
+                              color: palette.textPrimary,
+                            ),
                           )
-                        : Icon(
+                        : ThemedIcon(
                             entry.icon,
                             color: palette.textSecondary,
                             size: 26,
@@ -145,7 +149,7 @@ Future<void> showMenuSheet(
                         ? const PremiumBadge()
                         : entry.submenu == null
                         ? null
-                        : Icon(
+                        : ThemedIcon(
                             open == entry.label
                                 ? Icons.expand_less
                                 : Icons.chevron_right,

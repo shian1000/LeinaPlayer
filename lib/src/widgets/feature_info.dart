@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n.dart';
 import '../theme.dart';
+import 'themed_icon.dart';
 
 /// A button at the bottom of a [FeatureInfo] sheet; [onTap] runs after the sheet closes, with
 /// the context the sheet was opened from.
@@ -89,7 +90,7 @@ Future<void> showFeatureInfo(BuildContext context, FeatureInfo info) {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Row(
                 children: [
-                  Icon(Icons.info_outline, color: palette.accent),
+                  ThemedIcon(Icons.info_outline, color: palette.accent),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -125,9 +126,9 @@ Future<void> showFeatureInfo(BuildContext context, FeatureInfo info) {
             for (final action in info.actions)
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                leading: Icon(action.icon, color: palette.accent),
+                leading: ThemedIcon(action.icon, color: palette.accent),
                 title: Text(action.label),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const ThemedIcon(Icons.chevron_right),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   action.onTap(context);

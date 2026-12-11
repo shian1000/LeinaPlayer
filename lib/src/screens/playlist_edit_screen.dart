@@ -9,6 +9,7 @@ import '../widgets/scrolling_text.dart';
 import '../widgets/song_cover.dart';
 import '../widgets/song_names.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Edytuj" on a playlist made on the phone: its tracks in their own order, dragged by the
 /// handle to move and taken out with ⊖. Nothing changes until "Zapisz"; Back drops the edit
@@ -113,7 +114,7 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
                     children: [
                       IconButton(
                         tooltip: l10n.playlistEditScreenRemove,
-                        icon: Icon(
+                        icon: ThemedIcon(
                           Icons.remove_circle_outline,
                           color: palette.textSecondary,
                         ),
@@ -134,7 +135,7 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
                     index: i,
                     child: const Padding(
                       padding: EdgeInsets.all(8),
-                      child: Icon(Icons.drag_handle),
+                      child: ThemedIcon(Icons.drag_handle),
                     ),
                   ),
                 );

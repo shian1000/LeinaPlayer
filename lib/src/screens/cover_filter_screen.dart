@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../theme_controller.dart';
 import '../widgets/color_picker.dart';
 import '../widgets/song_cover.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Wygląd › Filtry do albumów": a look laid over every album cover, how strong it
 /// is, previewed on the song in the player.
@@ -104,7 +105,7 @@ class _CoverFilterScreenState extends State<CoverFilterScreen> {
             ListTile(
               title: Text(filter.label),
               subtitle: Text(_note(filter)),
-              trailing: Icon(
+              trailing: ThemedIcon(
                 filter == selected
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
@@ -224,7 +225,7 @@ class _ColorRow extends StatelessWidget {
               radius: 18,
               backgroundColor: c,
               child: _isSelected(c)
-                  ? Icon(Icons.check, color: contrastOn(c))
+                  ? ThemedIcon(Icons.check, color: contrastOn(c))
                   : null,
             ),
           ),
@@ -279,7 +280,7 @@ class _ColorRow extends StatelessWidget {
                         radius: 18,
                         backgroundColor: palette.surface,
                         child: selected == null
-                            ? Icon(Icons.check, color: palette.accent)
+                            ? ThemedIcon(Icons.check, color: palette.accent)
                             : Text(
                                 l10n.coverFilterScreenAutoLetter,
                                 style: TextStyle(color: palette.textSecondary),
@@ -304,7 +305,7 @@ class _ColorRow extends StatelessWidget {
                     child: CircleAvatar(
                       radius: 18,
                       backgroundColor: palette.surface,
-                      child: Icon(Icons.add, color: palette.textPrimary),
+                      child: ThemedIcon(Icons.add, color: palette.textPrimary),
                     ),
                   ),
                 ),

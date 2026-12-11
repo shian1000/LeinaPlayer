@@ -21,6 +21,7 @@ import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
 import 'missing_tracks_screen.dart';
 import 'song_search_screen.dart';
+import '../widgets/themed_icon.dart';
 
 const _id = 'Nastrój';
 
@@ -103,13 +104,13 @@ class _MoodScreenState extends State<MoodScreen> {
             tooltip: _query == null
                 ? l10n.moodScreenSearch
                 : l10n.moodScreenCloseSearch,
-            icon: Icon(_query == null ? Icons.search : Icons.close),
+            icon: ThemedIcon(_query == null ? Icons.search : Icons.close),
             onPressed: () =>
                 setState(() => _query = _query == null ? '' : null),
           ),
           IconButton(
             tooltip: l10n.moodScreenMoodMenu,
-            icon: const Icon(Icons.more_vert),
+            icon: const ThemedIcon(Icons.more_vert),
             onPressed: () => _showMoodMenu(context, mood, hits),
           ),
         ],
@@ -154,7 +155,7 @@ class _MoodScreenState extends State<MoodScreen> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: FilledButton.icon(
-                  icon: const Icon(Icons.shuffle),
+                  icon: const ThemedIcon(Icons.shuffle),
                   label: Text(l10n.moodScreenShuffle),
                   onPressed: hits.isEmpty
                       ? null
@@ -203,7 +204,7 @@ class _MoodScreenState extends State<MoodScreen> {
                 moodKey: mood.key,
                 trailing: IconButton(
                   tooltip: l10n.moodScreenSongMenu,
-                  icon: const Icon(Icons.more_vert),
+                  icon: const ThemedIcon(Icons.more_vert),
                   onPressed: () => _showSongMenu(context, mood, hit, editable),
                 ),
                 onLongPress: () => _showSongMenu(context, mood, hit, editable),

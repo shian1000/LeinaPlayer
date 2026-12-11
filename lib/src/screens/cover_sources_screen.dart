@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/source_settings.dart';
 import '../l10n.dart';
 import '../theme.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Okładki albumów": where album covers come from and in what order (drag to
 /// reorder).
@@ -62,7 +63,7 @@ class _CoverSourcesScreenState extends State<CoverSourcesScreen> {
           for (final (i, source) in order.indexed)
             ListTile(
               key: ValueKey(source),
-              leading: Icon(_icon(source)),
+              leading: ThemedIcon(_icon(source)),
               title: Text(source.label),
               subtitle: Text(_note(source)),
               trailing: Row(
@@ -76,7 +77,7 @@ class _CoverSourcesScreenState extends State<CoverSourcesScreen> {
                     index: i,
                     child: const Padding(
                       padding: EdgeInsets.only(left: 8),
-                      child: Icon(Icons.drag_handle),
+                      child: ThemedIcon(Icons.drag_handle),
                     ),
                   ),
                 ],

@@ -29,6 +29,7 @@ import '../widgets/feature_info.dart';
 import 'spotify_source_screen.dart';
 import 'youtube_playback_screen.dart';
 import 'youtube_source_screen.dart';
+import '../widgets/themed_icon.dart';
 
 class _SettingsEntry {
   const _SettingsEntry(
@@ -469,7 +470,7 @@ class SettingsScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: l10n.settingsScreenSearchHint,
-            icon: const Icon(Icons.search),
+            icon: const ThemedIcon(Icons.search),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const _SettingsSearch()),
             ),
@@ -488,7 +489,7 @@ class SettingsScreen extends StatelessWidget {
                   vertical: 0,
                 ),
                 visualDensity: const VisualDensity(vertical: -1),
-                leading: Icon(entry.icon, size: 28),
+                leading: ThemedIcon(entry.icon, size: 28),
                 title: Text(entry.title),
                 subtitle: Text(entry.subtitle),
                 onLongPress: entry.info == null
@@ -581,7 +582,7 @@ class _SettingsSearchState extends State<_SettingsSearch> {
               children: [
                 for (final hit in found)
                   ListTile(
-                    leading: Icon(hit.entry.icon),
+                    leading: ThemedIcon(hit.entry.icon),
                     title: Text(hit.label),
                     subtitle: Text(hit.path),
                     onTap: () => Navigator.of(

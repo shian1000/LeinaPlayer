@@ -6,6 +6,7 @@ import '../theme.dart';
 import 'local_music_screen.dart';
 import 'private_server_screen.dart';
 import 'youtube_playback_screen.dart';
+import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Odtwarzanie › Źródła": which source plays a song that more than one source
 /// has, and which sources are used at all (switches). Rows are reordered by dragging; a tap
@@ -71,7 +72,7 @@ class PlaybackSourcesScreen extends StatelessWidget {
                 for (final (i, source) in order.indexed)
                   ListTile(
                     key: ValueKey(source),
-                    leading: Icon(iconOf(source)),
+                    leading: ThemedIcon(iconOf(source)),
                     title: Text('${i + 1}. ${source.label}'),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -90,7 +91,7 @@ class PlaybackSourcesScreen extends StatelessWidget {
                           index: i,
                           child: const Padding(
                             padding: EdgeInsets.only(left: 8),
-                            child: Icon(Icons.drag_handle),
+                            child: ThemedIcon(Icons.drag_handle),
                           ),
                         ),
                       ],

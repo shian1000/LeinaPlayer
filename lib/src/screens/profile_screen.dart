@@ -23,6 +23,7 @@ import 'nearby_music_screen.dart';
 import 'recents_screen.dart';
 import 'scheduled_music_screen.dart';
 import 'settings_screen.dart';
+import '../widgets/themed_icon.dart';
 
 /// The "Ja" tab: the profile (the MusicDatabase account), then history, "Na później"
 /// and settings — what used to hide behind the avatar in the top corner, now down by the thumb
@@ -110,12 +111,12 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: l10n.profileScreenEditProfile,
-                  icon: const Icon(Icons.edit_outlined),
+                  icon: const ThemedIcon(Icons.edit_outlined),
                   onPressed: () => push(const AccountScreen()),
                 ),
                 IconButton(
                   tooltip: l10n.profileScreenShareProfile,
-                  icon: const Icon(Icons.ios_share),
+                  icon: const ThemedIcon(Icons.ios_share),
                   onPressed: () => _shareProfile(context),
                 ),
               ],
@@ -206,10 +207,10 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-    leading: Icon(icon, size: 26),
+    leading: ThemedIcon(icon, size: 26),
     title: Text(label),
     subtitle: subtitle == null ? null : Text(subtitle!),
-    trailing: const Icon(Icons.chevron_right),
+    trailing: const ThemedIcon(Icons.chevron_right),
     onTap: onTap,
     onLongPress: onLongPress,
   );

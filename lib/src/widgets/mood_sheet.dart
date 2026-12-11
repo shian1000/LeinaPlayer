@@ -11,6 +11,7 @@ import 'common.dart';
 import 'menu_sheet.dart';
 import 'song_cover.dart';
 import 'song_names.dart';
+import 'themed_icon.dart';
 
 /// What stands for a mood (a "Nastrój") everywhere.
 const moodIcon = Icons.nightlight;
@@ -48,7 +49,7 @@ Future<void> showMoodFilterSheet(BuildContext context) {
           const padding = EdgeInsets.symmetric(horizontal: 20);
           Widget tile(Mood mood) => CheckboxListTile(
             contentPadding: padding,
-            secondary: const Icon(moodIcon),
+            secondary: const ThemedIcon(moodIcon),
             title: Text(mood.name),
             value: filter.moods.contains(mood.key),
             onChanged: (ticked) => filter.setMood(mood.key, ticked!),
@@ -76,7 +77,7 @@ Future<void> showMoodFilterSheet(BuildContext context) {
               const Divider(),
               CheckboxListTile(
                 contentPadding: padding,
-                secondary: const Icon(noMoodIcon),
+                secondary: const ThemedIcon(noMoodIcon),
                 title: Text(l10n.moodSheetUntagged),
                 subtitle: Text(
                   l10n.moodSheetUntaggedSubtitle,
@@ -171,7 +172,7 @@ Future<void> showMoodPicker(BuildContext context, SearchHit hit) {
           builder: (sheetContext, _) {
             Widget tile(Mood mood) => CheckboxListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              secondary: const Icon(moodIcon),
+              secondary: const ThemedIcon(moodIcon),
               title: Text(mood.name),
               value: mood.has(hit),
               onChanged: (inMood) => moods.setHits(mood, [hit], inMood!),
@@ -248,7 +249,7 @@ Future<void> showMoodPickerForAll(
               final all = fitting.isNotEmpty && inMood == fitting.length;
               return CheckboxListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                secondary: const Icon(moodIcon),
+                secondary: const ThemedIcon(moodIcon),
                 title: Text(mood.name),
                 subtitle: inMood == 0 || all
                     ? null
@@ -274,7 +275,7 @@ Future<void> showMoodPickerForAll(
             return _MoodPickerBody(
               header: [
                 MenuSheetHeader(
-                  cover: const Icon(moodIcon, size: 40),
+                  cover: const ThemedIcon(moodIcon, size: 40),
                   title: l10n.moodSheetMoodForAll,
                   subtitle: title,
                 ),
@@ -357,12 +358,12 @@ class _MoodPickerBodyState extends State<_MoodPickerBody> {
               controller: _search,
               decoration: InputDecoration(
                 hintText: l10n.moodSheetSearch,
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const ThemedIcon(Icons.search),
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
                         tooltip: l10n.moodSheetClearSearch,
-                        icon: const Icon(Icons.close),
+                        icon: const ThemedIcon(Icons.close),
                         onPressed: () => setState(_search.clear),
                       ),
               ),
@@ -376,7 +377,7 @@ class _MoodPickerBodyState extends State<_MoodPickerBody> {
               children: [
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                  leading: Icon(Icons.add, color: palette.textSecondary),
+                  leading: ThemedIcon(Icons.add, color: palette.textSecondary),
                   title: Text(l10n.moodSheetNewMood),
                   onTap: () => widget.onNewMood(_search.text.trim()),
                 ),
