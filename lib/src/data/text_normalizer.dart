@@ -137,7 +137,7 @@ String normalizeWithAnd(String? name) =>
 // "Golden Sun OST", "Golden Sun Soundtrack", "Disgaea Original Soundtrack", "… Music", once
 // normalized: how music.db and uploads end the name of a game's or film's soundtrack.
 final _soundtrackSuffix = RegExp(
-  r' (?:original )?(?:soundtracks?|ost|o s t|music)$',
+  r' (?:(?:un)?official |original |remastered |complete )*(?:soundtracks?|ost|o s t|music)$',
 );
 
 /// A key under which the spellings of one soundtrack "artist" are the same — "Golden Sun

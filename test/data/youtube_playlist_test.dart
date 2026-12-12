@@ -697,6 +697,132 @@ void main() {
     expect(t('Wish You Were Here {Live}').last, 'Wish You Were Here (Live)');
   });
 
+  group('the playlist "ффф (2020-02)" (2026-12-11)', () {
+    String? artistNamed(String name) => const {
+      'мроя': 'Мроя',
+      'tangerine dream': 'Tangerine Dream',
+      'rusty draper': 'Rusty Draper',
+      'duke ellington': 'Duke Ellington',
+      'ana vidovic': 'Ana Vidović',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) parse(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('a number is no hashtag', () {
+      expect(parse('James Gang - Funk #49', 'Libertine62'), (
+        artist: 'James Gang',
+        title: 'Funk #49',
+      ));
+      expect(parseYouTubeTrack('Łona #hot16challenge', 'x').title, 'Łona');
+    });
+
+    test('a band in quotes; a radio station in quotes before the artist', () {
+      expect(parse('"Мроя" - Я - рок-музыкант (1993)', 'secondbelarus'), (
+        artist: 'Мроя',
+        title: 'Я - рок-музыкант',
+      ));
+      expect(
+        parse(
+          'GTA 4 "The Journey" - Tangerine Dream - Remote Viewing',
+          'TheRadioGta',
+        ),
+        (artist: 'Tangerine Dream', title: 'Remote Viewing'),
+      );
+      // Without a known artist after it, the quotes stay the song.
+      expect(
+        parse('Maciek Balcar "Wojna" - oficjalny teledysk', 'x').title,
+        'Wojna',
+      );
+    });
+
+    test('"Title - Artist" with a nickname or a singer "with" the band', () {
+      expect(parse("Held for Questioning - Farrell ''Rusty'' Draper", 'P2T2'), (
+        artist: 'Rusty Draper',
+        title: 'Held for Questioning',
+      ));
+      expect(
+        parse(
+          "It Don't Mean a Thing - Duke Ellington with Ivie Anderson",
+          'P2T2',
+        ),
+        (
+          artist: 'Duke Ellington with Ivie Anderson',
+          title: "It Don't Mean a Thing",
+        ),
+      );
+      expect(nicknameReadings("Farrell ''Rusty'' Draper"), [
+        'Farrell Draper',
+        'Rusty Draper',
+      ]);
+      expect(nicknameReadings('Rusty Draper'), isEmpty);
+    });
+
+    test('a self-titled release keeps its name; "<artist> plays <title>"', () {
+      expect(
+        parseYouTubeTrack(
+          'Skinshape - Skinshape LP [Full Album]',
+          'Melting Records',
+        ).title,
+        'Skinshape LP [Full Album]',
+      );
+      expect(
+        parse(
+          'Ana Vidovic plays Asturias by Isaac Albéniz on a Jim Redgate classical guitar',
+          'SiccasGuitars',
+        ),
+        (
+          artist: 'Ana Vidović',
+          title: 'Asturias by Isaac Albéniz on a Jim Redgate classical guitar',
+        ),
+      );
+    });
+
+    test('titlesToMatch and full releases', () {
+      expect(
+        titlesToMatch('wanted dead or alive WITH LYRICS'),
+        contains('wanted dead or alive'),
+      );
+      expect(
+        titlesToMatch('One Vision (Extended) 1985'),
+        contains('One Vision (Extended)'),
+      );
+      expect(
+        titlesToMatch('Мы выйдзем шчыльными радами [Рус суб / Eng subs]'),
+        contains('Мы выйдзем шчыльными радами'),
+      );
+      expect(
+        titlesToMatch('Wszystko, czego dziś chcę (z serialu Rojst na Showmax)'),
+        contains('Wszystko, czego dziś chcę'),
+      );
+      expect(
+        titlesToMatch(r'МУРЫ \\ Dzmitry Vaiciushkevich: Walls'),
+        contains('МУРЫ'),
+      );
+      expect(
+        titlesToMatch("'Step Out' The Secret Life Of Walter Mitty Soundtrack"),
+        contains('Step Out'),
+      );
+      expect(titlesToMatch('10-Nienawisć'), contains('Nienawisć'));
+      expect(titlesToMatch('Disc 1 [06] Etna Boogie'), contains('Etna Boogie'));
+      expect(titlesToMatch('99 Luftballons'), ['99 Luftballons']);
+      expect(
+        withoutFullReleaseMarker("What's Paradise (Full Album)"),
+        "What's Paradise",
+      );
+      expect(withoutFullReleaseMarker('Gaijin 外人 - [ Full LP ]'), 'Gaijin 外人');
+      expect(
+        withoutFullReleaseMarker('Feng Suave EP (2017 - Full EP Stream)'),
+        'Feng Suave EP',
+      );
+      expect(
+        withoutFullReleaseMarker('TURRITOPSIS NUTRICULA - FULL ALBUM [PART I]'),
+        'TURRITOPSIS NUTRICULA',
+      );
+      expect(withoutFullReleaseMarker('Full Album'), isNull);
+      expect(withoutFullReleaseMarker('Fullness'), isNull);
+    });
+  });
+
   test('titleCoreKey: the loosest key, none when a bracket keeps it apart', () {
     expect(titleCoreKey('The Foggy Dew'), 'foggy dew');
     expect(titleCoreKey('Sound & Color'), titleCoreKey('Sound And Color'));

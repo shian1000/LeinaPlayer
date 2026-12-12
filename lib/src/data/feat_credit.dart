@@ -6,7 +6,8 @@ final _creditInBracket = RegExp(
 );
 // An unbracketed credit, up to " - " or the next bracket: "(Remix)" after it stays.
 final _bareCredit = RegExp(
-  r'(?:^|\s)(?:feat\.?|ft\.?|featuring)\s+[^()\[\]【】]+?(?=\s+[-–—]\s|\s*[()\[\]【】]|$)',
+  // "feat.duże P" (playlist "ффф (2020-02)", 2026-12-11): the dot may run on into the name.
+  r'(?:^|\s)(?:feat\.\s*|ft\.\s*|(?:feat|ft|featuring)\s+)[^()\[\]【】\s][^()\[\]【】]*?(?=\s+[-–—]\s|\s*[()\[\]【】]|$)',
   caseSensitive: false,
 );
 final _spaces = RegExp(r'\s+');

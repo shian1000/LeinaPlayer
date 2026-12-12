@@ -303,8 +303,12 @@ String _loose(String normalized) {
   for (final (from, to) in _looseSpellings) {
     text = text.replaceAll(from, to);
   }
-  return text.replaceAll(_iRun, 'i');
+  // "Ohnuki" / "Onuki": a long Japanese "o" written "oh" (Taeko Ohnuki, playlist "ффф
+  // (2020-02)", 2026-12-11).
+  return text.replaceAll(_iRun, 'i').replaceAll(_longO, 'o');
 }
+
+final _longO = RegExp('oh(?![aeiou])');
 
 /// [text] normalized in loose Latin letters ([_loose]), for `SongCatalog.findByName`'s last
 /// step: "Khrystyna Soloviy" and music.db's Latin form "Khrystyna Solovii" of "Христина Соловій"

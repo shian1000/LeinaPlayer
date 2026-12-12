@@ -245,7 +245,21 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    title censored with "*" and names split at a title's dash (playlist of 2026-12-02 —
    `local-library.md`); a known artist's title with upload junk after it, a cleaned artist
    (Latin gloss, ": Music Video", a joined credit's first name) and a known artist named inside
-   the title (playlist of 2026-12-11 — `local-library.md`). The core reads a dropped "g" as written out ("Lovin'" is "Loving",
+   the title (playlist of 2026-12-11 — `local-library.md`). Playlist "ффф (2020-02)"
+   (2026-12-11; 1 of 100 such tracks found before, 76 after — `test/playlist_match_benchmark_test.dart`
+   scores a real music.db with `PLAYLIST_MATCH_DIR`): a game's name before a colon ("Mafia 2:
+   Lucille") and a medley's one known part ("Miód/Nazywam się niebo", none when both are) —
+   `_byTitlePart`; a whole release's upload ("(Full Album)", "- [ Full LP ]", "(2017 - Full EP
+   Stream)") names only a `full_album` row (`_byFullRelease`, `withoutFullReleaseMarker`);
+   an artist after a compilation, game or radio station ("Shrek Soundtrack 9. Smash Mouth", "GTA
+   … (Radio Del Mundo) Asha Bhosle"), with a nickname in quotes, a year or track number, or a
+   singer "with" the band (`_artistReadings`); an uploader's "`<work> Soundtrack - <title>`"
+   is the only song of that title not credited to another work (`_bySoundtrackTitle`); names
+   spaced or joined otherwise ("wirsind helden", "HeartGold_SoulSilver" — `spacelessNameKey`),
+   one typo'd word (`_bySimilarTitle`), "Ohnuki" / "Onuki" (`looseLatinKey`), "Paulina by No
+   Doubt", a known band as the whole title (its self-titled song), "<work> <track>" for music.db's
+   "<work> OST", and a "#49" that is no hashtag. Live / acoustic / remix / "(New Version)"
+   uploads still never name the studio row. The core reads a dropped "g" as written out ("Lovin'" is "Loving",
    `withDroppedG`, not inside single quotes), `titlesToMatch` also tries "A / B" as "A (B)" (Dream
    Theater's "Losing Time / Grande Finale" is "Losing Time (Grand Finale)" by its core), and
    names stored swapped are tried by the core swapped when the title is a known artist and the

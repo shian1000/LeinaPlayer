@@ -171,6 +171,10 @@ List<({String artist, String title})> channelVideoReadings(
           }
         }
       }
+      // "Ana Vidovic plays Asturias by Isaac Albéniz …": the artist playing it.
+      if (rest.length > 1 && _playsWord.hasMatch(rest.first)) {
+        readings.add((artist: artist, title: rest.skip(1).join(' ')));
+      }
       readings.add((artist: artist, title: rest.join(' ')));
     }
   }
@@ -257,7 +261,7 @@ _readYouTubeTrack(
     title = _withoutLeadingWork(title, artistNamed) ?? title;
     final withoutChannel = _withoutChannelPart(title, channel);
     title = withoutChannel ?? title;
-    final quoted = _splitQuoted(title);
+    final quoted = _splitQuoted(title, artistNamed);
     final dashed = quoted == null
         ? _withoutCompilation(_splitSpaced(title)) ?? _splitGlued(title)
         : null;
@@ -344,6 +348,8 @@ _readYouTubeTrack(
 final _pipeSuffix = RegExp(r'(?:\s+\||\s*[┃｜]).*$');
 final _pipe = RegExp(r'\s+\|\s+|\s*[┃｜]\s*');
 final _year = RegExp(r'\b(?:19|20)\d{2}\b');
+
+final _playsWord = RegExp(r'^(?:plays?|performs?)$', caseSensitive: false);
 
 /// A word joining two artists' names at a title's start ([channelVideoReadings]).
 final _artistJoiner = RegExp(
@@ -437,6 +443,16 @@ String? _artistAfterTitle(
   }
   final name = stripTrailingJunkSuffix(_stripJunkTail(right));
   if (artistNamed(name) case final artist?) return artist;
+  // "Held for Questioning - Farrell ''Rusty'' Draper": a nickname in quotes (playlist "ффф
+  // (2020-02)", 2026-12-11).
+  for (final reading in nicknameReadings(name)) {
+    if (artistNamed(reading) case final artist?) return artist;
+  }
+  // "It Don't Mean a Thing - Duke Ellington with Ivie Anderson": a singer "with" the band.
+  if (_withCredit.firstMatch(name) case final m?
+      when artistNamed(m.group(1)!) != null) {
+    return name;
+  }
   // "I Got You Babe - Sonny and Cher Top of the Pops 1965" (playlist "America (2018-12)",
   // 2026-12-09) with music.db knowing Cher but not the duo: a joined credit, one of whose
   // names music.db knows, is the artist as written.
@@ -447,6 +463,21 @@ String? _artistAfterTitle(
   final bracket = _trailingBracket.firstMatch(name);
   if (bracket == null || bracket.start == 0) return null;
   return artistNamed(name.substring(0, bracket.start).trim());
+}
+
+final _withCredit = RegExp(r'^(.+?)\s+with\s+\S', caseSensitive: false);
+final _nickname = RegExp(
+  r'''^(\S.*?)\s+(?:''|["“„'‘])([^"“”'‘’]+)(?:''|["”'’])\s+(\S.*)$''',
+);
+
+/// Names [name] stands for when it holds a nickname in quotes ("Farrell ''Rusty'' Draper"):
+/// without the nickname ("Farrell Draper") and the nickname for the first name ("Rusty
+/// Draper"); none without one.
+List<String> nicknameReadings(String name) {
+  final m = _nickname.firstMatch(name.trim());
+  if (m == null) return const [];
+  final last = m.group(3)!.trim();
+  return ['${m.group(1)!.trim()} $last', '${m.group(2)!.trim()} $last'];
 }
 
 /// A playlist track's stored [title] cleaned as [parseYouTubeTrack] now cleans a video's, for
@@ -893,7 +924,7 @@ final _videoVersion = RegExp(
 // Junk words a stored title may still end with, only cut for matching ("Bloom lyrics"):
 // MusicDatabase never cuts a bare "lyrics" from a title, which a real one may end with.
 final _matchingJunkSuffix = RegExp(
-  r'\s*\b(?:lyrics|lyric|official|original)\.?$',
+  r'\s*\b(?:(?:with\s+)?lyrics|lyric|official|original)\.?$',
   caseSensitive: false,
 );
 // "Sing For Absolution - Video": a junk word alone after a separator — never a bare "video",
@@ -951,6 +982,7 @@ List<String> titlesToMatch(String title) {
         .replaceFirst(_tvShow, '')
         .replaceFirst(_dashedJunkWord, '')
         .replaceFirst(_dashedYear, '')
+        .replaceFirst(_yearAfterBracket, '')
         .trim()
         .replaceFirst(_leftoverSeparator, '')
         .trim();
@@ -965,7 +997,57 @@ List<String> titlesToMatch(String title) {
     if (gluedCollaborator(clean) case (:final title, guest: _)) title,
     ?_slashAsBracket(clean),
     ?withoutLatinGloss(clean),
+    ?_beforeBackslash(clean),
+    ?_leadingQuoted(clean),
+    if (_leadingTrackNumber.hasMatch(clean))
+      clean.replaceFirst(_leadingTrackNumber, ''),
   }.toList();
+}
+
+// "One Vision (Extended) 1985": the year after the title's last bracket.
+final _yearAfterBracket = RegExp(r'(?<=[)\]])\s+(?:19|20)\d{2}$');
+// "10-Nienawisć", "02 - Katatoniczna gorycz": a mixtape's track number glued before the title;
+// "Disc 1 [06]  Etna Boogie", a disc's track in brackets.
+final _leadingTrackNumber = RegExp(
+  r'^(?:(?:disc|cd)\s*\d+\s+)?(?:[(\[]\d{1,3}(?:-\d{1,3})?[)\]]|\d{1,2}\s*[-–.])\s*(?=\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
+// "МУРЫ \\ Dzmitry Vaiciushkevich: Walls": the title, then its translation after backslashes.
+final _backslashes = RegExp(r'\s+\\+\s+');
+// "'Step Out' The Secret Life Of Walter Mitty Soundtrack": the song in quotes, then its film.
+final _quotedStart = RegExp(
+  r'''^(?:''|["“„'‘])([^"“”'‘’]+)(?:''|["”'’])\s+\S''',
+);
+
+/// [title]'s part before " \\ " (playlist "ффф (2020-02)", 2026-12-11: "МУРЫ \\ Dzmitry
+/// Vaiciushkevich: Walls" is "Муры"); `null` without it.
+String? _beforeBackslash(String title) {
+  final m = _backslashes.firstMatch(title);
+  if (m == null || m.start == 0) return null;
+  return title.substring(0, m.start).trim();
+}
+
+/// The quoted part a [title] starts with, when more follows it; `null` otherwise.
+String? _leadingQuoted(String title) =>
+    _quotedStart.firstMatch(title)?.group(1)?.trim();
+
+// "(2017 - Full EP Stream)", "[Full Album]", "- [ Full LP ]", "- FULL ALBUM [PART I]": the
+// upload is a whole release.
+final _fullReleaseMarker = RegExp(
+  r'\s*(?:[-–—]\s*)?[(\[]?\s*(?:(?:19|20)\d{2}\s*[-–—]\s*)?full\s+(?:album|lp|ep)'
+  r'(?:\s+stream)?\s*[)\]]?(?:\s*[(\[][^()\[\]]*[)\]])?\s*$',
+  caseSensitive: false,
+);
+
+/// [title] without its marker of a whole release ("What's Paradise (Full Album)", "Gaijin 外人 -
+/// [ Full LP ]", "Feng Suave EP (2017 - Full EP Stream)"), for a song music.db marks as a full
+/// album (`songs.kind`); `null` without one.
+String? withoutFullReleaseMarker(String title) {
+  final m = _fullReleaseMarker.firstMatch(title);
+  if (m == null || m.start == 0) return null;
+  final rest = title.substring(0, m.start).trim();
+  return rest.isEmpty ? null : rest;
 }
 
 /// "Losing Time / Grande Finale" as "Losing Time (Grande Finale)": a part after one slash
@@ -992,8 +1074,17 @@ bool _isMatchingJunk(String content) {
       _uploadQuality.hasMatch(inside) ||
       _matchingJunkPhrases.contains(inside.toLowerCase()) ||
       _videoVersion.hasMatch(inside) ||
-      _fullVersion.hasMatch(inside);
+      _fullVersion.hasMatch(inside) ||
+      _subtitlesOrShow.hasMatch(inside);
 }
+
+// "[Рус суб / Eng subs]", "(z serialu Rojst na Showmax)": the upload's subtitles, or the show
+// the song was in (playlist "ффф (2020-02)", 2026-12-11).
+final _subtitlesOrShow = RegExp(
+  r'(?<!\p{L})(?:subs?|суб|субтитры)(?!\p{L})|^(?:z|ze)\s+(?:serialu|filmu|bajki)(?!\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
 
 // "(Full Ukrainian Version)", "(Full Version)": the whole song, in its own language — MusicDatabase
 // finds Ruslana's "Дикі танці" by it; [readVersion] alone reads an `other` version.
@@ -1136,7 +1227,9 @@ final _leadingBracket = RegExp(r'^[(\[【（［][^()\[\]【】（）［］]*[)\]
   return (parts[1], parts[2]);
 }
 
-final _hashtag = RegExp(r'#\S+');
+// "#hot16challenge"; never a bare number, which is part of the name ("Funk #49", "Polish Edits
+// #15" — playlist "ффф (2020-02)", 2026-12-11).
+final _hashtag = RegExp(r'#(?=[^\s#]*\p{L})\S+', unicode: true);
 final _spaces = RegExp(r'\s+');
 // Full-width brackets too: "ゆらゆら（Official Music Video）" by YeYe.
 final _anyBracket = RegExp(r'[\(\[【（［]([^()\[\]【】（）［］]*)[\)\]】）］]');
@@ -1311,11 +1404,20 @@ final _lowercaseStart = RegExp(r'^\p{Ll}', unicode: true);
 /// followed by nothing, brackets or " - junk" — the name before it looking like one (one to
 /// five words, none starting with a small letter: 'Ballad of "Mack the Knife"' isn't);
 /// `null` otherwise.
-(String, String)? _splitQuoted(String title) {
+(String, String)? _splitQuoted(
+  String title, [
+  String? Function(String name)? artistNamed,
+]) {
   if (_quotedFirst.firstMatch(title) case final m?) {
     final rest = m.group(2)!.trim();
-    final artist = _splitSpaced(rest)?.$1 ?? rest;
     final song = m.group(1)!.trim();
+    // '"Мроя" - Я - рок-музыкант (1993)': the quotes hold the band music.db knows, the rest
+    // is its song (playlist "ффф (2020-02)", 2026-12-11).
+    if (artistNamed?.call(song) != null && artistNamed!(rest) == null) {
+      final head = _splitSpaced(rest)?.$1 ?? rest;
+      if (artistNamed(head) == null) return (song, rest);
+    }
+    final artist = _splitSpaced(rest)?.$1 ?? rest;
     return artist.isEmpty || song.isEmpty ? null : (artist, song);
   }
   final m = _quotedAfterName.firstMatch(title);
@@ -1323,6 +1425,15 @@ final _lowercaseStart = RegExp(r'^\p{Ll}', unicode: true);
   final artist = m.group(1)!.trim();
   final song = m.group(2)!.trim();
   final rest = m.group(3)!.replaceAll(_anyBracket, ' ').trim();
+  // 'GTA 4 "The Journey" - Tangerine Dream - Remote Viewing': a game's radio station named in
+  // quotes, then "Artist - Title" with an artist music.db knows (playlist "ффф (2020-02)").
+  if (artistNamed != null && RegExp(r'^[-–—]\s').hasMatch(m.group(3)!.trim())) {
+    final after = m.group(3)!.trim().replaceFirst(RegExp(r'^[-–—]\s*'), '');
+    if (_splitSpaced(after) case (final name, final track)
+        when artistNamed(name) != null) {
+      return (name, track);
+    }
+  }
   final words = artist.split(_spaces);
   if (song.isEmpty ||
       words.length > 5 ||
@@ -1559,6 +1670,12 @@ bool _titleNames(String videoTitle, String name) {
   return ' ${normalizeForSearch(videoTitle)} '.contains(' $key ');
 }
 
+// "LP [Full Album]", "EP (2017 - Full EP Stream)": what's left of a self-titled release's name.
+final _releaseWord = RegExp(
+  r'^(?:lp|ep|album|mixtape|demo)\b(?:\s*[(\[].*)?$',
+  caseSensitive: false,
+);
+
 /// `SIAMÉS "Summer Nights"` from channel "SIAMES": the artist repeated at the start of the
 /// title, with a bracket right after it — the artist's logo ("alt-J (∆) Breezeblocks").
 String _stripArtist(String song, String artist) {
@@ -1572,6 +1689,8 @@ String _stripArtist(String song, String artist) {
         .trim()
         .replaceFirst(_leadingSeparator, '');
     final bare = rest.replaceFirst(_leadingBracket, '').trim();
+    // "Skinshape - Skinshape LP [Full Album]": a release named after the artist keeps its name.
+    if (_releaseWord.hasMatch(bare)) return song;
     return bare.isEmpty ? rest : bare;
   }
   return song;

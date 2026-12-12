@@ -1274,6 +1274,243 @@ void main() {
       );
     });
 
+    test('the playlist "ффф (2020-02)": a game\'s name before the title, '
+        'compilations and radio stations before the artist, full albums, '
+        'spellings', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE songs ADD COLUMN kind TEXT');
+      for (final (id, name, synonyms) in [
+        (70, 'Little Richard', null),
+        (71, 'Rusty Draper', 'Farrell Draper'),
+        (72, 'Duke Ellington', null),
+        (73, 'Ivie Anderson', null),
+        (74, 'Sam Butera', null),
+        (75, 'Smash Mouth', null),
+        (76, 'Tom Scott', null),
+        (77, 'Asha Bhosle', null),
+        (78, 'Fela Kuti', null),
+        (79, 'Ebony Bones', null),
+        (80, 'Mafia Soundtrack', null),
+        (81, 'Josette Daydé', null),
+        (82, 'Dwig', null),
+        (83, 'Skinshape', null),
+        (84, 'Wir sind Helden', null),
+        (85, 'Pokémon HeartGold_SoulSilver', null),
+        (86, 'Brazilian Girls', null),
+        (87, '大貫妙子', 'Taeko Onuki'),
+        (88, 'Styx', null),
+        (89, 'No Doubt', null),
+        (90, 'Плач Єремії', null),
+        (91, 'Disgaea OST', null),
+        (92, 'James Gang', null),
+        (93, 'Pablopavo', null),
+        (94, 'L Marie', null),
+        (95, 'Tangerine Dream', null),
+        (96, 'Мроя', null),
+        (97, 'Gospel', null),
+        (98, 'Louis Armstrong', null),
+        (99, 'Original Dixieland Jazz Band', null),
+        (100, 'Golden Sun OST', null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+        });
+      }
+      for (final (id, title, artist, album, kind) in [
+        (101, 'Lucille', 70, null, null),
+        (102, 'Held for Questioning', 71, null, null),
+        (103, "It Don't Mean a Thing", 72, null, null),
+        (104, 'Let the Good Times Roll', 74, null, null),
+        (105, 'All Star', 75, null, null),
+        (106, 'Sneakin’ In the Back', 76, null, null),
+        (107, 'Dum maro dum', 77, null, null),
+        (108, 'Zombie', 78, null, null),
+        (109, 'W.A.R.R.I.O.R.', 79, null, null),
+        (110, 'New Ark', 80, 'Mafia OST', null),
+        (111, 'Coucou', 81, null, null),
+        (112, "What's Paradise", 82, null, 'full_album'),
+        (113, "What's Paradise", 82, null, null),
+        (114, 'Skinshape LP', 83, null, 'full_album'),
+        (115, 'Darf ich das behalten', 84, null, null),
+        (116, 'Goldenrod City', 85, null, null),
+        (117, 'Nouveau Americain', 86, null, null),
+        (118, '4:00A.M.', 87, null, null),
+        (119, 'Renegade', 88, null, null),
+        (120, 'Paulina', 89, null, null),
+        (121, 'Плач Єремії', 90, null, null),
+        (122, 'Etna Boogie', 91, null, null),
+        (123, 'Funk #49', 92, null, null),
+        (124, 'Październikowy facet', 93, null, null),
+        (125, 'Free Yourself', 94, 'GTA LCS OST', null),
+        (126, 'Remote Viewing', 95, null, null),
+        (127, 'Я рок-музыкант', 96, null, null),
+        (128, 'Nienawisć', 97, null, null),
+        (129, 'Tiger Rag', 98, null, null),
+        (130, 'Tiger Rag', 99, null, null),
+        (131, 'Isaac Battle Theme', 100, null, null),
+        (132, 'Part 1 of the Story', 86, null, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'album': album,
+          'kind': kind,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id ??
+          catalog
+              .findByName(
+                title: parseYouTubeTrack(
+                  title,
+                  channel,
+                  artistNamed: catalog.artistNamed,
+                ).title,
+                artist: parseYouTubeTrack(
+                  title,
+                  channel,
+                  artistNamed: catalog.artistNamed,
+                ).artist,
+              )
+              ?.id;
+
+      // A game's name before the title, a nickname, a singer "with" the band.
+      expect(video('Mafia 2: Lucille - Little Richard', 'P2T2'), 101);
+      expect(
+        video(
+          "Mafia 2: Held for Questioning - Farrell ''Rusty'' Draper",
+          'P2T2',
+        ),
+        102,
+      );
+      expect(
+        video(
+          "Mafia 2: It Don't Mean a Thing - Duke Ellington with Ivie Anderson",
+          'P2T2',
+        ),
+        103,
+      );
+      expect(
+        video(
+          'Mafia 2: Let The Good Times Roll - Sam Butera & The Witnesses',
+          'P2T2',
+        ),
+        104,
+      );
+      // A compilation, game or radio station before the artist.
+      expect(
+        video('Shrek Soundtrack   9. Smash Mouth - All Star', 'atnaloj626'),
+        105,
+      );
+      expect(
+        video(
+          "GTA IV Fusion FM Soundtrack 10. Tom Scott & The L.S.  Express - "
+              "Sneakin' in The Back",
+          'GamesSoundtrack',
+        ),
+        106,
+      );
+      expect(
+        video(
+          'GTA Liberty City Stories (Radio Del Mundo) Asha Bhosle - Dum Maro Dum',
+          'roberto2k1',
+        ),
+        107,
+      );
+      expect(
+        video('IF99 - International Funk Fela Kuti- Zombie', 'MrGTARADIO'),
+        108,
+      );
+      expect(
+        video(
+          'Grand Theft Auto: LCS (Music from Head Radio) - 04 - Free Yourself '
+              '[feat. Raff] (L Marie)',
+          'Pavel Paškevič',
+        ),
+        125,
+      );
+      expect(
+        video(
+          'GTA 4 "The Journey" - Tangerine Dream - Remote Viewing',
+          'Radio',
+        ),
+        126,
+      );
+      // A game's licensed song: the only one of that title, never one of two.
+      expect(
+        video('Fifa 11 Soundtrack -  W.A.R.R.I.O.R.', 'MidOrDarkSide'),
+        109,
+      );
+      expect(video('Mafia Soundtrack - Coucou', 'TheCityofLostHeaven'), 111);
+      expect(
+        video('Mafia Soundtrack - Tiger rag', 'TheCityofLostHeaven'),
+        isNull,
+      );
+      expect(
+        video('Golden Sun 2 Soundtrack - Isaac Battle Theme', 'uploader'),
+        isNull,
+      );
+      // A whole release names only the full album.
+      expect(
+        video("Dwig - What's Paradise (Full Album)", 'Love Collective II'),
+        112,
+      );
+      expect(
+        video('Skinshape - Skinshape LP [Full Album]', 'Melting Records'),
+        114,
+      );
+      // Spellings: spacing, "_" for "/", a typo, "Ohnuki", a number that isn't a hashtag.
+      expect(
+        video('wirsind helden - darf ich das behalten', 'metalcorpe'),
+        115,
+      );
+      expect(
+        video(
+          'Goldenrod City - Pokémon HeartGold/SoulSilver',
+          'PocketMonstersMusic',
+        ),
+        116,
+      );
+      expect(video('Brazilian Girls   Noveau Americain', 'Reeko1980'), 117);
+      expect(
+        video('Brazilian Girls - Part 2 of the Story', 'Reeko1980'),
+        isNull,
+      );
+      expect(video('4:00 A.M.', 'Taeko Ohnuki - Topic'), 118);
+      expect(video('James Gang - Funk #49', 'Libertine62'), 123);
+      // A fan's upload naming the artist in the title, or only the band.
+      expect(video('Renegade  Styx with lyrics', 'goggleplex23'), 119);
+      expect(video('Paulina by No Doubt', 'Alionka'), 120);
+      expect(video('Плач Єремії', 'Oleksandr Guschyck'), 121);
+      expect(
+        video('Disgaea Unofficial OST Disc 1 [06]  Etna Boogie', 'PrinnyDoods'),
+        122,
+      );
+      // Joined credits, a band in quotes, a mixtape's track number.
+      expect(
+        video(
+          'Pablopavo \\\\ Iwanek \\\\ Praczas - Październikowy facet (Official Video)',
+          'karrotkommando',
+        ),
+        124,
+      );
+      expect(video('"Мроя" - Я - рок-музыкант (1993)', 'secondbelarus'), 127);
+      expect(
+        video(
+          'Gospel 10-Nienawisć feat.duże P (prod.hit-boy & chase N cashe).wmv',
+          'gospel gos',
+        ),
+        128,
+      );
+    });
+
     test('the playlist "Preuzeti (2018.05)" tracks music.db has: Latin and '
         'other titles, junk left in stored titles, a joined credit by a '
         'synonym', () async {
