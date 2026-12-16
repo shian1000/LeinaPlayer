@@ -79,6 +79,30 @@ guessed — measure again before moving things.
   matched by the song's kept key (`TrackRef.key` of the history / saved entry), never by its
   names: those change as music.db loads (a video's title, then music.db's).
 
+- **`SongCatalog.findByName`'s answers are kept** per music.db file (its time and size — not
+  `DatabaseSync.lastSync`, usually not read yet when the catalog loads) and build (`BUILD_TIME`,
+  set by `tool/build_release_apk.sh`; without it only in memory), in `name_matches.json` beside
+  music.db. Every reading of the playlists looks up each track music.db lacks by name
+  (`_linkByName`, then `_songOf` again); the first lookup builds the name indexes. Measured
+  2026-12-16 on the Huawei: 9.4 s of a frozen screen on every cold start and ~3 s on every
+  return to the app (the resume's playlist sync reloads them) — on the Pixel the queue opened
+  with a 0.66 s stall after coming back. With the kept answers: neither.
+- **Names with no kept answer are looked up in a background isolate** (`findByName(orLater:
+  true)`, the default of `playlistSongByName` — what is only shown or linked by itself):
+  `_matchInBackground` reads music.db again there (no files.db) and builds the indexes there;
+  until the answers come (`notifyListeners`, `nameMatchesVersion`, which reloads the playlists
+  and relinks moods), such a track shows as not in music.db. So a new music.db's first start no
+  longer freezes either. What the user waits for asks without `orLater` (a song list import,
+  `songOfListedNames`; imports and phone files call `findByName` directly). Tests wait with
+  `SongCatalog.namesLookedUp()` — also in a `tearDown` that closes local.db, else the reload
+  the answers start hits a closed database.
+- **What a screen shows from all the songs is worked out once per music.db read**
+  (`SongCatalog.derived`): Wyszukaj's "Przeglądaj" counts and genres, Home's "Nowe w bazie" were
+  ~1 s of `build` on every rebuild (start, coming back). Something new in a `build` that goes
+  over `catalog.songs` goes through it.
+- Measured after both (cold start, Huawei): no stretch of the main isolate ≥ 70 % busy longer
+  than 0.2 s; coming back: ~0.8 s of work spread out, none in one block (was 3.5 s, 1.1 s at once).
+
 Not done: the history isn't read before music.db — it would delay the queue, and its row keeps
 its place anyway.
 
@@ -92,6 +116,19 @@ Perfetto trace to see the engine's start before Dart.
 
 ## Measuring
 
+- **A profile build with the Dart VM's CPU profiler** shows which functions hold the main
+  isolate (2026-12-16). Build it like the release one but `--profile` (same `--build-number`,
+  dart-defines and `BUILD_TIME`), then sign it with the release key (`apksigner sign` with
+  `android/key.properties`' store, alias and passwords passed as `env:`): it then installs over
+  the release app with `adb install -r`, keeping its data (Flutter signs `--profile` with the
+  debug key). The profile build prints its VM service URL to logcat even on the Huawei. The
+  engine is made by audio_service, so intent flags (`--enable-dart-profiling`) never reach it:
+  `adb forward` the port and, with `package:vm_service`, `setFlag('profiler', 'true')` and
+  `setVMTimelineFlags([...])` right after the URL shows (~0.3 s into the start; the timeline
+  keeps the engine's events from before), then `getCpuSamples` / `getVMTimeline` (a ring
+  buffer of ~6 s — fetch it every 2 s and merge). `getCpuSamples` itself runs on the main
+  isolate: don't count its seconds. Judge the main isolate by its share of 1 ms samples per
+  100 ms, not by gaps between frames — a still screen draws none.
 - The Huawei shows no app logs. Temporary `debugPrint('STARTUP …ms: …')` marks (a top-level
   `Stopwatch` started in `main`) land in the app's own error log; read it with `uiautomator dump`
   (Synchronizacja › Raportowanie błędów › Telefon › Dziennik błędów), newest first, so take a run's lines up to its `main`.

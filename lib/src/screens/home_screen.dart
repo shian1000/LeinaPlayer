@@ -410,7 +410,10 @@ class _HomeSection {
       case 'rec:newest':
         if (catalog.songs.isEmpty) return null;
         final hits = [
-          for (final song in newestForShowcase(catalog.songs, _rowLimit))
+          for (final song in catalog.derived(
+            #newestForShowcase,
+            (songs) => newestForShowcase(songs, _rowLimit),
+          ))
             withPhoneYouTube(
               SearchHit.main(song, library.filesOf(song.id)),
               youTube,

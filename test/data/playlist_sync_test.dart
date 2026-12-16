@@ -234,6 +234,10 @@ void main() {
 
   tearDown(() async {
     await server.close();
+    // Names looked up in the background reload the playlists: let that finish while the
+    // database is open (one connection, so a load after it ends after it).
+    await catalog.namesLookedUp();
+    await playlists.load();
     playlists.dispose();
     covers.dispose();
     youTube.dispose();

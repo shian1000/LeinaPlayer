@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -2345,6 +2346,83 @@ void main() {
       // The reload runs in the background and touches the real file system.
       await waitUntil(() => catalog.search('nowa').isNotEmpty);
       expect(catalog.search('nowa').single.id, 6);
+    });
+
+    test('works out derived values once per music.db read', () async {
+      await loadSample();
+      var runs = 0;
+      int count(List<CatalogSong> songs) {
+        runs++;
+        return songs.length;
+      }
+
+      final before = catalog.derived(#count, count);
+      expect(catalog.derived(#count, count), before);
+      expect(runs, 1);
+
+      SharedPreferences.setMockInitialValues({
+        'database_sync.url': 'http://127.0.0.1:1/',
+        'database_sync.last_sync_ms': DateTime(2026, 12).millisecondsSinceEpoch,
+      });
+      await sync.load();
+      await waitUntil(() {
+        if (catalog.status != CatalogStatus.ready) return false;
+        expect(catalog.derived(#count, count), before);
+        return runs == 2;
+      });
+    });
+
+    test('keeps findByName answers per music.db file and build', () async {
+      await writeMusicDb((await sync.localFile('music.db')).path);
+      final first = SongCatalog(sync, nameMatchesBuild: 'b1');
+      addTearDown(first.dispose);
+      await first.ensureLoaded();
+      expect(first.findByName(title: 'Pusty', artist: 'Artur Rojek')?.id, 4);
+      expect(
+        first.findByName(title: 'Nowa piosenka', artist: 'Artur Rojek'),
+        isNull,
+      );
+      final kept = await sync.localFile('name_matches.json');
+      await waitUntil(kept.existsSync);
+
+      // The kept answers are used as they are: one changed by hand shows it.
+      final json =
+          jsonDecode(await kept.readAsString()) as Map<String, Object?>;
+      (json['found']! as Map)['Artur Rojek\u0000Pusty'] = -1;
+      await kept.writeAsString(jsonEncode(json));
+      final sameBuild = SongCatalog(sync, nameMatchesBuild: 'b1');
+      addTearDown(sameBuild.dispose);
+      await sameBuild.ensureLoaded();
+      expect(
+        sameBuild.findByName(title: 'Pusty', artist: 'Artur Rojek'),
+        isNull,
+      );
+
+      final otherBuild = SongCatalog(sync, nameMatchesBuild: 'b2');
+      addTearDown(otherBuild.dispose);
+      await otherBuild.ensureLoaded();
+      expect(
+        otherBuild.findByName(title: 'Pusty', artist: 'Artur Rojek')?.id,
+        4,
+      );
+
+      // Another music.db: its song is found.
+      final db = await databaseFactoryFfi.openDatabase(
+        (await sync.localFile('music.db')).path,
+      );
+      await db.rawInsert(
+        "INSERT INTO songs VALUES (6, 'Nowa piosenka', NULL, NULL, NULL, 5, NULL)",
+      );
+      await db.close();
+      final newDatabase = SongCatalog(sync, nameMatchesBuild: 'b1');
+      addTearDown(newDatabase.dispose);
+      await newDatabase.ensureLoaded();
+      expect(
+        newDatabase
+            .findByName(title: 'Nowa piosenka', artist: 'Artur Rojek')
+            ?.id,
+        6,
+      );
     });
 
     test('texts prepared in the background find what search finds', () async {

@@ -399,6 +399,13 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   `moodNameListOfHit`, changes through `setHits`), not `hit.mainSong!.id`: a user's mood also holds
   songs music.db doesn't have (`Mood.tracks`). Only a list made of music.db songs (a radio) may use
   the id.
+- A song looked up by its names to show or link it by itself (a playlist's or mood's track,
+  `playlistHit`) goes through `playlistSongByName`, whose `orLater` defaults to true: an
+  unknown name is answered in a background isolate and the screens notified — the first lookup
+  builds name indexes over all of music.db, ~9 s of a frozen Huawei. What the user waits for
+  (an import) passes `orLater: false` or calls `findByName` directly. Something a `build` works
+  out from all of `catalog.songs` goes through `SongCatalog.derived` (once per music.db read)
+  ([`startup.md`](docs/agent-notes/startup.md)).
 - Screens show a song's title / artist / album through `shownTitle` / `shownArtist` /
   `shownAlbum` (`song_names.dart`), never `hit.title` directly, so the Latin form setting,
   a version's marker and a cover's credit reach them (something new carrying a song's names to the

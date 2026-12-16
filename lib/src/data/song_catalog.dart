@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -623,10 +624,21 @@ class BadVideos {
 }
 
 class SongCatalog extends ChangeNotifier {
-  SongCatalog(this._sync) {
+  /// [nameMatchesBuild] tells this build's [findByName] answers kept on disk from another
+  /// build's (whose matching may differ); empty keeps them in memory only.
+  SongCatalog(
+    this._sync, {
+    this.nameMatchesBuild = const String.fromEnvironment('BUILD_TIME'),
+  }) {
     _sync.addListener(_onSyncChanged);
     _loadSearchFields();
   }
+
+  /// Only answers [findByName] in [_matchInBackground]'s isolate: no listener, no settings
+  /// (a background isolate has no plugins).
+  SongCatalog._matching(this._sync) : nameMatchesBuild = '';
+
+  final String nameMatchesBuild;
 
   static const _searchFieldsKey = 'search.fields';
 
@@ -750,6 +762,15 @@ class SongCatalog extends ChangeNotifier {
   /// Every song of music.db, in no particular order (Odkrywaj picks from them).
   List<CatalogSong> get songs => UnmodifiableListView(_songs);
 
+  /// [compute]'s result over [songs], worked out once per music.db read and kept under [key]:
+  /// for what screens show from all the songs, which `build` would otherwise work out again on
+  /// every rebuild (~0.3 s each on the Huawei, 23k songs — Wyszukaj's "Przeglądaj", Home's
+  /// "Nowe w bazie").
+  T derived<T>(Object key, T Function(List<CatalogSong> songs) compute) =>
+      (_derived[key] ??= compute(songs)) as T;
+
+  Map<Object, Object?> _derived = {};
+
   /// Fields the search looks at; never empty.
   Set<SearchField> get searchFields => _searchFields;
 
@@ -825,18 +846,16 @@ class SongCatalog extends ChangeNotifier {
         if (read.filesError case final error?) {
           debugPrint('Reading files.db failed: $error');
         }
+        final stat = await file.stat();
+        final databaseId =
+            '${stat.modified.millisecondsSinceEpoch}:${stat.size}';
+        final nameMatches = await _readNameMatches(databaseId);
         // All at once, with the indexes below: a search between two awaits would otherwise
         // read the new songs through the old search texts.
-        _songs = read.songs;
-        _badVideos = read.badVideos;
-        _additionalVideos = read.additionalVideos;
-        _videoDurations = read.videoDurations;
-        _projects = read.projects;
-        _soundtrackWorks = read.works;
-        _rejectedSongRequests = read.rejected;
-        _settledSongRequests = read.settled;
-        _idChanges = read.idChanges;
-        _latinAlternatives = read.latinAlternatives;
+        _use(read);
+        _nameMatches = nameMatches;
+        _nameMatchesDatabase = databaseId;
+        _musicDbPath = file.path;
         _searchTexts = null;
         _byTitle = null;
         _byMarkedTitle = null;
@@ -878,6 +897,12 @@ class SongCatalog extends ChangeNotifier {
       _byYouTubeId = null;
       _byId = null;
       _versionsByOriginal = null;
+      _derived = {};
+      if (_status != CatalogStatus.ready) {
+        _nameMatches = {};
+        _nameMatchesDatabase = null;
+        _musicDbPath = null;
+      }
       _loading = null;
       notifyListeners();
     }
@@ -885,6 +910,22 @@ class SongCatalog extends ChangeNotifier {
       unawaited(prepareSearch());
     }
   }
+
+  void _use(_CatalogRead read) {
+    _songs = read.songs;
+    _badVideos = read.badVideos;
+    _additionalVideos = read.additionalVideos;
+    _videoDurations = read.videoDurations;
+    _projects = read.projects;
+    _soundtrackWorks = read.works;
+    _rejectedSongRequests = read.rejected;
+    _settledSongRequests = read.settled;
+    _idChanges = read.idChanges;
+    _latinAlternatives = read.latinAlternatives;
+  }
+
+  /// The music.db file the songs were read from, for [_matchInBackground].
+  String? _musicDbPath;
 
   void _onSyncChanged() {
     final loadedBefore =
@@ -1722,8 +1763,174 @@ class SongCatalog extends ChangeNotifier {
   /// a transliteration, a channel's junk, a quoted title or a joined credit after the name, an
   /// artist named in the title, a cover credited to its performer, and — for an artist music.db
   /// doesn't know — a title only one song has.
-  CatalogSong? findByName({required String title, required String artist}) =>
+  /// Answers are kept for this music.db ([_nameMatches]): every saved playlist's tracks are
+  /// looked up on each reading of the playlists, and those music.db lacks went through every
+  /// reading below each time — seconds of the main isolate on start and on coming back to the app.
+  /// With [orLater] a name it has no answer for yet is looked up in a background isolate
+  /// ([_matchInBackground]) and `null` returned for now; [notifyListeners] tells when the
+  /// answers are in ([nameMatchesVersion]). For what is only shown or linked by itself (a
+  /// playlist's tracks): the first lookup builds the name indexes, ~9 s of the main isolate on
+  /// the Huawei on the first start with a new music.db. What the user waits for (an import)
+  /// asks without it.
+  CatalogSong? findByName({
+    required String title,
+    required String artist,
+    bool orLater = false,
+  }) {
+    final key = '$artist\u0000$title';
+    if (_nameMatches[key] case final id?) {
+      if (id < 0) return null;
+      if (current(id) case final song?) return song;
+    }
+    if (orLater && _musicDbPath != null) {
+      _matchLater(key);
+      return null;
+    }
+    final song = _findByNameNow(title, artist);
+    _nameMatches[key] = song?.id ?? -1;
+    _saveNameMatchesSoon();
+    return song;
+  }
+
+  CatalogSong? _findByNameNow(String title, String artist) =>
       _findByName(title, artist) ?? _byOtherReadings(title, artist);
+
+  /// Counts the batches of [findByName]'s answers that came in from the background.
+  int get nameMatchesVersion => _nameMatchesVersion;
+  int _nameMatchesVersion = 0;
+
+  /// Completes once the names asked for with `orLater` so far have their answers.
+  Future<void> namesLookedUp() async {
+    for (
+      var matching = _matchingLater;
+      matching != null;
+      matching = _matchingLater
+    ) {
+      await matching;
+    }
+  }
+
+  /// The keys ("artist\u0000title") waiting for [_matchInBackground].
+  final _namesLater = <String>{};
+  Future<void>? _matchingLater;
+
+  void _matchLater(String key) {
+    if (!_namesLater.add(key)) return;
+    _matchingLater ??= _matchNamesLater();
+  }
+
+  Future<void> _matchNamesLater() async {
+    try {
+      // The rest of what is being worked out now asks too: one isolate for all of it.
+      await Future<void>.delayed(Duration.zero);
+      while (_namesLater.isNotEmpty) {
+        final keys = _namesLater.toList();
+        final database = _nameMatchesDatabase;
+        final path = _musicDbPath!;
+        Map<String, int> found;
+        try {
+          found = await _matchInBackground(path, keys);
+        } catch (e) {
+          if (_disposed) return;
+          debugPrint('Matching names in the background failed: $e');
+          found = {
+            for (final key in keys)
+              key:
+                  _findByNameNow(_titleOfKey(key), _artistOfKey(key))?.id ?? -1,
+          };
+        }
+        if (_disposed) return;
+        _namesLater.removeAll(keys);
+        // music.db was read again meanwhile: whatever needs a name now asks the new one.
+        if (database != _nameMatchesDatabase) continue;
+        _nameMatches.addAll(found);
+        _nameMatchesVersion++;
+        _saveNameMatchesSoon();
+        notifyListeners();
+      }
+    } finally {
+      _matchingLater = null;
+    }
+  }
+
+  static String _artistOfKey(String key) =>
+      key.substring(0, key.indexOf('\u0000'));
+  static String _titleOfKey(String key) =>
+      key.substring(key.indexOf('\u0000') + 1);
+
+  /// [findByName]'s answers for [keys], worked out from music.db read again in an isolate of
+  /// its own (a static closure: nothing of this catalog goes along), its indexes built there.
+  static Future<Map<String, int>> _matchInBackground(
+    String musicDb,
+    List<String> keys,
+  ) => Isolate.run(() async {
+    // No files.db: matching names doesn't need the server's files.
+    final read = await _readCatalog(musicDb, '');
+    final catalog = SongCatalog._matching(DatabaseSync()).._use(read);
+    return {
+      for (final key in keys)
+        key:
+            catalog._findByNameNow(_titleOfKey(key), _artistOfKey(key))?.id ??
+            -1,
+    };
+  });
+
+  /// [findByName]'s answers for the music.db file [_nameMatchesDatabase] (its time and size —
+  /// not [DatabaseSync.lastSync], often not read yet when the catalog loads on start) — a song's
+  /// id, -1 for none — by artist and title. Kept in a file beside music.db, so a cold start
+  /// doesn't build the name indexes for tracks music.db doesn't have (~9 s on the Huawei, 23k
+  /// songs).
+  Map<String, int> _nameMatches = {};
+  String? _nameMatchesDatabase;
+  Timer? _nameMatchesSave;
+
+  static const _nameMatchesFile = 'name_matches.json';
+
+  Future<Map<String, int>> _readNameMatches(String database) async {
+    if (nameMatchesBuild.isEmpty) return {};
+    try {
+      final file = await _sync.localFile(_nameMatchesFile);
+      if (!await file.exists()) return {};
+      final json = jsonDecode(await file.readAsString());
+      if (json is! Map ||
+          json['build'] != nameMatchesBuild ||
+          json['database'] != database) {
+        return {};
+      }
+      return {
+        for (final MapEntry(:key, :value) in (json['found'] as Map).entries)
+          key as String: value as int,
+      };
+    } catch (e) {
+      debugPrint('Reading the name matches failed: $e');
+      return {};
+    }
+  }
+
+  void _saveNameMatchesSoon() {
+    if (nameMatchesBuild.isEmpty || _nameMatchesDatabase == null) return;
+    _nameMatchesSave?.cancel();
+    _nameMatchesSave = Timer(const Duration(seconds: 2), _saveNameMatches);
+  }
+
+  Future<void> _saveNameMatches() async {
+    final database = _nameMatchesDatabase;
+    if (database == null) return;
+    try {
+      final file = await _sync.localFile(_nameMatchesFile);
+      final part = File('${file.path}.part');
+      await part.writeAsString(
+        jsonEncode({
+          'build': nameMatchesBuild,
+          'database': database,
+          'found': _nameMatches,
+        }),
+      );
+      await part.rename(file.path);
+    } catch (e) {
+      debugPrint('Saving the name matches failed: $e');
+    }
+  }
 
   CatalogSong? _findByName(String title, String artist) {
     if (_byFullRelease(title, artist) case final song?) return song;
@@ -2791,9 +2998,13 @@ class SongCatalog extends ChangeNotifier {
     return [for (final (_, song) in ranked) song];
   }
 
+  bool _disposed = false;
+
   @override
   void dispose() {
     _sync.removeListener(_onSyncChanged);
+    _nameMatchesSave?.cancel();
+    _disposed = true;
     super.dispose();
   }
 }

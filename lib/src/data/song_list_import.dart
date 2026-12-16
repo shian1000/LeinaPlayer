@@ -39,6 +39,7 @@ CatalogSong? songOfListedNames(
   CatalogSong? byName(String? artist) => playlistSongByName(
     PlaylistTrack(position: 0, title: title, artist: artist),
     catalog,
+    orLater: false,
   );
   final whole = byName(artist);
   if (whole != null || artist == null || !artist.contains(', ')) return whole;

@@ -44,6 +44,10 @@ void main() {
   });
 
   tearDown(() async {
+    // Names looked up in the background reload the playlists: let that finish while the
+    // database is open (one connection, so a load after it ends after it).
+    await catalog.namesLookedUp();
+    await playlists.load();
     playlists.dispose();
     youTube.dispose();
     local.dispose();
@@ -158,13 +162,14 @@ void main() {
       final updatedAt = (await db.query('playlists')).single['updated_at'];
 
       final saved = await playlists.tracks(id);
-      expect(
-        [
-          for (final t in saved)
-            playlistHit(t, catalog, local, youTube).mainSong?.id,
-        ],
-        [1, null, 4],
-      );
+      List<int?> hits() => [
+        for (final t in saved)
+          playlistHit(t, catalog, local, youTube).mainSong?.id,
+      ];
+      // A name not looked up yet is looked up in the background.
+      expect(hits(), [1, null, null]);
+      await catalog.namesLookedUp();
+      expect(hits(), [1, null, 4]);
 
       await playlists.load();
       expect(

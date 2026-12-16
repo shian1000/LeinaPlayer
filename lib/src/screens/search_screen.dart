@@ -127,21 +127,26 @@ class SearchScreen extends StatelessWidget {
 /// redesign), from what music.db and the moods know: moods, genres, decades, languages and the
 /// artists' countries — the biggest first. Full albums aren't in them: they are mixes to play
 /// through, and an album would fill 45 minutes of one.
-List<Widget> _browseGroups(BuildContext context) {
-  final catalog = SongCatalogScope.of(context);
-  final moodLibrary = MoodLibraryScope.maybeOf(context);
-  final moods = [...?moodLibrary?.globalMoods, ...?moodLibrary?.userMoods];
+typedef _BrowseCounts = ({
+  Map<int, int> decades,
+  Map<String, int> languages,
+  Map<String, int> countries,
+  Map<String, int> genres,
+});
+
+_BrowseCounts _browseCounts(List<CatalogSong> songs) {
   final decades = <int, int>{};
   final languages = <String, int>{};
   final countries = <String, int>{};
   final genres = <String, int>{};
-  for (final song in catalog.songs) {
+  final thisYear = DateTime.now().year;
+  for (final song in songs) {
     if (song.isFullAlbum) continue;
     for (final genre in song.genres) {
       genres.update(genre, (n) => n + 1, ifAbsent: () => 1);
     }
     // A year still to come is a mistake in music.db, not a decade to browse.
-    if (song.year case final year? when year <= DateTime.now().year) {
+    if (song.year case final year? when year <= thisYear) {
       decades.update(year ~/ 10 * 10, (n) => n + 1, ifAbsent: () => 1);
     }
     if (song.language case final language? when isKnownLanguage(language)) {
@@ -151,6 +156,22 @@ List<Widget> _browseGroups(BuildContext context) {
       countries.update(country, (n) => n + 1, ifAbsent: () => 1);
     }
   }
+  return (
+    decades: decades,
+    languages: languages,
+    countries: countries,
+    genres: genres,
+  );
+}
+
+List<Widget> _browseGroups(BuildContext context) {
+  final catalog = SongCatalogScope.of(context);
+  final moodLibrary = MoodLibraryScope.maybeOf(context);
+  final moods = [...?moodLibrary?.globalMoods, ...?moodLibrary?.userMoods];
+  final (:decades, :languages, :countries, :genres) = catalog.derived(
+    #browseCounts,
+    _browseCounts,
+  );
   List<MapEntry<K, int>> biggest<K>(Map<K, int> counts) =>
       (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
           .take(12)
@@ -274,10 +295,15 @@ List<SearchHit> hitsWhere(
 /// "Odkryj coś nowego": up to six of music.db's genres (`songs.genre`), another draw each day.
 List<String> discoverGenres(SongCatalog catalog, {DateTime? now}) {
   // A genre's list has no full albums (openGenreSongs), so their genres alone would show none.
-  final genres = {
-    for (final song in catalog.songs)
-      if (!song.isFullAlbum) ...song.genres,
-  }.toList()..sort();
+  final genres = [
+    ...catalog.derived(
+      #discoverGenres,
+      (songs) => {
+        for (final song in songs)
+          if (!song.isFullAlbum) ...song.genres,
+      }.toList()..sort(),
+    ),
+  ];
   final today = now ?? DateTime.now();
   return (genres
         ..shuffle(Random(today.year * 1000 + today.month * 40 + today.day)))

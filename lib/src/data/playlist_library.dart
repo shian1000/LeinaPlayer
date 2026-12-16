@@ -154,7 +154,14 @@ class PlaylistTrack {
 /// settled a request for it as ([SongCatalog.findSettledRequest], by its names, video or Spotify
 /// track — MusicDatabase's answer wins), else [SongCatalog.findByName]. A track without an
 /// artist isn't guessed at, only found as a settled request.
-CatalogSong? playlistSongByName(PlaylistTrack track, SongCatalog catalog) {
+///
+/// [orLater]: a name not looked up yet is looked up in the background ([SongCatalog.findByName])
+/// — for what is shown or linked by itself, not for what the user waits for.
+CatalogSong? playlistSongByName(
+  PlaylistTrack track,
+  SongCatalog catalog, {
+  bool orLater = true,
+}) {
   final artist = track.artist;
   return catalog.findSettledRequest(
         title: track.title,
@@ -164,7 +171,11 @@ CatalogSong? playlistSongByName(PlaylistTrack track, SongCatalog catalog) {
       ) ??
       (artist == null
           ? null
-          : catalog.findByName(title: track.title, artist: artist));
+          : catalog.findByName(
+              title: track.title,
+              artist: artist,
+              orLater: orLater,
+            ));
 }
 
 /// How long [track] is, worked out when reading (hand-off
@@ -266,11 +277,16 @@ class PlaylistLibrary extends ChangeNotifier {
   /// "playlist:position:song" of the tracks [_linkByName] has linked in this run.
   final _linkedByName = <String>{};
 
-  /// The catalog [load] last worked out track lengths from: a newer one reloads them.
-  (CatalogStatus, DateTime?)? _lengthsFrom;
+  /// The catalog [load] last worked out track lengths from: a newer one reloads them, and so
+  /// do names it looked up in the background since ([SongCatalog.nameMatchesVersion]).
+  (CatalogStatus, DateTime?, int)? _lengthsFrom;
 
   void _catalogChanged() {
-    final from = (_catalog.status, _catalog.loadedSyncTime);
+    final from = (
+      _catalog.status,
+      _catalog.loadedSyncTime,
+      _catalog.nameMatchesVersion,
+    );
     if (_lengthsFrom == null ||
         _lengthsFrom == from ||
         _catalog.status == CatalogStatus.loading ||
@@ -303,7 +319,11 @@ class PlaylistLibrary extends ChangeNotifier {
 
   Future<void> _load() async {
     final scope = _scope('p.');
-    _lengthsFrom = (_catalog.status, _catalog.loadedSyncTime);
+    _lengthsFrom = (
+      _catalog.status,
+      _catalog.loadedSyncTime,
+      _catalog.nameMatchesVersion,
+    );
     final linked = await _linkByName();
     final rows = await (await _database()).rawQuery('''
       SELECT p.id, p.uid, p.name, p.owner, p.created_at, p.updated_at, p.source, p.source_id, p.account,

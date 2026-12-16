@@ -20,11 +20,14 @@ if [[ -f tool/release.env ]]; then
 fi
 
 # --split-per-abi (tool/prepare_release.sh): one APK per CPU instead of the universal one.
+# BUILD_TIME tells each build's kept name matches (SongCatalog.findByName) from another's,
+# even of one commit with other uncommitted changes.
 read -r number commit < <(tool/build_info.sh)
 flutter build apk --release \
   --build-number="$number" \
   --dart-define=GIT_COMMIT="$commit" \
   --dart-define=BUILD_NUMBER="$number" \
+  --dart-define=BUILD_TIME="$(date +%s)" \
   ${defines[@]+"${defines[@]}"} \
   "$@"
 [[ " $* " == *" --split-per-abi "* ]] || echo "$number $commit" > build/app/outputs/flutter-apk/app-release.version

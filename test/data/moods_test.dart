@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../support/fake_covers.dart';
+import '../support/waiting.dart';
 import 'fixtures.dart';
 
 /// MusicDatabase's mood endpoints (its `mood_sync.py`, `global_mood_log.py`), cut down to what
@@ -763,6 +764,9 @@ void main() {
           video,
         ],
       );
+      // Names are looked up in the background; the answers link the song.
+      await catalog.namesLookedUp();
+      await waitUntil(() => library.userMoods.single.songIds.isNotEmpty);
       final made = library.userMoods.single;
       expect(made.songIds, {4});
       expect(made.tracks.keys, [moodTrackKey(video)]);
@@ -778,6 +782,8 @@ void main() {
         'artist': 'Led Zeppelin',
       });
       await library.load();
+      await catalog.namesLookedUp();
+      await waitUntil(() => library.userMoods.single.songIds.length == 2);
       expect(library.userMoods.single.songIds, {2, 4});
       final row = (await db.query('moods')).single;
       expect(row['dirty'], 1);
