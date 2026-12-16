@@ -656,9 +656,12 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _listeningLog.onManyUnsent = _syncListens;
     _queueSession.showSaved();
     _restoreSession(localLoaded, youTubeLoaded);
-    // After the first frame, when AppShell already listens (the link that started the app
-    // would otherwise go nowhere).
-    WidgetsBinding.instance.addPostFrameCallback((_) => _incomingLinks.start());
+    // Once the saved queue is back (AppShell listens by then): a song queued from the link that
+    // started the app went into the still empty queue and played, and the saved queue was never
+    // put back — the native side keeps the link until Dart asks for it.
+    _sessionRestored.future.then((_) {
+      if (mounted) _incomingLinks.start();
+    });
     // A few seconds' wait lets several changes in a row go to MusicDatabase together.
     _playlistLibrary.onChanged = () {
       _playlistSyncSoon?.cancel();

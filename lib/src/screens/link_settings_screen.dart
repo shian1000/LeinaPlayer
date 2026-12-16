@@ -22,15 +22,21 @@ class LinkSettingsScreen extends StatefulWidget {
 class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
   Map<LinkService, LinkChoice>? _choices;
   Map<DefaultLinkApp, LinkApp> _defaultApps = const {};
+  bool _inBackground = true;
 
   @override
   void initState() {
     super.initState();
-    Future.wait([readLinkChoices(), readDefaultLinkApps()]).then((loaded) {
+    Future.wait([
+      readLinkChoices(),
+      readDefaultLinkApps(),
+      readPlayLinksInBackground(),
+    ]).then((loaded) {
       if (!mounted) return;
       setState(() {
         _choices = loaded[0] as Map<LinkService, LinkChoice>;
         _defaultApps = loaded[1] as Map<DefaultLinkApp, LinkApp>;
+        _inBackground = loaded[2] as bool;
       });
     });
   }
@@ -154,6 +160,18 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
               onTap: () => _pick(service),
             ),
           paragraph(l10n.linkSettingsScreenIntro(appName)),
+          SwitchListTile(
+            secondary: const ThemedIcon(Icons.playlist_add),
+            title: Text(l10n.linkSettingsScreenPlayInBackground),
+            subtitle: Text(l10n.linkSettingsScreenPlayInBackgroundSubtitle),
+            value: _inBackground,
+            onChanged: choices == null
+                ? null
+                : (on) async {
+                    setState(() => _inBackground = on);
+                    await savePlayLinksInBackground(on);
+                  },
+          ),
           SectionTitle(l10n.linkSettingsScreenDefaultApps),
           for (final target in DefaultLinkApp.values)
             ListTile(

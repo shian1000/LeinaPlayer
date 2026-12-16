@@ -300,6 +300,29 @@ YouTube and Spotify links alike (Spotify's side: [`playlists.md`](playlists.md))
   `LinksBridge` hands Dart each link as `{url, play}` (`IncomingLink`, `LinkPlay`). Queued songs
   go through `queueSongs` (the "Dodano do kolejki" toast) and leave the app's screen as it was.
   A remembered Leina Player choice skips the question and plays now, as before.
+- "Odtwarzaj w tle" (Ustawienia › Otwieranie linków, native pref `play_in_background`, on by
+  default; user's request and choice, 2026-12-16): the three answers (and a remembered Leina
+  Player choice for a video / track) don't start `MainActivity` but go to the Dart already
+  running — `MainActivity.sendLinkInBackground` → `LinksBridge.sendInBackground` → the
+  `backgroundLink` call, an `IncomingLink` with a `reply` that `AppShell._playInBackground`
+  completes with a note (no route, sheet or snackbar touched). With audio_service's service in
+  the foreground (`LinkTargets.musicServiceInForeground` — music playing or paused) Dart
+  replies at once (`atOnce`), the chooser closes (a remembered choice shows no sheet at all)
+  and the note comes later as `showLinkToast`. Otherwise the chooser shows "Szukam utworu…"
+  until the work is done and closes with the note as a toast. It waits on purpose: while its
+  activity is visible Android 12+ lets the app start that foreground service, which the hidden
+  app can't, and doesn't freeze it mid-lookup. No engine
+  (`links` null — the process was killed) or no listener yet (`null` reply): the app opens as
+  without the switch. A cold start without a screen (a headless engine) was left for later.
+  Playlists and albums always open the app (import and preview need it). A killed app that
+  opens takes the link only once the saved queue is back (`_incomingLinks.start()` waits for
+  `_sessionRestored` in `main.dart`): taken after the first frame, "Dodaj do kolejki" went into
+  the still empty queue, played, and the saved queue was never put back — it was lost (seen on
+  the Pixel). Tried on the Huawei (Android 10) and the Pixel (Android 17): queued and played
+  from the launcher / YouTube, and with the app killed all three answers open it, keeping the
+  queue ("Odtwórz teraz" leaves it for "Przywróć poprzednią kolejkę"). Testing a killed app:
+  with paused music `am kill` doesn't stop it (the foreground service), `am crash <package>`
+  does and keeps the scheduled-music alarms, which `am force-stop` would cancel.
 - Remembered choices (ask / leina / app / browser, per service) live in native
   SharedPreferences `link_chooser`, read and set from Dart over the links channel
   (`readLinkChoices` / `saveLinkChoice`; Ustawienia › Otwieranie linków). Which app "app" and

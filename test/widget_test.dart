@@ -242,8 +242,20 @@ void main() {
     expect(find.text('Przeglądarka'), findsOneWidget);
     expect(find.text('Pytaj za każdym razem'), findsOneWidget);
     expect(find.text('Inna aplikacja…'), findsNothing);
-    expect(find.text('Domyślna aplikacja YouTube'), findsOneWidget);
-    expect(find.text('Domyślna aplikacja Spotify'), findsOneWidget);
+    final background = find.widgetWithText(SwitchListTile, 'Odtwarzaj w tle');
+    expect(background, findsOneWidget);
+    expect(tester.widget<SwitchListTile>(background).value, isTrue);
+    await tester.tap(background);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(background).value, isFalse);
+    for (final service in ['YouTube', 'Spotify']) {
+      await tester.scrollUntilVisible(
+        find.text('Domyślna aplikacja $service'),
+        100,
+      );
+      await tester.pump();
+      expect(find.text('Domyślna aplikacja $service'), findsOneWidget);
+    }
     await tester.scrollUntilVisible(find.text('Domyślna przeglądarka'), 200);
     await tester.pump();
     expect(

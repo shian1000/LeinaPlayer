@@ -29,6 +29,8 @@
     <string name="link_add_to_queue">Add to queue</string>
     <string name="link_add_to_queue_subtitle">At the very end of the queue</string>
     <string name="link_cancel">Cancel</string>
+    <string name="link_working">Looking for the song…</string>
+    <string name="link_working_hint">It will play in a moment — this closes by itself</string>
     <string name="link_back">← Back</string>
     <string name="link_from_whom">Who is it from?</string>
     <string name="link_new_person">New person</string>

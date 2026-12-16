@@ -755,7 +755,9 @@ import, Wyświetlanie, Dane, Aplikacja.
   "Linki z YouTube" / "Linki ze Spotify" (dialog: Pytaj za każdym razem — default, Leina Player,
   Aplikacja YouTube/Spotify, Przeglądarka; the same choice "Zapamiętaj wybór" in the link sheet
   sets; Leina Player for a video or track then asks "Jak odtworzyć?" — Odtwórz teraz, Odtwórz
-  jako następny, Dodaj do kolejki — unless remembered (plays now); the sheet also has "Zapisz na później" → "Od kogo?", see Ja › Na później), what a link does in the app,
+  jako następny, Dodaj do kolejki — unless remembered (plays now); "Odtwarzaj w tle" (switch,
+  on by default): those three don't bring up a running app — the sheet shows "Szukam utworu…" or
+  closes at once, and a toast says what was done; a killed app opens as before; the sheet also has "Zapisz na później" → "Od kogo?", see Ja › Na później), what a link does in the app,
   "Domyślne aplikacje": Domyślna aplikacja YouTube / Spotify, Domyślna przeglądarka (dialog:
   Automatycznie — the service's own app / the phone's default browser — or any app on the phone
   that opens such links, listed with icons and shown by its name; they open the "Aplikacja …" /

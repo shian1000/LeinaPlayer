@@ -318,6 +318,34 @@
   "appShellSpotifyKinds": "Ze Spotify można tu otworzyć utwór, album albo playlistę.",
   "appShellCheckingSpotify": "Sprawdzam link ze Spotify…",
   "appShellSpotifyNotPlayable": "Ten link ze Spotify nie prowadzi do utworu, albumu ani playlisty.",
+  "appShellBackgroundPlaying": "Teraz gra: {song}",
+  "@appShellBackgroundPlaying": {
+    "description": "\"Odtwarzaj w tle\": a link played now; {song} is \"Artist - Title\"",
+    "placeholders": {
+      "song": {
+        "type": "String"
+      }
+    }
+  },
+  "appShellBackgroundPlaysNext": "{song} zagra jako następny",
+  "@appShellBackgroundPlaysNext": {
+    "description": "\"Odtwarzaj w tle\": a link played next",
+    "placeholders": {
+      "song": {
+        "type": "String"
+      }
+    }
+  },
+  "appShellBackgroundQueued": "Dodano do kolejki: {song}",
+  "@appShellBackgroundQueued": {
+    "description": "\"Odtwarzaj w tle\": a link added at the end of the queue",
+    "placeholders": {
+      "song": {
+        "type": "String"
+      }
+    }
+  },
+  "appShellBackgroundFailed": "Nie udało się odtworzyć tego linku",
   "appShellCheckingYouTube": "Sprawdzam link z YouTube…",
   "appUpdatesNoConnection": "Brak połączenia z internetem",
   "appUpdatesCheckFailed": "Nie udało się sprawdzić aktualizacji ({error})",
@@ -1381,6 +1409,8 @@
     }
   },
   "linkSettingsScreenBrowser": "Przeglądarka",
+  "linkSettingsScreenPlayInBackground": "Odtwarzaj w tle",
+  "linkSettingsScreenPlayInBackgroundSubtitle": "„Odtwórz teraz”, „Odtwórz jako następny” i „Dodaj do kolejki” nie otwierają aplikacji, gdy już działa — pojawi się tylko krótki komunikat, co zrobiono. Gdy aplikacja nie działa, otworzy się jak zwykle.",
   "linkSettingsScreenDefaultApps": "Domyślne aplikacje",
   "linkSettingsScreenDefaultServiceApp": "Domyślna aplikacja {service}",
   "@linkSettingsScreenDefaultServiceApp": {

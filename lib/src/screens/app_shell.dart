@@ -10,6 +10,7 @@ import '../data/database_sync.dart';
 import '../l10n.dart';
 import '../data/incoming_links.dart';
 import '../data/local_library.dart';
+import '../data/mood_filter.dart';
 import '../data/playlist_library.dart';
 import '../data/song_catalog.dart';
 import '../data/source_settings.dart';
@@ -22,6 +23,7 @@ import '../playback/track_player.dart';
 import '../theme.dart';
 import '../widgets/feature_info.dart';
 import '../widgets/queue_toast.dart';
+import '../widgets/song_names.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/update_dialog.dart';
 import 'discover_screen.dart';
@@ -155,6 +157,22 @@ class AppShellState extends State<AppShell> {
   /// Biblioteka; a YouTube video or Spotify track link is played (recognised as a MusicDatabase
   /// song where possible) in the full player — or queued, as [IncomingLink.play] says.
   Future<void> _onLink(IncomingLink incoming) async {
+    if (incoming.reply case final reply?) {
+      if (incoming.replyAtOnce) reply.complete(null);
+      String message;
+      try {
+        message = await _playInBackground(incoming.text, incoming.play);
+      } catch (e) {
+        debugPrint('Playing a link in the background failed: $e');
+        message = l10n.appShellBackgroundFailed;
+      }
+      if (incoming.replyAtOnce) {
+        await showLinkToast(message);
+      } else {
+        reply.complete(message);
+      }
+      return;
+    }
     final text = incoming.text;
     final play = incoming.play;
     // Whatever was open (a sheet, a dialog, the full player) gives way to the link; a song
@@ -231,6 +249,79 @@ class AppShellState extends State<AppShell> {
     });
     if (playlist != null && mounted) await _importAndOpen(playlist!);
     await _queue(queued, play);
+  }
+
+  /// "Odtwarzaj w tle" (Ustawienia › Otwieranie linków): a video or track link played or queued
+  /// as [play] says while the app stays hidden — no screen, sheet or snackbar changes; returns
+  /// the note the native chooser shows as a toast.
+  Future<String> _playInBackground(String text, LinkPlay play) async {
+    final catalog = SongCatalogScope.of(context);
+    final library = LocalLibraryScope.of(context);
+    final youTube = YouTubeLibraryScope.of(context);
+    final queue = PlaybackQueueScope.of(context);
+    final filter = MoodFilterScope.maybeOf(context);
+    final SearchHit hit;
+    String? youTubeListId;
+    if (text.contains('spotify.') || text.contains('spotify:')) {
+      final link = parseSpotifyLink(text);
+      if (link == null || link.kind != SpotifyLinkKind.track) {
+        return l10n.appShellSpotifyNotPlayable;
+      }
+      final spotify = YouTubeScope.spotifyOf(context);
+      final playlists = PlaylistLibraryScope.of(context);
+      final SpotifyTrack track;
+      try {
+        track = await spotify.fetchTrack(link.id);
+      } on SpotifyException catch (e) {
+        return e.message;
+      }
+      hit = await hitForSpotifyTrack(
+        track,
+        catalog: catalog,
+        playlists: playlists,
+        library: library,
+        youTube: youTube,
+      );
+    } else {
+      final link = parseYouTubeLink(text);
+      if (link is! YouTubeVideoLink) return l10n.appShellNotALink;
+      youTubeListId = link.listId;
+      hit = await hitForVideoLink(
+        link,
+        catalog: catalog,
+        library: library,
+        youTube: youTube,
+        search: YouTubeScope.searchOf(context),
+        settings: SourceSettingsScope.of(context),
+      );
+    }
+    if (!mounted) return l10n.appShellBackgroundFailed;
+    final title = '${hit.shownArtist(context)} - ${hit.shownTitle(context)}';
+
+    String started(PlayOutcome outcome) => outcome.played
+        ? l10n.appShellBackgroundPlaying(title)
+        : outcome.message ?? l10n.appShellBackgroundFailed;
+
+    if (play == LinkPlay.now) {
+      return started(await queue.start([hit], 0, youTubeListId: youTubeListId));
+    }
+    // As queueSongs does: with nothing playing the song starts, filter or not.
+    String? filterNote;
+    if (queue.current != null && filter != null && !filter.allows(hit)) {
+      final turnOff = filter.offWhenAdded;
+      if (turnOff) await filter.reset();
+      filterNote = turnOff
+          ? l10n.songTileFilterOneTurnedOff
+          : l10n.songTileFilterOneSkipped;
+    }
+    final outcome = play == LinkPlay.next
+        ? await queue.playNext([hit])
+        : await queue.add([hit]);
+    if (outcome != null) return started(outcome);
+    final queued = play == LinkPlay.next
+        ? l10n.appShellBackgroundPlaysNext(title)
+        : l10n.appShellBackgroundQueued(title);
+    return filterNote == null ? queued : '$queued\n$filterNote';
   }
 
   /// A song from a link played "Odtwórz jako następny" / "Dodaj do kolejki".

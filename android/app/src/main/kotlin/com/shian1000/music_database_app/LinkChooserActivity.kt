@@ -31,6 +31,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -44,7 +45,11 @@ import org.json.JSONObject
  * Radio asks once more: play it now, next, or at the end of the queue ([EXTRA_PLAY]). Native and translucent, so it shows at once over the app
  * the link was tapped in, without starting Flutter. A link shared to the app ("Udostępnij") is
  * the choice already: a video or track only gets "Jak odtworzyć?", anything else goes straight
- * to [MainActivity].
+ * to [MainActivity]. With "Odtwarzaj w tle" on ([LinkTargets.playInBackground]) a video or track
+ * goes to the app already running instead, which plays or queues it without coming up: with
+ * its music service in the foreground the sheet closes at once and the app says what it did
+ * later; otherwise the sheet stays, saying "Szukam utworu…", until it's done (only while it
+ * shows does Android 12+ let the app start playing). With the app not running it opens as before.
  */
 class LinkChooserActivity : Activity() {
     private lateinit var uri: Uri
@@ -96,6 +101,15 @@ class LinkChooserActivity : Activity() {
         uri = data
         service = linkService
         val remembered = LinkTargets.choice(this, service)
+        if (remembered == LinkChoice.LEINA && kind().playable && LinkTargets.playInBackground(this)) {
+            // Music playing: no sheet at all, the app says what it did.
+            if (LinkTargets.musicServiceInForeground(this)) {
+                playInBackground(kind(), null, atOnce = true)
+            } else {
+                buildSheet(working = true)
+            }
+            return
+        }
         if (remembered != LinkChoice.ASK) {
             // Leina Player can't do anything with a channel page and the like.
             open(if (remembered == LinkChoice.LEINA && !kind().supported) LinkChoice.APP else remembered)
@@ -329,7 +343,8 @@ class LinkChooserActivity : Activity() {
         )
     }
 
-    private fun buildSheet() {
+    /** [working]: straight to "Szukam utworu…", for a remembered Leina Player choice. */
+    private fun buildSheet(working: Boolean = false) {
         look = look()
         face = if (look.monospace) Typeface.MONOSPACE else Typeface.DEFAULT
 
@@ -366,7 +381,11 @@ class LinkChooserActivity : Activity() {
         )
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sheet.addView(content, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        if (shared) showPlayModes(kind()) else showChoices()
+        when {
+            working -> playInBackground(kind(), null, atOnce = false)
+            shared -> showPlayModes(kind())
+            else -> showChoices()
+        }
 
         // Edge to edge (Android 15+ always): the sheet runs under the navigation bar, its
         // content stays above it — and above the keyboard while a new person's name is typed.
@@ -490,8 +509,12 @@ class LinkChooserActivity : Activity() {
         fun modeRow(iconRes: Int, title: String, subtitle: String, play: String?) {
             content.addView(
                 row(roundIcon(iconRes = iconRes), title, subtitle) {
-                    open(LinkChoice.LEINA, play)
-                    finishNow()
+                    if (LinkTargets.playInBackground(this)) {
+                        playInBackground(kind, play)
+                    } else {
+                        open(LinkChoice.LEINA, play)
+                        finishNow()
+                    }
                 },
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
             )
@@ -513,6 +536,66 @@ class LinkChooserActivity : Activity() {
         } else {
             content.addView(backRow(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
+    }
+
+    /**
+     * "Odtwarzaj w tle": the link goes to the app already running. With its music service in
+     * the foreground the sheet closes as soon as Dart has taken the link; else it waits for the
+     * work and closes with what was done as a toast. Not running, or not ready for it: opened as
+     * before.
+     */
+    private fun playInBackground(
+        kind: Kind,
+        play: String?,
+        atOnce: Boolean = LinkTargets.musicServiceInForeground(this),
+    ) {
+        val app = applicationContext
+        val sent = MainActivity.sendLinkInBackground(uri.toString(), play, atOnce) { handled, message ->
+            if (!handled) {
+                if (!open(LinkChoice.LEINA, play)) {
+                    Toast.makeText(app, getString(R.string.link_open_failed), Toast.LENGTH_SHORT).show()
+                }
+                finishNow()
+                return@sendLinkInBackground
+            }
+            if (message != null) Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+            close()
+        }
+        if (!sent) {
+            open(LinkChoice.LEINA, play)
+            finishNow()
+            return
+        }
+        // Dart answers within a frame or two: nothing to show meanwhile.
+        if (!atOnce) showWorking(kind)
+    }
+
+    /** "Szukam utworu…" while the running app looks the song up; Back or a tap outside hides it. */
+    private fun showWorking(kind: Kind) {
+        onSubPage = false
+        content.removeAllViews()
+        content.addView(header(getString(R.string.link_working), kind))
+        content.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(24), dp(8), dp(24), dp(24))
+                addView(
+                    ProgressBar(this@LinkChooserActivity).apply {
+                        isIndeterminate = true
+                        indeterminateTintList = ColorStateList.valueOf(look.accent)
+                    },
+                    LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(18) },
+                )
+                addView(
+                    text(getString(R.string.link_working_hint), 14f, look.textSecondary).apply {
+                        maxLines = 3
+                    },
+                    LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+                )
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
+        )
     }
 
     private fun backRow() = text(getString(R.string.link_back), 15f, look.textSecondary, bold = true).apply {

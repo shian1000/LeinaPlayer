@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.BinaryMessenger
@@ -126,6 +127,23 @@ class MainActivity : AudioServiceActivity() {
         private var keepScreenOn = false
         private var shown: WeakReference<MainActivity>? = null
         private var links: LinksBridge? = null
+
+        /**
+         * Hands a video or track link to the Dart already running ("Odtwarzaj w tle"); false
+         * when there's none (the app isn't running), and [done] then never runs. [done] gets
+         * whether Dart took the link and what to tell the user. [atOnce]: Dart answers before
+         * the work and shows the note itself later (`showToast`).
+         */
+        fun sendLinkInBackground(
+            url: String,
+            play: String?,
+            atOnce: Boolean,
+            done: (handled: Boolean, message: String?) -> Unit,
+        ): Boolean {
+            val bridge = links ?: return false
+            bridge.sendInBackground(url, play, atOnce, done)
+            return true
+        }
         private var downloads: DownloadBridge? = null
         private var leveling: VolumeLevelingBridge? = null
 
@@ -170,6 +188,31 @@ private class LinksBridge(val messenger: BinaryMessenger, private val context: C
             override fun error(code: String, message: String?, details: Any?) {}
             override fun notImplemented() {}
         })
+    }
+
+    /** See [MainActivity.sendLinkInBackground]. */
+    fun sendInBackground(
+        url: String,
+        play: String?,
+        atOnce: Boolean,
+        done: (handled: Boolean, message: String?) -> Unit,
+    ) {
+        channel.invokeMethod(
+            "backgroundLink",
+            mapOf("url" to url, "play" to play, "atOnce" to atOnce),
+            object : MethodChannel.Result {
+                override fun success(result: Any?) {
+                    // null: no screen to take it yet (Dart still starting).
+                    val reply = result as? Map<*, *>
+                    done(reply != null, reply?.get("message") as? String)
+                }
+
+                override fun error(code: String, message: String?, details: Any?) =
+                    done(false, null)
+
+                override fun notImplemented() = done(false, null)
+            },
+        )
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -236,6 +279,15 @@ private class LinksBridge(val messenger: BinaryMessenger, private val context: C
                     )
                     result.success(null)
                 }
+            }
+            "playInBackground" -> result.success(LinkTargets.playInBackground(context))
+            "showToast" -> {
+                Toast.makeText(context, call.arguments as String, Toast.LENGTH_LONG).show()
+                result.success(null)
+            }
+            "setPlayInBackground" -> {
+                LinkTargets.setPlayInBackground(context, call.arguments == true)
+                result.success(null)
             }
             "setChooserLook" -> {
                 LinkTargets.prefs(context).edit()

@@ -31,6 +31,8 @@
     <string name="link_add_to_queue">Dodaj do kolejki</string>
     <string name="link_add_to_queue_subtitle">Na sam koniec kolejki</string>
     <string name="link_cancel">Anuluj</string>
+    <string name="link_working">Szukam utworu…</string>
+    <string name="link_working_hint">Za chwilę zagra — to okno zamknie się samo</string>
     <string name="link_back">← Wróć</string>
     <string name="link_from_whom">Od kogo?</string>
     <string name="link_new_person">Nowa osoba</string>

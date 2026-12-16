@@ -1,5 +1,6 @@
 package com.shian1000.music_database_app
 
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -107,6 +108,36 @@ object LinkTargets {
     fun setChoice(context: Context, service: LinkService, choice: LinkChoice) {
         prefs(context).edit().putString("choice_${service.key}", choice.key).apply()
     }
+
+    /**
+     * Ustawienia › Otwieranie linków › "Odtwarzaj w tle": a video or track opened in Leina
+     * Player is played or queued by the app already running, without bringing it up. On unless
+     * switched off (user's choice).
+     */
+    fun playInBackground(context: Context): Boolean =
+        prefs(context).getBoolean(BACKGROUND_KEY, true)
+
+    fun setPlayInBackground(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(BACKGROUND_KEY, on).apply()
+    }
+
+    private const val BACKGROUND_KEY = "play_in_background"
+
+    /**
+     * Whether audio_service's service runs in the foreground (music playing or paused): then the
+     * app is neither frozen nor barred from playing while hidden, and the chooser needn't wait.
+     * Android still lists an app's own services.
+     */
+    fun musicServiceInForeground(context: Context): Boolean = try {
+        @Suppress("DEPRECATION")
+        context.getSystemService(ActivityManager::class.java)
+            .getRunningServices(Int.MAX_VALUE)
+            .any { it.foreground && it.service.className == AUDIO_SERVICE }
+    } catch (e: Exception) {
+        false
+    }
+
+    private const val AUDIO_SERVICE = "com.ryanheise.audioservice.AudioService"
 
     /** The app picked for [target], or null for the automatic one. */
     fun pickedApp(context: Context, target: DefaultApp): String? =

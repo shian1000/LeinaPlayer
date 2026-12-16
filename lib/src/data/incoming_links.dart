@@ -76,19 +76,38 @@ enum LinkPlay {
 
 /// A link given to the app: [text] as shared or opened, [play] as chosen in the chooser.
 class IncomingLink {
-  const IncomingLink(this.text, {this.play = LinkPlay.now});
+  const IncomingLink(
+    this.text, {
+    this.play = LinkPlay.now,
+    this.reply,
+    this.replyAtOnce = false,
+  });
 
   final String text;
   final LinkPlay play;
 
-  static IncomingLink? _of(Object? raw) {
-    if (raw is String) return IncomingLink(raw);
+  /// Set for a video or track played in the background ("Odtwarzaj w tle"): nothing on screen
+  /// changes, and what was done goes back to the native chooser as a short note.
+  final Completer<String?>? reply;
+
+  /// The music's foreground service already runs (the chooser asked Android): the chooser closes
+  /// at once — [reply] is completed before the work, and the note goes as [showLinkToast].
+  /// Otherwise it stays until [reply] has the note, as only a shown window lets Android 12+
+  /// start the service.
+  final bool replyAtOnce;
+
+  bool get inBackground => reply != null;
+
+  static IncomingLink? _of(Object? raw, {Completer<String?>? reply}) {
+    if (raw is String) return IncomingLink(raw, reply: reply);
     if (raw is! Map) return null;
     final url = raw['url'];
     if (url is! String) return null;
     return IncomingLink(
       url,
       play: LinkPlay.values.asNameMap()[raw['play']] ?? LinkPlay.now,
+      reply: reply,
+      replyAtOnce: reply != null && raw['atOnce'] == true,
     );
   }
 }
@@ -107,9 +126,19 @@ class IncomingLinks {
   Future<void> start() async {
     if (kIsWeb || !Platform.isAndroid) return;
     _channel.setMethodCallHandler((call) async {
-      if (call.method != 'link') return;
-      final link = IncomingLink._of(call.arguments);
-      if (link != null) _links.add(link);
+      switch (call.method) {
+        case 'link':
+          final link = IncomingLink._of(call.arguments);
+          if (link != null) _links.add(link);
+        // null: nobody to take it yet — the chooser opens the app instead.
+        case 'backgroundLink':
+          final reply = Completer<String?>();
+          final link = IncomingLink._of(call.arguments, reply: reply);
+          if (link == null || !_links.hasListener) return null;
+          _links.add(link);
+          return {'message': await reply.future, 'later': link.replyAtOnce};
+      }
+      return null;
     });
     try {
       final initial = IncomingLink._of(
@@ -259,6 +288,34 @@ Future<Map<LinkService, LinkChoice>> readLinkChoices() async {
     debugPrint('Reading link choices failed: $e');
     return ask;
   }
+}
+
+/// Ustawienia › Otwieranie linków › "Odtwarzaj w tle" (kept natively, read by the chooser; on
+/// unless switched off).
+Future<bool> readPlayLinksInBackground() async {
+  if (kIsWeb || !Platform.isAndroid) return true;
+  try {
+    return await _channel.invokeMethod<bool>('playInBackground') ?? true;
+  } on PlatformException catch (e) {
+    debugPrint('Reading "play links in the background" failed: $e');
+    return true;
+  }
+}
+
+/// A short note over whatever is on screen (Android's toast) — what a link played in the
+/// background did, once its chooser has closed.
+Future<void> showLinkToast(String message) async {
+  if (kIsWeb || !Platform.isAndroid) return;
+  try {
+    await _channel.invokeMethod<void>('showToast', message);
+  } on PlatformException catch (e) {
+    debugPrint('Showing a toast failed: $e');
+  }
+}
+
+Future<void> savePlayLinksInBackground(bool on) async {
+  if (kIsWeb || !Platform.isAndroid) return;
+  await _channel.invokeMethod<void>('setPlayInBackground', on);
 }
 
 Future<void> saveLinkChoice(LinkService service, LinkChoice choice) async {
