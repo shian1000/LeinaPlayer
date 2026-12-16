@@ -49,6 +49,92 @@ void main() {
     );
   });
 
+  test('a studio song: a fan\'s concert upload loses to the band\'s own', () {
+    // Myslovitz, music.db #21555: the phone sent the fan's upload on 2026-12-13.
+    final target = _song('Myslovitz', 'Wszystkie narkotyki świata');
+    final fan = _v(
+      'YGXPtVM_NpA',
+      'Myslovitz - Wszystkie Narkotyki Świata - NOWOŚĆ 2021 -  Forty Kleparz '
+          '04.07.2021',
+      'Murdoc',
+      views: 20000,
+    );
+    final official = _v(
+      'v1QqmBmnqmc',
+      'Myslovitz - "Wszystkie narkotyki świata" [lyric video]',
+      'MyslovitzOfficial',
+      views: 5000,
+    );
+    expect(pickYouTubeVideo(target, [fan, official])?.id, 'v1QqmBmnqmc');
+    // A date alone gives a concert away too.
+    expect(
+      pickYouTubeVideo(target, [
+        _v(
+          'dated',
+          'Myslovitz - Wszystkie narkotyki świata 2021-07-04',
+          'Fan',
+          views: 20000,
+        ),
+        _v('plain', 'Myslovitz - Wszystkie narkotyki świata', 'Someone'),
+      ])?.id,
+      'plain',
+    );
+    expect(readsAsConcert(fan.title), isTrue);
+    expect(readsAsConcert('Kult - Arahja (12/05/1998)'), isTrue);
+    expect(readsAsConcert(official.title), isFalse);
+    expect(readsAsConcert('Kult - 1999'), isFalse);
+  });
+
+  test('a live version: its own concert, not the studio Topic upload', () {
+    // Alabama Shakes, music.db #14239.
+    final target = MatchTarget(
+      title: 'Gimme All Your Love',
+      mainArtists: [MatchArtist('Alabama Shakes')],
+      version: 'Live from the Artists Den',
+      live: true,
+    );
+    expect(
+      pickYouTubeVideo(target, [
+        _v(
+          'studio',
+          'Gimme All Your Love',
+          'Alabama Shakes - Topic',
+          views: 900000,
+        ),
+        _v(
+          'acl',
+          'Alabama Shakes - Gimme All Your Love (Live at ACL)',
+          'Fan',
+          views: 90000,
+        ),
+        _v(
+          'den',
+          'Alabama Shakes - Gimme All Your Love (Live from the Artists Den)',
+          'The Artists Den',
+        ),
+      ])?.id,
+      'den',
+    );
+    // Without the named one, another concert still beats the studio recording.
+    expect(
+      pickYouTubeVideo(target, [
+        _v(
+          'studio',
+          'Gimme All Your Love',
+          'Alabama Shakes - Topic',
+          views: 900000,
+        ),
+        _v(
+          'acl',
+          'Alabama Shakes - Gimme All Your Love (Live at ACL)',
+          'Fan',
+          views: 90000,
+        ),
+      ])?.id,
+      'acl',
+    );
+  });
+
   test('a full album: "full album" searched, only a long video accepted', () {
     final target = MatchTarget(
       title: 'Grochów',

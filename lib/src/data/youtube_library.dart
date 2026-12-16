@@ -657,9 +657,9 @@ class YouTubeLibrary extends ChangeNotifier {
     return songs.length + notFound.length;
   }
 
-  /// Drops the videos the phone found itself in Cyrillic before [youTubeMatcherStricterAt] — the
-  /// matcher may turn them down now ("Водочку пьем (Версия)" for the studio song) — so their songs
-  /// are searched again. A clock still before it, as in tests, keeps them.
+  /// Drops the videos the phone found itself in Cyrillic or of a concert ([readsAsConcert]) before
+  /// [youTubeMatcherStricterAt] — the matcher may turn them down now ("Водочку пьем (Версия)" or a
+  /// fan's concert upload for the studio song) — so their songs are searched again. A clock still before it, as in tests, keeps them.
   Future<void> _forgetMatchesBeforeStricter(Database db) async {
     if (youTubeMatcherStricterAt.isAfter(_now())) return;
     final before = youTubeMatcherStricterAt.millisecondsSinceEpoch;
@@ -675,8 +675,9 @@ class YouTubeLibrary extends ChangeNotifier {
           whereArgs: [before],
         ))
           if (hasCyrillic(
-            '${row['video_title'] ?? ''} ${row['channel'] ?? ''}',
-          ))
+                '${row['video_title'] ?? ''} ${row['channel'] ?? ''}',
+              ) ||
+              readsAsConcert('${row['video_title'] ?? ''}'))
             row[key],
       ];
       for (final id in stale) {

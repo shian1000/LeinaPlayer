@@ -66,6 +66,15 @@ benchmark kept 45/36/15, only live and duet uploads lost points), and TV words (
 "Đurđevdan"). "đ" is often written "dj": the matcher reads "dj" as "d" on both sides, so
 "Djurdjevdan", "Durdevdan" and "Đurđevdan" meet.
 
+A concert recording with no live word (2026-12-16, Myslovitz's "Wszystkie narkotyki świata": a
+fan's "... - NOWOŚĆ 2021 - Forty Kleparz 04.07.2021" went to MusicDatabase over the band's lyric
+video) — `readsAsConcert()`: a full date (04.07.2021, 12/05/1998, 2021-07-04), "NOWOŚĆ <year>" or
+a live word — costs −3 for a song that isn't live. "<artist>official" / "official<artist>" /
+"<artist>oficjalny" channels count as the artist's own. A live song (`MatchTarget.live`, set from
+`version_kind` 'live' in `song_catalog.dart`, else read from the version label) turns it round: a
+candidate that doesn't read as a concert is another version, −3 and no Topic +3 (Alabama Shakes'
+"Gimme All Your Love (Live from the Artists Den)" lost to the studio "- Topic" upload without it).
+
 Cyrillic (2026-11-28, the "GTA: Криминальная Россия" Spotify playlist: 25 of 38 tracks found
 nothing). Spotify names Russian acts in Latin letters ("Mikhail Krug", "Garyk Krichevsky",
 "Butyrka") while their uploads say "Михаил Круг"; the artist gate turned every one down. When the
@@ -102,9 +111,9 @@ exactly the title — an album's intro ("Dreamwave", 21 s).
 `youTubeMatcherChangedAt` in `youtube_matcher.dart`, checked when `YouTubeLibrary` loads (a clock
 still before it, as in tests, keeps them). Move it forward with every such change. The other way
 round, `youTubeMatcherStricterAt`: videos the phone found itself before the matcher learned to
-turn more down are searched again — only those whose title or channel is in Cyrillic, as that's
-all the 2026-11-28 change (Russian keywords) affects; widen it for a change that isn't about
-Cyrillic. Finding the same video again reports nothing new to MusicDatabase (the outbox skips a
+turn more down are searched again — only those whose title or channel is in Cyrillic (the
+2026-11-28 Russian keywords) or whose title `readsAsConcert` (2026-12-16); widen it for a change
+that affects other videos. Finding the same video again reports nothing new to MusicDatabase (the outbox skips a
 song + video already reported).
 
 Benchmark against MusicDatabase's own picks (plain Dart, no phone; candidates come from

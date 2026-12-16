@@ -31,6 +31,7 @@ class MatchTarget {
     this.fullAlbum = false,
     this.coverOf,
     this.version,
+    this.live = false,
     this.album,
   });
 
@@ -48,6 +49,10 @@ class MatchTarget {
   /// A version's marker ("Live", "Cid Rim Remix"; `songs.version_kind`), never part of [title].
   final String? version;
 
+  /// Whether the song is a live version (`songs.version_kind` 'live'): another concert's upload
+  /// may do, the studio one won't.
+  final bool live;
+
   /// The album the song is on (`songs.album`), only for [albumQuery].
   final String? album;
 
@@ -64,6 +69,7 @@ class MatchTarget {
     fullAlbum: fullAlbum,
     coverOf: coverOf,
     version: version,
+    live: live,
     album: album,
   );
 
@@ -108,11 +114,27 @@ class MatchTarget {
 final youTubeMatcherChangedAt = DateTime(2026, 12, 8);
 
 /// When [pickYouTubeVideo] last learned to turn down videos it took before — 2026-11-28: live
-/// and other versions named in Russian ("Концерт", "Версия"). A video the phone found itself
-/// before then whose title or channel is in Cyrillic is searched again (`YouTubeLibrary`); the
-/// rest stay. Move it forward with such a change (and widen what's searched again if the change
-/// isn't about Cyrillic).
-final youTubeMatcherStricterAt = DateTime(2026, 11, 28, 9, 30);
+/// and other versions named in Russian ("Концерт", "Версия"); 2026-12-16: concert recordings
+/// named by their date ("Forty Kleparz 04.07.2021"). A video the phone found itself before then
+/// whose title or channel is in Cyrillic, or whose title [readsAsConcert], is searched again
+/// (`YouTubeLibrary`); the rest stay. Move it forward with such a change (and widen what's
+/// searched again if the change is about something else).
+final youTubeMatcherStricterAt = DateTime(2026, 12, 16, 12);
+
+/// Whether a video title reads as a concert recording: a live word ("live", "koncert"), a full
+/// date ("04.07.2021", "2021-07-04" — a fan's upload of a show names its day) or "nowość" and a year.
+bool readsAsConcert(String videoTitle) {
+  if (_concertDate.hasMatch(videoTitle)) return true;
+  final title = _padded(videoTitle);
+  return _newThisYear.hasMatch(title) || _live.any((w) => _hasWord(title, w));
+}
+
+final _concertDate = RegExp(
+  r'(?<!\d)(?:\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d\d|(?:19|20)\d\d[./-]\d{1,2}[./-]\d{1,2})(?!\d)',
+);
+
+/// "NOWOŚĆ 2021": how fans title a new song first heard at a concert.
+final _newThisYear = RegExp(r' nowosc (?:19|20)\d\d ');
 
 /// Whether [text] has Cyrillic letters.
 bool hasCyrillic(String text) => _cyrillic.hasMatch(text);
@@ -183,6 +205,10 @@ class _Song {
         for (final a in target.featArtists) [for (final n in a.names) _norm(n)],
       ],
       fullAlbum = target.fullAlbum,
+      live =
+          target.live ||
+          (target.version != null &&
+              versionKindOf(target.version!) == VersionKind.live),
       isCover = target.coverOf != null,
       cyrillic = _cyrillic.hasMatch(
         [
@@ -220,6 +246,7 @@ class _Song {
   final List<List<String>> mainArtists;
   final List<List<String>> featArtists;
   final bool fullAlbum;
+  final bool live;
   final bool isCover;
 }
 
@@ -615,9 +642,17 @@ ScoredVideo _score(_Song song, YouTubeVideo video) {
   if (mainFound == 0) return reject('wykonawca');
   score += mainFound - 1;
   score += 0.5 * song.featArtists.where(present).length;
-  // The artist's own channel, or a label's VEVO one (soundtracks are often uploaded there).
-  bool ownChannel(String name, String channel) =>
-      name.isNotEmpty && channel == _collapsed(name);
+  // The artist's own channel ("Myslovitz", "MyslovitzOfficial"), or a label's VEVO one
+  // (soundtracks are often uploaded there).
+  bool ownChannel(String name, String channel) {
+    if (name.isEmpty) return false;
+    final n = _collapsed(name);
+    return channel == n ||
+        channel == '${n}official' ||
+        channel == 'official$n' ||
+        channel == '${n}oficjalny';
+  }
+
   if (channelNorm.endsWith('vevo') ||
       song.mainArtists.any(
         (names) => names.any((n) => ownChannel(n, channel)),
@@ -662,14 +697,22 @@ ScoredVideo _score(_Song song, YouTubeVideo video) {
     }
     break;
   }
+  // A concert recording isn't the studio song (a fan's "… - NOWOŚĆ 2021 - Forty Kleparz
+  // 04.07.2021" was sent for Myslovitz's studio song over the band's own lyric video), and the
+  // studio upload is another version of a live song — no Topic bonus for it either: a live song
+  // wants a concert, best the one it names.
+  if (song.live) {
+    if (!readsAsConcert(video.title)) {
+      otherVersion = true;
+      score -= 3;
+    }
+  } else if (_concertDate.hasMatch(video.title) ||
+      _newThisYear.hasMatch(title) ||
+      _live.any((w) => _hasWord(title, w) && !_hasWord(song.title, w))) {
+    score -= 3;
+  }
   if (isTopic && !otherVersion) score += 3;
   if (_otherPerformer(song, video.title)) score -= 3;
-  for (final word in _live) {
-    if (_hasWord(title, word) && !_hasWord(song.title, word)) {
-      score -= 3;
-      break;
-    }
-  }
   for (final word in _video) {
     if (_hasWord(title, word) && !_hasWord(song.title, word)) {
       score -= 1;
