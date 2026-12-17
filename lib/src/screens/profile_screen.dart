@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/feature_info.dart';
 import '../widgets/scrolling_text.dart';
 import 'feature_infos.dart';
+import 'friends_screen.dart';
 import '../widgets/common.dart';
 import 'account_screen.dart';
 import 'later_links_screen.dart';
@@ -64,6 +65,7 @@ class ProfileScreen extends StatelessWidget {
     final later = LaterLinksScope.maybeOf(context);
     final laterCount = later?.links.length ?? 0;
     final unopened = later?.unopenedCount ?? 0;
+    final friendCount = later?.people.length ?? 0;
     final scheduled = ScheduledMusicScope.maybeOf(context);
     final nearby = NearbyMusicScope.maybeOf(context);
     void push(Widget screen) =>
@@ -137,6 +139,17 @@ class ProfileScreen extends StatelessWidget {
                 ? l10n.profileScreenLaterAllHeard(laterCount)
                 : l10n.profileScreenLaterUnheard(unopened, laterCount),
             onTap: () => push(const LaterLinksScreen()),
+          ),
+          _Row(
+            icon: Icons.people_outline,
+            label: l10n.profileScreenFriends,
+            subtitle: friendCount == 0
+                ? l10n.profileScreenFriendsEmpty
+                : l10n.profileScreenFriendsSummary(
+                    friendCount,
+                    later?.recommendations.length ?? 0,
+                  ),
+            onTap: () => push(const FriendsScreen()),
           ),
           _Row(
             icon: Icons.show_chart,

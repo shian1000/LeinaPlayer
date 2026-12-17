@@ -348,6 +348,18 @@ private class LinksBridge(val messenger: BinaryMessenger, private val context: C
                 LaterLinks.putLink(context, call.argument<Map<String, Any?>>("link")!!)
                 result.success(null)
             }
+            "updateRecommendation" -> {
+                LaterLinks.updateRecommendation(
+                    context,
+                    call.argument<String>("id")!!,
+                    call.argument<Map<String, Any?>>("fields")!!,
+                )
+                result.success(null)
+            }
+            "removeRecommendation" -> {
+                LaterLinks.removeRecommendation(context, call.argument<String>("id")!!)
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }

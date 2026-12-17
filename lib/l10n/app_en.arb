@@ -1543,7 +1543,7 @@
   "privacyScreenOnlyWhenUsed": "Only when you use it yourself — there’s nothing to switch off.",
   "privacyScreenTitle": "Privacy and connections",
   "privacyScreenIntro": "The app has no ads, analytics or crash reports. It connects to the network only when a feature you’re using or have switched on needs it.",
-  "privacyScreenLocalOnly": "Library (playlists, moods, liked songs, “Later”), listening stats, history and settings stay only on the phone — until you log in to a MusicDatabase server.",
+  "privacyScreenLocalOnly": "Library (playlists, moods, liked songs, “Later”), friends' recommendations, listening stats, history and settings stay only on the phone — until you log in to a MusicDatabase server.",
   "privacyScreenServerSection": "MusicDatabase server",
   "privacyScreenServerText": "The song database, your music files (the “Private server” source; also covers stored in those files — just the start of the file, without the music), lyrics (it gets the song’s id when the full player is open) and correction requests (also a lyrics shift set for a recording the server knows). Once you’re logged in, also the account’s sync: playlists, moods, folders, covers, liked songs, “Later”, links saved for later (with the sender’s name) and every play — what, when, for how long and from where. When you log in, it also sends the phone’s model (e.g. “Google Pixel 7a”), so the server’s owner knows which phone holds which login.",
   "privacyScreenServerNone": "doesn’t connect — no server is set",
@@ -2143,5 +2143,17 @@
   "themeSuggestionsBackgroundCover": "The cover's color",
   "themeSuggestionsBackgroundSolid": "Solid",
   "themeSuggestionsFilterStrength": "{filter}, strength {percent}%",
-  "themeSuggestionsPanelStart": "Panel behind the cover – start with"
+  "themeSuggestionsPanelStart": "Panel behind the cover – start with",
+  "profileScreenFriends": "Friends",
+  "profileScreenFriendsEmpty": "Songs your friends recommended",
+  "profileScreenFriendsSummary": "People: {people} • recommendations: {count}",
+  "friendsScreenTitle": "Friends",
+  "friendsScreenEmpty": "Nobody has recommended anything yet.\n\nWhen someone sends you a YouTube or Spotify link, tap it and in the “Open in…” sheet pick who sent it under “From” — then open it wherever you like. For the next 15 minutes the sheet suggests that person by itself.\n\nLinks saved for later from someone are here too.",
+  "friendsScreenCount": "{count, plural, one{1 recommendation} other{{count} recommendations}}",
+  "friendsScreenLast": "last {date}",
+  "friendsScreenRemove": "Remove from recommendations",
+  "friendsScreenRemoved": "Removed from recommendations: {title}",
+  "friendsScreenPersonMenu": "Person menu (⋮)",
+  "friendsScreenRemovePersonWarning": "Their recommendations and the links saved for later from them will go too.",
+  "songInfoSectionRecommendedBy": "Recommended by"
 }

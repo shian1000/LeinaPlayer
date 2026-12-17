@@ -14,6 +14,7 @@ import 'playlist_library.dart';
 import 'song_catalog.dart';
 import 'source_settings.dart';
 import 'spotify_playlist.dart';
+import 'text_normalizer.dart';
 import 'video_link.dart';
 import 'youtube_library.dart';
 import 'youtube_search.dart';
@@ -92,14 +93,86 @@ class LaterLink {
   final SyncFields sync;
 }
 
+/// A link a friend sent: given to the link sheet with them picked in "Od kogo", whatever it
+/// was opened in, or saved for later from them (Ja › Znajomi). Kept natively with the links
+/// saved for later (`LaterLinks.kt`); phone only for now.
+class Recommendation {
+  Recommendation({
+    required this.id,
+    required this.url,
+    required this.service,
+    required this.kind,
+    required this.personId,
+    required this.receivedAt,
+    this.laterLinkId,
+    this.title,
+    this.artist,
+    this.songId,
+  });
+
+  factory Recommendation.fromJson(Map<String, Object?> json) => Recommendation(
+    id: json['id']! as String,
+    url: json['url']! as String,
+    service: json['service'] == 'spotify'
+        ? LinkService.spotify
+        : LinkService.youtube,
+    kind: json['kind'] as String? ?? 'Link',
+    personId: json['personId'] as String? ?? '',
+    receivedAt:
+        _time(json['receivedAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+    laterLinkId: json['laterLinkId'] as String?,
+    title: json['title'] as String?,
+    artist: json['artist'] as String?,
+    songId: (json['songId'] as num?)?.toInt(),
+  );
+
+  final String id;
+  final String url;
+  final LinkService service;
+
+  /// What the address says it is, from the sheet: "Film z YouTube", "Album ze Spotify"…
+  final String kind;
+  final String personId;
+  final DateTime receivedAt;
+
+  /// The link saved for later it came with, if any.
+  final String? laterLinkId;
+
+  /// Found by the app later ([describeLink]); `null` until then.
+  final String? title;
+  final String? artist;
+
+  /// The music.db song it turned out to be (as music.db had it then: read it through
+  /// [SongCatalog.current]); `null` when it isn't one or not known yet.
+  final int? songId;
+
+  /// The video's id or the Spotify track's, read from [url]; `null` for anything else.
+  String? get mediaId => switch (service) {
+    LinkService.youtube => switch (parseYouTubeLink(url)) {
+      YouTubeVideoLink(:final videoId) => videoId,
+      _ => null,
+    },
+    LinkService.spotify => switch (parseSpotifyLink(url)) {
+      (kind: SpotifyLinkKind.track, :final id) => id,
+      _ => null,
+    },
+  };
+}
+
 DateTime? _time(Object? millis) => millis is num && millis > 0
     ? DateTime.fromMillisecondsSinceEpoch(millis.toInt())
     : null;
 
+typedef LaterData = ({
+  List<LaterPerson> people,
+  List<LaterLink> links,
+  List<Recommendation> recommendations,
+});
+
 /// Where the saved links are kept: natively on Android ([ChannelLaterStore] — the sheet saves
 /// without Flutter), in memory elsewhere and in tests.
 abstract class LaterStore {
-  Future<({List<LaterPerson> people, List<LaterLink> links})> load();
+  Future<LaterData> load();
   Future<String> addPerson(String name);
   Future<void> renamePerson(String id, String name);
 
@@ -112,6 +185,10 @@ abstract class LaterStore {
 
   /// Stores [link] (JSON values, with its `id`) in place of the one with its id, or as a new one.
   Future<void> putLink(Map<String, Object?> link);
+
+  /// [fields] as JSON values; `null` clears one.
+  Future<void> updateRecommendation(String id, Map<String, Object?> fields);
+  Future<void> removeRecommendation(String id);
 }
 
 /// `LaterLinks.kt` behind the links channel.
@@ -119,7 +196,7 @@ class ChannelLaterStore implements LaterStore {
   static const _channel = MethodChannel('music_database_app/links');
 
   @override
-  Future<({List<LaterPerson> people, List<LaterLink> links})> load() async {
+  Future<LaterData> load() async {
     final raw = await _channel.invokeMethod<String>('laterLinks');
     final json = raw == null
         ? const <String, Object?>{}
@@ -130,6 +207,9 @@ class ChannelLaterStore implements LaterStore {
     return (
       people: list('people').map(LaterPerson.fromJson).toList(),
       links: list('links').map(LaterLink.fromJson).toList(),
+      recommendations: list('recommendations')
+          .map(Recommendation.fromJson)
+          .toList(),
     );
   }
 
@@ -156,6 +236,17 @@ class ChannelLaterStore implements LaterStore {
   @override
   Future<void> putLink(Map<String, Object?> link) =>
       _channel.invokeMethod<void>('putLaterLink', {'link': link});
+
+  @override
+  Future<void> updateRecommendation(String id, Map<String, Object?> fields) =>
+      _channel.invokeMethod<void>('updateRecommendation', {
+        'id': id,
+        'fields': fields,
+      });
+
+  @override
+  Future<void> removeRecommendation(String id) =>
+      _channel.invokeMethod<void>('removeRecommendation', {'id': id});
 }
 
 /// Kept in memory only: off Android (nothing saves there) and in tests ([save] stands in for
@@ -163,7 +254,38 @@ class ChannelLaterStore implements LaterStore {
 class MemoryLaterStore implements LaterStore {
   final _people = <Map<String, Object?>>[];
   final _links = <Map<String, Object?>>[];
+  final _recommendations = <Map<String, Object?>>[];
   var _next = 0;
+
+  /// What the link sheet does with a link while "Od kogo" names someone.
+  void recommend({
+    required String url,
+    required LinkService service,
+    required String kind,
+    required String personId,
+    String? laterLinkId,
+    DateTime? at,
+  }) {
+    final now = (at ?? DateTime.now()).millisecondsSinceEpoch;
+    final same = _recommendations
+        .where((r) => r['url'] == url && r['personId'] == personId)
+        .firstOrNull;
+    if (same != null) {
+      same['receivedAt'] = now;
+      if (laterLinkId != null) same['laterLinkId'] = laterLinkId;
+    } else {
+      _recommendations.add({
+        'id': 'r${_next++}',
+        'url': url,
+        'service': service.name,
+        'kind': kind,
+        'personId': personId,
+        'receivedAt': now,
+        'laterLinkId': ?laterLinkId,
+      });
+    }
+    _people.firstWhere((p) => p['id'] == personId)['usedAt'] = now;
+  }
 
   /// What the link sheet does with "Zapisz na później".
   void save({
@@ -182,15 +304,18 @@ class MemoryLaterStore implements LaterStore {
               l['deletedAt'] == null,
         )
         .firstOrNull;
+    final String id;
     if (same != null) {
       same
         ..['savedAt'] = now
         ..['updatedAt'] = now
         ..remove('openedAt');
       if (same['account'] != null) same['dirty'] = true;
+      id = same['id']! as String;
     } else {
+      id = 'l${_next++}';
       _links.add({
-        'id': 'l${_next++}',
+        'id': id,
         'url': url,
         'service': service.name,
         'kind': kind,
@@ -198,13 +323,23 @@ class MemoryLaterStore implements LaterStore {
         'savedAt': now,
       });
     }
-    _people.firstWhere((p) => p['id'] == personId)['usedAt'] = now;
+    recommend(
+      url: url,
+      service: service,
+      kind: kind,
+      personId: personId,
+      laterLinkId: id,
+      at: at,
+    );
   }
 
   @override
-  Future<({List<LaterPerson> people, List<LaterLink> links})> load() async => (
+  Future<LaterData> load() async => (
     people: _people.map((p) => LaterPerson.fromJson({...p})).toList(),
     links: _links.map((l) => LaterLink.fromJson({...l})).toList(),
+    recommendations: _recommendations
+        .map((r) => Recommendation.fromJson({...r}))
+        .toList(),
   );
 
   @override
@@ -229,6 +364,7 @@ class MemoryLaterStore implements LaterStore {
   Future<void> removePerson(String id) async {
     _people.removeWhere((p) => p['id'] == id);
     _links.removeWhere((l) => l['personId'] == id);
+    _recommendations.removeWhere((r) => r['personId'] == id);
   }
 
   @override
@@ -252,7 +388,38 @@ class MemoryLaterStore implements LaterStore {
     _links
       ..removeWhere((l) => l['id'] == link['id'])
       ..add({for (final MapEntry(:key, :value) in link.entries) key: ?value});
+    if (link['deletedAt'] == null &&
+        !_recommendations.any((r) => r['laterLinkId'] == link['id'])) {
+      _recommendations.add({
+        'id': 'r${_next++}',
+        'url': link['url'],
+        'service': link['service'],
+        'kind': link['kind'],
+        'personId': link['personId'],
+        'receivedAt': link['savedAt'],
+        'laterLinkId': link['id'],
+      });
+    }
   }
+
+  @override
+  Future<void> updateRecommendation(
+    String id,
+    Map<String, Object?> fields,
+  ) async {
+    final item = _recommendations.firstWhere((r) => r['id'] == id);
+    for (final MapEntry(:key, :value) in fields.entries) {
+      if (value == null) {
+        item.remove(key);
+      } else {
+        item[key] = value;
+      }
+    }
+  }
+
+  @override
+  Future<void> removeRecommendation(String id) async =>
+      _recommendations.removeWhere((r) => r['id'] == id);
 }
 
 /// "Na później" (Ja › Na później): links people sent, saved from the link sheet. Re-read
@@ -286,6 +453,7 @@ class LaterLinks extends ItemSync {
   /// Every account's links, phone-only ones and deletions not sent yet.
   List<LaterLink> _all = const [];
   List<LaterLink> _links = const [];
+  List<Recommendation> _recommendations = const [];
 
   /// Alphabetical.
   List<LaterPerson> get people => _people;
@@ -295,8 +463,52 @@ class LaterLinks extends ItemSync {
 
   int get unopenedCount => _links.where((l) => !l.opened).length;
 
-  LaterPerson? personOf(LaterLink link) =>
-      _people.where((p) => p.id == link.personId).firstOrNull;
+  LaterPerson? personOf(LaterLink link) => personById(link.personId);
+
+  LaterPerson? personById(String id) =>
+      _people.where((p) => p.id == id).firstOrNull;
+
+  /// What friends sent (Ja › Znajomi), newest first.
+  List<Recommendation> get recommendations => _recommendations;
+
+  List<Recommendation> recommendationsOf(LaterPerson person) => [
+    for (final r in _recommendations)
+      if (r.personId == person.id) r,
+  ];
+
+  /// Who sent [hit] and when, oldest first ("Polecili" in Informacje o utworze): by the
+  /// music.db song a recommendation turned out to be, its video or Spotify track, or — for a
+  /// song music.db doesn't have — its title and artist.
+  List<({LaterPerson person, DateTime at})> recommendersOf(
+    SearchHit hit,
+    CatalogSong? Function(int id) current,
+  ) {
+    final mainSong = hit.mainSong;
+    final ids = {
+      ?hit.phoneMatch,
+      ?hit.playlistVideoId,
+      ?hit.spotifyTrackId,
+      ?mainSong?.fromMusicDb.youtubeVideoId?.trim(),
+      ?mainSong?.spotifyTrackId,
+    };
+    final name = normalizeForSearch('${hit.title} ${hit.artistLabel}');
+    final found = <({LaterPerson person, DateTime at})>[];
+    for (final r in _recommendations) {
+      final person = personById(r.personId);
+      if (person == null) continue;
+      final songId = r.songId;
+      final same = mainSong != null && songId != null
+          ? current(songId)?.id == mainSong.id
+          : (r.mediaId != null && ids.contains(r.mediaId)) ||
+                (mainSong == null &&
+                    r.title != null &&
+                    normalizeForSearch('${r.title} ${r.artist ?? ''}') == name);
+      if (same && !found.any((f) => f.person.id == person.id)) {
+        found.add((person: person, at: r.receivedAt));
+      }
+    }
+    return found..sort((a, b) => a.at.compareTo(b.at));
+  }
 
   Future<void> load() async {
     try {
@@ -304,6 +516,8 @@ class LaterLinks extends ItemSync {
       _people = [...data.people]
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       _all = data.links;
+      _recommendations = [...data.recommendations]
+        ..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
       _showLinks();
     } on PlatformException catch (e) {
       debugPrint('Reading links saved for later failed: $e');
@@ -382,6 +596,23 @@ class LaterLinks extends ItemSync {
 
   Future<void> setDescription(LaterLink link, String title, String? artist) =>
       _change(link, {'title': title, 'artist': artist});
+
+  Future<void> describeRecommendation(
+    Recommendation recommendation,
+    LinkDescription found,
+  ) async {
+    await _store.updateRecommendation(recommendation.id, {
+      'title': found.title,
+      'artist': found.artist,
+      'songId': found.songId,
+    });
+    await load();
+  }
+
+  Future<void> removeRecommendation(Recommendation recommendation) async {
+    await _store.removeRecommendation(recommendation.id);
+    await load();
+  }
 
   Future<void> remove(LaterLink link) async {
     final synced = await _delete(link, _now());
@@ -524,12 +755,37 @@ class LaterLinksScope extends InheritedNotifier<LaterLinks> {
       context.dependOnInheritedWidgetOfExactType<LaterLinksScope>()?.notifier;
 }
 
+typedef LinkDescription = ({String title, String? artist, int? songId});
+
 /// What a saved link is, for its row: the song (title and artist) for a video or track, the
 /// name for a Spotify playlist or album; `null` when it can't be told (a YouTube playlist —
 /// reading it would fetch the whole of it — or no connection). Recognised the way opening it
 /// does ([hitForVideoLink], [hitForSpotifyTrack]).
-Future<({String title, String? artist})?> describeLaterLink(
+Future<LinkDescription?> describeLaterLink(
   LaterLink link, {
+  required SongCatalog catalog,
+  required LocalLibrary library,
+  required YouTubeLibrary youTube,
+  required PlaylistLibrary playlists,
+  required YouTubeSearch search,
+  required SpotifyPlaylists spotify,
+  required SourceSettings settings,
+}) => describeLink(
+  link.url,
+  link.service,
+  catalog: catalog,
+  library: library,
+  youTube: youTube,
+  playlists: playlists,
+  search: search,
+  spotify: spotify,
+  settings: settings,
+);
+
+/// [describeLaterLink] for any link, with the music.db song a video or track is.
+Future<LinkDescription?> describeLink(
+  String url,
+  LinkService service, {
   required SongCatalog catalog,
   required LocalLibrary library,
   required YouTubeLibrary youTube,
@@ -539,8 +795,8 @@ Future<({String title, String? artist})?> describeLaterLink(
   required SourceSettings settings,
 }) async {
   try {
-    if (link.service == LinkService.youtube) {
-      final target = parseYouTubeLink(link.url);
+    if (service == LinkService.youtube) {
+      final target = parseYouTubeLink(url);
       if (target is! YouTubeVideoLink) return null;
       final hit = await hitForVideoLink(
         target,
@@ -552,11 +808,15 @@ Future<({String title, String? artist})?> describeLaterLink(
       );
       // Reading the video failed: no title worth keeping.
       if (hit.mainSong == null && hit.artistLabel == 'YouTube') return null;
-      return (title: hit.title, artist: hit.artistLabel);
+      return (
+        title: hit.title,
+        artist: hit.artistLabel,
+        songId: hit.mainSong?.id,
+      );
     }
-    var target = parseSpotifyLink(link.url);
+    var target = parseSpotifyLink(url);
     if (target == null) {
-      final short = findSpotifyShortLink(link.url);
+      final short = findSpotifyShortLink(url);
       if (short != null) target = await spotify.resolveShortLink(short);
     }
     if (target == null) return null;
@@ -569,16 +829,20 @@ Future<({String title, String? artist})?> describeLaterLink(
           library: library,
           youTube: youTube,
         );
-        return (title: hit.title, artist: hit.artistLabel);
+        return (
+          title: hit.title,
+          artist: hit.artistLabel,
+          songId: hit.mainSong?.id,
+        );
       case SpotifyLinkKind.album:
         final album = await spotify.fetchAlbum(target.id);
-        return (title: album.name, artist: album.owner);
+        return (title: album.name, artist: album.owner, songId: null);
       case SpotifyLinkKind.playlist:
         final playlist = await spotify.fetch(target.id);
-        return (title: playlist.name, artist: playlist.owner);
+        return (title: playlist.name, artist: playlist.owner, songId: null);
     }
   } catch (e) {
-    debugPrint('Describing ${link.url} failed: $e');
+    debugPrint('Describing $url failed: $e');
     return null;
   }
 }
@@ -600,12 +864,40 @@ songsForLaterLink(
   required YouTubePlaylists youTubePlaylists,
   required SpotifyPlaylists spotify,
   required SourceSettings settings,
+}) => songsForLink(
+  link.url,
+  link.service,
+  catalog: catalog,
+  library: library,
+  youTube: youTube,
+  playlists: playlists,
+  search: search,
+  youTubePlaylists: youTubePlaylists,
+  spotify: spotify,
+  settings: settings,
+);
+
+/// [songsForLaterLink] for any link.
+Future<
+  ({List<SearchHit> hits, String? name, String? youTubeListId, bool album})
+>
+songsForLink(
+  String url,
+  LinkService service, {
+  required SongCatalog catalog,
+  required LocalLibrary library,
+  required YouTubeLibrary youTube,
+  required PlaylistLibrary playlists,
+  required YouTubeSearch search,
+  required YouTubePlaylists youTubePlaylists,
+  required SpotifyPlaylists spotify,
+  required SourceSettings settings,
 }) async {
   List<SearchHit> hitsOf(List<PlaylistTrack> tracks) => [
     for (final track in tracks) playlistHit(track, catalog, library, youTube),
   ];
-  if (link.service == LinkService.youtube) {
-    switch (parseYouTubeLink(link.url)) {
+  if (service == LinkService.youtube) {
+    switch (parseYouTubeLink(url)) {
       case null:
         return (
           hits: <SearchHit>[],
@@ -633,9 +925,9 @@ songsForLaterLink(
         return (hits: [hit], name: null, youTubeListId: null, album: false);
     }
   }
-  var target = parseSpotifyLink(link.url);
+  var target = parseSpotifyLink(url);
   if (target == null) {
-    final short = findSpotifyShortLink(link.url);
+    final short = findSpotifyShortLink(url);
     if (short != null) target = await spotify.resolveShortLink(short);
   }
   if (target == null) {

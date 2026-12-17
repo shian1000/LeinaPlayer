@@ -16,13 +16,11 @@
     <string name="link_action_play">Odtwórz</string>
     <string name="link_action_play_or_import">Odtwórz albo zaimportuj</string>
     <string name="link_open_in">Otwórz w…</string>
-    <string name="link_remember_youtube">Zapamiętaj wybór dla linków z YouTube</string>
-    <string name="link_remember_spotify">Zapamiętaj wybór dla linków ze Spotify</string>
     <string name="link_open_in_app">Otwórz w aplikacji</string>
     <string name="link_open_in_browser">Otwórz w przeglądarce</string>
     <string name="link_save_later">Zapisz na później</string>
     <string name="link_save_later_subtitle">Wybierz, od kogo jest ten link</string>
-    <string name="link_change_in_settings">Zmienisz to w Ustawienia › Otwieranie linków</string>
+    <string name="link_change_in_settings">Domyślny wybór ustawisz w Ustawienia › Otwieranie linków</string>
     <string name="link_how_to_play">Jak odtworzyć?</string>
     <string name="link_play_now">Odtwórz teraz</string>
     <string name="link_play_now_subtitle">Zamiast tego, co gra</string>
@@ -38,6 +36,10 @@
     <string name="link_new_person">Nowa osoba</string>
     <string name="link_name_hint">Imię lub nazwa</string>
     <string name="link_save">Zapisz</string>
+    <string name="link_from">Od: %1$s</string>
+    <string name="link_from_change">Dotknij, aby zmienić</string>
+    <string name="link_from_pick">Wskaż znajomego, który to przysłał</string>
+    <string name="link_from_nobody">Nikt</string>
     <string name="link_saved_later">Zapisano na później — od: %1$s</string>
     <string name="scheduled_music">Zaplanowana muzyka</string>
     <string name="scheduled_music_tap">Dotknij, aby otworzyć Leina Player</string>

@@ -292,7 +292,14 @@ YouTube and Spotify links alike (Spotify's side: [`playlists.md`](playlists.md))
   spotify.link, spotify.app.link) goes to `LinkChooserActivity` (user's decision): a native,
   translucent activity with a half-screen sheet "Otwórz w…" — Leina Player (hidden for paths the
   app can't use, e.g. a channel), the service's app (only if installed), the default browser —
-  plus "Zapamiętaj wybór". Native so it shows at once over the app the link was tapped in,
+  plus "Od kogo" (user's decision, 2026-12-17; it took the place of a "Zapamiętaj wybór" checkbox
+  — the default choice is set only in Ustawienia › Otwieranie linków): the friend who sent it,
+  prefilled with the person picked in the last 15 minutes (`LaterLinks.recentPerson`; friends
+  send several at once — the sender can't be read from the link: YouTube's `is=` and Spotify's
+  `si=` are new random values on every share, checked 2026-12-17). Whatever the link is then
+  opened in (or saved for later, at once, with no "Od kogo?" page) becomes their
+  recommendation (`LaterLinks.recommend`, Ja › Znajomi); a remembered choice shows no sheet and
+  records none. Native so it shows at once over the app the link was tapped in,
   without starting Flutter. Leina Player forwards the link to `MainActivity` (NEW_TASK |
   CLEAR_TOP | SINGLE_TOP → `onNewIntent` on a running app). For a video or Spotify track it
   first asks "Jak odtworzyć?" — Odtwórz teraz / Odtwórz jako następny / Dodaj do kolejki (user's

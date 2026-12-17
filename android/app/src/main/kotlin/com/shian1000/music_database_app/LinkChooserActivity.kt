@@ -26,7 +26,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -41,7 +40,9 @@ import org.json.JSONObject
  * A tapped YouTube or Spotify link: a sheet over half the screen asks whether to open it in
  * Leina Player, the service's own app or a browser — unless a choice was remembered
  * (Ustawienia › Otwieranie linków) — or to save it for later with the person who sent it
- * ([LaterLinks], shown in Menu profilu › Wiadomości › Na później). A video or track opened in Leina
+ * ([LaterLinks], shown in Ja › Na później). "Od kogo" picks the friend who sent it — the one
+ * picked in the last few minutes already — and whatever it's opened in then becomes their
+ * recommendation (Ja › Znajomi). A video or track opened in Leina
  * Radio asks once more: play it now, next, or at the end of the queue ([EXTRA_PLAY]). Native and translucent, so it shows at once over the app
  * the link was tapped in, without starting Flutter. A link shared to the app ("Udostępnij") is
  * the choice already: a video or track only gets "Jak odtworzyć?", anything else goes straight
@@ -64,6 +65,10 @@ class LinkChooserActivity : Activity() {
 
     /** On "Od kogo?" or "Jak odtworzyć?": Back returns to the choices. */
     private var onSubPage = false
+
+    /** "Od kogo": the friend who sent the link, `null` when nobody is picked. */
+    private var fromId: String? = null
+    private var fromName: String? = null
 
     /** Shared to the app: only "Jak odtworzyć?", with nothing to go back to. */
     private var shared = false
@@ -148,7 +153,10 @@ class LinkChooserActivity : Activity() {
     }
 
     @Deprecated("Still called with the old back handling this app uses.")
-    override fun onBackPressed() = if (onSubPage) showChoices() else close()
+    override fun onBackPressed() = if (onSubPage) goBack() else close()
+
+    /** From "Od kogo?" back to the page it was opened from. */
+    private fun goBack() = if (shared) showPlayModes(kind()) else showChoices()
 
     /** What the link points at, as far as the address tells. */
     private data class Kind(
@@ -345,6 +353,10 @@ class LinkChooserActivity : Activity() {
 
     /** [working]: straight to "Szukam utworu…", for a remembered Leina Player choice. */
     private fun buildSheet(working: Boolean = false) {
+        LaterLinks.recentPerson(this)?.let {
+            fromId = it.optString("id")
+            fromName = it.optString("name")
+        }
         look = look()
         face = if (look.monospace) Typeface.MONOSPACE else Typeface.DEFAULT
 
@@ -429,23 +441,13 @@ class LinkChooserActivity : Activity() {
         val kind = kind()
         content.addView(header(getString(R.string.link_open_in), kind))
 
-        val remember = CheckBox(this).apply {
-            text = getString(service.rememberText)
-            setTextColor(look.text)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            typeface = face
-            buttonTintList = ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(look.accent, look.textSecondary),
-            )
-        }
         fun choiceRow(icon: Drawable?, title: String, subtitle: String, choice: LinkChoice) {
             content.addView(
                 row(appIcon(icon), title, subtitle) {
-                    if (remember.isChecked) LinkTargets.setChoice(this, service, choice)
                     if (choice == LinkChoice.LEINA && kind.playable) {
                         showPlayModes(kind)
                     } else {
+                        recommend(kind)
                         open(choice)
                         finishNow()
                     }
@@ -473,23 +475,22 @@ class LinkChooserActivity : Activity() {
         if (kind.supported) {
             content.addView(divider(), dividerParams())
             content.addView(
-                row(roundIcon(iconRes = R.drawable.ic_save_later), getString(R.string.link_save_later),
-                    getString(R.string.link_save_later_subtitle)) {
-                    showPeople()
+                row(
+                    roundIcon(iconRes = R.drawable.ic_save_later), getString(R.string.link_save_later),
+                    fromName?.let { getString(R.string.link_from, it) }
+                        ?: getString(R.string.link_save_later_subtitle),
+                ) {
+                    val id = fromId
+                    val name = fromName
+                    if (id != null && name != null) saveFor(id, name, kind) else showPeople(pick = false)
                 },
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
             )
+            content.addView(divider(), dividerParams())
+            content.addView(fromRow(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
 
         content.addView(divider(), dividerParams())
-        content.addView(
-            remember,
-            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                topMargin = dp(8)
-                marginStart = dp(18)
-                marginEnd = dp(24)
-            },
-        )
         content.addView(
             text(getString(R.string.link_change_in_settings), 12f, look.textSecondary).apply {
                 setPadding(dp(24), 0, dp(24), dp(16))
@@ -509,6 +510,7 @@ class LinkChooserActivity : Activity() {
         fun modeRow(iconRes: Int, title: String, subtitle: String, play: String?) {
             content.addView(
                 row(roundIcon(iconRes = iconRes), title, subtitle) {
+                    recommend(kind)
                     if (LinkTargets.playInBackground(this)) {
                         playInBackground(kind, play)
                     } else {
@@ -525,6 +527,8 @@ class LinkChooserActivity : Activity() {
         modeRow(R.drawable.ic_add_to_queue, getString(R.string.link_add_to_queue), getString(R.string.link_add_to_queue_subtitle), PLAY_END)
         content.addView(divider(), dividerParams())
         if (shared) {
+            content.addView(fromRow(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            content.addView(divider(), dividerParams())
             content.addView(
                 text(getString(R.string.link_cancel), 15f, look.textSecondary, bold = true).apply {
                     setPadding(dp(24), dp(14), dp(24), dp(16))
@@ -601,11 +605,38 @@ class LinkChooserActivity : Activity() {
     private fun backRow() = text(getString(R.string.link_back), 15f, look.textSecondary, bold = true).apply {
         setPadding(dp(24), dp(14), dp(24), dp(16))
         pressable(this)
-        setOnClickListener { showChoices() }
+        setOnClickListener { goBack() }
     }
 
-    /** "Od kogo?": the people links were saved from before, or a new one. */
-    private fun showPeople() {
+    /** "Od: Kasia" / "Od kogo?": who sent the link, changed on "Od kogo?". */
+    private fun fromRow(): View {
+        val name = fromName
+        return row(
+            roundIcon(glyph = name?.take(1)?.uppercase() ?: "?"),
+            if (name != null) getString(R.string.link_from, name) else getString(R.string.link_from_whom),
+            getString(if (name != null) R.string.link_from_change else R.string.link_from_pick),
+        ) { showPeople(pick = true) }
+    }
+
+    /** The link becomes a recommendation of the friend picked in "Od kogo", if any. */
+    private fun recommend(kind: Kind) {
+        val id = fromId ?: return
+        if (!kind.supported) return
+        LaterLinks.recommend(this, uri.toString(), service.key, kind.label, id)
+    }
+
+    private fun pickFrom(id: String?, name: String?) {
+        fromId = id
+        fromName = name
+        hideKeyboard()
+        goBack()
+    }
+
+    /**
+     * "Od kogo?": the people links came from before, or a new one. [pick]: only picks who sent
+     * it ("Od kogo"); otherwise saves it for later from them.
+     */
+    private fun showPeople(pick: Boolean) {
         onSubPage = true
         content.removeAllViews()
         val kind = kind()
@@ -617,11 +648,21 @@ class LinkChooserActivity : Activity() {
         fun showNewPersonRow() {
             newPerson.removeAllViews()
             newPerson.addView(
-                row(roundIcon(glyph = "+"), getString(R.string.link_new_person), null) { showNameField(newPerson, kind) },
+                row(roundIcon(glyph = "+"), getString(R.string.link_new_person), null) {
+                    showNameField(newPerson, kind, pick)
+                },
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
             )
         }
-        if (people.isEmpty()) showNameField(newPerson, kind) else showNewPersonRow()
+        if (people.isEmpty()) showNameField(newPerson, kind, pick) else showNewPersonRow()
+        if (pick && fromId != null) {
+            content.addView(
+                row(roundIcon(glyph = "–"), getString(R.string.link_from_nobody), null) {
+                    pickFrom(null, null)
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
+            )
+        }
 
         if (people.isNotEmpty()) {
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -629,7 +670,8 @@ class LinkChooserActivity : Activity() {
                 val name = person.optString("name")
                 list.addView(
                     row(roundIcon(glyph = name.take(1).uppercase()), name, null) {
-                        saveFor(person.getString("id"), name, kind)
+                        if (pick) pickFrom(person.getString("id"), name)
+                        else saveFor(person.getString("id"), name, kind)
                     },
                     LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
                 )
@@ -650,7 +692,7 @@ class LinkChooserActivity : Activity() {
     }
 
     /** Typing a new person's name in place of the "Nowa osoba" row. */
-    private fun showNameField(into: LinearLayout, kind: Kind) {
+    private fun showNameField(into: LinearLayout, kind: Kind, pick: Boolean) {
         into.removeAllViews()
         val field = EditText(this).apply {
             hint = getString(R.string.link_name_hint)
@@ -672,7 +714,8 @@ class LinkChooserActivity : Activity() {
         fun submit() {
             val name = field.text.toString().trim()
             if (name.isEmpty()) return
-            saveFor(LaterLinks.addPerson(this, name), name, kind)
+            val id = LaterLinks.addPerson(this, name)
+            if (pick) pickFrom(id, name) else saveFor(id, name, kind)
         }
         field.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_DONE) submit()

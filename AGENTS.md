@@ -188,7 +188,11 @@ itself, without MusicDatabase (unlisted, a one-off copy; [`youtube.md`](docs/age
 a tapped link first shows a native sheet asking where to open it (Leina Player — a video or
 track then plays now, next or at the end of the queue, with "Odtwarzaj w tle" without bringing up a running app —, the service's app, a browser; a choice can be remembered — Ustawienia › Otwieranie linków, where "Domyślna aplikacja YouTube / Spotify" and "Domyślna przeglądarka" pick which app on the phone stands for each), or
 saves it for later with the person who sent it (Ja › Na później,
-`later_links.dart`; kept natively in `LaterLinks.kt`, synced with the account from Dart — ADR 0013).
+`later_links.dart`; kept natively in `LaterLinks.kt`, synced with the account from Dart — ADR 0013); its "Od kogo" row names the friend who sent it, prefilled with the one picked in the last 15
+minutes — the link's `si=` / `is=` change on every share, so the sender can't be read from it —
+and whatever it's opened in becomes their recommendation: Ja › Znajomi, "Polecili" in
+Informacje o utworze — `friends_screen.dart`, `Recommendation`; phone only for now, to sync like
+playlists later).
 
 ## Read order
 

@@ -732,6 +732,12 @@ const iconVariants = <int, (IconData, IconData, IconData, IconFill)>{
     Symbols.pause_sharp,
     IconFill.full,
   ), // pause
+  0xe488: (
+    Symbols.people,
+    Symbols.people_rounded,
+    Symbols.people_sharp,
+    IconFill.themed,
+  ), // people_outline
   0xe491: (
     Symbols.person,
     Symbols.person_rounded,
@@ -1330,6 +1336,7 @@ const iconVariantNames = {
   'outbox_outlined',
   'palette_outlined',
   'pause',
+  'people_outline',
   'person',
   'person_add_alt',
   'person_outline',

@@ -1385,6 +1385,21 @@ void main() {
     ({String artist, String title}) p(String title, String channel) =>
         parseYouTubeTrack(title, channel, artistNamed: artistNamed);
 
+    test('lyrics words and languages run on at the end go', () {
+      const title =
+          "When You're Gone - Akira Yamaoka & Mary Elizabeth McGlynn Lyrics "
+          'Español English';
+      expect(
+        parseYouTubeTrack(title, 'juno pp34').title,
+        'Akira Yamaoka & Mary Elizabeth McGlynn',
+      );
+      // A language alone may be a name's.
+      expect(parseYouTubeTrack('Kino - Speak English', 'x'), (
+        artist: 'Kino',
+        title: 'Speak English',
+      ));
+    });
+
     test('a leading bracket naming the game, a subtitles part, the artist '
         'music.db knows on the right', () {
       const title =

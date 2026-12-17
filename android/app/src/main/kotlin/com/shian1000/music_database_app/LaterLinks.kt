@@ -7,14 +7,23 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * "Na później": links saved from [LinkChooserActivity] with the person who sent them. Kept here
- * rather than in Dart's local.db because the sheet saves without starting Flutter; Dart reads
- * and changes them over the links channel (`lib/src/data/later_links.dart`).
+ * "Na później": links saved from [LinkChooserActivity] with the person who sent them, and the
+ * friends' recommendations — every link the sheet was given with a person picked ("Od kogo"),
+ * whatever it was opened in, and every link saved for later. Kept here rather than in Dart's
+ * local.db because the sheet saves without starting Flutter; Dart reads and changes them over
+ * the links channel (`lib/src/data/later_links.dart`).
  */
 object LaterLinks {
     private const val PREFS = "later_links"
     private const val PEOPLE = "people"
     private const val LINKS = "links"
+    private const val RECOMMENDATIONS = "recommendations"
+
+    /** Links saved for later before recommendations existed became ones once. */
+    private const val MIGRATED = "recommendationsFromLinks"
+
+    /** How long the person last picked stays picked in the next sheet ("Od kogo"). */
+    private const val RECENT_PERSON_MS = 15 * 60 * 1000L
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -37,20 +46,53 @@ object LaterLinks {
     fun people(context: Context): List<JSONObject> =
         read(context, PEOPLE).sortedByDescending { it.optLong("usedAt") }
 
-    /** Everything, for Dart: `{"people": [...], "links": [...]}`. */
-    fun all(context: Context): String = JSONObject()
-        .put(PEOPLE, JSONArray(read(context, PEOPLE)))
-        .put(LINKS, JSONArray(read(context, LINKS)))
-        .toString()
+    /** The person picked in a sheet within the last few minutes: friends send several at once. */
+    fun recentPerson(context: Context): JSONObject? = people(context).firstOrNull {
+        System.currentTimeMillis() - it.optLong("usedAt") < RECENT_PERSON_MS
+    }
+
+    /** Everything, for Dart: `{"people": [...], "links": [...], "recommendations": [...]}`. */
+    fun all(context: Context): String {
+        migrate(context)
+        return JSONObject()
+            .put(PEOPLE, JSONArray(read(context, PEOPLE)))
+            .put(LINKS, JSONArray(read(context, LINKS)))
+            .put(RECOMMENDATIONS, JSONArray(read(context, RECOMMENDATIONS)))
+            .toString()
+    }
+
+    private fun migrate(context: Context) {
+        if (prefs(context).getBoolean(MIGRATED, false)) return
+        val recommendations = read(context, RECOMMENDATIONS)
+        for (link in read(context, LINKS)) {
+            if (link.has("deletedAt")) continue
+            recommendations.add(recommendationOf(link))
+        }
+        write(context, RECOMMENDATIONS, recommendations)
+        prefs(context).edit().putBoolean(MIGRATED, true).apply()
+    }
+
+    private fun recommendationOf(link: JSONObject): JSONObject = JSONObject()
+        .put("id", UUID.randomUUID().toString())
+        .put("url", link.optString("url"))
+        .put("service", link.optString("service"))
+        .put("kind", link.optString("kind"))
+        .put("personId", link.optString("personId"))
+        .put("receivedAt", link.optLong("savedAt"))
+        .put("laterLinkId", link.optString("id"))
 
     /** Puts [json] (what [all] gives) in place of everything: a restored backup. */
     fun replaceAll(context: Context, json: String) {
         val all = JSONObject(json)
         val people = all.optJSONArray(PEOPLE) ?: JSONArray()
         val links = all.optJSONArray(LINKS) ?: JSONArray()
+        val recommendations = all.optJSONArray(RECOMMENDATIONS)
         prefs(context).edit()
             .putString(PEOPLE, people.toString())
             .putString(LINKS, links.toString())
+            .putString(RECOMMENDATIONS, (recommendations ?: JSONArray()).toString())
+            // A backup from before recommendations: its links become ones.
+            .putBoolean(MIGRATED, recommendations != null)
             .commit()
     }
 
@@ -71,10 +113,74 @@ object LaterLinks {
         write(context, PEOPLE, people)
     }
 
-    /** The person and every link from them. */
+    /** The person and every link and recommendation from them. */
     fun removePerson(context: Context, id: String) {
         write(context, PEOPLE, read(context, PEOPLE).filter { it.optString("id") != id })
         write(context, LINKS, read(context, LINKS).filter { it.optString("personId") != id })
+        write(
+            context, RECOMMENDATIONS,
+            read(context, RECOMMENDATIONS).filter { it.optString("personId") != id },
+        )
+    }
+
+    /**
+     * [personId] sent [url]: a recommendation, or the same one again moved to now. [laterLinkId]:
+     * the link saved for later it came with.
+     */
+    fun recommend(
+        context: Context,
+        url: String,
+        service: String,
+        kind: String,
+        personId: String,
+        laterLinkId: String? = null,
+    ) {
+        val now = System.currentTimeMillis()
+        val recommendations = read(context, RECOMMENDATIONS)
+        val same = recommendations.firstOrNull {
+            it.optString("url") == url && it.optString("personId") == personId
+        }
+        if (same != null) {
+            same.put("receivedAt", now)
+            if (laterLinkId != null) same.put("laterLinkId", laterLinkId)
+        } else {
+            recommendations.add(
+                JSONObject()
+                    .put("id", UUID.randomUUID().toString())
+                    .put("url", url)
+                    .put("service", service)
+                    .put("kind", kind)
+                    .put("personId", personId)
+                    .put("receivedAt", now)
+                    .apply { if (laterLinkId != null) put("laterLinkId", laterLinkId) },
+            )
+        }
+        write(context, RECOMMENDATIONS, recommendations)
+        touchPerson(context, personId, now)
+    }
+
+    private fun touchPerson(context: Context, personId: String, now: Long) {
+        val people = read(context, PEOPLE)
+        people.firstOrNull { it.optString("id") == personId }?.put("usedAt", now)
+        write(context, PEOPLE, people)
+    }
+
+    /** Changes the fields of recommendation [id] given in [fields] (`null` removes one). */
+    fun updateRecommendation(context: Context, id: String, fields: Map<String, Any?>) {
+        val recommendations = read(context, RECOMMENDATIONS)
+        val item = recommendations.firstOrNull { it.optString("id") == id } ?: return
+        for ((key, value) in fields) {
+            if (key == "id") continue
+            if (value == null) item.remove(key) else item.put(key, value)
+        }
+        write(context, RECOMMENDATIONS, recommendations)
+    }
+
+    fun removeRecommendation(context: Context, id: String) {
+        write(
+            context, RECOMMENDATIONS,
+            read(context, RECOMMENDATIONS).filter { it.optString("id") != id },
+        )
     }
 
     fun save(context: Context, url: String, service: String, kind: String, personId: String) {
@@ -86,24 +192,25 @@ object LaterLinks {
             it.optString("url") == url && it.optString("personId") == personId &&
                 !it.has("deletedAt")
         }
-        if (same != null) {
+        val id = if (same != null) {
             same.put("savedAt", now).put("updatedAt", now).remove("openedAt")
             if (same.has("account")) same.put("dirty", true)
+            same.getString("id")
         } else {
-            links.add(
-                JSONObject()
-                    .put("id", UUID.randomUUID().toString())
-                    .put("url", url)
-                    .put("service", service)
-                    .put("kind", kind)
-                    .put("personId", personId)
-                    .put("savedAt", now),
-            )
+            UUID.randomUUID().toString().also {
+                links.add(
+                    JSONObject()
+                        .put("id", it)
+                        .put("url", url)
+                        .put("service", service)
+                        .put("kind", kind)
+                        .put("personId", personId)
+                        .put("savedAt", now),
+                )
+            }
         }
         write(context, LINKS, links)
-        val people = read(context, PEOPLE)
-        people.firstOrNull { it.optString("id") == personId }?.put("usedAt", now)
-        write(context, PEOPLE, people)
+        recommend(context, url, service, kind, personId, laterLinkId = id)
     }
 
     /** Changes the fields of link [id] given in [fields] (`null` removes one). */
@@ -125,6 +232,12 @@ object LaterLinks {
         for ((key, value) in link) if (value != null) json.put(key, value)
         links.add(json)
         write(context, LINKS, links)
+        // A link the account saved on another phone was a recommendation there too.
+        val recommendations = read(context, RECOMMENDATIONS)
+        if (!json.has("deletedAt") && recommendations.none { it.optString("laterLinkId") == id }) {
+            recommendations.add(recommendationOf(json))
+            write(context, RECOMMENDATIONS, recommendations)
+        }
     }
 
     fun removeLink(context: Context, id: String) {

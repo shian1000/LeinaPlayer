@@ -40,10 +40,11 @@ as they appear in it.)
   with the name you typed.
 - **Wherever you put a backup** (Ustawienia › Kopia zapasowa — a `.zip` you share yourself:
   Google Drive, e-mail, a computer): your playlists, moods, listening stats and history, liked
-  and saved songs, links saved for later with their senders' names, and settings. Never the
+  and saved songs, links saved for later and songs friends recommended, with their senders'
+  names, and settings. Never the
   login, Google account or API keys.
-- **Nobody else.** The names of people who sent you links saved for later stay on the phone (and,
-  when logged in, on the server) — those people receive nothing.
+- **Nobody else.** The names of people who sent you links stay on the phone (and, for links saved
+  for later when logged in, on the server) — those people receive nothing.
 
 ## Where the data is and how to delete it
 

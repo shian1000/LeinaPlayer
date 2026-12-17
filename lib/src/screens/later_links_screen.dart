@@ -241,7 +241,7 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
       context,
       idPrefix: '$_id › Link',
       header: MenuSheetHeader(
-        cover: _ServiceIcon(service: link.service),
+        cover: LinkServiceIcon(service: link.service),
         title: link.title ?? link.kind,
         copyText: link.title,
         subtitle: link.url,
@@ -315,72 +315,11 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
     }
   }
 
-  /// The link's song — or a playlist's / album's songs — into the queue, without opening it;
-  /// says whether they got there.
-  Future<bool> _queueSongs(LaterLink link, {required bool next}) async {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(l10n.laterLinksScreenChecking),
-          duration: const Duration(seconds: 30),
-        ),
-      );
-    String problem;
-    try {
-      final found = await songsForLaterLink(
-        link,
-        catalog: SongCatalogScope.of(context),
-        library: LocalLibraryScope.of(context),
-        youTube: YouTubeLibraryScope.of(context),
-        playlists: PlaylistLibraryScope.of(context),
-        search: YouTubeScope.searchOf(context),
-        youTubePlaylists: YouTubeScope.playlistsOf(context),
-        spotify: YouTubeScope.spotifyOf(context),
-        settings: SourceSettingsScope.of(context),
-      );
-      if (!mounted) return false;
-      if (found.hits.isNotEmpty) {
-        messenger.clearSnackBars();
-        final name = found.name;
-        return await queueSongs(
-          context,
-          found.hits,
-          next: next,
-          origin: name == null
-              ? null
-              : QueueOrigin(
-                  playlistName: name,
-                  youTubeListId: found.youTubeListId,
-                ),
-        );
-      }
-      problem = l10n.laterLinksScreenNoSongs;
-    } on YouTubeSearchException catch (e) {
-      problem = e.message;
-    } on SpotifyException catch (e) {
-      problem = e.message;
-    } catch (e) {
-      debugPrint('Queueing ${link.url} failed: $e');
-      problem = l10n.laterLinksScreenReadFailed;
-    }
-    if (messenger.mounted) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(problem)));
-    }
-    return false;
-  }
+  Future<bool> _queueSongs(LaterLink link, {required bool next}) =>
+      queueLinkSongs(context, link.url, link.service, next: next);
 
-  Future<void> _openOutside(LinkService service, Uri uri) async {
-    if (service == LinkService.youtube) {
-      await openInYouTube(uri);
-      return;
-    }
-    if (await openInSpotifyApp(uri) != null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
+  Future<void> _openOutside(LinkService service, Uri uri) =>
+      openLinkOutside(service, uri);
 
   Future<void> _choosePerson(LaterLink link) {
     final later = LaterLinksScope.of(context);
@@ -388,7 +327,7 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
       context,
       idPrefix: '$_id › Od kogo',
       header: MenuSheetHeader(
-        cover: _ServiceIcon(service: link.service),
+        cover: LinkServiceIcon(service: link.service),
         title: l10n.laterLinksScreenFromWhom,
         subtitle: link.title ?? link.kind,
       ),
@@ -431,7 +370,7 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
       context,
       idPrefix: '$_id › Osoba',
       header: MenuSheetHeader(
-        cover: _Initial(name: person.name),
+        cover: PersonInitial(name: person.name),
         title: person.name,
         copyText: person.name,
         subtitle: l10n.laterLinksScreenLinkCount(
@@ -545,7 +484,7 @@ class _LaterRow extends StatelessWidget {
     ];
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
-      leading: _ServiceIcon(service: link.service),
+      leading: LinkServiceIcon(service: link.service),
       title: Row(
         children: [
           if (!link.opened) ...[
@@ -578,8 +517,9 @@ class _LaterRow extends StatelessWidget {
   }
 }
 
-class _ServiceIcon extends StatelessWidget {
-  const _ServiceIcon({required this.service});
+/// A YouTube or Spotify link's square icon.
+class LinkServiceIcon extends StatelessWidget {
+  const LinkServiceIcon({super.key, required this.service});
 
   final LinkService service;
 
@@ -604,8 +544,9 @@ class _ServiceIcon extends StatelessWidget {
   }
 }
 
-class _Initial extends StatelessWidget {
-  const _Initial({required this.name});
+/// A person's first letter in a circle.
+class PersonInitial extends StatelessWidget {
+  const PersonInitial({super.key, required this.name});
 
   final String name;
 
@@ -638,4 +579,78 @@ String laterDateLabel(DateTime at, DateTime now) {
   if (days < 7) return l10n.laterLinksScreenDaysAgo(days);
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(at.day)}.${two(at.month)}.${at.year}';
+}
+
+/// A link's song — or a playlist's / album's songs — into the queue, without opening it;
+/// says whether they got there.
+Future<bool> queueLinkSongs(
+  BuildContext context,
+  String url,
+  LinkService service, {
+  required bool next,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(l10n.laterLinksScreenChecking),
+        duration: const Duration(seconds: 30),
+      ),
+    );
+  String problem;
+  try {
+    final found = await songsForLink(
+      url,
+      service,
+      catalog: SongCatalogScope.of(context),
+      library: LocalLibraryScope.of(context),
+      youTube: YouTubeLibraryScope.of(context),
+      playlists: PlaylistLibraryScope.of(context),
+      search: YouTubeScope.searchOf(context),
+      youTubePlaylists: YouTubeScope.playlistsOf(context),
+      spotify: YouTubeScope.spotifyOf(context),
+      settings: SourceSettingsScope.of(context),
+    );
+    if (!context.mounted) return false;
+    if (found.hits.isNotEmpty) {
+      messenger.clearSnackBars();
+      final name = found.name;
+      return await queueSongs(
+        context,
+        found.hits,
+        next: next,
+        origin: name == null
+            ? null
+            : QueueOrigin(
+                playlistName: name,
+                youTubeListId: found.youTubeListId,
+              ),
+      );
+    }
+    problem = l10n.laterLinksScreenNoSongs;
+  } on YouTubeSearchException catch (e) {
+    problem = e.message;
+  } on SpotifyException catch (e) {
+    problem = e.message;
+  } catch (e) {
+    debugPrint('Queueing $url failed: $e');
+    problem = l10n.laterLinksScreenReadFailed;
+  }
+  if (messenger.mounted) {
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(problem)));
+  }
+  return false;
+}
+
+/// Opens a link in its service's app (or the browser).
+Future<void> openLinkOutside(LinkService service, Uri uri) async {
+  if (service == LinkService.youtube) {
+    await openInYouTube(uri);
+    return;
+  }
+  if (await openInSpotifyApp(uri) != null) return;
+  await launchUrl(uri, mode: LaunchMode.externalApplication);
 }

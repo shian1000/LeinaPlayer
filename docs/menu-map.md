@@ -373,6 +373,20 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
   by default) — a link queued from the menu or by a swipe counts as listened to, unless its song
   couldn't start.
   The links sync with the account (the sender by name; [ADR 0013](decisions/0013-saved-songs-sync.md)).
+- Znajomi (people and recommendations, or "Utwory, które polecili Ci znajomi") **→ Znajomi**
+  (`friends_screen.dart`) — **implemented**: the people of Na później, alphabetical, each with
+  how many recommendations and the last one's date (long press: Zmień nazwę / Usuń osobę — with
+  everything from them, asks first). A recommendation is a link given to the "Otwórz w…" sheet
+  with someone picked in its "Od kogo" row (whatever it was opened in) or saved for later from
+  them (`Recommendation`, natively in `LaterLinks.kt` — phone only for now; links saved before
+  became ones once). Tap a person **→ their recommendations** (`FriendScreen`; name copies on a long
+  press, ⋮ = the person's menu): rows newest first (service icon, title and artist looked up once
+  when first shown and kept — a parser fix doesn't reach them —, else the kind; date). Tap opens it like a link given to the app; ⋮ / long press:
+  Otwórz w Leina Player, Dodaj do kolejki, Odtwórz jako następny, Otwórz w aplikacji
+  YouTube/Spotify, Kopiuj link, Usuń z poleceń; swipes like Na później's rows (left removes the
+  recommendation only). A song's Informacje o utworze shows "Polecili" (each person, the date)
+  when a recommendation is that song — by the music.db song it turned out to be, its video or
+  Spotify track, or the title and artist for a song music.db lacks (`LaterLinks.recommendersOf`).
 
 ## Ustawienia (`settings_screen.dart`)
 
@@ -756,8 +770,8 @@ import, Wyświetlanie, Dane, Aplikacja.
 
 - Otwieranie linków **→ Otwieranie linków** (`link_settings_screen.dart`) — **implemented**:
   "Linki z YouTube" / "Linki ze Spotify" (dialog: Pytaj za każdym razem — default, Leina Player,
-  Aplikacja YouTube/Spotify, Przeglądarka; the same choice "Zapamiętaj wybór" in the link sheet
-  sets; Leina Player for a video or track then asks "Jak odtworzyć?" — Odtwórz teraz, Odtwórz
+  Aplikacja YouTube/Spotify, Przeglądarka — the link sheet itself remembers nothing; its "Od kogo"
+  row names the friend who sent the link, see Ja › Znajomi; Leina Player for a video or track then asks "Jak odtworzyć?" — Odtwórz teraz, Odtwórz
   jako następny, Dodaj do kolejki — unless remembered (plays now); "Odtwarzaj w tle" (switch,
   on by default): those three don't bring up a running app — the sheet shows "Szukam utworu…" or
   closes at once, and a toast says what was done; a killed app opens as before; the sheet also has "Zapisz na później" → "Od kogo?", see Ja › Na później), what a link does in the app,

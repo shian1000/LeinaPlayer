@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/incoming_links.dart';
 import 'package:music_database_app/src/data/later_links.dart';
 
@@ -107,5 +108,166 @@ void main() {
     expect(link.savedAt, DateTime.fromMillisecondsSinceEpoch(1760000000000));
     expect(link.opened, isFalse);
     expect(link.title, isNull);
+  });
+
+  group('recommendations', () {
+    test(
+      'saving for later and "Od kogo" both make one, newest first',
+      () async {
+        final ola = await store.addPerson('Ola');
+        store
+          ..save(
+            url: 'https://youtu.be/aaaaaaaaaaa?is=x',
+            service: LinkService.youtube,
+            kind: 'Film z YouTube',
+            personId: ola,
+            at: DateTime(2026, 12, 1),
+          )
+          ..recommend(
+            url: 'https://open.spotify.com/track/3eXI3pYpiY1nRwhvW0c8Qi?si=y',
+            service: LinkService.spotify,
+            kind: 'Utwór ze Spotify',
+            personId: ola,
+            at: DateTime(2026, 12, 2),
+          );
+        await later.load();
+
+        final person = later.people.single;
+        final sent = later.recommendationsOf(person);
+        expect(sent.map((r) => r.mediaId), [
+          '3eXI3pYpiY1nRwhvW0c8Qi',
+          'aaaaaaaaaaa',
+        ]);
+        expect(sent.last.laterLinkId, later.links.single.id);
+      },
+    );
+
+    test(
+      'the same link from the same person again is moved, not doubled',
+      () async {
+        final ola = await store.addPerson('Ola');
+        for (final day in [1, 5]) {
+          store.recommend(
+            url: 'https://youtu.be/aaaaaaaaaaa',
+            service: LinkService.youtube,
+            kind: 'Film z YouTube',
+            personId: ola,
+            at: DateTime(2026, 12, day),
+          );
+        }
+        await later.load();
+        expect(later.recommendations.single.receivedAt, DateTime(2026, 12, 5));
+      },
+    );
+
+    test('removing a person takes their recommendations along', () async {
+      final ola = await store.addPerson('Ola');
+      final adam = await store.addPerson('Adam');
+      for (final id in [ola, adam]) {
+        store.recommend(
+          url: 'https://youtu.be/aaaaaaaaaaa',
+          service: LinkService.youtube,
+          kind: 'Film z YouTube',
+          personId: id,
+        );
+      }
+      await later.load();
+      await later.removePerson(later.people.firstWhere((p) => p.id == ola));
+      expect(later.recommendations.map((r) => r.personId), [adam]);
+    });
+
+    test('describing and removing one are kept', () async {
+      final ola = await store.addPerson('Ola');
+      store.recommend(
+        url: 'https://youtu.be/aaaaaaaaaaa',
+        service: LinkService.youtube,
+        kind: 'Film z YouTube',
+        personId: ola,
+      );
+      await later.load();
+      await later.describeRecommendation(later.recommendations.single, (
+        title: 'Kukushka',
+        artist: 'Kino',
+        songId: 7,
+      ));
+      final item = later.recommendations.single;
+      expect((item.title, item.artist, item.songId), ('Kukushka', 'Kino', 7));
+      await later.removeRecommendation(item);
+      expect(later.recommendations, isEmpty);
+    });
+
+    test(
+      'a song shows who recommended it by its video, track or names',
+      () async {
+        final ola = await store.addPerson('Ola');
+        final adam = await store.addPerson('Adam');
+        store
+          ..recommend(
+            url: 'https://youtu.be/aaaaaaaaaaa?is=x',
+            service: LinkService.youtube,
+            kind: 'Film z YouTube',
+            personId: ola,
+            at: DateTime(2026, 12, 3),
+          )
+          ..recommend(
+            url: 'https://open.spotify.com/track/3eXI3pYpiY1nRwhvW0c8Qi?si=y',
+            service: LinkService.spotify,
+            kind: 'Utwór ze Spotify',
+            personId: adam,
+            at: DateTime(2026, 12, 1),
+          );
+        await later.load();
+
+        List<String> namesFor(SearchHit hit) => [
+          for (final f in later.recommendersOf(hit, (_) => null)) f.person.name,
+        ];
+        expect(
+          namesFor(
+            SearchHit.youTubeOnly(
+              title: 'Kukushka',
+              artistLabel: 'Kino',
+              videoId: 'aaaaaaaaaaa',
+            ),
+          ),
+          ['Ola'],
+        );
+        expect(
+          namesFor(
+            SearchHit.youTubeOnly(
+              title: 'Kukushka',
+              artistLabel: 'Kino',
+              videoId: null,
+              spotifyTrackId: '3eXI3pYpiY1nRwhvW0c8Qi',
+            ),
+          ),
+          ['Adam'],
+        );
+        expect(
+          namesFor(
+            SearchHit.youTubeOnly(
+              title: 'Inna',
+              artistLabel: 'Ktoś',
+              videoId: 'bbbbbbbbbbb',
+            ),
+          ),
+          isEmpty,
+        );
+
+        await later.describeRecommendation(
+          later.recommendations.firstWhere((r) => r.personId == adam),
+          (title: 'Gruppa krovi', artist: 'Kino', songId: null),
+        );
+        expect(
+          namesFor(
+            SearchHit.youTubeOnly(
+              title: 'Gruppa Krovi',
+              artistLabel: 'kino',
+              videoId: 'ccccccccccc',
+            ),
+          ),
+          ['Adam'],
+        );
+      },
+    );
   });
 }

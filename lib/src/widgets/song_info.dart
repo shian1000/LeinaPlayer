@@ -15,6 +15,7 @@ import '../data/song_catalog.dart';
 import '../data/song_details.dart';
 import '../data/text_normalizer.dart';
 import '../data/youtube_library.dart';
+import '../data/later_links.dart';
 import '../l10n.dart';
 import '../playback/player_controller.dart';
 import '../playback/youtube_playback.dart';
@@ -165,6 +166,7 @@ class _SongInfoCardState extends State<SongInfoCard> {
         if (details.album != null) _albumSection(details),
       ],
       if (mainSong != null) _versionsSection(mainSong),
+      ?_friendsSection(hit),
       _linksSection(details),
       _moodsSection(context, details),
       _phoneSection(),
@@ -808,6 +810,23 @@ class _SongInfoCardState extends State<SongInfoCard> {
       ].join(' · '),
       link: url == null ? null : Uri.tryParse(url),
     );
+  }
+
+  /// "Polecili": the friends who sent the song (Ja › Znajomi).
+  Widget? _friendsSection(SearchHit hit) {
+    final later = LaterLinksScope.maybeOf(context);
+    final catalog = SongCatalogScope.maybeOf(context);
+    if (later == null || catalog == null) return null;
+    final from = later.recommendersOf(hit, catalog.current);
+    if (from.isEmpty) return null;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return _Section(l10n.songInfoSectionRecommendedBy, [
+      for (final f in from)
+        _Field(
+          f.person.name,
+          '${two(f.at.day)}.${two(f.at.month)}.${f.at.year}',
+        ),
+    ]);
   }
 
   Widget _linksSection(SongDetails? details) {

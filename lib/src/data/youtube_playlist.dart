@@ -264,6 +264,7 @@ _readYouTubeTrack(
     fromTitle = true;
   } else {
     title = _withoutSubtitlePart(title) ?? title;
+    title = _withoutTrailingLyricsWords(title) ?? title;
     title = _withoutLeadingWork(title, artistNamed) ?? title;
     final withoutChannel = _withoutChannelPart(title, channel);
     title = withoutChannel ?? title;
@@ -862,6 +863,78 @@ String? _withoutSubtitlePart(String title) {
   if (dashes.length < 2) return null;
   if (!_isSubtitleJunk(title.substring(dashes.last.end))) return null;
   return title.substring(0, dashes.last.start).trim();
+}
+
+// Languages a lyrics upload names after "Lyrics", normalised ([normalizeForSearch]).
+const _lyricsLanguageWords = {
+  'english',
+  'eng',
+  'espanol',
+  'spanish',
+  'castellano',
+  'polski',
+  'polish',
+  'francais',
+  'french',
+  'deutsch',
+  'german',
+  'italiano',
+  'italian',
+  'portugues',
+  'portuguese',
+  'russian',
+  'japanese',
+};
+
+// Words that make such a run junk: without one of them, "… English" may be part of a name.
+const _lyricsMarkerWords = {
+  'lyric',
+  'lyrics',
+  'letra',
+  'letras',
+  'sub',
+  'subs',
+  'subtitles',
+  'subtitulado',
+  'subtitulada',
+  'legendado',
+  'legendada',
+  'traduccion',
+  'traducida',
+  'traducao',
+  'translation',
+  'napisy',
+  'tlumaczenie',
+};
+
+/// [title] without a run of lyrics / subtitle words and languages run on at its end, with no
+/// separator of its own: "When You're Gone - Akira Yamaoka & Mary Elizabeth McGlynn Lyrics
+/// Español English" (a friend's link, 2026-12-17) is "When You're Gone - Akira Yamaoka & Mary
+/// Elizabeth McGlynn". Only after the last " - " and only when words are left before the run
+/// there; the run needs a lyrics / subtitles word ([_lyricsMarkerWords]), not just a language.
+/// `null` when there's no such run.
+String? _withoutTrailingLyricsWords(String title) {
+  final dashes = [
+    for (final m in RegExp(r'\s[-–—]\s').allMatches(title))
+      if (_depthAt(title, m.start) == 0) m,
+  ];
+  if (dashes.isEmpty) return null;
+  final words = title.substring(dashes.last.end).split(' ');
+  var keep = words.length;
+  var marked = false;
+  while (keep > 1) {
+    final word = normalizeForSearch(words[keep - 1]);
+    if (_lyricsMarkerWords.contains(word)) {
+      marked = true;
+    } else if (!_lyricsLanguageWords.contains(word) &&
+        !_subtitleWords.contains(word)) {
+      break;
+    }
+    keep--;
+  }
+  if (!marked || keep == words.length) return null;
+  return '${title.substring(0, dashes.last.end)}${words.take(keep).join(' ')}'
+      .trim();
 }
 
 /// [text] is made only of [_subtitleWords], not only of "and" / "with".

@@ -16,17 +16,15 @@ import java.io.ByteArrayOutputStream
 enum class LinkService(
     val key: String,
     val appPackage: String,
-    /** "Zapamiętaj wybór dla linków z YouTube": one whole sentence per service (Polish cases). */
-    val rememberText: Int,
     /** A link of the service, to ask Android which apps open such links. */
     val sampleUrl: String,
 ) {
     YOUTUBE(
-        "youtube", "com.google.android.youtube", R.string.link_remember_youtube,
+        "youtube", "com.google.android.youtube",
         "https://www.youtube.com/watch?v=jNQXAC9IVRw",
     ),
     SPOTIFY(
-        "spotify", "com.spotify.music", R.string.link_remember_spotify,
+        "spotify", "com.spotify.music",
         "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
     );
 
