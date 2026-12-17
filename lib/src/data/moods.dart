@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -18,6 +19,7 @@ import 'song_catalog.dart';
 import 'song_requests.dart';
 import 'text_normalizer.dart';
 import 'youtube_library.dart';
+import 'perf_log.dart';
 
 /// A "Nastrój": songs with the same feel, in no order
 /// ([ADR 0008](../../../docs/decisions/0008-moods.md)). Global moods come from the downloaded
@@ -162,7 +164,8 @@ class MoodLibrary extends ChangeNotifier {
   /// tag.db's moods by `tags.id`: name and songs.
   Map<int, ({String name, Set<int> songs})> _tagMoods = const {};
 
-  DateTime? _tagDbFor;
+  /// Which copy of tag.db [_tagMoods] were read from ([DatabaseSync.fileVersion]).
+  String? _tagDbFor;
   bool _tagDbLoaded = false;
 
   List<Mood> _userMoods = const [];
@@ -191,9 +194,13 @@ class MoodLibrary extends ChangeNotifier {
   bool get loaded => _loaded;
   bool _loaded = false;
 
-  Future<void> load() async {
+  Future<void> load() => PerfLog.spanAsync('MoodLibrary.load', _loadNow);
+
+  Future<void> _loadNow() async {
     try {
-      if (!_tagDbLoaded || _sync.lastSync != _tagDbFor) await _loadTagDb();
+      if (!_tagDbLoaded || await _sync.fileVersion('tag.db') != _tagDbFor) {
+        await _loadTagDb();
+      }
       await _loadLocal();
     } finally {
       if (!_loaded) {
@@ -203,11 +210,16 @@ class MoodLibrary extends ChangeNotifier {
     }
   }
 
+  /// Only for another tag.db: [DatabaseSync] also notifies when a sync starts, fails or a
+  /// setting changes.
   void _onSyncChanged() {
-    if (!_tagDbLoaded || _sync.downloading || _sync.lastSync == _tagDbFor) {
-      return;
-    }
-    load().catchError((Object e) => debugPrint('Loading moods failed: $e'));
+    if (!_tagDbLoaded || _sync.downloading) return;
+    _sync
+        .fileVersion('tag.db')
+        .then((version) {
+          if (version != _tagDbFor) return load();
+        })
+        .catchError((Object e) => debugPrint('Loading moods failed: $e'));
   }
 
   void _onCatalogChanged() {
@@ -290,10 +302,11 @@ class MoodLibrary extends ChangeNotifier {
   }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
   Future<void> _loadTagDb() async {
-    final syncTime = _sync.lastSync;
+    var version = '-';
     var moods = <int, ({String name, Set<int> songs})>{};
     var hasMoods = false;
     try {
+      version = await _sync.fileVersion('tag.db');
       final file = await _sync.localFile('tag.db');
       if (await file.exists()) {
         (:hasMoods, :moods) = await _readTagDb(file.path);
@@ -302,7 +315,7 @@ class MoodLibrary extends ChangeNotifier {
       debugPrint('Reading moods from tag.db failed: $e');
     }
     _tagMoods = moods;
-    _tagDbFor = syncTime;
+    _tagDbFor = version;
     _tagDbLoaded = true;
     // A tag.db from before moods (no `tags.kind`) says nothing about them.
     if (hasMoods) await _forgetSettledChanges();
@@ -473,7 +486,12 @@ class MoodLibrary extends ChangeNotifier {
         (trackKeys[track] ??= {}).add(mood.key);
       }
     }
+    final renamed = <int>{
+      for (final id in {...names.keys, ..._moodNames.keys})
+        if (!listEquals(names[id], _moodNames[id])) id,
+    };
     _moodNames = names;
+    if (renamed.isNotEmpty) onMoodNamesChanged?.call(renamed);
     _moodKeys = keys;
     _trackMoodNames = trackNames;
     _trackMoodKeys = trackKeys;
@@ -484,6 +502,10 @@ class MoodLibrary extends ChangeNotifier {
   }
 
   Map<int, List<String>> _moodNames = const {};
+
+  /// The songs whose moods' names changed — song search's texts ([SongCatalog.moodsChanged]);
+  /// not on every [notifyListeners]: a sync that changed nothing notifies too.
+  void Function(Set<int> songIds)? onMoodNamesChanged;
   Map<int, Set<String>> _moodKeys = const {};
   Map<String, List<String>> _trackMoodNames = const {};
   Map<String, Set<String>> _trackMoodKeys = const {};

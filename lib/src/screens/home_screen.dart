@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../data/album_covers.dart';
 import '../data/combined_search.dart';
@@ -43,6 +44,7 @@ import 'mood_screen.dart';
 import 'playlist_screen.dart';
 import 'search_screen.dart';
 import '../widgets/themed_icon.dart';
+import '../data/perf_log.dart';
 
 const _id = 'Home';
 
@@ -124,12 +126,40 @@ class _HomeScreenState extends State<HomeScreen> {
   /// The [_readFor] [_recommended] was made for: until it's the current one, the rows wait.
   Object? _recommendedFor;
 
+  ListeningLog? _log;
+  String? _user;
+  SongCatalog? _catalog;
+
+  /// Whether Home is shown: its tab picked ([TickerMode]) and the app on screen. Only then are
+  /// the recommendations worked out again (~0.1 s on the Huawei each, growing with the plays) —
+  /// not at every song change while the music plays on in the background.
+  bool _tabShown = true;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final log = ListeningLogScope.maybeOf(context);
-    final user = AccountScope.maybeOf(context)?.userName;
-    final catalog = SongCatalogScope.maybeOf(context);
+    _log = ListeningLogScope.maybeOf(context);
+    _user = AccountScope.maybeOf(context)?.userName;
+    _catalog = SongCatalogScope.maybeOf(context);
+    _tabShown = TickerMode.valuesOf(context).enabled;
+    _refresh();
+  }
+
+  void _refresh() {
+    final (log, user, catalog) = (_log, _user, _catalog);
+    final state = SchedulerBinding.instance.lifecycleState;
+    if (!mounted ||
+        !_tabShown ||
+        (state != null && state != AppLifecycleState.resumed)) {
+      return;
+    }
     final readFor = (user, log?.current?.uid, catalog?.songCount);
     if (log == null || catalog == null || readFor == _readFor) return;
     _readFor = readFor;
@@ -137,7 +167,10 @@ class _HomeScreenState extends State<HomeScreen> {
     log.listens(account: user).then((listens) {
       if (!mounted || reading != _reading) return;
       setState(() {
-        _recommended = HomeRecommendations.of(listens, song: catalog.current);
+        _recommended = PerfLog.span(
+          'HomeRecommendations.of',
+          () => HomeRecommendations.of(listens, song: catalog.current),
+        );
         _recommendedFor = readFor;
       });
     });
@@ -148,6 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _fallback.dispose();
     super.dispose();
   }

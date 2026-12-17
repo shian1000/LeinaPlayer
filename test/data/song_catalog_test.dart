@@ -2348,6 +2348,58 @@ void main() {
       expect(catalog.search('nowa').single.id, 6);
     });
 
+    test('a sync with the same files (a new lastSync, a setting changed) reads '
+        'nothing again; another files.db does', () async {
+      await loadSample();
+      var runs = 0;
+      int count(List<CatalogSong> songs) => ++runs;
+      catalog.derived(#count, count);
+
+      SharedPreferences.setMockInitialValues({
+        'database_sync.url': 'http://127.0.0.1:1/',
+        'database_sync.last_sync_ms': DateTime(2026, 12).millisecondsSinceEpoch,
+      });
+      await sync.load();
+      await sync.setRemoteUrl('http://127.0.0.1:2/'); // notifies too
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(catalog.status, CatalogStatus.ready);
+      catalog.derived(#count, count);
+      expect(runs, 1);
+
+      await (await sync.localFile('files.db')).writeAsString('x');
+      await sync.load();
+      await waitUntil(() {
+        if (catalog.status != CatalogStatus.ready) return false;
+        catalog.derived(#count, count);
+        return runs == 2;
+      });
+    });
+
+    test(
+      'a mood change works out again only its songs\' search texts',
+      () async {
+        await loadSample();
+        final moods = <int, String>{};
+        catalog.setMoodNames((id) => moods[id] ?? '');
+        expect(catalog.search('wieczorny'), isEmpty);
+
+        moods[2] = 'Wieczorny';
+        catalog.moodsChanged({2});
+        expect(catalog.search('wieczorny').map((s) => s.id), [2]);
+        expect(catalog.search('wieczorny'), isNotEmpty, reason: 'same query');
+
+        moods
+          ..remove(2)
+          ..[5] = 'Wieczorny';
+        catalog.moodsChanged({2, 5});
+        expect(catalog.search('wieczorny').map((s) => s.id), [5]);
+
+        moods[3] = 'Wieczorny';
+        catalog.moodsChanged();
+        expect(catalog.search('wieczorny').map((s) => s.id).toSet(), {3, 5});
+      },
+    );
+
     test('works out derived values once per music.db read', () async {
       await loadSample();
       var runs = 0;
@@ -2360,6 +2412,7 @@ void main() {
       expect(catalog.derived(#count, count), before);
       expect(runs, 1);
 
+      await (await sync.localFile('music.db')).setLastModified(DateTime(2027));
       SharedPreferences.setMockInitialValues({
         'database_sync.url': 'http://127.0.0.1:1/',
         'database_sync.last_sync_ms': DateTime(2026, 12).millisecondsSinceEpoch,

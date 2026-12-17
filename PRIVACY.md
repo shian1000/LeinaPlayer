@@ -30,7 +30,7 @@ as they appear in it.)
 | **iTunes (Apple), Deezer, YouTube thumbnails** | album covers | for songs without a cover in the file (the result is cached) | artist and album (or title), or a video id; for a catalog song with no cover anywhere and no link, a YouTube search by artist and title | Ustawienia › Okładki albumów (each source separately); Oszczędzanie danych › Wi-Fi only |
 | **LRCLIB** (a community project) | song lyrics the MusicDatabase server doesn't have (or with no server answering) | while the full player is open | title, artist, album and length of the song | Oszczędzanie danych › "Pobieraj teksty piosenek" |
 | **Shazam (Apple)** | recognising the song playing around the phone (Ja › "Muzyka w pobliżu") | only while you have that mode on: every few minutes (1–15, your choice) | a fingerprint of 12 seconds heard by the microphone — a list of frequency peaks, from which the sound can't be rebuilt; the recording itself never leaves the phone. No account, no location | switch "Muzyka w pobliżu" off (also the notification's "Zatrzymaj"); it's off unless you turn it on, and after the app is closed |
-| **Browser and "Udostępnij" (share)** | links (MusicBrainz, Apple Music, Deezer, Spotify, GitHub), the correction-report package, a problem report ("Zgłoś problem": app version, phone model, Android version, your description and the error log), shared links and summaries | only when you tap them | whatever you choose | — |
+| **Browser and "Udostępnij" (share)** | links (MusicBrainz, Apple Music, Deezer, Spotify, GitHub), the correction-report package, a problem report ("Zgłoś problem": app version, phone model, Android version, your description, the error log and, if switched on, the performance recorder's log), shared links and summaries | only when you tap them | whatever you choose | — |
 
 ## Who sees your data
 
@@ -61,6 +61,11 @@ as they appear in it.)
   played or searched for when something went wrong with them. It leaves the
   phone only in a report you send yourself. Ustawienia › Synchronizacja › Raportowanie błędów ›
   Telefon › Dziennik błędów shows and clears it.
+- The performance recorder ("Rejestrator wydajności", off unless you switch it on in the same
+  place, under Problemy) keeps the last 30 minutes of how long frames and the app's heavy steps
+  took, with the name of the screen open, whether music played and the app's memory use, and
+  each stall of a second or more for 7 days. It names no songs. It is kept only on the phone,
+  goes into a problem report you send yourself, and is deleted when you switch it off.
 - On a MusicDatabase server: with its owner — deleting an account's data is arranged with them.
 
 ## Keys and passwords

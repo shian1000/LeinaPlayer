@@ -89,13 +89,36 @@ guessed — measure again before moving things.
   with a 0.66 s stall after coming back. With the kept answers: neither.
 - **Names with no kept answer are looked up in a background isolate** (`findByName(orLater:
   true)`, the default of `playlistSongByName` — what is only shown or linked by itself):
-  `_matchInBackground` reads music.db again there (no files.db) and builds the indexes there;
+  `_matchInBackground` reads music.db again there (no files.db) and builds the indexes there.
+  Its 13.7 s (455 names, Huawei, 39k songs, 2026-12-17) were: reading music.db 2.3 s,
+  normalizing names 2.0 s (both done once already on the main isolate), the title-core indexes
+  — their cores (`titleCoreKey`, the costly part) are now worked out once per song
+  (`CatalogSong._titleCores`), 2.4 s saved —, artists' names 1.2 s, the lookups themselves
+  1.6 s. `looseLatinKey` is only ~0.8 s: not worth a rewrite that must give the same keys;
+  carrying answers over to a changed music.db would save little (the indexes are needed for
+  any one name), so neither was done (user agreed). With the recorder on, each step shows as
+  `isolate: …`;
   until the answers come (`notifyListeners`, `nameMatchesVersion`, which reloads the playlists
   and relinks moods), such a track shows as not in music.db. So a new music.db's first start no
   longer freezes either. What the user waits for asks without `orLater` (a song list import,
   `songOfListedNames`; imports and phone files call `findByName` directly). Tests wait with
   `SongCatalog.namesLookedUp()` — also in a `tearDown` that closes local.db, else the reload
   the answers start hits a closed database.
+- **A downloaded file is read again only when it's another file** (`DatabaseSync.fileVersion`:
+  time and size): `SongCatalog` (music.db + files.db) and `MoodLibrary` (tag.db) used to compare
+  `DatabaseSync.lastSync`, and `DatabaseSync` notifies for much more (a sync starting or
+  failing, a setting) — at start, with `lastSync` still `null` at the catalog's load, any such
+  notify read the whole catalog again. A server download whose bytes equal the phone's copy
+  (`DatabaseSync.sameContent`) keeps the old file, so an unchanged music.db costs nothing: before,
+  each such "download" meant ~2 s reading, ~3 s `prepareSearch`, the playlists twice (0.5 s
+  blocked) and 10–13 s of name matching. Something new reading these files keys on
+  `fileVersion` too (or `SongCatalog.loadedDatabase`), never on `lastSync`.
+- **Moods change song search's texts only for the songs whose moods' names changed**
+  (`MoodLibrary.onMoodNamesChanged` → `SongCatalog.moodsChanged(ids)`); every mood sync used to
+  drop them all, and the first search then rebuilt them on the main isolate (~0.2 s).
+- **Home's recommendations are worked out only while Home is shown** (its tab, the app resumed):
+  ~0.1 s each, growing with the plays, and they used to run at every song change in the
+  background. The resume's syncs run once even when a new activity reports "resumed" twice.
 - **What a screen shows from all the songs is worked out once per music.db read**
   (`SongCatalog.derived`): Wyszukaj's "Przeglądaj" counts and genres, Home's "Nowe w bazie" were
   ~1 s of `build` on every rebuild (start, coming back). Something new in a `build` that goes
@@ -116,6 +139,16 @@ Perfetto trace to see the engine's start before Dart.
 
 ## Measuring
 
+- **The performance recorder** (Synchronizacja › Raportowanie błędów › Telefon › Problemy ›
+  "Rejestrator wydajności", `perf_log.dart`, off by default) keeps the last 30 min — slow
+  frames (≥ 40 ms, UI / raster), the main isolate blocked (≥ 100 ms, a 250 ms timer's
+  lateness), local.db's `SELECT 1` (≥ 300 ms), named steps, a 10 s summary (screen, music,
+  memory) — and 7 days of stalls ≥ 1 s with their 10 s before; "Zgłoś problem" includes it.
+  Wrap a suspect step in `PerfLog.span` / `spanAsync` (free while off); an isolate has no
+  recorder — `PerfLog.collectSteps()` there and `PerfLog.steps()` with what it sends back.
+  On the Huawei read the report with `uiautomator dump` of Zgłoś problem's preview (its text
+  attribute is single-quoted). Leaving the app with Back on the root while music is paused
+  ends it: the next open is a cold start.
 - **A profile build with the Dart VM's CPU profiler** shows which functions hold the main
   isolate (2026-12-16). Build it like the release one but `--profile` (same `--build-number`,
   dart-defines and `BUILD_TIME`), then sign it with the release key (`apksigner sign` with

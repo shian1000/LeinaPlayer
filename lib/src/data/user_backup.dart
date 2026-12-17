@@ -66,6 +66,8 @@ class UserBackup extends ChangeNotifier {
     'updates.dismissed_build',
     // Paths of this phone's cover files (StartupCovers).
     'startup_covers',
+    // A diagnostic switched on for this phone's problems (PerfLog).
+    'perf_log.enabled',
   };
 
   static bool _kept(String key) =>

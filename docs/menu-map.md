@@ -491,8 +491,11 @@ import, Wyświetlanie, Dane, Aplikacja.
   - Problemy (`problems_screen.dart`): **Zgłoś problem** (`problem_report_screen.dart`: "Co się
     stało?" field, a note on what the report holds, "Wyślij" → a `.txt` through "Udostępnij",
     "Podgląd raportu" — version, build, commit, small/large APK, phone model, Android, the
-    description, the error log) and **Dziennik błędów** (`error_log_screen.dart`: the last 14
-    days newest first, "Wyczyść" after asking; subtitle "Wpisów: N" or "Pusty").
+    description, the error log, the performance recorder's log when it's on) and **Dziennik błędów** (`error_log_screen.dart`: the last 14
+    days newest first, "Wyczyść" after asking; subtitle "Wpisów: N" or "Pusty"), and the switch
+    **Rejestrator wydajności** (`perf_log.dart`, off by default; on: the count of stalls kept,
+    off: what it records — the last 30 min; switching it off deletes its files; the report
+    gets its section).
 
 ### Słuchanie
 

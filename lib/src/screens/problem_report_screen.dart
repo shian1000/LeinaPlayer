@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../app_name.dart';
 import '../data/error_log.dart';
+import '../data/perf_log.dart';
 import '../data/problem_report.dart';
 import '../l10n.dart';
 import '../theme.dart';
@@ -17,6 +18,7 @@ class ProblemReportScreen extends StatefulWidget {
   const ProblemReportScreen({
     super.key,
     this.log,
+    this.perfLog,
     this.packageInfo,
     this.device,
     this.share,
@@ -24,6 +26,7 @@ class ProblemReportScreen extends StatefulWidget {
 
   /// Tests pass their own; [ErrorLog.instance] otherwise.
   final ErrorLog? log;
+  final PerfLog? perfLog;
   final Future<PackageInfo> Function()? packageInfo;
   final Future<DeviceInfo> Function()? device;
   final Future<void> Function(String report)? share;
@@ -38,6 +41,7 @@ class _ProblemReportScreenState extends State<ProblemReportScreen> {
   DeviceInfo? _device;
 
   ErrorLog get _log => widget.log ?? ErrorLog.instance;
+  PerfLog get _perfLog => widget.perfLog ?? PerfLog.instance;
 
   @override
   void initState() {
@@ -66,6 +70,7 @@ class _ProblemReportScreenState extends State<ProblemReportScreen> {
       device: device,
       description: _description.text,
       log: _log.text,
+      performance: _perfLog.report(),
       at: DateTime.now(),
     );
   }

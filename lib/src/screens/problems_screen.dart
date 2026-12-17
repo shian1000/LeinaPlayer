@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/error_log.dart';
+import '../data/perf_log.dart';
 import '../theme.dart';
 import 'error_log_screen.dart';
 import 'problem_report_screen.dart';
@@ -51,6 +52,31 @@ class ProblemsScreen extends StatelessWidget {
                 MaterialPageRoute<void>(builder: (_) => const ErrorLogScreen()),
               ),
             ),
+          ),
+          ListenableBuilder(
+            listenable: PerfLog.instance,
+            builder: (context, _) {
+              final perf = PerfLog.instance;
+              return SwitchListTile(
+                secondary: const ThemedIcon(Icons.speed),
+                title: Text(l10n.problemsScreenPerfLog),
+                subtitle: Text(
+                  perf.enabled
+                      ? l10n.problemsScreenPerfLogStalls(perf.events.length)
+                      : l10n.problemsScreenPerfLogHelp(
+                          PerfLog.keepFor.inMinutes,
+                        ),
+                ),
+                value: perf.enabled,
+                onChanged: (on) => perf
+                    .setEnabled(on)
+                    .catchError(
+                      (Object e) => debugPrint(
+                        'Switching the performance log failed: $e',
+                      ),
+                    ),
+              );
+            },
           ),
         ],
       ),

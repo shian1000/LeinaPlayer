@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -13,6 +14,7 @@ import 'package:sqflite/sqflite.dart';
 import 'server_trust.dart';
 import 'sync_sources.dart';
 import '../l10n.dart';
+import 'perf_log.dart';
 
 /// Where a download came from: one of the two server addresses, or the public copy on GitHub.
 enum DatabaseSource { remote, local, github }
@@ -145,7 +147,9 @@ class DatabaseSync extends ChangeNotifier {
   /// Why the most recent download failed, in Polish for display; `null` after a success.
   String? get lastError => _lastError;
 
-  Future<void> load() async {
+  Future<void> load() => PerfLog.spanAsync('DatabaseSync.load', _loadNow);
+
+  Future<void> _loadNow() async {
     await sources.load();
     final prefs = await SharedPreferences.getInstance();
     _remoteUrl = _parse(prefs.getString(_remoteUrlKey));
@@ -352,7 +356,10 @@ class DatabaseSync extends ChangeNotifier {
   /// The once-a-day download: runs only if an address is set and nothing was downloaded yet
   /// today — and not before the first start's question ([needsGitHubChoice]). A failed attempt
   /// doesn't count, so the next start tries again.
-  Future<void> syncIfDue() async {
+  Future<void> syncIfDue() =>
+      PerfLog.spanAsync('DatabaseSync.syncIfDue', _syncIfDueNow);
+
+  Future<void> _syncIfDueNow() async {
     final last = _lastSync;
     final now = _now();
     final doneToday =
@@ -536,6 +543,10 @@ class DatabaseSync extends ChangeNotifier {
         final target = File('${dir.path}/${fileNames[i]}');
         if (missing.contains(fileNames[i])) {
           if (await target.exists()) await target.delete();
+        } else if (await sameContent(parts[i], target)) {
+          // The same content as before keeps its file, so nothing reads it again (2–15 s of
+          // work on the Huawei for an unchanged music.db).
+          await parts[i].delete();
         } else {
           await parts[i].rename(target.path);
         }
@@ -702,6 +713,16 @@ class DatabaseSync extends ChangeNotifier {
   Future<File> localFile(String name) async =>
       File('${(await databaseDirectory()).path}/$name');
 
+  /// Which copy of downloaded file [name] is here — its modification time and size, `-` when
+  /// there's none: what read it ([SongCatalog], [MoodLibrary]) reads it again only when this
+  /// changes, not on every sync (a download of the same content keeps the old file —
+  /// [_downloadAll]).
+  Future<String> fileVersion(String name) async {
+    final stat = await (await localFile(name)).stat();
+    if (stat.type == FileSystemEntityType.notFound) return '-';
+    return '${stat.modified.millisecondsSinceEpoch}:${stat.size}';
+  }
+
   /// Returns `false` when an [optional] file isn't on the server.
   Future<bool> _download(
     HttpClient client,
@@ -732,6 +753,33 @@ class DatabaseSync extends ChangeNotifier {
       throw _SyncFailure(l10n.databaseSyncServerNotSqlite(name));
     }
     return true;
+  }
+
+  /// Whether [a] and [b] hold the same bytes, compared in a background isolate.
+  static Future<bool> sameContent(File a, File b) async {
+    if (!await b.exists() || await a.length() != await b.length()) {
+      return false;
+    }
+    final (pathA, pathB) = (a.path, b.path);
+    return Isolate.run(() {
+      final ra = File(pathA).openSync();
+      final rb = File(pathB).openSync();
+      try {
+        const chunk = 1 << 20;
+        while (true) {
+          final x = ra.readSync(chunk);
+          final y = rb.readSync(chunk);
+          if (x.length != y.length) return false;
+          if (x.isEmpty) return true;
+          for (var i = 0; i < x.length; i++) {
+            if (x[i] != y[i]) return false;
+          }
+        }
+      } finally {
+        ra.closeSync();
+        rb.closeSync();
+      }
+    });
   }
 
   static const _sqliteHeader = 'SQLite format 3\u0000';

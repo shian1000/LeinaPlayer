@@ -16,6 +16,7 @@ import 'youtube_library.dart';
 import 'youtube_playlist.dart';
 import 'youtube_video.dart';
 import '../l10n.dart';
+import 'perf_log.dart';
 
 /// Where a playlist was imported from: a YouTube or Spotify playlist, a Spotify album, or (in
 /// MusicDatabase's menu) a music folder on the server.
@@ -279,12 +280,12 @@ class PlaylistLibrary extends ChangeNotifier {
 
   /// The catalog [load] last worked out track lengths from: a newer one reloads them, and so
   /// do names it looked up in the background since ([SongCatalog.nameMatchesVersion]).
-  (CatalogStatus, DateTime?, int)? _lengthsFrom;
+  (CatalogStatus, String?, int)? _lengthsFrom;
 
   void _catalogChanged() {
     final from = (
       _catalog.status,
-      _catalog.loadedSyncTime,
+      _catalog.loadedDatabase,
       _catalog.nameMatchesVersion,
     );
     if (_lengthsFrom == null ||
@@ -306,7 +307,9 @@ class PlaylistLibrary extends ChangeNotifier {
   bool get loaded => _loaded;
   bool _loaded = false;
 
-  Future<void> load() async {
+  Future<void> load() => PerfLog.spanAsync('PlaylistLibrary.load', _loadNow);
+
+  Future<void> _loadNow() async {
     try {
       await _load();
     } finally {
@@ -321,7 +324,7 @@ class PlaylistLibrary extends ChangeNotifier {
     final scope = _scope('p.');
     _lengthsFrom = (
       _catalog.status,
-      _catalog.loadedSyncTime,
+      _catalog.loadedDatabase,
       _catalog.nameMatchesVersion,
     );
     final linked = await _linkByName();
@@ -454,7 +457,10 @@ class PlaylistLibrary extends ChangeNotifier {
   /// change for the user, and a bump would move it to the top of Biblioteka. Whether any was.
   /// Each link is written once per run ([_linkedByName]): a server that drops the id again
   /// would otherwise make every sync's [load] send the playlist once more, endlessly.
-  Future<bool> _linkByName() async {
+  Future<bool> _linkByName() =>
+      PerfLog.spanAsync('PlaylistLibrary._linkByName', _linkByNameNow);
+
+  Future<bool> _linkByNameNow() async {
     if (_catalog.status != CatalogStatus.ready) return false;
     final scope = _scope('p.');
     final db = await _database();

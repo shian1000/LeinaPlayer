@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../data/album_link.dart';
 import '../data/app_updates.dart';
+import '../data/perf_log.dart';
 import '../data/combined_search.dart';
 import '../data/database_sync.dart';
 import '../l10n.dart';
@@ -87,6 +88,14 @@ class AppShellState extends State<AppShell> {
     (_) => GlobalKey<NavigatorState>(),
   );
   int _currentTab = 0;
+  final _perfRoutes = List.generate(_tabs.length, (_) => PerfRouteObserver());
+  static const _perfTabNames = [
+    'Home',
+    'Odkrywaj',
+    'Wyszukaj',
+    'Biblioteka',
+    'Ja',
+  ];
   StreamSubscription<IncomingLink>? _linksSub;
   final _toast = QueueToast();
   AppUpdates? _updates;
@@ -98,7 +107,11 @@ class AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _linksSub = widget.links?.listen(_onLink);
+    PerfLog.instance.tabScreen = _perfScreen;
   }
+
+  String _perfScreen() =>
+      '${_perfTabNames[_currentTab]} › ${_perfRoutes[_currentTab].top ?? '?'}';
 
   @override
   void didChangeDependencies() {
@@ -146,6 +159,9 @@ class AppShellState extends State<AppShell> {
     _updates?.removeListener(_offerUpdate);
     _sync?.removeListener(_askFirstRun);
     _linksSub?.cancel();
+    if (PerfLog.instance.tabScreen == _perfScreen) {
+      PerfLog.instance.tabScreen = null;
+    }
     _toast.dispose();
     super.dispose();
   }
@@ -441,6 +457,7 @@ class AppShellState extends State<AppShell> {
                       enabled: i == _currentTab,
                       child: Navigator(
                         key: _navigatorKeys[i],
+                        observers: [_perfRoutes[i]],
                         onGenerateRoute: (_) => MaterialPageRoute<void>(
                           builder: (_) => _tabRoots[i],
                         ),

@@ -25,6 +25,7 @@ import 'text_normalizer.dart';
 import 'version_names.dart';
 import 'youtube_matcher.dart';
 import 'youtube_playlist.dart';
+import 'perf_log.dart';
 
 /// What song search can look at, chosen with the filter icon on the Wyszukaj tab.
 enum SearchField {
@@ -298,6 +299,11 @@ class CatalogSong {
   /// The song as music.db has it, without [userLinks].
   CatalogSong get fromMusicDb => _fromMusicDb ?? this;
   final CatalogSong? _fromMusicDb;
+
+  /// [SongCatalog._titleCoresOf], worked out once: three of the catalog's name indexes are
+  /// built from it, and each working it out again cost ~1.5 s on the Huawei (39k songs).
+  late final List<String> _titleCores =
+      _fromMusicDb?._titleCores ?? SongCatalog._workOutTitleCores(this);
 
   /// The YouTube links the user set in "Informacje o utworze", used in place of music.db's
   /// until a downloaded music.db changes the value they correct; `null` for music.db's own.
@@ -647,6 +653,7 @@ class SongCatalog extends ChangeNotifier {
   CatalogStatus _status = CatalogStatus.notLoaded;
   List<CatalogSong> _songs = const [];
   DateTime? _loadedSyncTime;
+  String? _loadedFiles;
   Future<void>? _loading;
 
   Set<SearchField> _searchFields = SearchField.defaults;
@@ -679,10 +686,38 @@ class SongCatalog extends ChangeNotifier {
       _moodTracks?.call(query) ?? const [];
 
   /// A mood was made, renamed or got other songs: search sees it from the next keystroke.
-  void moodsChanged() {
-    _searchTexts = null;
+  /// With [songIds] (the songs whose mood names changed) only their texts are worked out
+  /// again; without, all of them, on the next search (~0.2 s on the Huawei, 39k songs).
+  void moodsChanged([Set<int>? songIds]) {
     _moodsVersion++;
+    final cached = _searchTexts;
+    if (songIds == null || cached == null || songIds.length > 5000) {
+      _searchTexts = null;
+      return;
+    }
+    if (songIds.isEmpty) return;
+    final moodNames = _moodNames;
+    final positions = _positionOfId ??= {
+      for (var i = 0; i < _songs.length; i++) _songs[i].id: i,
+    };
+    for (final texts in cached.values) {
+      texts.lastQuery = null;
+      texts.lastHits = const [];
+      if (!texts.fields.contains(SearchField.mood)) continue;
+      for (final id in songIds) {
+        final i = positions[id];
+        if (i == null || i >= texts.texts.length) continue;
+        texts.texts[i] = CatalogSong._searchTextOf(
+          _songs[i]._fieldTexts,
+          texts.fields,
+          moodNames?.call(id),
+        );
+      }
+    }
   }
+
+  /// Each song's place in [_songs], by id, for [moodsChanged].
+  Map<int, int>? _positionOfId;
 
   CatalogStatus get status => _status;
 
@@ -755,8 +790,9 @@ class SongCatalog extends ChangeNotifier {
   /// (`latinNamesOf`).
   Map<String, Map<String, String>> get latinAlternatives => _latinAlternatives;
 
-  /// When the `music.db` now loaded was downloaded (`DatabaseSync.lastSync` at load time).
-  DateTime? get loadedSyncTime => _loadedSyncTime;
+  /// Which copies of music.db and files.db the songs were read from
+  /// ([DatabaseSync.fileVersion]); changes only when another file was read, not on every sync.
+  String? get loadedDatabase => _loadedFiles;
   int get songCount => _songs.length;
 
   /// Every song of music.db, in no particular order (Odkrywaj picks from them).
@@ -767,7 +803,8 @@ class SongCatalog extends ChangeNotifier {
   /// every rebuild (~0.3 s each on the Huawei, 23k songs — Wyszukaj's "Przeglądaj", Home's
   /// "Nowe w bazie").
   T derived<T>(Object key, T Function(List<CatalogSong> songs) compute) =>
-      (_derived[key] ??= compute(songs)) as T;
+      (_derived[key] ??= PerfLog.span('derived $key', () => compute(songs)))
+          as T;
 
   Map<Object, Object?> _derived = {};
 
@@ -821,11 +858,16 @@ class SongCatalog extends ChangeNotifier {
     return _loading ??= _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load() =>
+      PerfLog.spanAsync('music.db: wczytanie katalogu', _loadNow);
+
+  Future<void> _loadNow() async {
     _status = CatalogStatus.loading;
     notifyListeners();
     try {
       final syncTime = _sync.lastSync;
+      // Before reading: a file swapped during the read is then read again.
+      final files = await _filesVersion();
       final file = await _sync.localFile('music.db');
       if (!await file.exists()) {
         _songs = const [];
@@ -838,9 +880,10 @@ class SongCatalog extends ChangeNotifier {
         _settledSongRequests = SettledSongRequests.none;
         _status = CatalogStatus.noDatabase;
       } else {
-        final read = await _readInBackground(
-          file.path,
-          (await _sync.localFile('files.db')).path,
+        final filesDb = (await _sync.localFile('files.db')).path;
+        final read = await PerfLog.spanAsync(
+          'music.db: odczyt w isolate',
+          () => _readInBackground(file.path, filesDb),
         );
         // Logged here: a background isolate's debugPrint doesn't reach the error log.
         if (read.filesError case final error?) {
@@ -868,10 +911,12 @@ class SongCatalog extends ChangeNotifier {
         _songsByArtist = null;
         _byYouTubeId = null;
         _byId = null;
+        _positionOfId = null;
         _versionsByOriginal = null;
         _status = CatalogStatus.ready;
       }
       _loadedSyncTime = syncTime;
+      _loadedFiles = files;
     } catch (e) {
       debugPrint('Loading music.db failed: $e');
       _songs = const [];
@@ -896,6 +941,7 @@ class SongCatalog extends ChangeNotifier {
       _songsByArtist = null;
       _byYouTubeId = null;
       _byId = null;
+      _positionOfId = null;
       _versionsByOriginal = null;
       _derived = {};
       if (_status != CatalogStatus.ready) {
@@ -927,15 +973,34 @@ class SongCatalog extends ChangeNotifier {
   /// The music.db file the songs were read from, for [_matchInBackground].
   String? _musicDbPath;
 
+  Future<String> _filesVersion() async =>
+      '${await _sync.fileVersion('music.db')} '
+      '${await _sync.fileVersion('files.db')}';
+
+  /// Reads music.db again only when another file is here than the one read: [DatabaseSync]
+  /// notifies for much more (a sync starting or failing, a setting changed), and before
+  /// `DatabaseSync.load` ran its [DatabaseSync.lastSync] was still `null` at start — each read
+  /// the whole catalog again.
   void _onSyncChanged() {
-    final loadedBefore =
-        _status == CatalogStatus.ready ||
-        _status == CatalogStatus.noDatabase ||
-        _status == CatalogStatus.error;
-    if (loadedBefore &&
-        _sync.lastSync != _loadedSyncTime &&
-        !_sync.downloading) {
-      _loading ??= _load();
+    if (_sync.downloading || _loading != null) return;
+    switch (_status) {
+      case CatalogStatus.error:
+        if (_sync.lastSync != _loadedSyncTime) _loading = _load();
+      case CatalogStatus.ready || CatalogStatus.noDatabase:
+        unawaited(_reloadIfChanged());
+      case CatalogStatus.notLoaded || CatalogStatus.loading:
+        break;
+    }
+  }
+
+  Future<void> _reloadIfChanged() async {
+    try {
+      final files = await _filesVersion();
+      if (files == _loadedFiles || _loading != null) return;
+      PerfLog.note('music.db wczytywana ponownie: inny plik');
+      _loading = _load();
+    } catch (e) {
+      debugPrint('Checking the downloaded music.db failed: $e');
     }
   }
 
@@ -1634,8 +1699,11 @@ class SongCatalog extends ChangeNotifier {
     bool everyTitle = false,
   }) {
     final byTitle = everyTitle
-        ? _byEveryTitle ??= _indexBy((song) => song._normalizedTitles)
-        : _byTitle ??= _indexBy((song) => [song._normalizedTitle]);
+        ? _byEveryTitle ??= _indexBy(
+            'wszystkie tytuły',
+            (song) => song._normalizedTitles,
+          )
+        : _byTitle ??= _indexBy('tytuły', (song) => [song._normalizedTitle]);
     Iterable<CatalogSong> titledSo(String title) =>
         (byTitle[normalizeForSearch(title)] ?? const <CatalogSong>[]).where(
           (song) => song.project == project,
@@ -1653,6 +1721,7 @@ class SongCatalog extends ChangeNotifier {
       ];
       final byMarkedTitle = everyTitle
           ? _byEveryMarkedTitle ??= _indexBy(
+              'wszystkie tytuły z wersją',
               (song) => markedTitles(song, [
                 song.title,
                 ?song.titleLatin,
@@ -1660,6 +1729,7 @@ class SongCatalog extends ChangeNotifier {
               ]),
             )
           : _byMarkedTitle ??= _indexBy(
+              'tytuły z wersją',
               (song) => markedTitles(song, [song.title]),
             );
       return [
@@ -1684,8 +1754,9 @@ class SongCatalog extends ChangeNotifier {
 
   /// Every song under each of its [keys], once per key.
   Map<String, List<CatalogSong>> _indexBy(
+    String name,
     Iterable<String> Function(CatalogSong song) keys,
-  ) {
+  ) => PerfLog.span('indeks: $name', () {
     final index = <String, List<CatalogSong>>{};
     for (final song in _songs) {
       for (final key in keys(song).toSet()) {
@@ -1693,7 +1764,7 @@ class SongCatalog extends ChangeNotifier {
       }
     }
     return index;
-  }
+  });
 
   /// The songs of the album [album] by [artist], for a song list naming a whole album ("Dodaj
   /// z pliku"): music.db's full album of it (`songs.kind`, titled or with `songs.album` so)
@@ -1829,7 +1900,13 @@ class SongCatalog extends ChangeNotifier {
         final path = _musicDbPath!;
         Map<String, int> found;
         try {
-          found = await _matchInBackground(path, keys);
+          final measure = PerfLog.instance.enabled;
+          final (matched, steps) = await PerfLog.spanAsync(
+            'nazwy w isolate (${keys.length})',
+            () => _matchInBackground(path, keys, measure: measure),
+          );
+          found = matched;
+          PerfLog.steps('isolate', steps);
         } catch (e) {
           if (_disposed) return;
           debugPrint('Matching names in the background failed: $e');
@@ -1860,19 +1937,46 @@ class SongCatalog extends ChangeNotifier {
 
   /// [findByName]'s answers for [keys], worked out from music.db read again in an isolate of
   /// its own (a static closure: nothing of this catalog goes along), its indexes built there.
-  static Future<Map<String, int>> _matchInBackground(
+  /// With [measure], also how long each of its steps took (the recorder's `S` lines: an isolate
+  /// has no recorder of its own).
+  static Future<(Map<String, int>, List<(String, int)>)> _matchInBackground(
     String musicDb,
-    List<String> keys,
-  ) => Isolate.run(() async {
-    // No files.db: matching names doesn't need the server's files.
-    final read = await _readCatalog(musicDb, '');
+    List<String> keys, {
+    bool measure = false,
+  }) => Isolate.run(() async {
+    final steps = measure ? PerfLog.collectSteps() : null;
+    final read = await PerfLog.spanAsync(
+      'odczyt music.db',
+      // No files.db: matching names doesn't need the server's files.
+      () => _readCatalog(musicDb, ''),
+    );
     final catalog = SongCatalog._matching(DatabaseSync()).._use(read);
-    return {
+    if (measure) {
+      // Apart from the indexes, which would otherwise each take a share of it.
+      PerfLog.span('normalizacja nazw', () {
+        for (final song in catalog._songs) {
+          song._normalizedTitles;
+          song._normalizedArtists;
+        }
+      });
+    }
+    final watch = Stopwatch()..start();
+    final found = {
       for (final key in keys)
         key:
             catalog._findByNameNow(_titleOfKey(key), _artistOfKey(key))?.id ??
             -1,
     };
+    if (steps != null) {
+      final indexes = steps
+          .where((s) => s.$1.startsWith('indeks: '))
+          .fold(0, (sum, s) => sum + s.$2);
+      steps.add((
+        'szukanie ${keys.length} nazw bez indeksów',
+        watch.elapsedMilliseconds - indexes,
+      ));
+    }
+    return (found, steps ?? const <(String, int)>[]);
   });
 
   /// [findByName]'s answers for the music.db file [_nameMatchesDatabase] (its time and size —
@@ -2082,7 +2186,10 @@ class SongCatalog extends ChangeNotifier {
         ?artistNamed(name),
     };
     if (named.isEmpty) return null;
-    final byArtist = _songsByArtist ??= _indexBy((s) => s._normalizedArtists);
+    final byArtist = _songsByArtist ??= _indexBy(
+      'wykonawcy utworów',
+      (s) => s._normalizedArtists,
+    );
     final candidates = {
       for (final name in named) ...?byArtist[normalizeForSearch(name)],
     };
@@ -2141,7 +2248,10 @@ class SongCatalog extends ChangeNotifier {
       for (final name in {artist, ?withoutFeatCredits(artist)})
         _creditsArtist(name),
     ];
-    final byCore = _titleCoreIndex ??= _indexBy(_titleCoresOf);
+    final byCore = _titleCoreIndex ??= _indexBy(
+      'rdzenie tytułów',
+      _titleCoresOf,
+    );
     final found = <CatalogSong>{};
     for (final (head, rest) in readings) {
       if (_versionWords.hasMatch(rest)) return null;
@@ -2208,6 +2318,7 @@ class SongCatalog extends ChangeNotifier {
   CatalogSong? _bySoundtrackTitle(List<String> titles, String artist) {
     if (!_soundtrackCredit.hasMatch(artist.trim())) return null;
     final byTitle = _byEveryTitle ??= _indexBy(
+      'wszystkie tytuły',
       (song) => song._normalizedTitles,
     );
     for (final title in titles) {
@@ -2474,7 +2585,10 @@ class SongCatalog extends ChangeNotifier {
   /// kept apart on purpose ("The Ball" isn't "The Ball & Chain", "Golden Sun 2 Soundtrack" not
   /// "Golden Sun OST", "Krzysztof" not "Krzysztof Klenczon I Trzy Korony").
   CatalogSong? _byDistinctiveTitle(List<String> titles, String artist) {
-    final byCore = _titleCoreIndex ??= _indexBy(_titleCoresOf);
+    final byCore = _titleCoreIndex ??= _indexBy(
+      'rdzenie tytułów',
+      _titleCoresOf,
+    );
     Set<String> wordsOf(String name) => {
       for (final w in normalizeForSearch(name).split(' '))
         if (w.length >= 3 && w != 'the' && w != 'and') w,
@@ -2630,7 +2744,10 @@ class SongCatalog extends ChangeNotifier {
     final cores = {for (final title in titles) ?titleCoreKey(title)};
     if (cores.isEmpty) return null;
     final artists = {artist, ?withoutFeatCredits(artist)};
-    final byCore = _titleCoreIndex ??= _indexBy(_titleCoresOf);
+    final byCore = _titleCoreIndex ??= _indexBy(
+      'rdzenie tytułów',
+      _titleCoresOf,
+    );
     for (final core in cores) {
       for (final artist in artists) {
         final credits = _creditsArtist(artist);
@@ -2646,6 +2763,7 @@ class SongCatalog extends ChangeNotifier {
     final looseArtists = {for (final artist in artists) looseArtist(artist)}
       ..remove('');
     final byLooseCore = _looseTitleCoreIndex ??= _indexBy(
+      'rdzenie w luźnej łacinie',
       (song) => _titleCoresOf(song).map(looseLatinKey),
     );
     bool byLooseArtist(CatalogSong song) => song._normalizedArtists.any(
@@ -2658,6 +2776,7 @@ class SongCatalog extends ChangeNotifier {
     }
     // "Igra rokenrol cela Jugoslavija" is "Igra rok en rol cela Jugoslavija": spaced otherwise.
     final bySpaceless = _spacelessTitleCoreIndex ??= _indexBy(
+      'rdzenie bez spacji',
       (song) => _titleCoresOf(song).map(_spacelessKey).nonNulls,
     );
     for (final core in cores) {
@@ -2682,7 +2801,9 @@ class SongCatalog extends ChangeNotifier {
 
   static final _digit = RegExp(r'\d');
 
-  static Iterable<String> _titleCoresOf(CatalogSong song) =>
+  static List<String> _titleCoresOf(CatalogSong song) => song._titleCores;
+
+  static List<String> _workOutTitleCores(CatalogSong song) =>
       song.version != null || song.project != null || song.isFullAlbum
       ? const []
       : [
@@ -2831,31 +2952,36 @@ class SongCatalog extends ChangeNotifier {
   /// Sun OST" — the playlist "Playlista dla Olejnika (2019-06)", 2026-12-09). `null` when no
   /// artist goes by it, or more than one does.
   String? artistNamed(String name) {
-    final byName = _artistByName ??= () {
-      final index = <String, String?>{};
-      void put(String key, String name) {
-        if (key.isEmpty) return;
-        index[key] = index.containsKey(key) && index[key] != name ? null : name;
-      }
+    final byName = _artistByName ??= PerfLog.span<Map<String, String?>>(
+      'indeks: nazwy wykonawców',
+      () {
+        final index = <String, String?>{};
+        void put(String key, String name) {
+          if (key.isEmpty) return;
+          index[key] = index.containsKey(key) && index[key] != name
+              ? null
+              : name;
+        }
 
-      for (final song in _songs) {
-        final target = song.youTubeTarget;
-        for (final artist in [...target.mainArtists, ...target.featArtists]) {
-          for (final other in artist.names) {
-            put(normalizeForSearch(other), artist.name);
-            // Apart from the plain keys, so "A & B" and another artist "A and B" stay found.
-            put('&${normalizeWithAnd(other)}', artist.name);
-            if (soundtrackArtistKey(other) case final soundtrack?) {
-              put('ost:$soundtrack', artist.name);
-            }
-            if (spacelessNameKey(normalizeForSearch(other)) case final key?) {
-              put('~$key', artist.name);
+        for (final song in _songs) {
+          final target = song.youTubeTarget;
+          for (final artist in [...target.mainArtists, ...target.featArtists]) {
+            for (final other in artist.names) {
+              put(normalizeForSearch(other), artist.name);
+              // Apart from the plain keys, so "A & B" and another artist "A and B" stay found.
+              put('&${normalizeWithAnd(other)}', artist.name);
+              if (soundtrackArtistKey(other) case final soundtrack?) {
+                put('ost:$soundtrack', artist.name);
+              }
+              if (spacelessNameKey(normalizeForSearch(other)) case final key?) {
+                put('~$key', artist.name);
+              }
             }
           }
         }
-      }
-      return index;
-    }();
+        return index;
+      },
+    );
     final key = normalizeForSearch(name);
     if (byName.containsKey(key)) return byName[key];
     if (key.isEmpty) return null;
@@ -2876,7 +3002,10 @@ class SongCatalog extends ChangeNotifier {
   /// doesn't: normalizing ~23k songs' names took ~0.9 s on the Huawei, the screen frozen.
   /// Called once the restored queue is shown (it would delay it at load); a search before it
   /// finishes works them out itself, as before.
-  Future<void> prepareSearch() async {
+  Future<void> prepareSearch() =>
+      PerfLog.spanAsync('prepareSearch', _prepareSearchNow);
+
+  Future<void> _prepareSearchNow() async {
     _prepareSearch = true;
     final songs = _songs;
     final fields = _searchFields;
@@ -2910,7 +3039,10 @@ class SongCatalog extends ChangeNotifier {
         songs[i]._preparedFieldTexts ??= prepared.fieldTexts[i];
       }
       if (identical(_searchFields, fields) && _moodsVersion == moodsVersion) {
-        (_searchTexts ??= {})[key] ??= _SearchTexts(prepared.searchTexts);
+        (_searchTexts ??= {})[key] ??= _SearchTexts(
+          prepared.searchTexts,
+          fields,
+        );
       }
     } catch (e) {
       debugPrint('Preparing search texts failed: $e');
@@ -2957,7 +3089,7 @@ class SongCatalog extends ChangeNotifier {
     final searched = fields ?? _searchFields;
     final key = _fieldsKey(searched);
     final cache = _searchTexts ??= {};
-    final index = cache[key] ??= () {
+    final index = cache[key] ??= PerfLog.span('teksty wyszukiwania', () {
       final moodNames = searched.contains(SearchField.mood) ? _moodNames : null;
       return _SearchTexts([
         for (final song in _songs)
@@ -2966,8 +3098,8 @@ class SongCatalog extends ChangeNotifier {
             searched,
             moodNames?.call(song.id),
           ),
-      ]);
-    }();
+      ], searched);
+    });
     final texts = index.texts;
     // Typing on: a text with every word of the longer query also has every word of the
     // shorter one, so only the last query's songs need looking at.
@@ -3011,9 +3143,10 @@ class SongCatalog extends ChangeNotifier {
 
 /// [SongCatalog.search]'s texts for one set of fields, and the last query searched in them.
 class _SearchTexts {
-  _SearchTexts(this.texts);
+  _SearchTexts(this.texts, this.fields);
 
   final List<String> texts;
+  final Set<SearchField> fields;
   String? lastQuery;
 
   /// Indexes in [texts] of the songs [lastQuery] found.

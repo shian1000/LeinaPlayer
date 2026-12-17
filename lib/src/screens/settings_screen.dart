@@ -181,6 +181,7 @@ List<(String, List<_SettingsEntry>)> get _sections => [
                 keywords: [
                   l10n.settingsScreenKwProblemReport,
                   l10n.settingsScreenKwErrors,
+                  l10n.settingsScreenKwPerfLog,
                 ],
               ),
             ],

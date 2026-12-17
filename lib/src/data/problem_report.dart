@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../app_name.dart';
 import 'app_updates.dart';
 import 'error_log.dart';
+import 'perf_log.dart';
 
 /// Which phone a report comes from; `null` fields when Android doesn't say (or not Android).
 typedef DeviceInfo = ({String? manufacturer, String? model, String? android});
@@ -35,13 +36,14 @@ Future<DeviceInfo> deviceInfo() async {
 }
 
 /// "Zgłoś problem"'s report (sharing checklist 4.3): the app's version, the phone, what the
-/// user wrote and the [ErrorLog] — plain text, shown before it's sent.
+/// user wrote, the [ErrorLog] and, while it's on, the [PerfLog]'s report — plain text, shown before it's sent.
 String problemReport({
   required PackageInfo package,
   required DeviceInfo device,
   required String description,
   required String log,
   required DateTime at,
+  String performance = '',
   String commit = const String.fromEnvironment('GIT_COMMIT'),
 }) {
   final universal = isUniversalApk(package.buildNumber);
@@ -66,6 +68,11 @@ String problemReport({
     '',
     'Dziennik błędów (ostatnie ${ErrorLog.keepFor.inDays} dni):',
     log.trim().isEmpty ? '(pusty)' : log.trim(),
+    if (performance.trim().isNotEmpty) ...[
+      '',
+      'Rejestrator wydajności:',
+      performance.trim(),
+    ],
   ];
   return '${lines.join('\n')}\n';
 }

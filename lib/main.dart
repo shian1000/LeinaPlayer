@@ -14,6 +14,7 @@ import 'src/data/custom_covers.dart';
 import 'src/data/database_sync.dart';
 import 'src/data/sync_sources.dart';
 import 'src/data/error_log.dart';
+import 'src/data/perf_log.dart';
 import 'src/data/incoming_links.dart';
 import 'src/data/home_layout.dart';
 import 'src/data/later_links.dart';
@@ -73,6 +74,12 @@ Future<void> main() async {
   unawaited(
     ErrorLog.instance.load().catchError(
       (Object e) => debugPrint('Reading the error log failed: $e'),
+    ),
+  );
+  // As early as the error log: a cold start's stalls are what it is mostly for.
+  unawaited(
+    PerfLog.instance.load().catchError(
+      (Object e) => debugPrint('Starting the performance log failed: $e'),
     ),
   );
   // Media notification, lock-screen and headset controls; while music plays, the foreground
@@ -533,11 +540,22 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
   late final Future<void> _youTubeLoaded;
 
   /// The `music.db` download whose settled songs were last cleaned out of the phone's matches.
-  DateTime? _settledFor;
+  String? _settledFor;
+
+  final _perfRoutes = PerfRouteObserver();
 
   @override
   void initState() {
     super.initState();
+    PerfLog.instance
+      ..playing = (() => _player.playing)
+      ..catalogSize = (() => _songCatalog.songCount)
+      ..pingDatabase = (() async {
+        await (await _localLibrary.database()).rawQuery('SELECT 1');
+      })
+      ..screen = (() => _perfRoutes.depth > 1
+          ? _perfRoutes.top!
+          : PerfLog.instance.tabScreen?.call() ?? _perfRoutes.top ?? '?');
     _startDatabaseSync();
     _updateCoverLook();
     _themeController.addListener(_updateCoverLook);
@@ -670,7 +688,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     };
     _songCatalog.setMoodNames(_moodLibrary.moodNamesOf);
     _songCatalog.setMoodTracks(_moodLibrary.tracksForSearch);
-    _moodLibrary.addListener(_songCatalog.moodsChanged);
+    _moodLibrary.onMoodNamesChanged = _songCatalog.moodsChanged;
     _moodLibrary.onChanged = () {
       _moodSyncSoon?.cancel();
       _moodSyncSoon = Timer(const Duration(seconds: 3), _syncMoods);
@@ -693,23 +711,13 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     // Android often keeps the app alive for days, so "once a day on start" also has to cover
     // coming back to an app that was only in the background.
     _lifecycle = AppLifecycleListener(
-      onResume: () async {
-        // The link sheet may have saved one meanwhile.
-        unawaited(_laterLinks.load());
-        unawaited(_downloads.resume());
-        unawaited(
-          _appUpdates.checkIfDue().catchError(
-            (Object e) => debugPrint('Checking for an update failed: $e'),
-          ),
-        );
-        await _databaseSync.syncIfDue();
-        await _sendOutbox();
-        await _syncPlaylists();
-        await _syncMoods();
-        await _syncFolders();
-        await _syncListens();
-        await _syncSavedSongs();
-        await _syncLaterLinks();
+      onResume: () {
+        // A new activity on the living engine reports "resumed" twice in a row: one round of
+        // syncs is enough.
+        if (_resumeSyncs != null) return;
+        _resumeSyncs = _onResume().whenComplete(() {
+          _resumeSyncs = null;
+        });
       },
       onHide: () {
         _queueSession.save();
@@ -725,19 +733,40 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     };
   }
 
+  Future<void>? _resumeSyncs;
+
+  Future<void> _onResume() async {
+    // The link sheet may have saved one meanwhile.
+    unawaited(_laterLinks.load());
+    unawaited(_downloads.resume());
+    unawaited(
+      _appUpdates.checkIfDue().catchError(
+        (Object e) => debugPrint('Checking for an update failed: $e'),
+      ),
+    );
+    await _databaseSync.syncIfDue();
+    await _sendOutbox();
+    await _syncPlaylists();
+    await _syncMoods();
+    await _syncFolders();
+    await _syncListens();
+    await _syncSavedSongs();
+    await _syncLaterLinks();
+  }
+
   /// Once a newly downloaded `music.db` is loaded, the phone's own YouTube findings for songs it
   /// now settles (a link or "N/A") — or no longer has — are dropped: MusicDatabase's value wins
   /// anyway. A link YouTube removed settles nothing: the phone's replacement stays until
   /// MusicDatabase changes it, and the dead link is in the outbox for MusicDatabase.
   Future<void> _forgetSettledMatches() async {
     final catalog = _songCatalog;
-    final syncTime = catalog.loadedSyncTime;
+    final loaded = catalog.loadedDatabase;
     if (catalog.status != CatalogStatus.ready ||
-        syncTime == null ||
-        syncTime == _settledFor) {
+        loaded == null ||
+        loaded == _settledFor) {
       return;
     }
-    _settledFor = syncTime;
+    _settledFor = loaded;
     try {
       await _youTubeLoaded;
       final bad = catalog.badVideos;
@@ -1008,7 +1037,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
   }
 
   /// Exchanges the account's Biblioteka folders with MusicDatabase.
-  Future<void> _syncFolders() async {
+  Future<void> _syncFolders() =>
+      PerfLog.spanAsync('sync Folders', _syncFoldersNow);
+
+  Future<void> _syncFoldersNow() async {
     try {
       await _libraryFolders.sync(
         await _databaseSync.serverAddressesFor(SyncFeature.library),
@@ -1020,7 +1052,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
 
   /// Exchanges the account's liked songs and songs saved "Na później" with MusicDatabase, once
   /// the phone's are read (a sync before would have them overwritten by the reading).
-  Future<void> _syncSavedSongs() async {
+  Future<void> _syncSavedSongs() =>
+      PerfLog.spanAsync('sync SavedSongs', _syncSavedSongsNow);
+
+  Future<void> _syncSavedSongsNow() async {
     try {
       await _savedSongsLoaded;
       await _savedSongsSync.sync(
@@ -1032,7 +1067,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
   }
 
   /// Exchanges the account's links saved "Na później" with MusicDatabase.
-  Future<void> _syncLaterLinks() async {
+  Future<void> _syncLaterLinks() =>
+      PerfLog.spanAsync('sync LaterLinks', _syncLaterLinksNow);
+
+  Future<void> _syncLaterLinksNow() async {
     try {
       await _laterLinksLoaded;
       await _laterLinks.sync(
@@ -1044,7 +1082,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
   }
 
   /// Exchanges the account's plays (the listening stats) with MusicDatabase.
-  Future<void> _syncListens() async {
+  Future<void> _syncListens() =>
+      PerfLog.spanAsync('sync Listens', _syncListensNow);
+
+  Future<void> _syncListensNow() async {
     try {
       await _listeningLog.sync(
         await _databaseSync.serverAddressesFor(SyncFeature.library),
@@ -1072,7 +1113,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
 
   /// Exchanges the account's playlists with MusicDatabase, over the same addresses as the
   /// download; changes that can't go now wait for the next start, return to the app or change.
-  Future<void> _syncPlaylists() async {
+  Future<void> _syncPlaylists() =>
+      PerfLog.spanAsync('sync Playlists', _syncPlaylistsNow);
+
+  Future<void> _syncPlaylistsNow() async {
     try {
       await _playlistLibrary.sync(
         await _databaseSync.serverAddressesFor(SyncFeature.library),
@@ -1085,7 +1129,9 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
   /// Exchanges the account's moods with MusicDatabase (and sends changes to global moods),
   /// after asking what the user may do now: a permission granted or revoked in MusicDatabase
   /// shows without logging in again.
-  Future<void> _syncMoods() async {
+  Future<void> _syncMoods() => PerfLog.spanAsync('sync Moods', _syncMoodsNow);
+
+  Future<void> _syncMoodsNow() async {
     try {
       final servers = await _databaseSync.serverAddressesFor(
         SyncFeature.library,
@@ -1112,6 +1158,11 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
 
   @override
   void dispose() {
+    PerfLog.instance
+      ..playing = null
+      ..catalogSize = null
+      ..pingDatabase = null
+      ..screen = null;
     _themeController.removeListener(_updateCoverLook);
     _themeController.removeListener(_updateChooserLook);
     _themeController.removeListener(_updateNotificationNames);
@@ -1121,7 +1172,6 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _songCatalog.removeListener(_forgetSettledMatches);
     _songCatalog.removeListener(_useUserYouTubeLinks);
     _outbox.removeListener(_useUserYouTubeLinks);
-    _moodLibrary.removeListener(_songCatalog.moodsChanged);
     _outboxSendSoon?.cancel();
     _playlistSyncSoon?.cancel();
     _moodSyncSoon?.cancel();
@@ -1278,6 +1328,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
                                                                                 notifier: _moodRecorder,
                                                                                 child: MaterialApp(
                                                                                   title: appName,
+                                                                                  navigatorObservers: [_perfRoutes],
                                                                                   debugShowCheckedModeBanner: false,
                                                                                   theme: buildAppTheme(_themeController.light),
                                                                                   darkTheme: buildAppTheme(_themeController.dark),

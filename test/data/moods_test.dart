@@ -477,17 +477,26 @@ void main() {
   test('song search finds the songs of a mood by its name', () async {
     await catalog.ensureLoaded();
     catalog.setMoodNames(moods.moodNamesOf);
-    moods.addListener(catalog.moodsChanged);
+    final changed = <Set<int>>[];
+    moods.onMoodNamesChanged = (ids) {
+      changed.add(ids);
+      catalog.moodsChanged(ids);
+    };
+    expect(catalog.search('biegania'), isEmpty);
     await moods.create('Do biegania', songIds: [4]);
+    expect(changed.last, {4}, reason: 'only the song in the new mood');
 
     expect([for (final s in catalog.search('Siłownia')) s.id], [2, 1]);
     expect([for (final s in catalog.search('biegania')) s.id], [4]);
     // A word from the mood and one from the song together.
     expect([for (final s in catalog.search('silownia led')) s.id], [2]);
 
+    final calls = changed.length;
+    await moods.load();
+    expect(changed.length, calls, reason: 'nothing changed');
+
     await catalog.setSearchFields({SearchField.title});
     expect(catalog.search('Siłownia'), isEmpty);
-    moods.removeListener(catalog.moodsChanged);
   });
 
   test('a mood\'s cover goes with it, the picture only when needed', () async {

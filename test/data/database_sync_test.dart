@@ -175,6 +175,50 @@ void main() {
     expect(sync.lastError, 'Serwer zwrócił błąd 404 dla music.db');
   });
 
+  test(
+    'a download with the same content keeps the old file and its time',
+    () async {
+      final sync = newSync();
+      await sync.load();
+      await sync.setRemoteUrl('http://127.0.0.1:${server.port}');
+      expect(await sync.syncNow(), isTrue);
+      final musicDb = await sync.localFile('music.db');
+      await musicDb.setLastModified(DateTime(2026, 1, 1));
+      final before = await sync.fileVersion('music.db');
+
+      now = DateTime(2026, 10, 11, 9);
+      expect(await sync.syncNow(), isTrue);
+      expect(sync.lastSync, now, reason: 'still counts as downloaded');
+      expect(await sync.fileVersion('music.db'), before);
+      expect(await File('${musicDb.path}.part').exists(), isFalse);
+
+      served['music.db'] = [..._sqlite.take(_sqlite.length - 1), 9];
+      expect(await sync.syncNow(), isTrue);
+      expect(await sync.fileVersion('music.db'), isNot(before));
+      expect(await musicDb.readAsBytes(), served['music.db']);
+    },
+  );
+
+  test('sameContent compares the bytes', () async {
+    Future<File> file(String name, List<int> bytes) =>
+        File('${storage.path}/$name').writeAsBytes(bytes);
+    final a = await file('a', List.generate(3 << 20, (i) => i % 251));
+    final b = await file('b', List.generate(3 << 20, (i) => i % 251));
+    final c = await file(
+      'c',
+      [...List.generate(3 << 20, (i) => i % 251)]..[(3 << 20) - 1] = 0,
+    );
+    final d = await file('d', [1, 2, 3]);
+    expect(await DatabaseSync.sameContent(a, b), isTrue);
+    expect(await DatabaseSync.sameContent(a, c), isFalse);
+    expect(await DatabaseSync.sameContent(a, d), isFalse);
+    expect(
+      await DatabaseSync.sameContent(a, File('${storage.path}/none')),
+      isFalse,
+    );
+    expect(await newSync().fileVersion('music.db'), '-');
+  });
+
   test('goes on without files.db when the server has none', () async {
     final sync = newSync();
     await sync.load();

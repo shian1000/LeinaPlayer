@@ -12,6 +12,7 @@ import '../data/track_ref.dart';
 import '../data/version_names.dart';
 import 'playback_queue.dart';
 import 'player_controller.dart';
+import '../data/perf_log.dart';
 
 /// Remembers the queue and the song in the player across app restarts, like the reference app:
 /// after a restart the mini player shows the last song paused where it was, and "Odtwórz"
@@ -87,7 +88,10 @@ class QueueSession {
   }
 
   /// Puts back the saved session (unless something else is playing by now), then keeps saving.
-  Future<void> restore() async {
+  Future<void> restore() =>
+      PerfLog.spanAsync('QueueSession.restore', _restoreNow);
+
+  Future<void> _restoreNow() async {
     await _showing;
     try {
       final prefs = await SharedPreferences.getInstance();

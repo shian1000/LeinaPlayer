@@ -3051,7 +3051,7 @@
   "privacyScreenLyricsText": "Tekst utworu na karcie pod odtwarzaczem, gdy otwarty jest pełny odtwarzacz, a serwer MusicDatabase nie ma tekstu tego utworu (albo nie odpowiada). LRCLIB (projekt społecznościowy) dostaje tytuł, wykonawcę, album i długość utworu. Teksty nie są zapisywane na telefonie.",
   "privacyScreenGoLyrics": "Oszczędzanie danych › Pobieraj teksty piosenek",
   "privacyScreenBrowserSection": "Przeglądarka i „Udostępnij”",
-  "privacyScreenBrowserText": "Linki w Informacjach o utworze (MusicBrainz, Apple Music, Deezer, Spotify), kod źródłowy i pobranie nowej wersji otwierają się w przeglądarce. Paczka zgłoszeń, raport problemu (wersja aplikacji, model telefonu, Twój opis i dziennik błędów), kopia zapasowa (Twoje dane bez logowania i kodów API), linki i podsumowania trafiają do aplikacji, którą wybierzesz w „Udostępnij”. Dziennik błędów jest zapisywany tylko na telefonie (ostatnie 14 dni).",
+  "privacyScreenBrowserText": "Linki w Informacjach o utworze (MusicBrainz, Apple Music, Deezer, Spotify), kod źródłowy i pobranie nowej wersji otwierają się w przeglądarce. Paczka zgłoszeń, raport problemu (wersja aplikacji, model telefonu, Twój opis, dziennik błędów i — gdy go włączysz — zapis rejestratora wydajności), kopia zapasowa (Twoje dane bez logowania i kodów API), linki i podsumowania trafiają do aplikacji, którą wybierzesz w „Udostępnij”. Dziennik błędów (ostatnie 14 dni) i rejestrator wydajności (ostatnie 30 min) są zapisywane tylko na telefonie.",
   "privacyScreenBrowserNotConnecting": "nie łączy się sama",
   "privacyScreenSyncSection": "Synchronizacja danych",
   "privacyScreenSyncText": "• Możesz synchronizować dane z MusicDatabase, a także wysyłać zgłoszenia o utworach.",
@@ -3152,7 +3152,7 @@
   "problemReportScreenTitle": "Zgłoś problem",
   "problemReportScreenDescriptionLabel": "Co się stało? (opcjonalnie)",
   "problemReportScreenDescriptionHint": "Co robiłeś, co się stało, czego się spodziewałeś",
-  "problemReportScreenWhatIsSent": "Raport zawiera wersję aplikacji, model telefonu, wersję Androida, Twój opis i dziennik błędów z ostatnich {days} dni. W dzienniku mogą być tytuły utworów; adresy serwera (IP, nazwy w Tailscale i sieci domowej), tokeny i hasła są z niego wycinane. Aplikacja niczego nie wysyła sama — „Wyślij” otwiera „Udostępnij”, a Ty wybierasz, komu i jak.",
+  "problemReportScreenWhatIsSent": "Raport zawiera wersję aplikacji, model telefonu, wersję Androida, Twój opis, dziennik błędów z ostatnich {days} dni i — gdy jest włączony — zapis rejestratora wydajności (czasy klatek i kroków, nazwy ekranów, pamięć). W dzienniku mogą być tytuły utworów; adresy serwera (IP, nazwy w Tailscale i sieci domowej), tokeny i hasła są z niego wycinane. Aplikacja niczego nie wysyła sama — „Wyślij” otwiera „Udostępnij”, a Ty wybierasz, komu i jak.",
   "@problemReportScreenWhatIsSent": {
     "description": "days is 14; „Wyślij” is the button below, „Udostępnij” Android's share sheet",
     "placeholders": {
@@ -3171,6 +3171,23 @@
   "problemsScreenReportHelp": "Raport z wersją, telefonem i ostatnimi błędami — wysyłasz go sam",
   "problemsScreenErrorLog": "Dziennik błędów",
   "problemsScreenEmpty": "Pusty",
+  "problemsScreenPerfLog": "Rejestrator wydajności",
+  "problemsScreenPerfLogHelp": "Zapisuje przycięcia aplikacji (wolne klatki, zablokowany wątek, kolejkę bazy) z ostatnich {minutes} min i dołącza je do „Zgłoś problem”. Tylko na telefonie; wyłączenie kasuje zapis.",
+  "@problemsScreenPerfLogHelp": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "problemsScreenPerfLogStalls": "{count, plural, =0{Bez przycięć dłuższych niż sekunda} one{{count} przycięcie dłuższe niż sekunda} few{{count} przycięcia dłuższe niż sekunda} many{{count} przycięć dłuższych niż sekunda} other{{count} przycięcia dłuższego niż sekunda}}",
+  "@problemsScreenPerfLogStalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "problemsScreenEntries": "Wpisów: {count} (ostatnie {days} dni, tylko na telefonie)",
   "@problemsScreenEntries": {
     "placeholders": {
@@ -3687,6 +3704,7 @@
   "settingsScreenProblemsSubtitle": "Zgłoś problem • Dziennik błędów",
   "settingsScreenKwProblemReport": "Raport problemu",
   "settingsScreenKwErrors": "Błędy",
+  "settingsScreenKwPerfLog": "Rejestrator wydajności",
   "settingsScreenSectionListening": "Słuchanie",
   "settingsScreenPlayback": "Odtwarzanie",
   "settingsScreenPlaybackSubtitle": "Źródła • Przenikanie • Wyrównywanie głośności • Korektor",
