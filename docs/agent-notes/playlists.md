@@ -263,7 +263,16 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    `withDroppedG`, not inside single quotes), `titlesToMatch` also tries "A / B" as "A (B)" (Dream
    Theater's "Losing Time / Grande Finale" is "Losing Time (Grand Finale)" by its core), and
    names stored swapped are tried by the core swapped when the title is a known artist and the
-   artist isn't (playlist of 2026-12-03). Stored
+   artist isn't (playlist of 2026-12-03). Playlist "ダウンロード" (2026-12-16): a word mixing
+   Latin and Cyrillic look-alike letters is read in its own alphabet ("Наc" with a Latin "c" —
+   `normalizeForSearch`, MusicDatabase's `fix_mixed_script_words()`), the core drops a release
+   year at the end ("SKALINADA 1986" — `titleCoreKey`, MusicDatabase's `_TRAILING_YEAR`; tried
+   after the exact steps, so "Party Like It's 1999" still meets itself), and "• Title • Artist •
+   Album" names the part before the channel's / a known artist's name (`bulletedTitle`, for the
+   parse and for stored titles). Not done: a " - Topic" channel with no name ("Melancholia") —
+   the "Provided to YouTube by" description would name the artists, but playlist items carry
+   no description (NewPipe / youtube_explode) and a call per video isn't worth it; a bare
+   "Artist , Title" is read only when the artist is known (`channelVideoReadings`). Stored
    tracks are re-matched by their stored title and artist (`playlistSongByName` →
    `findByName`), never re-parsed from the video title (not stored): a matching fix reaches
    them at once, a parser fix only by a re-import. An artist's comma-separated

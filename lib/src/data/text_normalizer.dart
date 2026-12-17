@@ -70,6 +70,7 @@ final _spaces = RegExp(r'\s+');
 
 String normalizeForSearch(String? text) {
   if (text == null || text.isEmpty) return '';
+  text = _fixMixedScriptWords(text);
   final buffer = StringBuffer();
   for (final unit in text.codeUnits) {
     final replacement = _letterMap[unit];
@@ -99,6 +100,84 @@ String normalizeForSearch(String? text) {
   }
   final result = out.toString();
   return ascii ? _asciiLower(result) : result.toLowerCase();
+}
+
+// Latin and Cyrillic letters drawn the same (MusicDatabase's `_LATIN_TO_CYRILLIC_LOOKALIKE`,
+// `script_utils.py`).
+const _latinToCyrillic = {
+  'A': 'А',
+  'B': 'В',
+  'C': 'С',
+  'E': 'Е',
+  'H': 'Н',
+  'I': 'І',
+  'K': 'К',
+  'M': 'М',
+  'O': 'О', //
+  'P': 'Р',
+  'T': 'Т',
+  'X': 'Х',
+  'Ï': 'Ї',
+  'a': 'а',
+  'c': 'с',
+  'e': 'е',
+  'i': 'і',
+  'o': 'о', //
+  'p': 'р', 'x': 'х', 'y': 'у', 'ï': 'ї',
+};
+final _cyrillicToLatin = {
+  for (final e in _latinToCyrillic.entries) e.value: e.key,
+};
+final _word = RegExp(r'[\p{L}\p{M}\p{N}_]+', unicode: true);
+final _latin = RegExp(r'\p{Script=Latin}', unicode: true);
+final _cyrillic = RegExp(r'\p{Script=Cyrillic}', unicode: true);
+final _letter = RegExp(r'\p{L}', unicode: true);
+
+/// [text] with every word mixing Latin and Cyrillic look-alike letters written wholly in the
+/// alphabet most of its letters use: "Наc" with a Latin "c" (Тартак's "Ніхто Крім Наc" as
+/// YouTube sent it, 2026-12-16) is "Нас", "Вjörk" "Björk" — MusicDatabase's
+/// `fix_mixed_script_words()`, which its `normalize()` runs. A tie ("COVERКАВЕР"), a letter with
+/// no look-alike or a third script ("ИΔΤVИ") leaves the word as it is.
+String _fixMixedScriptWords(String text) {
+  var latin = false, cyrillic = false;
+  for (final unit in text.codeUnits) {
+    if (unit >= 0x400 && unit <= 0x4ff) {
+      cyrillic = true;
+    } else if ((unit | 0x20) >= 0x61 && (unit | 0x20) <= 0x7a ||
+        unit >= 0xc0 && unit <= 0x24f) {
+      latin = true;
+    }
+  }
+  if (!latin || !cyrillic) return text;
+  return text.replaceAllMapped(_word, (m) {
+    final word = m[0]!;
+    final chars = [for (final rune in word.runes) String.fromCharCode(rune)];
+    var latins = 0, cyrillics = 0;
+    for (final char in chars) {
+      if (_latin.hasMatch(char)) {
+        latins++;
+      } else if (_cyrillic.hasMatch(char)) {
+        cyrillics++;
+      } else if (_letter.hasMatch(char)) {
+        return word;
+      }
+    }
+    if (latins == 0 || cyrillics == 0 || latins == cyrillics) return word;
+    final (minority, mapping) = latins > cyrillics
+        ? (_cyrillic, _cyrillicToLatin)
+        : (_latin, _latinToCyrillic);
+    final fixed = StringBuffer();
+    for (final char in chars) {
+      if (minority.hasMatch(char)) {
+        final lookAlike = mapping[char];
+        if (lookAlike == null) return word;
+        fixed.write(lookAlike);
+      } else {
+        fixed.write(char);
+      }
+    }
+    return fixed.toString();
+  });
 }
 
 enum _CharClass { kept, dropped, space }

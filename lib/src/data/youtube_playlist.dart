@@ -217,6 +217,12 @@ _readYouTubeTrack(
       return m.group(0)!;
     }).trim();
   }
+  if (bulletedTitle(title, channel, artistNamed) case (
+    :final artist,
+    title: final song,
+  )) {
+    title = '$artist - $song';
+  }
   if (_splitEventPipes(title, channel) case (final artist, final song)) {
     title = '$artist - $song';
   } else if (_channelPipeArtist(title, channel, artistNamed) case (
@@ -598,6 +604,38 @@ String? _pipedArtists(String title, String? Function(String name) artistNamed) {
   final last = _splitSpaced(parts.last);
   if (last == null || artistNamed(parts.first) == null) return null;
   return '${[...parts.take(parts.length - 1), last.$1].join(', ')} - ${last.$2}';
+}
+
+// "• WOLNYM TEMPEM • Agnieszka Musiał • błogo": bullets between a title's parts, with spaces
+// (or the title's start / end) around them — so Catalan's "l·l" is no separator.
+final _bullet = RegExp(r'(?:^|\s+)[•·●∙⋅](?:\s+|$)');
+
+/// "• WOLNYM TEMPEM • Agnieszka Musiał • błogo" by "Agnieszka Musiał" (playlist "ダウンロード",
+/// 2026-12-16, asked for whole): parts between bullets, one of them the channel's name (else
+/// the first one an artist music.db knows — [artistNamed]) — the artist, and the title the parts
+/// before the artist (the part after it is the album, "Błogo") or, with the artist first, the
+/// part right after it. `null` for any other title. `SongCatalog.findByName` reads a stored
+/// title so with its artist as [channel].
+({String artist, String title})? bulletedTitle(
+  String title,
+  String channel, [
+  String? Function(String name)? artistNamed,
+]) {
+  if (!_bullet.hasMatch(title)) return null;
+  final parts = [
+    for (final part in title.split(_bullet))
+      if (part.trim() case final p when p.isNotEmpty) p,
+  ];
+  if (parts.length < 2) return null;
+  final name = normalizeForSearch(_cleanChannel(channel));
+  var i = parts.indexWhere(
+    (part) => name.isNotEmpty && normalizeForSearch(part) == name,
+  );
+  if (i < 0 && artistNamed != null) {
+    i = parts.indexWhere((part) => artistNamed(part) != null);
+  }
+  if (i < 0) return null;
+  return (artist: parts[i], title: i == 0 ? parts[1] : parts.take(i).join(' '));
 }
 
 // 'American Life "Director's Cut UNCENSORED Version"': a note in double quotes after the title.
@@ -1094,9 +1132,14 @@ final _fullVersion = RegExp(
   unicode: true,
 );
 
+// "SKALINADA 1986", "Taniec Eleny 1997r": a release year at a title's end — MusicDatabase's
+// `_TRAILING_YEAR` (`import_engine.py`); "1979" alone stays a title.
+final _coreYear = RegExp(r'\s+(?:19|20)\d{2}(?:\s*r\.?)?\s*$');
+
 /// [title]'s core, for the loosest match by name (`SongCatalog.findByName`, after every other
-/// step): normalized without its brackets, trailing junk ([stripTrailingJunkSuffix]), a leading
-/// "The" (when more is left) and the words standing for "&" — "The Foggy Dew" is "Foggy Dew",
+/// step): normalized without its brackets, trailing junk ([stripTrailingJunkSuffix]), a release
+/// year at its end ("SKALINADA 1986" is Oliver Dragojević's "Skalinada"), a leading "The" (when
+/// more is left) and the words standing for "&" — "The Foggy Dew" is "Foggy Dew",
 /// "Sound & Color" "Sound And Color", "Ill Ray (The King)" "Ill Ray". A lite version of
 /// MusicDatabase's `_title_core()` (`src/utils/discoveries/import_engine.py`), compared on both
 /// sides as `find_song_loosely()` does. `null` when a bracket keeps the title apart from the bare
@@ -1118,8 +1161,10 @@ String? titleCoreKey(String title) {
     return ' ';
   });
   if (keptApart) return null;
-  final all = normalizeForSearch(stripTrailingJunkSuffix(bare)).split(' ')
-    ..removeWhere((w) => w.isEmpty);
+  final junkless = stripTrailingJunkSuffix(bare);
+  final all = normalizeForSearch(
+    _orIfEmpty(junkless.replaceFirst(_coreYear, ''), junkless),
+  ).split(' ')..removeWhere((w) => w.isEmpty);
   final words = all.where((w) => !_ampersandWords.contains(w)).toList();
   if (words.isEmpty) words.addAll(all);
   if (words.length > 1 && words.first == 'the') words.removeAt(0);

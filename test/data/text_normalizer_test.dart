@@ -88,6 +88,25 @@ void main() {
     expect(soundtrackArtistKey('Golden Sun 2 OST'), isNot(key));
   });
 
+  test(
+    'a word mixing Latin and Cyrillic look-alikes is read in its alphabet',
+    () {
+      // Тартак's "Ніхто Крім Наc" as YouTube sent it: a Latin "c" (2026-12-16).
+      expect(
+        normalizeForSearch('Ніхто Крім Наc'),
+        normalizeForSearch('Ніхто Крім Нас'),
+      );
+      expect(normalizeForSearch('Рiдна'), normalizeForSearch('Рідна'));
+      expect(normalizeForSearch('Вjörk'), 'bjork');
+      // A tie, a letter with no look-alike, a third script: left as they are.
+      expect(normalizeForSearch('COVERКАВЕР'), 'coverкавер');
+      expect(normalizeForSearch('Наq'), 'наq');
+      expect(normalizeForSearch('ИΔΤVИ'), 'иδτvи');
+      // Words in one alphabet each stay: "Кино (Kino)".
+      expect(normalizeForSearch('Кино (Kino)'), 'кино kino');
+    },
+  );
+
   test('levenshteinSimilarity', () {
     expect(
       levenshteinSimilarity('sventinaobankuchenao', 'sventinisbankuchenas'),

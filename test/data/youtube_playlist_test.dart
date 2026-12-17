@@ -823,6 +823,39 @@ void main() {
     });
   });
 
+  test('titleCoreKey: a release year at the end goes', () {
+    expect(titleCoreKey('SKALINADA 1986'), titleCoreKey('Skalinada'));
+    expect(titleCoreKey('Taniec Eleny 1997r'), 'taniec eleny');
+    expect(titleCoreKey('One Vision (Extended) 1985'), isNull);
+    expect(titleCoreKey('1979'), '1979');
+    expect(
+      titleCoreKey("Party Like It's 1999"),
+      titleCoreKey("Party Like It's 1999"),
+    );
+  });
+
+  test('parts between bullets: the channel\'s name or a known artist', () {
+    // Playlist "ダウンロード" (2026-12-16).
+    expect(
+      parseYouTubeTrack(
+        '• WOLNYM TEMPEM • Agnieszka Musiał • błogo',
+        'Agnieszka Musiał',
+      ),
+      (artist: 'Agnieszka Musiał', title: 'WOLNYM TEMPEM'),
+    );
+    expect(
+      parseYouTubeTrack(
+        'Agnieszka Musiał · Wolnym tempem · Błogo',
+        'some fan',
+        artistNamed: (n) => n == 'Agnieszka Musiał' ? n : null,
+      ),
+      (artist: 'Agnieszka Musiał', title: 'Wolnym tempem'),
+    );
+    expect(bulletedTitle('• Nothing • to see • here', 'some fan'), isNull);
+    // Catalan's "l·l" is no separator.
+    expect(bulletedTitle('Col·lecció', 'Col'), isNull);
+  });
+
   test('titleCoreKey: the loosest key, none when a bracket keeps it apart', () {
     expect(titleCoreKey('The Foggy Dew'), 'foggy dew');
     expect(titleCoreKey('Sound & Color'), titleCoreKey('Sound And Color'));

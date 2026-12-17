@@ -2278,6 +2278,8 @@ class SongCatalog extends ChangeNotifier {
   ///   title in quotes ("JENNIFER PAIGE 'CRUSH'", the title then an upload's "Original
   ///   Version") or a joined credit whose first name is the artist ("Fkj & Tom Misch" — Fkj; the
   ///   other way round from [_byLeadArtist]); each only when music.db knows that artist;
+  /// - a title of parts between bullets naming the artist, the part before it ("• WOLNYM TEMPEM
+  ///   • Agnieszka Musiał • błogo" — [bulletedTitle]);
   /// - an artist named in the title ([_byArtistInTitle]);
   /// - for an artist music.db doesn't know (a channel's name, "KianLowes"), the one song with a
   ///   distinctive title ([_byDistinctiveTitle]).
@@ -2359,6 +2361,9 @@ class SongCatalog extends ChangeNotifier {
     bool known,
   ) sync* {
     if (withoutLatinGloss(artist) case final bare?) yield (title, bare);
+    if (bulletedTitle(title, artist) case (artist: _, title: final song)) {
+      yield (song, artist);
+    }
     if (_artistJunk.firstMatch(artist) case final m?) {
       yield (title, m.group(1)!.trim());
     }

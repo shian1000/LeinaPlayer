@@ -1711,6 +1711,61 @@ void main() {
       expect(found('Ending Theme', 'Cowboy Bebop'), isNull);
     });
 
+    test('the playlist "ダウンロード" (2026-12-16): a Latin letter in a Cyrillic '
+        'word, a year after the title, parts between bullets', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final (id, name) in [
+        (301, 'Тартак'),
+        (302, 'Oliver Dragojević'),
+        (303, 'Agnieszka Musiał'),
+        (304, 'Wojtek Mazolewski'),
+        (305, 'Prince'),
+      ]) {
+        await db.insert('artists', {'id': id, 'name': name});
+      }
+      for (final (id, title, artist) in [
+        (3001, 'Висота / Ніхто крім нас', 301),
+        (3002, 'Skalinada', 302),
+        (3003, 'Wolnym tempem', 303),
+        (3004, 'Melancholia', 304),
+        (3005, "Party Like It's 1999", 305),
+        (3006, "Party Like It's", 305),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+
+      int? found(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+      // "Наc" ends with a Latin "c".
+      expect(found('Тартак', 'Висота / Ніхто Крім Наc'), 3001);
+      expect(found('Oliver Dragojević', 'SKALINADA 1986'), 3002);
+      expect(found('Prince', "Party Like It's 1999"), 3005);
+      // As asked for (the whole video title), and as a fresh import reads the video.
+      expect(
+        found('Agnieszka Musiał', '• WOLNYM TEMPEM • Agnieszka Musiał • błogo'),
+        3003,
+      );
+      expect(
+        catalog
+            .findByVideoTitle(
+              '• WOLNYM TEMPEM • Agnieszka Musiał • błogo',
+              'Agnieszka Musiał',
+            )
+            ?.id,
+        3003,
+      );
+      // YouTube Music's " - Topic" with no name: no artist, no guess by the title alone.
+      expect(found('', 'Melancholia'), isNull);
+    });
+
     test('the playlist "Скачать (2018.06)" tracks music.db has: "+" / "&" '
         'read as "and", full-width junk brackets, kana with a combining voiced '
         'mark', () async {
