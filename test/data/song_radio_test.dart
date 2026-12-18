@@ -1,6 +1,13 @@
+import 'dart:isolate';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_database_app/src/data/cover_credit.dart';
+import 'package:music_database_app/src/data/playlist_affinity.dart';
+import 'package:music_database_app/src/data/recommendation_settings.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/data/song_radio.dart';
+import 'package:music_database_app/src/data/soundtrack_works.dart';
+import 'package:music_database_app/src/data/version_names.dart';
 
 CatalogSong _song(
   int id,
@@ -10,16 +17,27 @@ CatalogSong _song(
   List<String> origins = const [],
   String? genre,
   SongKind kind = SongKind.song,
+  String? title,
+  String? album,
+  int? albumId,
+  SongVersion? version,
+  CoverOf? coverOf,
 }) => CatalogSong(
   id: id,
-  title: 'Song $id',
+  title: title ?? 'Song $id',
   artistLabel: artist,
   year: year,
   language: language,
   origins: origins,
   genre: genre,
   kind: kind,
+  album: album,
+  albumId: albumId,
+  version: version,
+  coverOf: coverOf,
 );
+
+List<int> _ids(List<CatalogSong> songs) => [for (final s in songs) s.id];
 
 void main() {
   test('the seed first, then the songs most like it; unlike ones left out', () {
@@ -94,5 +112,292 @@ void main() {
     expect(radio, isNot(contains(5)));
     // One related genre alone is 1 point, under the radio's threshold of 2.
     expect(radio, isNot(contains(4)));
+  });
+
+  test('one place per version family, none for the seed\'s own', () {
+    final seed = _song(1, 'Radiohead', title: 'Creep', genre: 'rock');
+    final songs = [
+      seed,
+      _song(
+        2,
+        'Radiohead',
+        title: 'Creep',
+        genre: 'rock',
+        version: const SongVersion(VersionKind.live, originalId: 1),
+      ),
+      _song(3, 'Radiohead', title: 'Karma Police', genre: 'rock'),
+      _song(
+        4,
+        'Radiohead',
+        title: 'Karma Police',
+        genre: 'rock',
+        version: const SongVersion(VersionKind.live, originalId: 3),
+      ),
+      _song(
+        5,
+        'Radiohead',
+        title: 'Karma Police',
+        genre: 'rock',
+        version: const SongVersion(VersionKind.acoustic, originalId: 3),
+      ),
+    ];
+    final radio = _ids(songRadio(seed, songs));
+    expect(radio, isNot(contains(2)));
+    expect(radio.where((id) => id >= 3), hasLength(1));
+  });
+
+  test('a cover and its original find each other, '
+      'by the covered artist or the covered title', () {
+    final original = _song(1, 'Radiohead', title: 'Creep');
+    final cover = _song(
+      2,
+      'Postmodern Jukebox',
+      title: 'Creep',
+      coverOf: const CoverOf('Radiohead'),
+    );
+    final byTitle = _song(3, 'Someone', coverOf: const CoverOf('Creep'));
+    final other = _song(4, 'Someone Else', title: 'Creep');
+    final songs = [original, cover, byTitle, other];
+    expect(_ids(songRadio(original, songs)), containsAll([2, 3]));
+    expect(_ids(songRadio(original, songs)), isNot(contains(4)));
+    expect(_ids(songRadio(cover, songs)), contains(1));
+  });
+
+  test('the same film, game or anime counts; the same album a little, '
+      'capped', () {
+    const works = SoundtrackWorks({'nana': 'Nana'});
+    final seed = _song(1, 'Anna Tsuchiya', album: 'Nana OST', genre: 'rock');
+    final songs = [
+      seed,
+      _song(2, 'Olivia', album: 'Nana Best'),
+      _song(3, 'Olivia', album: 'NANA Original Soundtrack'),
+      _song(4, 'Olivia', album: 'Rio'),
+      for (var id = 10; id < 18; id++)
+        _song(id, 'B', album: 'A', albumId: 7, genre: 'rock'),
+    ];
+    final radio = _ids(songRadio(seed, songs, works: works));
+    expect(radio, contains(3));
+    expect(radio, isNot(contains(2)));
+    expect(radio, isNot(contains(4)));
+
+    final albumSeed = _song(9, 'B', album: 'A', albumId: 7);
+    final fromAlbum = _ids(songRadio(albumSeed, [albumSeed, ...songs]));
+    expect(fromAlbum.where((id) => id >= 10), hasLength(4));
+    final fromAlbumOf6 = _ids(
+      songRadio(albumSeed, [
+        albumSeed,
+        ...songs,
+      ], weights: const RadioWeights(perAlbum: 6)),
+    );
+    expect(fromAlbumOf6.where((id) => id >= 10), hasLength(6));
+  });
+
+  test('songs and artists the user\'s playlists put together count', () {
+    final seed = _song(1, 'A', genre: 'jazz');
+    final songs = [
+      seed,
+      _song(2, 'B', genre: 'jazz'),
+      _song(3, 'C', genre: 'jazz'),
+      _song(4, 'D'),
+      _song(5, 'E'),
+      _song(6, 'F'),
+    ];
+    // 2 and 3 alike by the genre alone; the playlist puts 2 next to the seed.
+    final playlists = [
+      AffinityGroup.of([1, 2, 4]),
+      AffinityGroup.of([6, 5]),
+      AffinityGroup.of([7, 5]),
+    ];
+    final radio = _ids(
+      songRadio(
+        seed,
+        songs,
+        playlists: playlists,
+        weights: const RadioWeights(chance: 0),
+      ),
+    );
+    expect(radio.indexOf(2), lessThan(radio.indexOf(3)));
+    expect(radio, contains(4));
+    expect(radio, isNot(contains(5)));
+  });
+
+  test('the stats tilt the order a little, never past the threshold', () {
+    final seed = _song(1, 'A', genre: 'jazz');
+    final songs = [
+      seed,
+      _song(2, 'B', genre: 'jazz'),
+      _song(3, 'C', genre: 'jazz'),
+      _song(4, 'D'),
+    ];
+    const weights = RadioWeights(chance: 0);
+    final liked = _ids(
+      songRadio(seed, songs, taste: {3: 0.9, 4: 0.9}, weights: weights),
+    );
+    expect(liked, [1, 3, 2]);
+    final skipped = _ids(
+      songRadio(seed, songs, taste: {2: -0.9}, weights: weights),
+    );
+    expect(skipped, [1, 3, 2]);
+  });
+
+  test('weights from the settings: a zero weight drops its signal', () {
+    final seed = _song(1, 'A', year: 2000);
+    final songs = [seed, _song(2, 'A', year: 2001)];
+    expect(_ids(songRadio(seed, songs)), [1, 2]);
+    expect(
+      _ids(
+        songRadio(
+          seed,
+          songs,
+          weights: const RadioWeights(artist: 0, years: 0),
+        ),
+      ),
+      [1],
+    );
+  });
+
+  test(
+    'the threshold from the settings: higher lets fewer in, 0 everything',
+    () {
+      final seed = _song(1, 'A', genre: 'jazz', year: 2000);
+      final songs = [
+        seed,
+        _song(2, 'A', genre: 'jazz', year: 2000),
+        _song(3, 'B', genre: 'jazz'),
+        _song(4, 'C'),
+      ];
+      const chanceless = RadioWeights(chance: 0);
+      expect(_ids(songRadio(seed, songs, weights: chanceless)), [1, 2, 3]);
+      expect(
+        _ids(
+          songRadio(
+            seed,
+            songs,
+            weights: const RadioWeights(chance: 0, minPoints: 5),
+          ),
+        ),
+        [1, 2],
+      );
+      expect(
+        _ids(
+          songRadio(
+            seed,
+            songs,
+            weights: const RadioWeights(chance: 0, minPoints: 0),
+          ),
+        ),
+        [1, 2, 3, 4],
+      );
+    },
+  );
+
+  test('a version left out for its artist doesn\'t keep out the family', () {
+    final seed = _song(1, 'A', genre: 'rock', year: 2000);
+    final songs = [
+      seed,
+      _song(2, 'A', genre: 'rock', year: 2000, title: 'Other'),
+      _song(4, 'A', genre: 'rock', title: 'Hit'),
+      _song(
+        3,
+        'B',
+        genre: 'rock',
+        title: 'Hit',
+        version: const SongVersion(VersionKind.live, originalId: 4),
+      ),
+    ];
+    final radio = _ids(
+      songRadio(
+        seed,
+        songs,
+        weights: const RadioWeights(chance: 0, perArtist: 1),
+      ),
+    );
+    expect(radio, [1, 2, 3]);
+  });
+
+  test('several seeds (the endless radio): none of them nor the excluded, '
+      'ranked by all of them, the same every time', () {
+    final songs = [
+      _song(1, 'A', genre: 'jazz', year: 1960),
+      _song(2, 'B', genre: 'jazz', year: 1961),
+      _song(3, 'C', genre: 'jazz', year: 1962),
+      _song(4, 'D', genre: 'jazz', year: 1963),
+      _song(5, 'E', genre: 'jazz', year: 1964),
+      _song(6, 'F', genre: 'polka', year: 1990),
+    ];
+    final features = RadioFeatures.build([
+      for (final s in songs) RadioSongFields.of(s),
+    ]);
+    List<int> more() => radioIds(
+      features,
+      [1, 2],
+      inputs: RadioInputs.of(exclude: [3]),
+      withSeeds: false,
+      size: 10,
+      randomSeed: 5,
+    );
+    expect(more(), unorderedEquals([4, 5]));
+    expect(more(), more());
+  });
+
+  test('worked out in an isolate it gives the same radio', () async {
+    final songs = [
+      for (var id = 1; id <= 60; id++)
+        _song(
+          id,
+          'Artist ${id % 7}',
+          year: 1990 + id % 9,
+          genre: id.isEven ? 'pop' : 'indie pop',
+        ),
+    ];
+    final features = RadioFeatures.build([
+      for (final s in songs) RadioSongFields.of(s),
+    ]);
+    final inputs = RadioInputs.of(
+      moods: {
+        1: ['g1'],
+        5: ['g1'],
+      },
+      groups: [
+        AffinityGroup.of([1, 9, 12]),
+      ],
+      taste: {3: 0.5},
+    );
+    final here = radioIds(features, [1], inputs: inputs);
+    final there = await Isolate.run(
+      () => radioIds(features, [1], inputs: inputs),
+    );
+    expect(there, here);
+    expect(
+      here,
+      _ids(
+        songRadio(
+          songs.first,
+          songs,
+          moodsOf: (id) => {if (id == 1 || id == 5) 'g1'},
+          playlists: [
+            AffinityGroup.of([1, 9, 12]),
+          ],
+          taste: {3: 0.5},
+        ),
+      ),
+    );
+  });
+
+  test('an artist\'s radio: some of its songs and songs like them, '
+      'nothing for an artist music.db lacks', () {
+    final songs = [
+      for (var id = 1; id <= 12; id++) _song(id, 'Kino', genre: 'post-punk'),
+      _song(20, 'Akvarium', genre: 'post-punk'),
+      _song(21, 'ABBA', genre: 'disco'),
+    ];
+    final features = RadioFeatures.build([
+      for (final s in songs) RadioSongFields.of(s),
+    ]);
+    final radio = artistRadioIds(features, 'KINO');
+    expect(radio, contains(20));
+    expect(radio, isNot(contains(21)));
+    expect(radio.where((id) => id <= 12), hasLength(8));
+    expect(artistRadioIds(features, 'Nobody'), isEmpty);
   });
 }

@@ -37,6 +37,8 @@ import 'src/data/saved_songs.dart';
 import 'src/data/server_trust.dart';
 import 'src/data/smart_playlists.dart';
 import 'src/data/hidden_songs.dart';
+import 'src/data/radio_sources.dart';
+import 'src/data/recommendation_settings.dart';
 import 'src/data/server_downloads.dart';
 import 'src/data/lyrics_transliteration.dart';
 import 'src/data/song_catalog.dart';
@@ -563,6 +565,40 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
   late Future<void> _savedSongsLoaded;
   Timer? _savedSongSyncSoon;
   final _hiddenSongs = HiddenSongs();
+  final _recommendationSettings = RecommendationSettings();
+  late final _radioSources = RadioSources(
+    catalog: _songCatalog,
+    moods: _moodLibrary,
+    playlists: _playlistLibrary,
+    listens: _listeningLog,
+    liked: _likedSongs,
+    saved: _savedSongs,
+    hidden: _hiddenSongs,
+    settings: _recommendationSettings,
+    userName: () => _account.userName,
+  );
+
+  /// "Radio bez końca": more songs like the last ones heard for a radio's queue.
+  Future<List<SearchHit>> _extendRadio(
+    List<SearchHit> heard,
+    List<SearchHit> queued,
+  ) async {
+    if (!_recommendationSettings.endlessRadio) return const [];
+    final songs = await _radioSources.more(
+      [for (final hit in heard) ?hit.mainSong?.id],
+      exclude: [for (final hit in queued) ?hit.mainSong?.id],
+    );
+    return [
+      for (final song in songs)
+        if (withPhoneYouTube(
+              SearchHit.main(song, _localLibrary.filesOf(song.id)),
+              _youTubeLibrary,
+            )
+            case final hit when !_hiddenSongs.contains(hit))
+          hit,
+    ];
+  }
+
   final _playlistBookmarks = PlaylistBookmarks();
   final _searchHistory = SearchHistory();
   final _appUpdates = AppUpdates(
@@ -672,6 +708,11 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _hiddenSongs.load().catchError(
       (Object e) => debugPrint('Loading hidden songs failed: $e'),
     );
+    _recommendationSettings.load().catchError(
+      (Object e) =>
+          debugPrint('Loading the radio and Odkrywaj settings failed: $e'),
+    );
+    _playbackQueue.extendRadio = _extendRadio;
     _playlistBookmarks.load().catchError(
       (Object e) => debugPrint('Loading playlist bookmarks failed: $e'),
     );
@@ -1270,6 +1311,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _leveling?.dispose();
     _player.dispose();
     _sourceSettings.dispose();
+    _recommendationSettings.dispose();
     _albumCovers.dispose();
     _customCovers.dispose();
     _playlistLibrary.dispose();
@@ -1284,120 +1326,122 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
 
   @override
   Widget build(BuildContext context) {
-    return SearchHistoryScope(
-      notifier: _searchHistory,
-      child: UserBackupScope(
-        notifier: _userBackup,
-        child: AppUpdatesScope(
-          notifier: _appUpdates,
-          child: HiddenSongsScope(
-            notifier: _hiddenSongs,
-            child: PlaylistBookmarksScope(
-              notifier: _playlistBookmarks,
-              child: DownloadsScope(
-                notifier: _downloads,
-                child: YouTubeAccountScope(
-                  notifier: _youTubeAccount,
-                  child: CustomCoversScope(
-                    notifier: _customCovers,
-                    child: DatabaseSyncScope(
-                      notifier: _databaseSync,
-                      child: AccountScope(
-                        notifier: _account,
-                        child: OutboxScope(
-                          notifier: _outbox,
-                          child: SongCatalogScope(
-                            notifier: _songCatalog,
-                            child: LocalLibraryScope(
-                              notifier: _localLibrary,
-                              child: YouTubeLibraryScope(
-                                notifier: _youTubeLibrary,
-                                child: PlaylistLibraryScope(
-                                  notifier: _playlistLibrary,
-                                  child: MoodLibraryScope(
-                                    notifier: _moodLibrary,
-                                    child: MoodFilterScope(
-                                      notifier: _moodFilter,
-                                      child: LyricsOffsetsScope(
-                                        notifier: _lyricsOffsets,
-                                        child: PlayHistoryScope(
-                                          notifier: _playHistory,
-                                          child: ListeningLogScope(
-                                            notifier: _listeningLog,
-                                            child: LaterLinksScope(
-                                              notifier: _laterLinks,
-                                              child: LibraryFoldersScope(
-                                                notifier: _libraryFolders,
-                                                child: SavedSongsScope(
-                                                  notifier: _savedSongs,
-                                                  child: LikedSongsScope(
-                                                    notifier: _likedSongs,
-                                                    child: SavedSongsSyncScope(
-                                                      notifier: _savedSongsSync,
-                                                      child: SmartPlaylistsScope(
+    return RecommendationSettingsScope(
+      notifier: _recommendationSettings,
+      child: SearchHistoryScope(
+        notifier: _searchHistory,
+        child: UserBackupScope(
+          notifier: _userBackup,
+          child: AppUpdatesScope(
+            notifier: _appUpdates,
+            child: HiddenSongsScope(
+              notifier: _hiddenSongs,
+              child: PlaylistBookmarksScope(
+                notifier: _playlistBookmarks,
+                child: DownloadsScope(
+                  notifier: _downloads,
+                  child: YouTubeAccountScope(
+                    notifier: _youTubeAccount,
+                    child: CustomCoversScope(
+                      notifier: _customCovers,
+                      child: DatabaseSyncScope(
+                        notifier: _databaseSync,
+                        child: AccountScope(
+                          notifier: _account,
+                          child: OutboxScope(
+                            notifier: _outbox,
+                            child: SongCatalogScope(
+                              notifier: _songCatalog,
+                              child: LocalLibraryScope(
+                                notifier: _localLibrary,
+                                child: YouTubeLibraryScope(
+                                  notifier: _youTubeLibrary,
+                                  child: PlaylistLibraryScope(
+                                    notifier: _playlistLibrary,
+                                    child: MoodLibraryScope(
+                                      notifier: _moodLibrary,
+                                      child: MoodFilterScope(
+                                        notifier: _moodFilter,
+                                        child: LyricsOffsetsScope(
+                                          notifier: _lyricsOffsets,
+                                          child: PlayHistoryScope(
+                                            notifier: _playHistory,
+                                            child: ListeningLogScope(
+                                              notifier: _listeningLog,
+                                              child: LaterLinksScope(
+                                                notifier: _laterLinks,
+                                                child: LibraryFoldersScope(
+                                                  notifier: _libraryFolders,
+                                                  child: SavedSongsScope(
+                                                    notifier: _savedSongs,
+                                                    child: LikedSongsScope(
+                                                      notifier: _likedSongs,
+                                                      child: SavedSongsSyncScope(
                                                         notifier:
-                                                            _smartPlaylists,
-                                                        child: HomeLayoutScope(
-                                                          notifier: _homeLayout,
-                                                          child: ScheduledMusicScope(
+                                                            _savedSongsSync,
+                                                        child: SmartPlaylistsScope(
+                                                          notifier:
+                                                              _smartPlaylists,
+                                                          child: HomeLayoutScope(
                                                             notifier:
-                                                                _scheduledMusic,
-                                                            child: NearbyMusicScope(
+                                                                _homeLayout,
+                                                            child: ScheduledMusicScope(
                                                               notifier:
-                                                                  _nearbyMusic,
-                                                              child: PlayerScope(
+                                                                  _scheduledMusic,
+                                                              child: NearbyMusicScope(
                                                                 notifier:
-                                                                    _player,
-                                                                child: PlaybackQueueScope(
+                                                                    _nearbyMusic,
+                                                                child: PlayerScope(
                                                                   notifier:
-                                                                      _playbackQueue,
-                                                                  child: SourceSettingsScope(
+                                                                      _player,
+                                                                  child: PlaybackQueueScope(
                                                                     notifier:
-                                                                        _sourceSettings,
-                                                                    child: AlbumCoversScope(
+                                                                        _playbackQueue,
+                                                                    child: SourceSettingsScope(
                                                                       notifier:
-                                                                          _albumCovers,
-                                                                      child: SpectraScope(
+                                                                          _sourceSettings,
+                                                                      child: AlbumCoversScope(
                                                                         notifier:
-                                                                            _spectra,
-                                                                        child: _withTrims(
-                                                                          YouTubeScope(
-                                                                            search:
-                                                                                _youTubeSearch,
-                                                                            audio:
-                                                                                _youTubeAudio,
-                                                                            playlists:
-                                                                                _youTubePlaylists,
-                                                                            child: ThemeScope(
-                                                                              notifier: _themeController,
-                                                                              child: ListenableBuilder(
-                                                                                listenable: _themeController,
-                                                                                builder: (context, _) => MoodRecorderScope(
-                                                                                  notifier: _moodRecorder,
-                                                                                  child: MaterialApp(
-                                                                                    title: appName,
-                                                                                    navigatorObservers: [_perfRoutes],
-                                                                                    debugShowCheckedModeBanner: false,
-                                                                                    theme: buildAppTheme(_themeController.light),
-                                                                                    darkTheme: buildAppTheme(_themeController.dark),
-                                                                                    themeMode: _themeController.themeMode,
-                                                                                    locale: _themeController.locale,
-                                                                                    supportedLocales: AppLocalizations.supportedLocales,
-                                                                                    localizationsDelegates: AppLocalizations.localizationsDelegates,
-                                                                                    localeListResolutionCallback: (locales, _) => resolveSystemLocale(locales),
-                                                                                    // Tab screens have no AppBar to set the status-bar icon colour, so
-                                                                                    // match it to the active theme here (dark icons on light themes and
-                                                                                    // vice versa).
-                                                                                    builder: (context, child) {
-                                                                                      syncAppLocale(context);
-                                                                                      return AnnotatedRegion<SystemUiOverlayStyle>(
-                                                                                        value: Theme.of(context).brightness == Brightness.light
-                                                                                            ? SystemUiOverlayStyle.dark
-                                                                                            : SystemUiOverlayStyle.light,
-                                                                                        child: child!,
-                                                                                      );
-                                                                                    },
-                                                                                    home: AppShell(links: _incomingLinks.links),
+                                                                            _albumCovers,
+                                                                        child: SpectraScope(
+                                                                          notifier:
+                                                                              _spectra,
+                                                                          child: _withTrims(
+                                                                            YouTubeScope(
+                                                                              search: _youTubeSearch,
+                                                                              audio: _youTubeAudio,
+                                                                              playlists: _youTubePlaylists,
+                                                                              child: ThemeScope(
+                                                                                notifier: _themeController,
+                                                                                child: ListenableBuilder(
+                                                                                  listenable: _themeController,
+                                                                                  builder: (context, _) => MoodRecorderScope(
+                                                                                    notifier: _moodRecorder,
+                                                                                    child: MaterialApp(
+                                                                                      title: appName,
+                                                                                      navigatorObservers: [_perfRoutes],
+                                                                                      debugShowCheckedModeBanner: false,
+                                                                                      theme: buildAppTheme(_themeController.light),
+                                                                                      darkTheme: buildAppTheme(_themeController.dark),
+                                                                                      themeMode: _themeController.themeMode,
+                                                                                      locale: _themeController.locale,
+                                                                                      supportedLocales: AppLocalizations.supportedLocales,
+                                                                                      localizationsDelegates: AppLocalizations.localizationsDelegates,
+                                                                                      localeListResolutionCallback: (locales, _) => resolveSystemLocale(locales),
+                                                                                      // Tab screens have no AppBar to set the status-bar icon colour, so
+                                                                                      // match it to the active theme here (dark icons on light themes and
+                                                                                      // vice versa).
+                                                                                      builder: (context, child) {
+                                                                                        syncAppLocale(context);
+                                                                                        return AnnotatedRegion<SystemUiOverlayStyle>(
+                                                                                          value: Theme.of(context).brightness == Brightness.light
+                                                                                              ? SystemUiOverlayStyle.dark
+                                                                                              : SystemUiOverlayStyle.light,
+                                                                                          child: child!,
+                                                                                        );
+                                                                                      },
+                                                                                      home: AppShell(links: _incomingLinks.links),
+                                                                                    ),
                                                                                   ),
                                                                                 ),
                                                                               ),

@@ -23,6 +23,8 @@ class SongListScreen extends StatelessWidget {
     required this.songs,
     this.onShare,
     this.emptyNote,
+    this.loading = false,
+    this.radioSeed,
   });
 
   final String title;
@@ -36,6 +38,13 @@ class SongListScreen extends StatelessWidget {
 
   /// Shown instead of the rows when there are no songs.
   final String? emptyNote;
+
+  /// The songs are still being worked out: a progress indicator under the buttons.
+  final bool loading;
+
+  /// The list is this music.db song's radio ([QueueOrigin.radioSeed]), so "Radio bez końca"
+  /// can carry its queue on.
+  final int? radioSeed;
 
   static Future<void> open(
     BuildContext context, {
@@ -63,8 +72,19 @@ class SongListScreen extends StatelessWidget {
       runQueueAction(
         context,
         (onStatus) => shuffled
-            ? queue.startShuffled(hits, playlistName: title, onStatus: onStatus)
-            : queue.start(hits, 0, playlistName: title, onStatus: onStatus),
+            ? queue.startShuffled(
+                hits,
+                playlistName: title,
+                radioSeed: radioSeed,
+                onStatus: onStatus,
+              )
+            : queue.start(
+                hits,
+                0,
+                playlistName: title,
+                radioSeed: radioSeed,
+                onStatus: onStatus,
+              ),
       );
     }
 
@@ -137,7 +157,12 @@ class SongListScreen extends StatelessWidget {
                 ],
               ),
             ),
-            if (hits.isEmpty && emptyNote != null)
+            if (loading)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (hits.isEmpty && emptyNote != null && !loading)
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
@@ -151,6 +176,7 @@ class SongListScreen extends StatelessWidget {
                 queue: hits,
                 queueIndex: i,
                 playlistName: title,
+                radioSeed: radioSeed,
                 trailing: SongMenuButton(
                   hit: hit,
                   idPrefix: '$title › Utwór › Menu (⋮)',

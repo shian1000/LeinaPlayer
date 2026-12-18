@@ -979,7 +979,7 @@
   "featureInfosSongRadioTitle": "Radio utworu",
   "featureInfosSongRadioWhat": "Lista utworów podobnych do wybranego, grana jak radio.",
   "featureInfosSongRadioWhy": "Gdy chcesz posłuchać więcej w podobnym klimacie, bez układania playlisty.",
-  "featureInfosSongRadioHow": "Telefon wybiera z bazy do 50 utworów najbardziej podobnych do wybranego — wspólny wykonawca, gatunki (także pokrewne, np. „indie pop” i „pop”), nastroje, język, kraj i dekada — z odrobiną przypadku. Jeden wykonawca zajmuje najwyżej 8 miejsc, żeby radio nie było jego dyskografią. Całe albumy i ukryte utwory są pomijane. MusicDatabase nie ma własnego radia, więc to przybliżenie liczone na telefonie; dla tego samego utworu radio jest zawsze takie samo.",
+  "featureInfosSongRadioHow": "Telefon wybiera z bazy utworów najbardziej podobnych do wybranego (domyślnie 50) i liczy im punkty: wspólny wykonawca, gatunki (także pokrewne, np. „indie pop” i „pop”), nastroje, język, kraj, dekada i bliskie lata, ten sam album, cover i jego oryginał, ten sam film, gra lub anime oraz Twoje playlisty i nastroje, w których te utwory (albo ich wykonawcy) bywają razem. Statystyki słuchania lekko przechylają wynik — często pomijane utwory trochę w dół, polubione i często słuchane trochę w górę — a odrobina przypadku miesza kolejność. Jeden wykonawca zajmuje domyślnie najwyżej 8 miejsc, jeden album 4, a z kilku wersji tego samego utworu (live, remiks…) trafia tylko jedna. Całe albumy i ukryte utwory są pomijane. Wagi, próg wejścia, limity na wykonawcę i album, długość radia i „Radio bez końca” (gdy kolejka radia się kończy, dochodzą utwory podobne do ostatnio słuchanych) ustawisz w Ustawienia › Radio i Odkrywaj. MusicDatabase nie ma własnego radia, więc to przybliżenie liczone w tle na telefonie; dla tego samego utworu i tych samych ustawień radio jest takie samo.",
   "featureInfosActionPrivacy": "Prywatność i połączenia",
   "featureInfosActionAccount": "Konto",
   "featureInfosActionSignOutGoogle": "Wyloguj z Google",
@@ -5555,5 +5555,97 @@
       "label": {"type": "String"},
       "value": {"type": "String"}
     }
-  }
+  },
+  "recommendationSettingsTitle": "Radio i Odkrywaj",
+  "recommendationSettingsSubtitle": "Wagi radia utworu • Radio bez końca • Dla Ciebie",
+  "settingsScreenKwEndlessRadio": "Radio bez końca",
+  "settingsScreenKwSimilarSongs": "Podobne utwory",
+  "settingsScreenKwRecommendations": "Rekomendacje",
+  "settingsScreenKwForYou": "Dla Ciebie",
+  "recommendationSettingsSectionRadio": "Radio utworu",
+  "recommendationSettingsEndless": "Radio bez końca",
+  "recommendationSettingsEndlessSubtitle": "Gdy kolejka radia dobiega końca, dochodzą utwory podobne do ostatnio słuchanych",
+  "recommendationSettingsRadioNote": "Każde podobieństwo do utworu, od którego jest radio, daje utworowi tyle punktów, ile wynosi jego waga. Do radia trafiają utwory, które zbiorą co najmniej tyle punktów, ile wynosi „Próg wejścia do radia”, najwyżej ocenione pierwsze.",
+  "recommendationSettingsArtist": "Wspólny wykonawca",
+  "recommendationSettingsGenres": "Gatunki",
+  "recommendationSettingsGenresInfo": "Za każdy wspólny gatunek, najwyżej za dwa. Gatunek pokrewny, czyli taki, którego nazwa ma słowo z nazwy drugiego (np. „indie pop” i „pop”), daje połowę tej wagi. Słowa krótsze niż 3 litery i „and” się nie liczą, więc „drum and bass” i „rhythm and blues” nie są pokrewne.",
+  "recommendationSettingsMoods": "Nastroje (za każdy wspólny, do dwóch)",
+  "recommendationSettingsPlaylists": "Wspólne playlisty i Twoje nastroje",
+  "recommendationSettingsLanguage": "Język",
+  "recommendationSettingsCountry": "Kraj",
+  "recommendationSettingsYears": "Dekada i bliskie lata",
+  "recommendationSettingsAlbum": "Ten sam album",
+  "recommendationSettingsCoversVersions": "Cover i oryginał",
+  "recommendationSettingsSoundtrack": "Ten sam film, gra lub anime",
+  "recommendationSettingsStatsTilt": "Statystyki słuchania",
+  "recommendationSettingsChance": "Przypadek",
+  "recommendationSettingsMinPoints": "Próg wejścia do radia",
+  "recommendationSettingsMinPointsInfo": "Tyle punktów (bez przypadku i statystyk) musi zebrać utwór, żeby trafić do radia. Niżej: więcej utworów, luźniej dobranych. Wyżej: mniej, ale bliższych.",
+  "recommendationSettingsPerArtist": "Utworów jednego wykonawcy",
+  "recommendationSettingsPerAlbum": "Utworów z jednego albumu",
+  "recommendationSettingsLength": "Długość radia",
+  "recommendationSettingsSectionDiscover": "Odkrywaj › Dla Ciebie",
+  "recommendationSettingsDiscoverNote": "Karta „Dla Ciebie” w Odkrywaj układa talię z Twoich statystyk słuchania. Okres półtrwania i kara za pominięcie liczą się też we wpływie statystyk na radio.",
+  "recommendationSettingsClose": "Najbliższe Twojemu gustowi",
+  "recommendationSettingsNear": "Obok Twojego gustu",
+  "recommendationSettingsRandom": "Zupełnie losowe",
+  "recommendationSettingsMixNote": "Te trzy części dają razem 100%: zmiana jednej rozkłada resztę między dwie pozostałe.",
+  "recommendationSettingsSkipPenalty": "Kara za pominięcie",
+  "recommendationSettingsHalfLife": "Okres półtrwania odtworzeń",
+  "recommendationSettingsHeardPlays": "Już słyszane od",
+  "recommendationSettingsDiscoverPerArtist": "Kart jednego wykonawcy",
+  "recommendationSettingsColdStart": "Jak „Wszystko”, gdy odtworzeń mniej niż",
+  "recommendationSettingsDefault": "Domyślnie: {value}",
+  "@recommendationSettingsDefault": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "recommendationSettingsPercent": "{percent}%",
+  "@recommendationSettingsPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "recommendationSettingsPercentOfPlay": "{percent}% odtworzenia",
+  "@recommendationSettingsPercentOfPlay": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "recommendationSettingsSongs": "{count, plural, one{{count} utwór} few{{count} utwory} many{{count} utworów} other{{count} utworu}}",
+  "@recommendationSettingsSongs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recommendationSettingsDays": "{count, plural, one{{count} dzień} few{{count} dni} many{{count} dni} other{{count} dnia}}",
+  "@recommendationSettingsDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recommendationSettingsPlays": "{count, plural, one{{count} odtworzenie} few{{count} odtworzenia} many{{count} odtworzeń} other{{count} odtworzenia}}",
+  "@recommendationSettingsPlays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recommendationSettingsReset": "Przywróć domyślne",
+  "recommendationSettingsResetTitle": "Czy na pewno?",
+  "recommendationSettingsResetRadio": "Wszystkie ustawienia radia wrócą do domyślnych, a radio bez końca zostanie wyłączone.",
+  "recommendationSettingsResetDiscover": "Wszystkie ustawienia Odkrywaj wrócą do domyślnych.",
+  "recommendationSettingsResetConfirm": "Przywróć"
 }

@@ -762,6 +762,9 @@ class SongCatalog extends ChangeNotifier {
   /// (`soundtrack_works` and `"<work> OST"` albums), for [findByName]'s last step.
   SoundtrackWorks _soundtrackWorks = SoundtrackWorks.none;
 
+  /// [_soundtrackWorks], for a song's radio (the same film, game or anime).
+  SoundtrackWorks get soundtrackWorks => _soundtrackWorks;
+
   Map<String, int> _additionalVideos = const {};
 
   /// Other uploads of the same recording MusicDatabase knows (`additional_youtube_videos`,
@@ -827,6 +830,26 @@ class SongCatalog extends ChangeNotifier {
           as T;
 
   Map<Object, Object?> _derived = {};
+
+  /// [derived] for work done in the background (an isolate): the future is kept under [key]
+  /// once per music.db read; one that failed is dropped, so the next call tries again.
+  Future<T> derivedLater<T>(
+    Object key,
+    Future<T> Function(List<CatalogSong> songs) compute,
+  ) {
+    final derived = _derived;
+    final kept = derived[key];
+    if (kept is Future<T>) return kept;
+    final future = compute(songs);
+    derived[key] = future;
+    future.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(derived[key], future)) derived.remove(key);
+      },
+    );
+    return future;
+  }
 
   /// Fields the search looks at; never empty.
   Set<SearchField> get searchFields => _searchFields;

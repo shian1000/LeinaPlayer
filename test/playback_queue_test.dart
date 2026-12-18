@@ -1899,4 +1899,67 @@ void main() {
       expect(filter.active, isTrue);
     });
   });
+
+  group('"Radio bez końca"', () {
+    test('a radio\'s queue near its end gets more songs after its own, '
+        'ahead of songs added at the end; asked with what was heard and '
+        'everything queued', () async {
+      final asked = <(List<String>, List<String>)>[];
+      queue.extendRadio = (heard, queued) async {
+        asked.add((
+          [for (final h in heard) h.title],
+          [for (final h in queued) h.title],
+        ));
+        return asked.length == 1 ? [_file('r1'), _file('r2')] : const [];
+      };
+      await queue.start([_file('a'), _file('b')], 0, radioSeed: 7);
+      await queue.add([_file('x')]);
+      await waitUntil(() => titles(queue.upcoming).contains('r1'));
+      expect(asked.first.$1, ['a']);
+      expect(asked.first.$2, ['a', 'b']);
+      expect(titles(queue.upcoming), ['b', 'r1', 'r2', 'x']);
+      final added = queue.upcoming[1];
+      expect(queue.isMain(added), isTrue);
+      expect(added.index, 2);
+
+      await queue.next();
+      await waitUntil(() => asked.length == 2);
+      expect(asked.last.$1, ['a', 'b']);
+
+      final saved = jsonDecode(jsonEncode(queue.snapshot())) as Map;
+      final other = PlaybackQueue(tracks, prefetchDelay: Duration.zero);
+      addTearDown(other.dispose);
+      other.restore(saved.cast(), (ref) => _file(ref.title));
+      expect(other.mainOrigin?.radioSeed, 7);
+    });
+
+    test('a queue that is no radio, or one repeated, gets nothing', () async {
+      var asked = 0;
+      queue.extendRadio = (heard, queued) async {
+        asked++;
+        return [_file('r1')];
+      };
+      await queue.start([_file('a'), _file('b')], 0, playlistName: 'P');
+      await flush();
+      expect(asked, 0);
+      queue.setRepeat(QueueRepeat.all);
+      await queue.start([_file('a'), _file('b')], 0, radioSeed: 7);
+      await flush();
+      expect(asked, 0);
+      expect(titles(queue.upcoming), isNot(contains('r1')));
+    });
+
+    test(
+      'songs worked out for a queue replaced meanwhile are dropped',
+      () async {
+        final answer = Completer<List<SearchHit>>();
+        queue.extendRadio = (heard, queued) => answer.future;
+        await queue.start([_file('a')], 0, radioSeed: 7);
+        await queue.start([_file('c'), _file('d')], 0, playlistName: 'P');
+        answer.complete([_file('r1')]);
+        await flush();
+        expect(titles(queue.upcoming), ['d']);
+      },
+    );
+  });
 }

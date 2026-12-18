@@ -162,7 +162,14 @@ once a day and offers a newer one in a dialog, downloaded through the browser
 Playback extras: Powtarzaj (off / wszystkie / utwór, `PlaybackQueue.setRepeat`), Wyłącznik
 czasowy (song menu), a song's radio (phone-side alikeness by artist, genre — music.db's
 `songs.genre`, [hand-off](docs/handoffs/musicdatabase-genres.md) — moods, language, country,
-decade; `song_radio.dart`), "Pobierz" for a song or playlist (kept offline for good; a queue in
+decade, album, cover ↔ original, soundtrack work, the playlists and own moods songs share —
+every playlist weighs the same, imported or not, user's decision — and a slight tilt from the
+listening stats; one place per version family; worked out in an isolate — `song_radio.dart`,
+`radio_sources.dart`; every weight, the threshold, the limits per artist / album and "Radio bez
+końca" — more songs as a radio's queue nears its end — are the user's to set in Ustawienia ›
+Radio i Odkrywaj, `RecommendationSettings`, phone only; plans for Odkrywaj's "Dla Ciebie" and an
+artist page: [`discover-for-you.md`](docs/ideas/discover-for-you.md),
+[`artist-page.md`](docs/ideas/artist-page.md)), "Pobierz" for a song or playlist (kept offline for good; a queue in
 `local.db` that resumes, under a foreground service — `playback/downloads.dart`; in the app's
 storage or a folder the user picked, as "Artist - Title" — Oszczędzanie danych › Miejsce na
 pobrane utwory, `download_files.dart`; re-encoded as MP3 256 kbps unless "Pobieraj jako MP3" is off —
@@ -332,7 +339,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   (`listening_stats.dart`, `listening_highlights.dart`, `listening_summary.dart`), music source settings, playback order and
   queue caching (`source_settings.dart`), telling "no connection" from other failures
   (`network_errors.dart`), the "Jakość" line of Informacje o utworze (`audio_quality.dart`), what the phone found out about each recording — its loudness for volume leveling and its length (`recordings.dart`), Latin forms of names in other alphabets (`latin_names.dart`), music.db's language codes and their names (`language_codes.dart`), reading a version's marker from a title (`version_names.dart`, lite `read_version()`), the project a song's names say — Tiny Desk, Męskie Granie (`project_names.dart`, lite `read_project()`), the films, games and anime a song may be credited to instead of its singer — "Nana - Kuroi Namida" (`soundtrack_works.dart`, music.db's `soundtrack_works`; lite `match_work()`), and the
-  port of MusicDatabase's `normalize()` (`text_normalizer.dart`), lyrics from the server or LRCLIB (`lyrics.dart`), how far the user shifted a recording's synced lyrics (`lyrics_offsets.dart`), where each recording's music starts and ends (`recording_trims.dart`), the update check against GitHub releases (`app_updates.dart`), the error log and problem reports (`error_log.dart`, `problem_report.dart`), the performance recorder — slow frames, a blocked main isolate, named steps (`PerfLog.span`), sent with a problem report (`perf_log.dart`, [`startup.md`](docs/agent-notes/startup.md)), Korektor's bands and presets (`equalizer.dart`), the spectrum analyser's bars of each recording (`spectra.dart`), asking Shazam what a microphone sample is (`song_recognition.dart`), the backup file ("Kopia zapasowa", `user_backup.dart`), server files kept with "Pobierz" (`server_downloads.dart`), and a song's radio — songs like it, phone-only (`song_radio.dart`).
+  port of MusicDatabase's `normalize()` (`text_normalizer.dart`), lyrics from the server or LRCLIB (`lyrics.dart`), how far the user shifted a recording's synced lyrics (`lyrics_offsets.dart`), where each recording's music starts and ends (`recording_trims.dart`), the update check against GitHub releases (`app_updates.dart`), the error log and problem reports (`error_log.dart`, `problem_report.dart`), the performance recorder — slow frames, a blocked main isolate, named steps (`PerfLog.span`), sent with a problem report (`perf_log.dart`, [`startup.md`](docs/agent-notes/startup.md)), Korektor's bands and presets (`equalizer.dart`), the spectrum analyser's bars of each recording (`spectra.dart`), asking Shazam what a microphone sample is (`song_recognition.dart`), the backup file ("Kopia zapasowa", `user_backup.dart`), server files kept with "Pobierz" (`server_downloads.dart`), and a song's radio — songs like it, phone-only (`song_radio.dart`; gathered and run in isolates by `radio_sources.dart`, with the playlists and own moods songs share — `playlist_affinity.dart` — and the taste worked out from the listening stats — `taste_profile.dart`, meant for Odkrywaj's "Dla Ciebie" too), the radio's and Odkrywaj's coefficients (`recommendation_settings.dart`).
 - `lib/src/playback/` — `PlayerController` (`just_audio`, one song; two players only while
   crossfading), `PlaybackQueue` (what plays
   next), `TrackPlayer` (plays one song from the user's preferred source, no UI), `QueueSession`
@@ -375,7 +382,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   introduce a state-management package (Provider, Riverpod, Bloc, etc.) or a networking layer
   until there is an actual feature that needs it.
 - App-wide state is a `ChangeNotifier` created in `main.dart` and exposed through an
-  `InheritedNotifier` scope (`ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
+  `InheritedNotifier` scope (`RecommendationSettingsScope`, `ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
   `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `HomeLayoutScope`,
   `AlbumCoversScope`, `CustomCoversScope`, `SpectraScope`,
   `PlayerScope`,

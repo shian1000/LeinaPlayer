@@ -66,6 +66,12 @@ const iconVariants = <int, (IconData, IconData, IconData, IconFill)>{
     Symbols.album_sharp,
     IconFill.themed,
   ), // album_outlined
+  0xe07e: (
+    Symbols.all_inclusive,
+    Symbols.all_inclusive_rounded,
+    Symbols.all_inclusive_sharp,
+    IconFill.themed,
+  ), // all_inclusive
   0xe08a: (
     Symbols.api,
     Symbols.api_rounded,
@@ -1230,6 +1236,7 @@ const iconVariantNames = {
   'alarm_off',
   'album',
   'album_outlined',
+  'all_inclusive',
   'api',
   'apps',
   'archive_outlined',

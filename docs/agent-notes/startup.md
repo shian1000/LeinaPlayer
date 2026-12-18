@@ -44,7 +44,13 @@ guessed — measure again before moving things.
   "Szukaj w" fields and the moods haven't changed meanwhile. Without it the first query after
   a start took ~3 s on the Huawei (23k songs); with it ~150 ms. The closure given to
   `Isolate.run` must not touch `this` (it would copy the whole catalog in) — hence the static
-  `_prepareTexts`. Measure against a real music.db with
+  `_prepareTexts`. Nor may it be written inside an `async` method: there the closure takes
+  along every variable kept across an `await`, the catalog too — the song radio's first version
+  blocked the main isolate 80–170 ms on the desktop sending one list that way; each `Isolate.run`
+  goes in a small static function given only what it sends (~2 ms; `radio_sources.dart`). The
+  radio's per-song features are built the same way once per music.db read
+  (`SongCatalog.derivedLater`, 500 songs per event-loop turn, each text field of all songs sent
+  as one joined string). Measure against a real music.db with
   `SEARCH_BENCH_DIR=<folder with music.db and tag.db> flutter test test/search_benchmark_test.dart`.
   `normalizeForSearch` is one pass with a per-character class memo rather than four Unicode
   regexes (~6× faster; verified identical on every name of the 2026-12 music.db).

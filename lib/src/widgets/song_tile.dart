@@ -9,7 +9,6 @@ import '../data/local_library.dart';
 import '../data/hidden_songs.dart';
 import '../data/mood_filter.dart';
 import '../data/moods.dart';
-import '../data/song_radio.dart';
 import '../data/song_catalog.dart';
 import '../data/source_settings.dart';
 import '../data/text_normalizer.dart';
@@ -28,6 +27,7 @@ import 'playing_bars.dart';
 import 'queue_toast.dart';
 import '../screens/queue_screen.dart';
 import '../screens/song_list_screen.dart';
+import '../screens/song_radio_screen.dart';
 import 'playlist_picker.dart';
 import 'scrolling_text.dart';
 import 'share_sheet.dart';
@@ -276,6 +276,7 @@ class SongTile extends StatelessWidget {
     this.youTubeListId,
     this.playlistName,
     this.moodKey,
+    this.radioSeed,
     this.subtitle,
     this.trailing,
     this.onTap,
@@ -306,6 +307,9 @@ class SongTile extends StatelessWidget {
 
   /// The mood ([Mood.key]) the song is played from.
   final String? moodKey;
+
+  /// The song whose radio this song is played from ([QueueOrigin.radioSeed]).
+  final int? radioSeed;
 
   /// Replaces the default "artist • album • year".
   final String? subtitle;
@@ -353,6 +357,7 @@ class SongTile extends StatelessWidget {
         playlistName: playlistName,
         moodKey: moodKey,
         searchQuery: searchQuery,
+        radioSeed: radioSeed,
         onStatus: onStatus,
       ),
     );
@@ -790,44 +795,11 @@ MenuSheetEntry? downloadEntry(BuildContext context, SearchHit hit) {
   );
 }
 
-/// "Przejdź do radia utworu": [songRadio] for [seed], worked out once for the screen (it goes
-/// through all of music.db) and again only for a new music.db.
-Future<void> openSongRadio(BuildContext context, CatalogSong seed) {
-  List<CatalogSong>? songs;
-  CatalogSong? from;
-  return SongListScreen.open(
-    context,
-    title: l10n.songTileRadioTitle(seed.title),
-    subtitle: l10n.songTileRadioSubtitle,
-    songs: (context) {
-      final catalog = SongCatalogScope.of(context);
-      final library = LocalLibraryScope.of(context);
-      final youTube = YouTubeLibraryScope.of(context);
-      // A new music.db gives the seed a new object.
-      final now = catalog.current(seed.id) ?? seed;
-      if (songs == null || !identical(from, now)) {
-        from = now;
-        songs = songRadio(
-          now,
-          catalog.songs,
-          moodsOf: MoodLibraryScope.maybeOf(context)?.moodKeysOf,
-        );
-      }
-      final hidden = HiddenSongsScope.maybeOf(context);
-      return [
-        for (final (i, song) in songs!.indexed)
-          if (withPhoneYouTube(
-                SearchHit.main(song, library.filesOf(song.id)),
-                youTube,
-              )
-              case final hit
-              // The seed stays: the radio is of it.
-              when i == 0 || !(hidden?.contains(hit) ?? false))
-            hit,
-      ];
-    },
-  );
-}
+/// "Przejdź do radia utworu": [SongRadioScreen] of [seed].
+Future<void> openSongRadio(BuildContext context, CatalogSong seed) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => SongRadioScreen(seed: seed)),
+    );
 
 /// "Przejdź do albumu": the songs of the album [album] — music.db's album row [id] when known
 /// (`songs.album_id`; other artists' albums of that title left out), else every song carrying

@@ -22,6 +22,7 @@ import 'playback_settings_screen.dart';
 import 'playback_sources_screen.dart';
 import 'feature_infos.dart';
 import 'privacy_screen.dart';
+import 'recommendation_settings_screen.dart';
 import 'private_server_screen.dart';
 import 'problems_screen.dart';
 import 'sync_settings_screen.dart';
@@ -244,6 +245,20 @@ List<(String, List<_SettingsEntry>)> get _sections => [
         ],
       ),
       _SettingsEntry(
+        Icons.radio,
+        l10n.recommendationSettingsTitle,
+        l10n.recommendationSettingsSubtitle,
+        _openRecommendations,
+        keywords: [
+          l10n.settingsScreenKwEndlessRadio,
+          l10n.settingsScreenKwSimilarSongs,
+          l10n.settingsScreenKwRecommendations,
+          l10n.settingsScreenKwForYou,
+          l10n.featureInfosSongRadioTitle,
+          l10n.appShellTabDiscover,
+        ],
+      ),
+      _SettingsEntry(
         Icons.history,
         l10n.settingsScreenHistory,
         l10n.settingsScreenHistorySubtitle,
@@ -403,6 +418,9 @@ List<(String, List<_SettingsEntry>)> get _sections => [
 ];
 
 Widget _openAccount(BuildContext context) => const AccountScreen();
+
+Widget _openRecommendations(BuildContext context) =>
+    const RecommendationSettingsScreen();
 
 Widget _openSync(BuildContext context) => const SyncSettingsScreen();
 

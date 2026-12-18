@@ -17,6 +17,7 @@ import 'youtube_playlist.dart';
 import 'youtube_video.dart';
 import '../l10n.dart';
 import 'perf_log.dart';
+import 'playlist_affinity.dart';
 
 /// Where a playlist was imported from: a YouTube or Spotify playlist, a Spotify album, or (in
 /// MusicDatabase's menu) a music folder on the server.
@@ -339,6 +340,7 @@ class PlaylistLibrary extends ChangeNotifier {
     final lengths = <int, ({Duration known, int unknown})>{};
     final holding = <String, Set<int>>{};
     final videos = <int, List<YouTubeVideo>>{};
+    final songIds = <int, List<int?>>{};
     for (final row in await (await _database()).rawQuery('''
       SELECT t.* FROM playlist_tracks t JOIN playlists p ON p.id = t.playlist_id
       WHERE p.deleted_at IS NULL AND ${scope.where}
@@ -352,6 +354,7 @@ class PlaylistLibrary extends ChangeNotifier {
           ? (known: sum.known, unknown: sum.unknown + 1)
           : (known: sum.known + length, unknown: sum.unknown);
       final song = _songOf(track);
+      (songIds[id] ??= []).add(song?.id);
       for (final key in _trackKeys(track, song)) {
         (holding[key] ??= {}).add(id);
       }
@@ -393,11 +396,21 @@ class PlaylistLibrary extends ChangeNotifier {
         ),
     ];
     _leadTracks = lead;
+    _affinityGroups = [
+      for (final playlist in _playlists)
+        if (songIds[playlist.id] case final songs?) AffinityGroup.of(songs),
+    ];
     _holding = holding;
     _songVideos = videos;
     notifyListeners();
     if (linked) onChanged?.call();
   }
+
+  List<AffinityGroup> _affinityGroups = const [];
+
+  /// The music.db songs of each playlist in [playlists], in order, for a song's radio
+  /// ([PlaylistAffinity]).
+  List<AffinityGroup> get affinityGroups => _affinityGroups;
 
   /// The playlists in [playlists] holding each song, by [_trackKeys] / [_hitKeys].
   Map<String, Set<int>> _holding = const {};

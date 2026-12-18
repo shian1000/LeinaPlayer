@@ -405,6 +405,18 @@ void main() {
       findsWidgets,
     );
 
+    await tester.enterText(find.byType(TextField), 'radio bez konca');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Ustawienia › Słuchanie › Radio i Odkrywaj'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Radio bez końca'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wspólny wykonawca'), findsOneWidget);
+    await tapBack(tester);
+    await tester.pumpAndSettle();
+
     await tester.enterText(find.byType(TextField), 'przenikanie');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Przenikanie utworów'));

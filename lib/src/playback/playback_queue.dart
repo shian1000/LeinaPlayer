@@ -36,6 +36,7 @@ class QueueOrigin {
     this.playlistName,
     this.moodKey,
     this.searchQuery,
+    this.radioSeed,
   });
 
   factory QueueOrigin.fromJson(Map<String, Object?> json) => QueueOrigin(
@@ -44,6 +45,7 @@ class QueueOrigin {
     playlistName: json['playlist_name'] as String?,
     moodKey: json['mood_key'] as String?,
     searchQuery: json['search_query'] as String?,
+    radioSeed: json['radio_seed'] as int?,
   );
 
   /// The Biblioteka playlist (`playlists.id`), for the history.
@@ -57,6 +59,10 @@ class QueueOrigin {
   final String? moodKey;
   final String? searchQuery;
 
+  /// A song's radio, of this music.db song: with "Radio bez końca" on, the queue gets more
+  /// songs like the last ones heard as it nears its end ([PlaybackQueue.extendRadio]).
+  final int? radioSeed;
+
   /// Biblioteka's playlist / mood these songs were queued from as a whole.
   bool isFrom({int? playlistId, String? moodKey}) =>
       (playlistId != null && this.playlistId == playlistId) ||
@@ -68,6 +74,7 @@ class QueueOrigin {
     'playlist_name': playlistName,
     'mood_key': moodKey,
     'search_query': searchQuery,
+    'radio_seed': ?radioSeed,
   };
 }
 
@@ -357,7 +364,8 @@ class PlaybackQueue extends ChangeNotifier {
         main.moodKey != origin.moodKey ||
         main.youTubeListId != origin.youTubeListId ||
         main.searchQuery != origin.searchQuery ||
-        main.playlistName != origin.playlistName) {
+        main.playlistName != origin.playlistName ||
+        main.radioSeed != origin.radioSeed) {
       return false;
     }
     final named = [
@@ -366,6 +374,7 @@ class PlaybackQueue extends ChangeNotifier {
       origin.youTubeListId,
       origin.searchQuery,
       origin.playlistName,
+      origin.radioSeed,
     ].any((field) => field != null);
     return named && [?_current, ..._upcoming].every(isMain);
   }
@@ -405,6 +414,7 @@ class PlaybackQueue extends ChangeNotifier {
     String? playlistName,
     String? moodKey,
     String? searchQuery,
+    int? radioSeed,
     bool? shuffle,
     void Function(String status)? onStatus,
   }) {
@@ -415,6 +425,7 @@ class PlaybackQueue extends ChangeNotifier {
       playlistName: playlistName,
       moodKey: moodKey,
       searchQuery: searchQuery,
+      radioSeed: radioSeed,
     );
     if (!_sameMain(origin)) _replaced = _putAside() ?? _replaced;
     _mainOrigin = origin;
@@ -442,6 +453,7 @@ class PlaybackQueue extends ChangeNotifier {
     String? youTubeListId,
     String? playlistName,
     String? moodKey,
+    int? radioSeed,
     void Function(String status)? onStatus,
   }) => start(
     entries,
@@ -450,6 +462,7 @@ class PlaybackQueue extends ChangeNotifier {
     youTubeListId: youTubeListId,
     playlistName: playlistName,
     moodKey: moodKey,
+    radioSeed: radioSeed,
     shuffle: true,
     onStatus: onStatus,
   );
@@ -523,6 +536,83 @@ class PlaybackQueue extends ChangeNotifier {
       for (final e in again)
         QueueEntry._(e.hit, origin: e.origin, index: e.index, round: round),
     ]);
+  }
+
+  /// More songs for a song's radio ([QueueOrigin.radioSeed]) near its end: given the main
+  /// songs heard so far (oldest first) and every song in the queue (not to be picked again),
+  /// it gives the songs to add — none with "Radio bez końca" off. `null`: a radio stays its
+  /// list.
+  Future<List<SearchHit>> Function(
+    List<SearchHit> heard,
+    List<SearchHit> queued,
+  )?
+  extendRadio;
+
+  /// A radio's queue gets more songs when fewer of its own than this are left to play.
+  static const radioRefillAt = 5;
+
+  bool _extendingRadio = false;
+
+  /// [extendRadio] when the queue is a radio's and nearly played through; the songs go after
+  /// its last song still to play, ahead of songs added at the end ("Dodaj do kolejki"). Not with
+  /// "Powtarzaj" (all): the queue plays again then.
+  void _extendRadioSoon() {
+    final origin = _mainOrigin;
+    final extend = extendRadio;
+    if (extend == null ||
+        _extendingRadio ||
+        origin?.radioSeed == null ||
+        _repeat == QueueRepeat.all) {
+      return;
+    }
+    final left = _upcoming
+        .where((e) => identical(e.origin, origin) && !e.repeated && _shown(e))
+        .length;
+    if (left >= radioRefillAt) return;
+    final played = [..._history, ?_current];
+    final heard = [
+      for (final e in played)
+        if (identical(e.origin, origin)) e.hit,
+    ];
+    final queued = [
+      for (final e in [...played, ..._upcoming]) e.hit,
+    ];
+    _extendingRadio = true;
+    unawaited(
+      extend(heard, queued)
+          .then((hits) {
+            if (hits.isEmpty || !identical(_mainOrigin, origin)) return;
+            final all = [..._history, ?_current, ..._upcoming];
+            var index = 0;
+            for (final e in all) {
+              if (identical(e.origin, origin) && e.index != null) {
+                index = max(index, e.index! + 1);
+              }
+            }
+            final last = _upcoming.lastIndexWhere(
+              (e) => identical(e.origin, origin) && !e.repeated,
+            );
+            final playing = _current?.round;
+            final repeats = _upcoming.indexWhere(
+              (e) => e.repeated && e.round != playing,
+            );
+            final at = last >= 0
+                ? last + 1
+                : (repeats < 0 ? _upcoming.length : repeats);
+            _upcoming.insertAll(at, [
+              for (final (i, hit) in hits.indexed)
+                QueueEntry._(hit, origin: origin, index: index + i),
+            ]);
+            notifyListeners();
+            _prefetchAhead();
+          })
+          .catchError((Object e) {
+            debugPrint('Extending the song radio failed: $e');
+          })
+          .whenComplete(() {
+            _extendingRadio = false;
+          }),
+    );
   }
 
   /// "Wyłącznik czasowy": the music fades out and stops in [after]; replaces a timer set before.
@@ -912,6 +1002,7 @@ class PlaybackQueue extends ChangeNotifier {
     if (allowExternal) _tracks.player.cancelFade();
     _current = entry;
     _repeatAtEnd();
+    _extendRadioSoon();
     notifyListeners();
     final generation = _generation;
     final outcome = await _tracks.play(

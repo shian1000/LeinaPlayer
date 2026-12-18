@@ -588,6 +588,30 @@ import, Wyświetlanie, Dane, Aplikacja.
   (`SourceSettings.equalizer*`, `playback.equalizer*`, `data/equalizer.dart`). Section
   *Przeciągnięcie utworu w prawo*: Odtwórz jako następny (default) / Dodaj do kolejki (na sam
   koniec) — what dragging a song row right does (also in Kolejka: play next / move to the end).
+- Radio i Odkrywaj **→ Radio i Odkrywaj** (`recommendation_settings_screen.dart`, state in
+  `RecommendationSettings`, `recommendation_settings.dart` — phone only, not synced; a
+  `shared_preferences` key each, so in the backup) — **implemented**; subtitle "Wagi radia
+  utworu • Radio bez końca • Dla Ciebie". Each slider
+  shows its value on the right and "Domyślnie: …" under its name; saved on release. Section
+  *Radio utworu*: "Radio bez końca" (switch, default off — a radio's queue gets more songs like
+  the last ones heard as it nears its end; off, the radio is its list), a note (points per
+  likeness, at least the threshold to get in), then the weights: Wspólny wykonawca (0–6, default
+  3), Gatunki (0–5, default 2; under it what counts: each shared genre, two at most, a related
+  one — a word of one name in the other, not "and" or shorter than 3 letters — half), Nastroje (za każdy
+  wspólny, do dwóch; 0–5, 2), Wspólne playlisty i Twoje nastroje (0–5, 2), Język (0–5, 1), Kraj
+  (0–5, 1), Dekada i bliskie lata (0–5, 1 — the same decade, and again within 3 years), Ten sam
+  album (0–5, 1), Cover i oryginał (0–5, 2), Ten sam film, gra lub anime (0–6, 3), Statystyki
+  słuchania (0–3, 1 — the tilt), Przypadek (0–6, 2), Próg wejścia do radia (0–10, 2 — the
+  points a song needs, without chance and the stats; explained under it), all in 0.5 steps;
+  Utworów jednego wykonawcy (1–30, 8), Utworów z jednego albumu (1–30, 4), Długość radia (10–200 utworów in tens, 50); "Przywróć domyślne" (dialog
+  "Czy na pewno?": Anuluj / Przywróć — the endless radio goes off too). Section *Odkrywaj › Dla
+  Ciebie* (used by Odkrywaj's "Dla Ciebie" — `docs/ideas/discover-for-you.md`; the half-life and
+  the skip penalty also by the radio's stats tilt): a note, Najbliższe Twojemu gustowi (60 %),
+  Obok Twojego gustu (25 %), Zupełnie losowe (15 %) — the three stay at 100 %, a change shares
+  the rest between the other two in their proportion — a note saying so; Kara za pominięcie
+  (0–100 % of a play, 20 %), Okres półtrwania odtworzeń (7–365 dni, 90), Już słyszane od (1–10
+  odtworzeń, 2), Kart jednego wykonawcy (1–10, 2), Jak „Wszystko”, gdy odtworzeń mniej niż
+  (0–100, 20); "Przywróć domyślne" (the same dialog).
 - Historia odtwarzania **→ Historia odtwarzania** (`history_settings_screen.dart`) —
   **implemented**: "Przechowuj historię" (dialog: 7 / 30 / 90 — default / 180 dni, Rok, Bez
   limitu; older plays are deleted on start and with each new play, `PlayHistory.keepDays`;
@@ -969,11 +993,19 @@ value its own way ("Skopiowano do schowka.").
     out for songs with no album; its ⋮: Dodaj do kolejki, Odtwórz jako następny, Udostępnij →
     `showAlbumShareSheet`: Kopiuj link / Więcej — the album's Leina Player link, opened in the
     app by whoever taps it — and Spotify, `playlists.md`), Przejdź do wykonawców ›, Przejdź do radia utworu (**implemented**,
-    music.db songs: `songRadio` in `song_radio.dart` — the song, then up to 50 songs like it by
-    shared artist, genres (`songs.genre`, once music.db has it — hand-off
-    [`musicdatabase-genres.md`](handoffs/musicdatabase-genres.md)), moods, language, country and
-    decade, at most 8 per artist, no full albums, the same list for the same song; a song list
-    with Odtwórz / Losowo. Phone-only logic — MusicDatabase has no radio),
+    music.db songs: `SongRadioScreen` (`song_radio_screen.dart`) — the song, then up to 50
+    songs like it (`radioIds` in `song_radio.dart`, worked out in a background isolate by
+    `RadioSources`, `radio_sources.dart`; a progress indicator meanwhile) by shared artist,
+    genres (`songs.genre` — hand-off [`musicdatabase-genres.md`](handoffs/musicdatabase-genres.md)),
+    moods, language, country, decade and nearby years, the same album, a cover and its original,
+    the same film / game / anime (`soundtrack_works`), the Biblioteka playlists and own moods the
+    songs (or their artists) share (`playlist_affinity.dart`) and a slight tilt from the
+    listening stats (`taste_profile.dart`), weighted as Ustawienia › Radio i Odkrywaj says; at
+    most 8 per artist and 4 per album (both settings), one place per version family, no full albums or hidden
+    songs, the same list for the same song and settings; a song list with Odtwórz / Losowo,
+    whose queue is marked as the song's radio (`QueueOrigin.radioSeed`) — with "Radio bez
+    końca" on it gets 20 more songs like the last three heard whenever fewer than 5 of its own
+    are left (`PlaybackQueue.extendRadio`). Phone-only logic — MusicDatabase has no radio),
     Udostępnij (**→ Udostępnij utwór**, below), Wyświetl informacje o utworze (**implemented**: the
     full player's "Informacje o utworze" card in a sheet — `showSongInfoSheet` in `song_info.dart`); above them, in a smaller
     block, Pobierz utwór (**implemented**, `downloadEntry`: hidden for a phone file; "Pobieram…"
