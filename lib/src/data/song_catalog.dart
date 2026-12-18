@@ -412,9 +412,19 @@ class CatalogSong {
   /// [title] as search compares it ([normalizeForSearch]), worked out once.
   String get searchTitle => _normalizedTitle;
 
+  /// [title] normalized, and without a remaster named after a dash ("Beautiful World -2021
+  /// Remastered" — [remasterSuffix]): music.db's older rows still hold it (MusicDatabase cuts it
+  /// now), and it never makes another recording. For the title indexes only.
+  List<String> get _ownTitleKeys {
+    final bare = title.replaceFirst(remasterSuffix, '');
+    return bare == title || bare.trim().isEmpty
+        ? [_normalizedTitle]
+        : [_normalizedTitle, normalizeForSearch(bare)];
+  }
+
   /// [title], [titleLatin] and [otherTitles], normalized, each once.
   Set<String> get _normalizedTitles => {
-    _normalizedTitle,
+    ..._ownTitleKeys,
     for (final other in [?titleLatin, ...otherTitles])
       normalizeForSearch(other),
   }..remove('');
@@ -1686,15 +1696,28 @@ class SongCatalog extends ChangeNotifier {
         ? null
         : normalizeForSearch(credit.performer!);
     final covers = _titled(credit.title, project, everyTitle: everyTitle);
-    if (covers
-            .where(
-              (s) =>
-                  s.coverOf != null &&
-                  (byArtist(s) || s._normalizedArtists.contains(performer)),
-            )
-            .firstOrNull
-        case final cover?) {
+    bool markedCover(CatalogSong s) =>
+        s.coverOf != null &&
+        (byArtist(s) || s._normalizedArtists.contains(performer));
+    if (covers.where(markedCover).firstOrNull case final cover?) {
       return cover;
+    }
+    // "Dragostea Din Tei (Numa Numa) (Medieval Cover)" by Middle Ages (playlist "Ну пиздець!",
+    // 2026-12-18): the song's other name in a bracket — the performer's cover of the title
+    // without it, only a row marked as a cover.
+    if (_trailingAltTitle.firstMatch(credit.title) case final alt?
+        when alt.start > 0 &&
+            versionKindOf(alt[1]!) == null &&
+            !namesRelease(alt[1]!)) {
+      final bare = credit.title.substring(0, alt.start).trim();
+      if (_titled(
+            bare,
+            project,
+            everyTitle: everyTitle,
+          ).where(markedCover).firstOrNull
+          case final cover?) {
+        return cover;
+      }
     }
     // "The Edge of Glory (Lady Gaga cover)" by Walk off the Earth: their song of that title not
     // marked as a cover yet — only when the credit names an artist music.db knows, and not the
@@ -1714,6 +1737,8 @@ class SongCatalog extends ChangeNotifier {
         )
         .firstOrNull;
   }
+
+  static final _trailingAltTitle = RegExp(r'\s*[(\[]([^()\[\]]*\S)[)\]]\s*$');
 
   // "(Lady Gaga Cover)": the artist a cover credit names.
   static final _coveredName = RegExp(
@@ -1767,7 +1792,8 @@ class SongCatalog extends ChangeNotifier {
   /// title marking a version ([readVersion]) names only versions of that kind, the same marker
   /// first, and rows still titled with the marker (not looked at by MusicDatabase's "Find
   /// versions" yet); any other title never names a version. A plain "(Version)" may be anything
-  /// ("Taylor's Version"), so it narrows nothing: such a version first, then songs titled so.
+  /// ("Taylor's Version"), so it narrows nothing: such a version first, then songs titled so,
+  /// and for one naming only an edition ("US Version" — [_namesEdition]) the song without it.
   /// A title with the marker run on, no bracket or dash ("Dancing Shoes KAMP! REMIX"), can't be
   /// cut by [readVersion]; it names the version whose title and marker together read so, after
   /// any song titled so.
@@ -1784,7 +1810,7 @@ class SongCatalog extends ChangeNotifier {
             'wszystkie tytuły',
             (song) => song._normalizedTitles,
           )
-        : _byTitle ??= _indexBy('tytuły', (song) => [song._normalizedTitle]);
+        : _byTitle ??= _indexBy('tytuły', (song) => song._ownTitleKeys);
     Iterable<CatalogSong> titledSo(String title) =>
         (byTitle[normalizeForSearch(title)] ?? const <CatalogSong>[]).where(
           (song) => song.project == project,
@@ -1830,8 +1856,32 @@ class SongCatalog extends ChangeNotifier {
       ...titled,
       if (wanted.kind != VersionKind.other)
         ...versions.where((s) => s.version!.markerKey != marker),
+      // "In the Shadows (US Version)" (playlist "Ну пиздець!", 2026-12-18): a plain "version"
+      // naming only an edition or a region's release never narrows the match — last, the song
+      // without it. Any other ("Love Version", "Disco Version") still names another recording.
+      if (wanted.kind == VersionKind.other && _namesEdition(wanted.label))
+        for (final song in titledSo(wanted.title))
+          if (song.version == null) song,
     ];
   }
+
+  /// Whether a plain "version" marker [label] names only which edition or region's release
+  /// it is ("US Version", "Single Version", "Deluxe Edition Version"), every word of it but
+  /// "version" one of [_editionWords]. A language's version ("English Version") may be sung
+  /// otherwise, so it isn't one.
+  static bool _namesEdition(String? label) {
+    final words = normalizeForSearch(label).split(' ')
+      ..removeWhere((w) => w.isEmpty || w == 'version' || w == 'wersja');
+    return words.isNotEmpty && words.every(_editionWords.contains);
+  }
+
+  static const _editionWords = {
+    'us', 'usa', 'uk', 'eu', 'euro', 'european', 'american', 'international', //
+    'jp', 'japan', 'world', 'worldwide', 'single', 'album', 'ep', 'lp', 'cd',
+    'vinyl', 'digital', 'deluxe', 'standard', 'special', 'edition', 'bonus',
+    'video', 'mv', 'original', 'release', 'censored', 'uncensored',
+    'edited', 'mono', 'stereo', 'promo',
+  };
 
   /// Every song under each of its [keys], once per key.
   Map<String, List<CatalogSong>> _indexBy(
@@ -2405,10 +2455,26 @@ class SongCatalog extends ChangeNotifier {
     if (_bySoundtrackTitle(titlesToMatch(title), artist) case final song?) {
       return song;
     }
-    return known || !byTitleAlone
+    return known || !byTitleAlone || !_looksLikeChannel(artist)
         ? null
         : _byDistinctiveTitle(titlesToMatch(title), artist);
   }
+
+  /// Whether [artist] reads like a YouTube channel's handle rather than a performer's name: a
+  /// digit, words glued in camel case ("KianLowes", "BlasphemousFilms"), "_" or "." inside, one
+  /// word all in small letters ("thericeburner"), or a channel's word ("official", "vevo").
+  /// "Rick Astley" (playlist "Ну пиздець!", 2026-12-18) names its performer: another artist's
+  /// song of the title (The Black Keys' "Never Gonna Give You Up") is never it.
+  static bool _looksLikeChannel(String artist) {
+    final name = artist.trim();
+    return _digitOrGlue.hasMatch(name) ||
+        _camelCase.hasMatch(name) ||
+        (!name.contains(_whitespace) && name == name.toLowerCase()) ||
+        normalizeForSearch(name).split(' ').any(_channelJunkWords.contains);
+  }
+
+  static final _digitOrGlue = RegExp(r'[\d_]|\p{L}\.\p{L}', unicode: true);
+  static final _camelCase = RegExp(r'\p{Ll}\p{Lu}', unicode: true);
 
   /// For an uploader's "`<work> Soundtrack - <title>`" whose work music.db doesn't credit
   /// ("Fifa 11 Soundtrack - W.A.R.R.I.O.R.", "Mafia Soundtrack - Tiger rag" — playlist "ффф
@@ -2460,6 +2526,9 @@ class SongCatalog extends ChangeNotifier {
     bool known,
   ) sync* {
     if (withoutLatinGloss(artist) case final bare?) yield (title, bare);
+    // "TheCranberriesTV": a track stored with the artist's old channel's name (playlist "Ну
+    // пиздець!", 2026-12-18).
+    if (withoutTvSuffix(artist) case final bare?) yield (title, bare);
     if (bulletedTitle(title, artist) case (artist: _, title: final song)) {
       yield (song, artist);
     }
@@ -2912,7 +2981,7 @@ class SongCatalog extends ChangeNotifier {
       ? const []
       : [
           for (final title in {
-            song.title,
+            song.title.replaceFirst(remasterSuffix, ''),
             ?song.titleLatin,
             ...song.otherTitles,
           })
@@ -2978,12 +3047,50 @@ class SongCatalog extends ChangeNotifier {
         }
       }
     }
+    if (_byTopicArtistWord(parsed, channel) case final song?) return song;
     if (_byTitlePart(parsed.title, parsed.artist) case final song?) {
       return song;
     }
     return _pastExactNames(titlesToMatch(parsed.title), parsed.artist) ??
         _byOtherReadings(parsed.title, parsed.artist, byTitleAlone: false);
   }
+
+  /// For a YouTube Music "`<Artist> - Topic`" channel naming an artist music.db doesn't know by
+  /// that name: the song titled so (versions kept apart as [_titled] says) of the one artist
+  /// one of whose names starts or ends with it as whole words — "Utada - Topic" is 宇多田ヒカル,
+  /// her Latin forms "Hikaru Utada" / "Utada Hikaru" (playlist "Ну пиздець!", 2026-12-18). A
+  /// Topic channel's name is the artist YouTube credits, so a part of a name is safe enough
+  /// there, with the title to agree; a name under four letters, or several artists: none.
+  CatalogSong? _byTopicArtistWord(
+    ({String artist, String title}) parsed,
+    String channel,
+  ) {
+    if (!_topicChannel.hasMatch(channel) ||
+        artistNamed(parsed.artist) != null) {
+      return null;
+    }
+    final key = normalizeForSearch(parsed.artist);
+    if (key.replaceAll(' ', '').length < 4) return null;
+    bool namesPart(CatalogSong s) => s._normalizedArtists.any(
+      (name) => name.startsWith('$key ') || name.endsWith(' $key'),
+    );
+    for (final everyTitle in [false, true]) {
+      for (final title in titlesToMatch(parsed.title)) {
+        final found = _titled(
+          title,
+          null,
+          everyTitle: everyTitle,
+        ).where(namesPart).toList();
+        if (found.isEmpty) continue;
+        return {for (final s in found) s.artistLabel}.length == 1
+            ? found.first
+            : null;
+      }
+    }
+    return null;
+  }
+
+  static final _topicChannel = RegExp(r'\s-\s*topic$', caseSensitive: false);
 
   /// The one version ([CatalogSong.version]) of a reading's title and artist whose own label
   /// (`songs.version_label`) the video names — in its title, past the song's own name, or as
@@ -3001,7 +3108,7 @@ class SongCatalog extends ChangeNotifier {
     final channelKey = normalizeForSearch(channel);
     final byTitle = _byTitle ??= _indexBy(
       'tytuły',
-      (song) => [song._normalizedTitle],
+      (song) => song._ownTitleKeys,
     );
     final found = <CatalogSong>{};
     for (final r in readings) {

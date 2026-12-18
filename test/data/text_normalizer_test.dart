@@ -39,6 +39,25 @@ void main() {
     },
   );
 
+  test('styled letters of the Mathematical Alphanumeric Symbols read as '
+      'plain ones, as NFKC writes them', () {
+    // Classix Nouveaux's upload (playlist "Ну пиздець!", 2026-12-18).
+    expect(
+      foldStyledLetters('𝐂𝐥𝐚𝐬𝐬𝐢𝐱 𝐍𝐨𝐮𝐯𝐞𝐚𝐮𝐱'),
+      'Classix Nouveaux',
+    );
+    expect(
+      foldStyledLetters('𝒫𝑒𝓇𝒻𝓊𝓂𝑒 𝑀𝒶𝒹𝑜𝓃𝓃𝒶'),
+      'Perfume Madonna',
+    );
+    expect(foldStyledLetters('ℎ𝑒𝓁𝓁ℴ 𝟏𝟗𝟖𝟓 𝚖𝚘𝚗𝚘'), 'hello 1985 mono');
+    expect(foldStyledLetters('Zwykły tytuł ﾃﾚ'), 'Zwykły tytuł ﾃﾚ');
+    expect(
+      normalizeForSearch('𝐍𝐞𝐯𝐞𝐫 𝐍𝐞𝐯𝐞𝐫 𝐂𝐨𝐦𝐞𝐬'),
+      'never never comes',
+    );
+  });
+
   test('normalizeForSearch: punctuation, spaces, apostrophes, case', () {
     expect(normalizeForSearch("  Don't\tStop_Me--NOW!  "), 'dont stop_me now');
     expect(normalizeForSearch('a\u00a0b\u3000c\u2028d'), 'a b c d');

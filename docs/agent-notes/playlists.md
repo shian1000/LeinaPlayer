@@ -288,7 +288,26 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    one-letter change in a four-letter word of a title of ≥ 3 words and ≥ 15 letters ("boonika bata
    doba"); a compilation before a glued "Artist- Title" ("FIFA 12 Soundtrack- Alex Metric and
    Steve- Open Your Eyes") and a tight dash after a joined credit of known artists ("Jura
-   Stublić & Film-Srce na cesti"). Not done: a " - Topic" channel with no name ("Melancholia") —
+   Stublić & Film-Srce na cesti"). Playlist "Ну пиздець!" (2026-12-18; 1 of 12 benchmark cases
+   found before, 10 after — "Defekt mózgu" by "Defekt Muzgó" and Vixen's "Vix.N" upload are
+   music.db's data): a plain "(US Version)" naming only an edition or region (`_namesEdition`)
+   falls back to the plain song last in `_titled` (MusicDatabase's rule that a plain "version"
+   never narrows; "Love Version", "Disco Version", a language's version still do); a cover credit
+   with the song's other name in a bracket ("Dragostea Din Tei (Numa Numa) (Medieval Cover)") is
+   the performer's marked cover of the title without it (`_exact`); "Title Artist feat.X" after
+   the dash; halfwidth "｢｣" like "「」"; 'A & B “C” - Title' reads the quotes as part of the credit
+   when every name of it is a known artist ("FA Koprivnica"); a bracket of a version and a
+   remaster ("(… Acoustica Mix / 2014 Remastered)") keeps the version — dropping it sent the
+   original as the request; a remaster after a dash ("-2021 Remastered-", `remasterSuffix`) is cut
+   for matching and from music.db's titles in the title indexes; a "` - Topic`" channel's name
+   that starts or ends one name of exactly one artist with a song of the title ("Utada" —
+   "Hikaru Utada", `_byTopicArtistWord`); Mathematical Alphanumeric letters ("𝐂𝐥𝐚𝐬𝐬𝐢𝐱") folded
+   as NFKC does (`foldStyledLetters`, in the parse and in `normalizeForSearch`) and
+   "(Unofficial)" is junk; a hashtag that is the whole part after the dash is the title ("Vavan
+   Noggano - #НЕКОРОНА"); "TheCranberriesTV" is The Cranberries when music.db knows the name
+   (`withoutTvSuffix`, the channel and a stored artist). `_byDistinctiveTitle` guesses only for
+   an artist that looks like a channel's handle (`_looksLikeChannel`): a stored "Rick Astley"
+   track had been linked to The Black Keys' "Never Gonna Give You Up". Not done: a " - Topic" channel with no name ("Melancholia") —
    the "Provided to YouTube by" description would name the artists, but playlist items carry
    no description (NewPipe / youtube_explode) and a call per video isn't worth it; a bare
    "Artist , Title" is read only when the artist is known (`channelVideoReadings`). Stored

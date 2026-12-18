@@ -85,9 +85,45 @@ final _marks = RegExp(r'[\p{Mn}\p{Me}\p{Cf}]', unicode: true);
 final _punctuation = RegExp(r'[^\p{L}\p{N}_\s]', unicode: true);
 final _spaces = RegExp(r'\s+');
 
+// Letterlike Symbols standing in the holes of the Mathematical Alphanumeric Symbols block
+// ("ℎ" is italic h, "ℬ" script B), as NFKC writes them.
+const _letterlike = {
+  0x2102: 'C', 0x210A: 'g', 0x210B: 'H', 0x210C: 'H', 0x210D: 'H', //
+  0x210E: 'h', 0x2110: 'I', 0x2111: 'I', 0x2112: 'L', 0x2115: 'N',
+  0x2119: 'P', 0x211A: 'Q', 0x211B: 'R', 0x211C: 'R', 0x211D: 'R',
+  0x2124: 'Z', 0x2128: 'Z', 0x212C: 'B', 0x212D: 'C', 0x212F: 'e',
+  0x2130: 'E', 0x2131: 'F', 0x2133: 'M', 0x2134: 'o',
+};
+
+/// [text] with the styled letters and digits of Unicode's Mathematical Alphanumeric Symbols
+/// (U+1D400–U+1D7FF: bold "𝐂𝐥𝐚𝐬𝐬𝐢𝐱", italic, script, fraktur, double-struck, sans-serif,
+/// monospace — the "fancy fonts" uploaders write titles in) as plain ASCII, as NFKC writes them:
+/// "𝐍𝐞𝐯𝐞𝐫 𝐍𝐞𝐯𝐞𝐫 𝐂𝐨𝐦𝐞𝐬" is "Never Never Comes" (playlist "Ну пиздець!", 2026-12-18). The
+/// styled Greek letters stay. [text] itself when it has none.
+String foldStyledLetters(String text) {
+  if (!text.codeUnits.any((u) => u == 0xD835 || (u >= 0x2102 && u <= 0x2134))) {
+    return text;
+  }
+  final out = StringBuffer();
+  for (final rune in text.runes) {
+    if (rune >= 0x1D400 && rune <= 0x1D6A3) {
+      // Thirteen styles of 52 letters, A–Z then a–z.
+      final i = (rune - 0x1D400) % 52;
+      out.writeCharCode(i < 26 ? 0x41 + i : 0x61 + i - 26);
+    } else if (rune >= 0x1D7CE && rune <= 0x1D7FF) {
+      out.writeCharCode(0x30 + (rune - 0x1D7CE) % 10);
+    } else if (_letterlike[rune] case final letter?) {
+      out.write(letter);
+    } else {
+      out.writeCharCode(rune);
+    }
+  }
+  return out.toString();
+}
+
 String normalizeForSearch(String? text) {
   if (text == null || text.isEmpty) return '';
-  text = _fixMixedScriptWords(text);
+  text = _fixMixedScriptWords(foldStyledLetters(text));
   final buffer = StringBuffer();
   for (final unit in text.codeUnits) {
     final replacement = _letterMap[unit];

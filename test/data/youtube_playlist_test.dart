@@ -1227,7 +1227,8 @@ void main() {
           'Madonna | American Life "Director\'s Cut UNCENSORED Version"',
           perfume,
         ),
-        (artist: perfume, title: 'Madonna'),
+        // The channel's styled letters as plain ones (playlist "Ну пиздець!", 2026-12-18).
+        (artist: 'Perfume Madonna', title: 'Madonna'),
       );
       // The channel or junk alone after the pipe is still a suffix.
       expect(p('Madonna | Official Video', 'x'), (
@@ -1725,6 +1726,115 @@ void main() {
         titleCoreKey('Enter The Ninja (Explicit Version)'),
         'enter the ninja',
       );
+    });
+  });
+
+  group('the playlist "Ну пиздець!" (2026-12-18)', () {
+    String? artistNamed(String name) => const {
+      'ogenj': 'Ogenj',
+      'fa koprivnica': 'FA Koprivnica',
+      'vavan noggano': 'Vavan Noggano',
+      'the cranberries': 'The Cranberries',
+      'thecranberries': 'The Cranberries',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test(
+      'a self-titled song with junk after it keeps its name as the title',
+      () {
+        expect(p('Defekt Muzgó - Defekt Muzgó (HQ)', 'Oskar -__-'), (
+          artist: 'Defekt Muzgó',
+          title: 'Defekt Muzgó',
+        ));
+        // A self-titled release still keeps its name.
+        expect(
+          p('Skinshape - Skinshape LP [Full Album]', 'x').title,
+          'Skinshape LP [Full Album]',
+        );
+      },
+    );
+
+    test('the artist named again after the title, with a guest', () {
+      expect(
+        p(
+          'MINMI - imacoco MINMI feat.T-SPICE official Music Video',
+          'MINMI channel',
+        ),
+        (artist: 'MINMI feat. T-SPICE', title: 'imacoco'),
+      );
+      expect(p('MINMI - imacoco MINMI', 'x').title, 'imacoco MINMI');
+    });
+
+    test('halfwidth corner brackets', () {
+      expect(p('MINMI｢T.T.T.｣', 'MINMI'), (artist: 'MINMI', title: 'T.T.T.'));
+      expect(p('MINMI｢STEP｣', 'MINMI'), (artist: 'MINMI', title: 'STEP'));
+    });
+
+    test('quotes inside a joined credit of known artists, the title after the '
+        'dash', () {
+      expect(
+        p(
+          'Ogenj & FA “Koprivnica” - Kaj nebi bilo (Official Music Video)',
+          'Ogenj',
+        ),
+        (artist: 'Ogenj & FA Koprivnica', title: 'Kaj nebi bilo'),
+      );
+      // Without known artists the quotes stay the song.
+      expect(
+        parseYouTubeTrack('Ogenj & FA “Koprivnica” - Kaj nebi bilo', 'Ogenj'),
+        (artist: 'Ogenj & FA', title: 'Koprivnica'),
+      );
+    });
+
+    test(
+      'a version beside a remaster in one bracket stays, the remaster goes',
+      () {
+        expect(
+          p(
+            'Beautiful World (Planitb Acoustica Mix / 2014 Remastered)',
+            'Utada - Topic',
+          ),
+          (artist: 'Utada', title: 'Beautiful World (Planitb Acoustica Mix)'),
+        );
+        expect(
+          p('Song (Official Video / 2014 Remastered)', 'Band - Topic').title,
+          'Song',
+        );
+        expect(
+          titlesToMatch('Beautiful World -2021 Remastered-'),
+          contains('Beautiful World'),
+        );
+        expect(
+          titlesToMatch('Beautiful World - Remastered 2009'),
+          contains('Beautiful World'),
+        );
+      },
+    );
+
+    test('styled letters read as plain ones; "(Unofficial)" is junk', () {
+      expect(
+        p(
+          '𝐂𝐥𝐚𝐬𝐬𝐢𝐱 𝐍𝐨𝐮𝐯𝐞𝐚𝐮𝐱 - 𝐍𝐞𝐯𝐞𝐫 𝐍𝐞𝐯𝐞𝐫 𝐂𝐨𝐦𝐞𝐬 (𝐔𝐧𝐨𝐟𝐟𝐢𝐜𝐢𝐚𝐥)',
+          'Віталій',
+        ),
+        (artist: 'Classix Nouveaux', title: 'Never Never Comes'),
+      );
+    });
+
+    test('a hashtag that is the whole title after the dash', () {
+      expect(p('Vavan Noggano - #НЕКОРОНА', 'VAVAN'), (
+        artist: 'Vavan Noggano',
+        title: '#НЕКОРОНА',
+      ));
+      // Hashtags beside a title still go.
+      expect(p('Kayah - Testosteron #hot16', 'x').title, 'Testosteron');
+    });
+
+    test('a channel named "<Artist>TV" is a known artist', () {
+      expect(p('Dreams', 'TheCranberriesTV').artist, 'The Cranberries');
+      expect(p('Song', 'UnknownBandTV').artist, 'UnknownBandTV');
+      expect(withoutTvSuffix('MTV'), isNull);
     });
   });
 }

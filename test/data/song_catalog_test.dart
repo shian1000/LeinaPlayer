@@ -2791,6 +2791,149 @@ void main() {
       expect(video('Phantom Brave "BAR" OST', 'RpgOverlordGamer'), 313);
     });
 
+    test('the playlist "Ну пиздець!" (2026-12-18): an edition\'s version, a '
+        'cover under another name, a guest after the artist named again, '
+        'halfwidth corner brackets, a credit in quotes, a Topic channel\'s '
+        'Latin name, styled letters, a hashtag title, no other artist\'s '
+        'song of the title', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final column in [
+        'covered_artist_id INTEGER',
+        'version_kind TEXT',
+        'version_label TEXT',
+        'version_of INTEGER',
+      ]) {
+        await db.execute('ALTER TABLE songs ADD COLUMN $column');
+      }
+      for (final (id, name, synonyms) in [
+        (400, 'The Rasmus', null),
+        (401, 'Middle Ages', null),
+        (402, 'O-Zone', null),
+        (403, 'MINMI', 'MINMI channel'),
+        (404, 'Ogenj', null),
+        (405, 'FA Koprivnica', null),
+        (406, '宇多田ヒカル', 'Hikaru Utada, Utada Hikaru'),
+        (407, 'Classix Nouveaux', null),
+        (408, 'Vavan Noggano', null),
+        (409, 'The Black Keys', null),
+        (410, 'The Cranberries', null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+        });
+      }
+      for (final (id, title, artist, covered, kind, label, of) in [
+        (500, 'In the Shadows', 400, null, null, null, null),
+        (501, 'Dragostea Din Tei', 401, 402, null, null, null),
+        (502, 'Dragostea din tei', 402, null, null, null, null),
+        (503, 'imacoco', 403, null, null, null, null),
+        (504, 'T.T.T.', 403, null, null, null, null),
+        (505, 'Step', 403, null, null, null, null),
+        (506, 'Kaj nebi bilo', 404, null, null, null, null),
+        // Titles MusicDatabase stored with the remaster before it cut it.
+        (507, 'Beautiful World -2021 Remastered-', 406, null, null, null, null),
+        (
+          508,
+          'Beautiful World -2021 Remastered',
+          406,
+          null,
+          'remix',
+          'PLANiTb Acoustica Mix',
+          507,
+        ),
+        (509, 'Never Never Comes', 407, null, null, null, null),
+        (510, '#НЕКОРОНА', 408, null, null, null, null),
+        (511, 'Never Gonna Give You Up', 409, null, null, null, null),
+        (512, 'Dreams', 410, null, null, null, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'covered_artist_id': covered,
+          'version_kind': kind,
+          'version_label': label,
+          'version_of': of,
+        });
+      }
+      await db.rawInsert(
+        "INSERT INTO additional_song_artists VALUES (506, 405, 'main')",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+      int? found(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+
+      // A plain "version" naming a region's release is the song without it; any other
+      // "version" still names another recording.
+      expect(
+        video('The Rasmus - In the Shadows (US Version)', 'TheRasmusVEVO'),
+        500,
+      );
+      expect(found('The Rasmus', 'In the Shadows (Love Version)'), isNull);
+      // The performer's cover, its other name in a bracket; never the original's row.
+      expect(
+        video('Dragostea Din Tei (Numa Numa) (Medieval Cover)', 'Middle Ages'),
+        501,
+      );
+      expect(
+        video(
+          'MINMI - imacoco MINMI feat.T-SPICE official Music Video',
+          'MINMI channel',
+        ),
+        503,
+      );
+      expect(video('MINMI｢T.T.T.｣', 'MINMI'), 504);
+      expect(video('MINMI｢STEP｣', 'MINMI'), 505);
+      expect(
+        video(
+          'Ogenj & FA “Koprivnica” - Kaj nebi bilo (Official Music Video)',
+          'Ogenj',
+        ),
+        506,
+      );
+      // A Topic channel's Latin name; the version kept beside the remaster's junk, the
+      // stored titles' " -2021 Remastered" not counting.
+      expect(
+        video(
+          'Beautiful World (Planitb Acoustica Mix / 2014 Remastered)',
+          'Utada - Topic',
+        ),
+        508,
+      );
+      expect(video('Beautiful World', 'Utada - Topic'), 507);
+      expect(found('宇多田ヒカル', 'Beautiful World - 2014 Remaster'), 507);
+      expect(video('Beautiful World', 'Hikar - Topic'), isNull);
+      expect(
+        video(
+          '𝐂𝐥𝐚𝐬𝐬𝐢𝐱 𝐍𝐨𝐮𝐯𝐞𝐚𝐮𝐱 - 𝐍𝐞𝐯𝐞𝐫 𝐍𝐞𝐯𝐞𝐫 𝐂𝐨𝐦𝐞𝐬 (𝐔𝐧𝐨𝐟𝐟𝐢𝐜𝐢𝐚𝐥)',
+          'Віталій',
+        ),
+        509,
+      );
+      expect(video('Vavan Noggano - #НЕКОРОНА', 'VAVAN'), 510);
+      // An upload naming its artist, whom music.db doesn't know: not another artist's song
+      // of that title — a channel's handle may still be guessed at.
+      expect(
+        video(
+          'Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)',
+          'Rick Astley',
+        ),
+        isNull,
+      );
+      expect(found('Rick Astley', 'Never Gonna Give You Up'), isNull);
+      expect(found('RickAstleyFan', 'Never Gonna Give You Up'), 511);
+      // A track stored with the artist's old channel's name.
+      expect(found('TheCranberriesTV', 'Dreams'), 512);
+      expect(video('Dreams', 'TheCranberriesTV'), 512);
+    });
+
     test('YouTube link: id, "N/A" annotation, or nothing stored', () async {
       await loadSample();
       CatalogSong song(String title) => catalog.search(title).first;

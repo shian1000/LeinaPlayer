@@ -196,8 +196,10 @@ _readYouTubeTrack(
   String channel,
   String? Function(String name)? artistNamed,
 ) {
-  videoTitle = _orIfEmpty(withoutEmoji(videoTitle), videoTitle);
-  channel = _orIfEmpty(withoutEmoji(channel), channel);
+  videoTitle = foldStyledLetters(
+    _orIfEmpty(withoutEmoji(videoTitle), videoTitle),
+  );
+  channel = foldStyledLetters(_orIfEmpty(withoutEmoji(channel), channel));
   var title = videoTitle
       .replaceAllMapped(_doubledBracket, (m) => '(${m.group(1)!})')
       .replaceFirst(_trackNumber, '');
@@ -243,7 +245,17 @@ _readYouTubeTrack(
     for (final tag in _hashtag.allMatches(withHashtags))
       if (tag.group(0)!.substring(1) case final word when word.isNotEmpty) word,
   ];
-  title = title.replaceAll(_hashtag, ' ').replaceAll(_spaces, ' ').trim();
+  // "Vavan Noggano - #НЕКОРОНА" (playlist "Ну пиздець!", 2026-12-18): a hashtag that is the
+  // whole part after the dash is the song's title — music.db's "#НЕКОРОНА".
+  final hashtagTitle = switch (_splitSpaced(title)) {
+    (_, final right) => normalizeForSearch(
+      right.replaceAll(_hashtag, ' '),
+    ).isEmpty,
+    null => false,
+  };
+  if (!hashtagTitle) {
+    title = title.replaceAll(_hashtag, ' ').replaceAll(_spaces, ' ').trim();
+  }
   // A title that is nothing but hashtags ("#Życzliwość") is their words.
   if (title.isEmpty) {
     title = withHashtags.replaceAll('#', ' ').replaceAll(_spaces, ' ').trim();
@@ -340,6 +352,19 @@ _readYouTubeTrack(
   song = stripTrailingJunkSuffix(
     _stripJunkTail(song).replaceFirst(_trailingOfficial, ''),
   ).replaceAll(_doubleQuotes, '').trim();
+  // "MINMI - imacoco MINMI feat.T-SPICE official Music Video" (playlist "Ну пиздець!",
+  // 2026-12-18): the artist named again after the title, with the guest.
+  if (fromTitle && artist.isNotEmpty) {
+    final again = RegExp(
+      '^(.*\\S)\\s+${RegExp.escape(artist)}\\s+'
+      r'(?:(?:feat|ft)\.\s*|(?:feat|ft|featuring)\s+)(\S.*)$',
+      caseSensitive: false,
+    ).firstMatch(song);
+    if (again != null) {
+      artist = '$artist feat. ${again[2]!.trim()}';
+      song = again[1]!.trim();
+    }
+  }
   if (gluedCollaborator(song) case (:final guest, title: final rest)
       when fromTitle) {
     artist = '$artist feat. $guest';
@@ -409,11 +434,21 @@ String _withoutJunkBrackets(String title) {
       when credits.start > 0 && _isJunkBracket(credits.group(1)!)) {
     title = title.substring(0, credits.start);
   }
-  return title.replaceAllMapped(
-    _anyBracket,
-    (m) => _isJunkBracket(m.group(1)!) ? ' ' : m.group(0)!,
-  );
+  return title.replaceAllMapped(_anyBracket, (m) {
+    final inside = m.group(1)!;
+    if (!_isJunkBracket(inside)) return m.group(0)!;
+    // "(Planitb Acoustica Mix / 2014 Remastered)" (playlist "Ну пиздець!", 2026-12-18): a
+    // version beside the release's junk keeps its bracket — without the version the request
+    // named the original song.
+    final versions = [
+      for (final part in inside.split(_slash))
+        if (versionKindOf(part) != null && !_isJunkBracket(part)) part.trim(),
+    ];
+    return versions.isEmpty ? ' ' : ' (${versions.join(' / ')}) ';
+  });
 }
+
+final _slash = RegExp(r'\s*/\s*');
 
 // "*CD Quality*", "*HQ*": the upload's quality between asterisks, anywhere in the title.
 final _starredQuality = RegExp(
@@ -1146,6 +1181,7 @@ List<String> titlesToMatch(String title) {
         .replaceFirst(_tvShow, '')
         .replaceFirst(_dashedJunkWord, '')
         .replaceFirst(_dashedYear, '')
+        .replaceFirst(remasterSuffix, '')
         .replaceFirst(_yearAfterBracket, '')
         .trim()
         .replaceFirst(_leftoverSeparator, '')
@@ -1167,6 +1203,15 @@ List<String> titlesToMatch(String title) {
       clean.replaceFirst(_leadingTrackNumber, ''),
   }.toList();
 }
+
+// "Beautiful World -2021 Remastered-", "Song - 2011 Remaster", "Song - Remastered 2009": a
+// remaster named after a dash — which release, never another recording. MusicDatabase now cuts
+// it from titles; music.db's copy on the phone may still hold such titles.
+final remasterSuffix = RegExp(
+  r'\s+[-–—]\s*(?:(?:19|20)\d{2}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?'
+  r'(?:\s+(?:19|20)\d{2})?\s*[-–—]?\s*$',
+  caseSensitive: false,
+);
 
 // "One Vision (Extended) 1985": the year after the title's last bracket.
 final _yearAfterBracket = RegExp(r'(?<=[)\]])\s+(?:19|20)\d{2}$');
@@ -1414,7 +1459,7 @@ final _gluedDash = RegExp(r'(?<=\S)[-–—]\s+');
 /// YOUTUBE_TITLE_JUNK_MARKER_WORDS_ANYWHERE).
 final _junkAnywhere = RegExp(
   r'\b(animation|official|lyrics|lyric|visualiser|visualizer|video|clip|officiel|'
-  r'oryginał|subtitles|4k|remaster|remastered|oficial|teledysk|tekst)\b',
+  r'oryginał|subtitles|4k|remaster|remastered|oficial|unofficial|teledysk|tekst)\b',
   caseSensitive: false,
 );
 
@@ -1580,8 +1625,11 @@ final _soundtrackAfter = RegExp(
   r'^(?:ost|o\.s\.t\.?|soundtrack)$',
   caseSensitive: false,
 );
-// "嘘とカメレオン「されど奇術師は賽を振る」MV": Japanese corner brackets holding the title.
-final _cornerQuoted = RegExp(r'^([^「」『』]+?)\s*[「『]([^「」『』]+)[」』]\s*(.*)$');
+// "嘘とカメレオン「されど奇術師は賽を振る」MV": Japanese corner brackets holding the title;
+// halfwidth ones too, "MINMI｢T.T.T.｣" (playlist "Ну пиздець!", 2026-12-18).
+final _cornerQuoted = RegExp(
+  r'^([^「」『』｢｣]+?)\s*[「『｢]([^「」『』｢｣]+)[」』｣]\s*(.*)$',
+);
 // What may follow a cornered title: the upload's own words ("MV", "MUSIC VIDEO").
 final _cornerJunk = RegExp(
   r'^(?:(?:official|music|lyric|lyrics|video|mv|m/v|pv|audio|full|hd|hq|4k)\b\s*)+$',
@@ -1661,6 +1709,17 @@ String _featSpelled(String artist) {
     if (_splitSpaced(after) case (final name, final track)
         when artistNamed(name) != null) {
       return (name, track);
+    }
+    // 'Ogenj & FA “Koprivnica” - Kaj nebi bilo' (playlist "Ну пиздець!", 2026-12-18): the
+    // quotes are part of a joined credit of artists music.db knows (the folklore ensemble "FA
+    // Koprivnica"), the song comes after the dash.
+    final credit = '$artist $song';
+    final parts = artistCreditParts(credit);
+    if (after.isNotEmpty &&
+        normalizeForSearch(after.replaceAll(_junkOnlyWords, ' ')).isNotEmpty &&
+        (artistNamed(credit) != null ||
+            (parts != null && parts.every((p) => artistNamed(p) != null)))) {
+      return (credit, after);
     }
   }
   final words = artist.split(_spaces);
@@ -1873,6 +1932,16 @@ final _musicSuffix = RegExp(
   unicode: true,
 );
 final _featSuffix = RegExp(r'\s+feat\.\s.*$');
+// "TheCranberriesTV": a channel's "TV" glued to the name, after a small letter (so "MTV" stays).
+final _tvSuffix = RegExp(r'(?<=\p{Ll})TV$', unicode: true);
+
+/// [name] without a "TV" glued to its end ("TheCranberriesTV" → "TheCranberries"), the way an
+/// artist's old channel was named; `null` without one. The caller checks music.db knows the
+/// rest.
+String? withoutTvSuffix(String name) {
+  final bare = name.trim().replaceFirst(_tvSuffix, '');
+  return bare == name.trim() || bare.isEmpty ? null : bare;
+}
 
 /// The artist a channel stands for when the video's title names none ([parseYouTubeTrack]):
 /// [_cleanChannel]'s name, and without a "Music" suffix too ("PomplamooseMusic" → Pomplamoose)
@@ -1891,6 +1960,9 @@ String _channelArtist(
     if (bare != name &&
         (artistNamed?.call(bare) != null || _titleNames(videoTitle, bare))) {
       name = bare;
+    } else if (artistNamed?.call(withoutTvSuffix(name) ?? '')
+        case final known?) {
+      name = known;
     }
   }
   for (final part in videoTitle.split(_pipe).skip(1)) {
@@ -1931,6 +2003,15 @@ String _stripArtist(String song, String artist) {
     final bare = rest.replaceFirst(_leadingBracket, '').trim();
     // "Skinshape - Skinshape LP [Full Album]": a release named after the artist keeps its name.
     if (_releaseWord.hasMatch(bare)) return song;
+    // "Defekt Muzgó - Defekt Muzgó (HQ)" (playlist "Ну пиздець!", 2026-12-18): a self-titled
+    // song with only the upload's junk after it, never the junk as its title.
+    final junk = bare.isEmpty ? _anyBracket.firstMatch(rest) : null;
+    if (junk != null &&
+        junk.start == 0 &&
+        junk.end == rest.length &&
+        _isMatchingJunk(junk[1]!)) {
+      return song.substring(0, artist.length);
+    }
     return bare.isEmpty ? rest : bare;
   }
   return song;
