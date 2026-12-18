@@ -45,13 +45,20 @@ class _FakeBackend implements AudioBackend {
   void showParked(NowPlaying track) {}
 
   @override
-  Future<void> crossfadeTo(NowPlaying track, Duration fade) async {}
+  Future<void> crossfadeTo(
+    NowPlaying track,
+    Duration fade, {
+    Duration start = Duration.zero,
+  }) async {}
   @override
   Future<void> play() async {}
   @override
   Future<void> pause() async {}
   @override
   Future<void> fadeOutAndPause(Duration fade) => pause();
+
+  @override
+  Future<void> setMuted(bool muted) async {}
   @override
   Future<void> seek(Duration position) async {}
   @override

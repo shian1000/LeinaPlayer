@@ -35,6 +35,9 @@ import '../widgets/song_info.dart';
 import 'queue_screen.dart';
 import '../widgets/song_names.dart';
 import '../widgets/themed_icon.dart';
+import '../widgets/trim_sheet.dart';
+import '../widgets/trimmed_track.dart';
+import '../data/recording_trims.dart';
 
 const _id = 'Odtwarzacz';
 
@@ -1085,6 +1088,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   context,
                                   hit,
                                   idPrefix: '$_id › Menu (⋮)',
+                                  quickExtra: [?trimEntry(context, hit)],
                                 );
                               },
                             ),
@@ -1200,6 +1204,23 @@ class _MoodButton extends StatelessWidget {
   }
 }
 
+/// [theme] with a track showing what [trim] cuts off the song greyed out.
+SliderThemeData _trimmed(
+  SliderThemeData theme,
+  RecordingTrim trim,
+  Duration total,
+  AppPalette palette,
+) => trim.isEmpty
+    ? theme
+    : theme.copyWith(
+        trackShape: TrimmedTrackShape(
+          inner: theme.trackShape ?? const RoundedRectSliderTrackShape(),
+          trim: trim,
+          total: total,
+          cutColor: trimCutColor(palette),
+        ),
+      );
+
 /// Position slider with elapsed / total time; dragging only seeks on release. Tapping the
 /// total time switches it to the time left (and back), remembered like in Spotify.
 class _SeekBar extends StatefulWidget {
@@ -1218,6 +1239,8 @@ class _SeekBarState extends State<_SeekBar> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final total = widget.player.duration ?? Duration.zero;
+    final trim = widget.player.trim;
+    final end = trim.end ?? total;
     return StreamBuilder<Duration>(
       stream: widget.player.position,
       initialData: widget.player.currentPosition,
@@ -1229,27 +1252,32 @@ class _SeekBarState extends State<_SeekBar> {
         return Column(
           children: [
             SliderTheme(
-              data: palette.grooveSlider
-                  ? SliderTheme.of(context).copyWith(
-                      trackHeight: 6,
-                      trackShape: const RectangularSliderTrackShape(),
-                      thumbShape: _BlockThumbShape(palette.chip),
-                      overlayShape: SliderComponentShape.noOverlay,
-                      activeTrackColor: palette.accent,
-                      inactiveTrackColor: palette.lcdBack,
-                    )
-                  : SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 6,
+              data: _trimmed(
+                palette.grooveSlider
+                    ? SliderTheme.of(context).copyWith(
+                        trackHeight: 6,
+                        trackShape: const RectangularSliderTrackShape(),
+                        thumbShape: _BlockThumbShape(palette.chip),
+                        overlayShape: SliderComponentShape.noOverlay,
+                        activeTrackColor: palette.accent,
+                        inactiveTrackColor: palette.lcdBack,
+                      )
+                    : SliderTheme.of(context).copyWith(
+                        trackHeight: 3,
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 6,
+                        ),
+                        overlayShape: SliderComponentShape.noOverlay,
+                        activeTrackColor: palette.textPrimary,
+                        inactiveTrackColor: palette.textPrimary.withValues(
+                          alpha: 0.25,
+                        ),
+                        thumbColor: palette.textPrimary,
                       ),
-                      overlayShape: SliderComponentShape.noOverlay,
-                      activeTrackColor: palette.textPrimary,
-                      inactiveTrackColor: palette.textPrimary.withValues(
-                        alpha: 0.25,
-                      ),
-                      thumbColor: palette.textPrimary,
-                    ),
+                trim,
+                total,
+                palette,
+              ),
               child: Slider(
                 value: positionMs,
                 max: maxMs,
@@ -1282,7 +1310,7 @@ class _SeekBarState extends State<_SeekBar> {
                       valueListenable: _RemainingTime.shown,
                       builder: (context, remaining, _) => Text(
                         remaining
-                            ? '-${formatPlayerTime(total - Duration(milliseconds: positionMs.round()))}'
+                            ? '-${formatPlayerTime(end - Duration(milliseconds: positionMs.round()))}'
                             : formatPlayerTime(total),
                         style: TextStyle(
                           fontSize: AppFontSize.caption,

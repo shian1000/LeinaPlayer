@@ -240,6 +240,12 @@ const iconVariants = <int, (IconData, IconData, IconData, IconFill)>{
     Symbols.code_sharp,
     IconFill.themed,
   ), // code
+  0xe191: (
+    Symbols.content_cut,
+    Symbols.content_cut_rounded,
+    Symbols.content_cut_sharp,
+    IconFill.themed,
+  ), // content_cut
   0xf04d8: (
     Symbols.contrast,
     Symbols.contrast_rounded,
@@ -1254,6 +1260,7 @@ const iconVariantNames = {
   'cloud_outlined',
   'cloud_sync_outlined',
   'code',
+  'content_cut',
   'contrast',
   'copy',
   'create_new_folder_outlined',

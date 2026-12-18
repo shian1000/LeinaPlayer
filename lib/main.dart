@@ -22,6 +22,7 @@ import 'src/data/library_folders.dart';
 import 'src/data/listening_log.dart';
 import 'src/data/local_library.dart';
 import 'src/data/lyrics_offsets.dart';
+import 'src/data/recording_trims.dart';
 import 'src/data/mp3_conversion.dart';
 import 'src/data/recordings.dart';
 import 'src/data/account.dart';
@@ -445,6 +446,43 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     if (report != null) await _outbox.reportLyricsOffset(report);
   }
 
+  late final _recordingTrims = RecordingTrims(
+    _localLibrary.database,
+    serverTrimOf: _songCatalog.recordingTrim,
+    report: _reportRecordingTrim,
+  );
+
+  Future<void> _reportRecordingTrim(RecordingTrimChange change) async {
+    final report = RecordingTrimReport.of(
+      change,
+      additionalVideos: _songCatalog.additionalVideos,
+      artistNamed: _songCatalog.artistNamed,
+    );
+    if (report != null) await _outbox.reportRecordingTrim(report);
+  }
+
+  RecordingTrim _trimOf(NowPlaying track) {
+    final recording = track.recording;
+    if (!_sourceSettings.useTrims || recording == null) {
+      return RecordingTrim.none;
+    }
+    return _recordingTrims.trimOf(recording);
+  }
+
+  RecordingTrim? _shownTrim;
+
+  /// The trims, the setting or music.db changed: the player hears of it only when the song
+  /// playing gets another trim (music.db's notifications are many).
+  void _updateTrim() {
+    final trim = _player.trim;
+    if (trim == _shownTrim) return;
+    _shownTrim = trim;
+    _player.trimsChanged();
+  }
+
+  Widget _withTrims(Widget child) =>
+      RecordingTrimsScope(notifier: _recordingTrims, child: child);
+
   void _lyricsOffsetsPlaying() =>
       _lyricsOffsets.playing(_player.current?.recording);
   late final _listeningLog = ListeningLog(
@@ -575,6 +613,11 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     );
     _sourceSettings.addListener(_updateCrossfade);
     _sourceSettings.addListener(_updateLeveling);
+    _player.trimOf = _trimOf;
+    _recordingTrims.load();
+    for (final source in [_recordingTrims, _sourceSettings, _songCatalog]) {
+      source.addListener(_updateTrim);
+    }
     _spectra.onWanted = _measurer.prefer;
     _spectra.load().catchError(
       (Object e) => debugPrint('Loading the spectrum cache failed: $e'),
@@ -1219,6 +1262,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _moodFilter.dispose();
     _sourceSettings.removeListener(_updateCrossfade);
     _sourceSettings.removeListener(_updateLeveling);
+    for (final source in [_recordingTrims, _sourceSettings, _songCatalog]) {
+      source.removeListener(_updateTrim);
+    }
+    _recordingTrims.dispose();
     _leveling?.dispose();
     _player.dispose();
     _sourceSettings.dispose();
@@ -1312,44 +1359,45 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
                                                                       child: SpectraScope(
                                                                         notifier:
                                                                             _spectra,
-                                                                        child: YouTubeScope(
-                                                                          search:
-                                                                              _youTubeSearch,
-                                                                          audio:
-                                                                              _youTubeAudio,
-                                                                          playlists:
-                                                                              _youTubePlaylists,
-                                                                          child: ThemeScope(
-                                                                            notifier:
-                                                                                _themeController,
-                                                                            child: ListenableBuilder(
-                                                                              listenable: _themeController,
-                                                                              builder: (context, _) => MoodRecorderScope(
-                                                                                notifier: _moodRecorder,
-                                                                                child: MaterialApp(
-                                                                                  title: appName,
-                                                                                  navigatorObservers: [_perfRoutes],
-                                                                                  debugShowCheckedModeBanner: false,
-                                                                                  theme: buildAppTheme(_themeController.light),
-                                                                                  darkTheme: buildAppTheme(_themeController.dark),
-                                                                                  themeMode: _themeController.themeMode,
-                                                                                  locale: _themeController.locale,
-                                                                                  supportedLocales: AppLocalizations.supportedLocales,
-                                                                                  localizationsDelegates: AppLocalizations.localizationsDelegates,
-                                                                                  localeListResolutionCallback: (locales, _) => resolveSystemLocale(locales),
-                                                                                  // Tab screens have no AppBar to set the status-bar icon colour, so
-                                                                                  // match it to the active theme here (dark icons on light themes and
-                                                                                  // vice versa).
-                                                                                  builder: (context, child) {
-                                                                                    syncAppLocale(context);
-                                                                                    return AnnotatedRegion<SystemUiOverlayStyle>(
-                                                                                      value: Theme.of(context).brightness == Brightness.light
-                                                                                          ? SystemUiOverlayStyle.dark
-                                                                                          : SystemUiOverlayStyle.light,
-                                                                                      child: child!,
-                                                                                    );
-                                                                                  },
-                                                                                  home: AppShell(links: _incomingLinks.links),
+                                                                        child: _withTrims(
+                                                                          YouTubeScope(
+                                                                            search:
+                                                                                _youTubeSearch,
+                                                                            audio:
+                                                                                _youTubeAudio,
+                                                                            playlists:
+                                                                                _youTubePlaylists,
+                                                                            child: ThemeScope(
+                                                                              notifier: _themeController,
+                                                                              child: ListenableBuilder(
+                                                                                listenable: _themeController,
+                                                                                builder: (context, _) => MoodRecorderScope(
+                                                                                  notifier: _moodRecorder,
+                                                                                  child: MaterialApp(
+                                                                                    title: appName,
+                                                                                    navigatorObservers: [_perfRoutes],
+                                                                                    debugShowCheckedModeBanner: false,
+                                                                                    theme: buildAppTheme(_themeController.light),
+                                                                                    darkTheme: buildAppTheme(_themeController.dark),
+                                                                                    themeMode: _themeController.themeMode,
+                                                                                    locale: _themeController.locale,
+                                                                                    supportedLocales: AppLocalizations.supportedLocales,
+                                                                                    localizationsDelegates: AppLocalizations.localizationsDelegates,
+                                                                                    localeListResolutionCallback: (locales, _) => resolveSystemLocale(locales),
+                                                                                    // Tab screens have no AppBar to set the status-bar icon colour, so
+                                                                                    // match it to the active theme here (dark icons on light themes and
+                                                                                    // vice versa).
+                                                                                    builder: (context, child) {
+                                                                                      syncAppLocale(context);
+                                                                                      return AnnotatedRegion<SystemUiOverlayStyle>(
+                                                                                        value: Theme.of(context).brightness == Brightness.light
+                                                                                            ? SystemUiOverlayStyle.dark
+                                                                                            : SystemUiOverlayStyle.light,
+                                                                                        child: child!,
+                                                                                      );
+                                                                                    },
+                                                                                    home: AppShell(links: _incomingLinks.links),
+                                                                                  ),
                                                                                 ),
                                                                               ),
                                                                             ),

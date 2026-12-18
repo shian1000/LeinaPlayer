@@ -10,6 +10,7 @@ import '../data/album_covers.dart';
 import '../data/audio_quality.dart';
 import '../data/cover_credit.dart';
 import '../data/latin_names.dart';
+import '../data/recording_trims.dart';
 import '../data/recordings.dart';
 import '../data/version_names.dart';
 import '../l10n.dart';
@@ -118,8 +119,16 @@ abstract class AudioBackend {
 
   /// Starts [track] while the song playing now goes on, fading it out over [fade] as [track]
   /// fades in ("Przenikanie utworów"); from then on [position], [duration], [state] and the
-  /// controls are [track]'s.
-  Future<void> crossfadeTo(NowPlaying track, Duration fade);
+  /// controls are [track]'s. [track] starts at [start] (its trim).
+  Future<void> crossfadeTo(
+    NowPlaying track,
+    Duration fade, {
+    Duration start = Duration.zero,
+  });
+
+  /// Silences the song playing (or gives its sound back): it plays on past its trimmed end
+  /// while the next one loads, as a pause would let Android freeze the app.
+  Future<void> setMuted(bool muted);
 
   /// Shows [track] in the media notification without loading it ([PlayerController.park]):
   /// what's loaded stays there, paused, until the next [open].
@@ -472,14 +481,21 @@ class JustAudioBackend implements AudioBackend {
   void showParked(NowPlaying track) => _showTrack(track);
 
   @override
-  Future<void> crossfadeTo(NowPlaying track, Duration fade) async {
+  Future<void> crossfadeTo(
+    NowPlaying track,
+    Duration fade, {
+    Duration start = Duration.zero,
+  }) async {
     _endFade();
     final outgoing = _player;
     final incoming = _other;
     await incoming.setVolume(0);
     await _loading(incoming, track);
     try {
-      await incoming.setAudioSource(_sourceOf(track));
+      await incoming.setAudioSource(
+        _sourceOf(track),
+        initialPosition: start > Duration.zero ? start : null,
+      );
     } catch (_) {
       unawaited(incoming.stop());
       rethrow;
@@ -568,6 +584,9 @@ class JustAudioBackend implements AudioBackend {
   Future<void> seek(Duration position) => _player.seek(position);
 
   @override
+  Future<void> setMuted(bool muted) => _player.setVolume(muted ? 0 : 1);
+
+  @override
   Future<void> dispose() async {
     _endFade();
     _artChanged?.removeListener(_refreshArt);
@@ -600,6 +619,49 @@ class PlayerController extends ChangeNotifier {
 
   /// "Przenikanie utworów": how long a song's end overlaps the next one's start; zero = off.
   Duration crossfade = Duration.zero;
+
+  /// Where [track]'s music starts and ends ([RecordingTrims], none while "Pomijaj wstawki" is
+  /// off); call [trimsChanged] when what it says changes.
+  RecordingTrim Function(NowPlaying track)? trimOf;
+
+  /// The song's trim is being set ("Ustaw początek i koniec"): it plays whole meanwhile.
+  bool get editingTrim => _editingTrim;
+  bool _editingTrim = false;
+  set editingTrim(bool value) {
+    if (value == _editingTrim) return;
+    _editingTrim = value;
+    if (!value) _nearEndAsked = _fadePending;
+    notifyListeners();
+  }
+
+  /// The part of the song playing that's heard: its trim, as far as its length allows.
+  RecordingTrim get trim {
+    final track = _current;
+    final of = trimOf;
+    if (track == null || of == null || _editingTrim) return RecordingTrim.none;
+    return of(track).within(_duration);
+  }
+
+  /// [trimOf] says something else now.
+  void trimsChanged() {
+    if (!_fadePending) _nearEndAsked = false;
+    notifyListeners();
+  }
+
+  /// Where the song's music ends: its trim's end, else its whole length.
+  Duration? get _end => trim.end ?? _duration;
+
+  /// How long the song is heard ([trim] taken off), for the listening stats; `null` until its
+  /// length is known.
+  Duration? get playedLength {
+    final end = _end;
+    if (end == null) return null;
+    return end - (trim.start ?? Duration.zero);
+  }
+
+  /// The song reached its end — maybe its trimmed one, playing on silenced while the next one
+  /// loads — and the queue was told.
+  bool get completed => _completed;
 
   /// Asked once per song, [crossfade] before its end, whether something follows; the queue
   /// starts moving on there and then (returning true), and the [play] it ends with fades the
@@ -656,20 +718,7 @@ class PlayerController extends ChangeNotifier {
     if (existing != null) return existing;
     final backend = _backend = _createBackend();
     _stateSub = backend.state.listen((s) {
-      if (s.completed && !_completed) {
-        _completed = true;
-        // The queue moves on already; the next song just won't fade in.
-        if (_fadePending) return;
-        // The queue starts the next song or calls [stopAtEnd]. Not pausing here matters: a
-        // pause tells the media session playback stopped, which takes the app out of the
-        // foreground and lets go of the wake lock — with the screen off the phone then froze
-        // the app while it fetched the next song from YouTube, and the music stopped.
-        if (_completions.hasListener) {
-          _completions.add(null);
-        } else {
-          stopAtEnd();
-        }
-      }
+      if (s.completed && !_completed) _finished();
       final playing = s.playing && !s.completed;
       if (playing != _playing) {
         _playing = playing;
@@ -683,10 +732,40 @@ class PlayerController extends ChangeNotifier {
     _positionSub = backend.position.listen((p) {
       _position = p;
       _positionChanges.add(p);
+      _checkTrimEnd();
       _checkNearEnd();
     });
     _skipSub = backend.skips.listen(_skips.add);
     return backend;
+  }
+
+  void _finished() {
+    _completed = true;
+    // The queue moves on already; the next song just won't fade in.
+    if (_fadePending) return;
+    // The queue starts the next song or calls [stopAtEnd]. Not pausing here matters: a
+    // pause tells the media session playback stopped, which takes the app out of the
+    // foreground and lets go of the wake lock — with the screen off the phone then froze
+    // the app while it fetched the next song from YouTube, and the music stopped.
+    if (_completions.hasListener) {
+      _completions.add(null);
+    } else {
+      stopAtEnd();
+    }
+  }
+
+  /// The song reached its trimmed end: from here on it's what was added after the song.
+  void _checkTrimEnd() {
+    final end = trim.end;
+    if (end == null ||
+        _completed ||
+        !_playing ||
+        _resume != null ||
+        _position < end) {
+      return;
+    }
+    unawaited(_backend?.setMuted(true));
+    _finished();
   }
 
   /// How long the fade into the next song lasts at the end of a song this long: at most half of
@@ -695,14 +774,17 @@ class PlayerController extends ChangeNotifier {
       crossfade < duration ~/ 2 ? crossfade : duration ~/ 2;
 
   void _checkNearEnd() {
-    final duration = _duration;
+    final end = _end;
+    final length = playedLength;
     if (crossfade <= Duration.zero ||
-        duration == null ||
-        duration <= Duration.zero ||
+        end == null ||
+        length == null ||
+        length <= Duration.zero ||
         _nearEndAsked ||
+        _completed ||
         !_playing ||
         _resume != null ||
-        duration - _position > _fadeFor(duration)) {
+        end - _position > _fadeFor(length)) {
       return;
     }
     _nearEndAsked = true;
@@ -748,7 +830,11 @@ class PlayerController extends ChangeNotifier {
     final backend = _backend;
     if (backend == null || !_completed) return;
     await backend.pause();
-    await backend.seek(Duration.zero);
+    await backend.seek(trim.start ?? Duration.zero);
+    await backend.setMuted(false);
+    // Played again, it ends again.
+    _completed = false;
+    _nearEndAsked = false;
   }
 
   /// Pauses whatever is loaded and shows [track] instead, not loaded, at [position]; play calls
@@ -772,29 +858,31 @@ class PlayerController extends ChangeNotifier {
   Future<bool> play(NowPlaying track) async {
     _resume = null;
     final backend = _ensureBackend();
-    final duration = _duration;
-    final left = duration == null ? Duration.zero : duration - _position;
+    final end = _end;
+    final left = end == null ? Duration.zero : end - _position;
     final fade = _fadePending && !_completed && left > Duration.zero;
     final before = (current: _current, duration: _duration);
     _current = track;
     _duration = null;
     _lastError = null;
+    final start = trim.start ?? Duration.zero;
+    final resumeAt = _resumeAt;
+    final at = resumeAt != null && resumeAt > start ? resumeAt : start;
     notifyListeners();
     try {
       if (fade) {
-        await backend.crossfadeTo(track, left);
+        await backend.crossfadeTo(track, left, start: start);
       } else {
         await backend.open(track);
         // Seeking before play, not after: the playing state arrives from the platform a while
         // after play() returns, and the song shouldn't be heard from its start first.
-        final at = _resumeAt;
-        if (at != null && at > Duration.zero) await backend.seek(at);
+        if (at > Duration.zero) await backend.seek(at);
         await backend.play();
       }
       _fadePending = false;
       _nearEndAsked = false;
       _completed = false;
-      _position = _resumeAt ?? Duration.zero;
+      _position = fade ? start : at;
       _resumeAt = null;
       return true;
     } catch (e) {
@@ -842,7 +930,12 @@ class PlayerController extends ChangeNotifier {
     _playing ? await backend.pause() : await backend.play();
   }
 
+  /// Seeks within the song's [trim]: before its start goes to its start, past its end to its end
+  /// (the next song).
   Future<void> seek(Duration position) async {
+    final trim = this.trim;
+    if (trim.start case final start? when position < start) position = start;
+    if (trim.end case final end? when position > end) position = end;
     _position = position;
     if (!_fadePending) _nearEndAsked = false;
     if (_resume != null) {

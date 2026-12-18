@@ -180,7 +180,15 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     (**→ Udostępnij utwór**, see below; IDs `Odtwarzacz › Udostępnij › …`), Kolejka
     (**implemented**: opens the whole queue at once **→ Kolejka**; it used to show a short list
     in place of the cover first — removed, user's decision 2026-10-31), `Odtwarzacz › Menu (⋮)`
-    (**→ the song's menu**).
+    (**→ the song's menu**, with one more quick entry on top: **Ustaw początek i koniec** —
+    "Początek i koniec: 0:12 – 3:45" once set — **→ sheet** (`widgets/trim_sheet.dart`): where
+    the music of the recording playing starts and ends, each with −/+ 0,5 s, "Tutaj" (the
+    playing position), "Odsłuchaj" (from the start / the last 4 s up to the end, then pause)
+    and ✕; "Wyczyść oba", "Anuluj", "Zapisz"; the whole recording plays while it's open, and
+    it closes when the song changes. Per recording, sent to MusicDatabase when it knows the
+    recording — `recording_trims.dart`, ADR 0019).
+  - The position bar shows the whole recording; what its trim cuts off is greyed out
+    (`TrimmedTrackShape`), seeks stay inside it and the time left counts to its end.
   - Scrolled down: **Tekst** (**implemented**, a card right under the player, scrolling inside
     itself): the lyrics from MusicDatabase's server (`GET /lyrics/<id>`), else LRCLIB
     (`data/lyrics.dart`, kept in memory for the run; ADR 0017; songs whose language is
@@ -553,7 +561,10 @@ import, Wyświetlanie, Dane, Aplikacja.
   "Przenikanie utworów" — slider Wył.–12 s (1 s steps, default off, saved on release): the
   next queue song starts that long before the current one ends, one fading out as the other
   fades in; only when the queue moves on by itself ("Następny" and tapped songs switch at
-  once). See [`agent-notes/local-library.md`](agent-notes/local-library.md). Section
+  once). See [`agent-notes/local-library.md`](agent-notes/local-library.md).
+  "Pomijaj wstawki przed i po utworze" (switch, default on): a recording with its music's
+  start and end set (⋮ › Ustaw początek i koniec, or MusicDatabase's) plays only that part
+  (ADR 0019). Section
   *Głośność*: "Wyrównywanie głośności" (switch, default on; "Ten telefon tego nie obsługuje"
   and disabled without Android's DynamicsProcessing) and "Intensywność" — slider 10–100 %
   (10 % steps, default 50 %, "Łagodnie"–"Mocno", enabled only with the switch on): how strongly

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/album_requests.dart';
 import '../data/lyrics_offsets.dart';
+import '../data/recording_trims.dart';
 import '../data/combined_search.dart';
 import '../data/database_sync.dart';
 import '../data/local_library.dart';
@@ -37,6 +38,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
       List<SongRequest>,
       List<AlbumRequest>,
       List<LyricsOffsetReport>,
+      List<RecordingTrimReport>,
     )
   >?
   _reports;
@@ -52,6 +54,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
       outbox.waitingSongRequests(),
       outbox.waitingAlbumRequests(),
       outbox.waitingLyricsOffsets(),
+      outbox.waitingRecordingTrims(),
     ).wait;
   }
 
@@ -72,6 +75,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
               List<SongRequest>,
               List<AlbumRequest>,
               List<LyricsOffsetReport>,
+              List<RecordingTrimReport>,
             )
           >(
             future: _reports,
@@ -83,13 +87,14 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
               if (data == null) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final (reports, found, songs, albums, offsets) = data;
+              final (reports, found, songs, albums, offsets, trims) = data;
               if (reports.isEmpty &&
                   found.isEmpty &&
                   corrections.isEmpty &&
                   songs.isEmpty &&
                   albums.isEmpty &&
-                  offsets.isEmpty) {
+                  offsets.isEmpty &&
+                  trims.isEmpty) {
                 return _Note(l10n.outboxContentsScreenAllSent);
               }
               return ListView(
@@ -158,6 +163,18 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                         subtitle: ScrollingText(
                           '${offset.artist ?? l10n.outboxContentsScreenUnknownArtist}'
                           ' · ${lyricsOffsetLabel(offset.offset)}',
+                        ),
+                      ),
+                  ],
+                  if (trims.isNotEmpty) ...[
+                    _Note(l10n.outboxContentsScreenRecordingTrims),
+                    for (final trim in trims)
+                      ListTile(
+                        leading: const ThemedIcon(Icons.content_cut),
+                        title: ScrollingText(trim.title),
+                        subtitle: ScrollingText(
+                          '${trim.artist ?? l10n.outboxContentsScreenUnknownArtist}'
+                          ' · ${recordingTrimLabel(trim.trim)}',
                         ),
                       ),
                   ],

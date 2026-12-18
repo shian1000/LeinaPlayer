@@ -19,6 +19,8 @@ import 'latin_names.dart';
 import 'lyrics_transliteration.dart';
 import 'playlist_library.dart';
 import 'project_names.dart';
+import 'recording_trims.dart';
+import 'recordings.dart';
 import 'song_requests.dart';
 import 'soundtrack_works.dart';
 import 'text_normalizer.dart';
@@ -598,6 +600,7 @@ typedef _CatalogRead = ({
   BadVideos badVideos,
   Map<String, int> additionalVideos,
   Map<String, Duration> videoDurations,
+  Map<RecordingKey, RecordingTrim> trims,
   List<Project> projects,
   SoundtrackWorks works,
   RejectedSongRequests rejected,
@@ -733,6 +736,13 @@ class SongCatalog extends ChangeNotifier {
   /// unknown — a live stream, a gone video, one not asked about yet, or an older music.db.
   Duration? videoDuration(String? videoId) =>
       videoId == null ? null : _videoDurations[videoId];
+
+  Map<RecordingKey, RecordingTrim> _trims = const {};
+
+  /// Where MusicDatabase says [recording]'s music starts and ends: music.db's
+  /// `youtube_video_trims` for a video, files.db's `file_trims` for a server file (hand-off
+  /// `musicdatabase-recording-trims.md`); `null` when it has none.
+  RecordingTrim? recordingTrim(RecordingKey recording) => _trims[recording];
 
   /// music.db's `projects` dictionary, for reading the project a name says it's from
   /// ([findByName]); empty before MusicDatabase's migration 0019.
@@ -874,6 +884,7 @@ class SongCatalog extends ChangeNotifier {
         _badVideos = BadVideos.none;
         _additionalVideos = const {};
         _videoDurations = const {};
+        _trims = const {};
         _projects = const [];
         _soundtrackWorks = SoundtrackWorks.none;
         _rejectedSongRequests = RejectedSongRequests.none;
@@ -923,6 +934,7 @@ class SongCatalog extends ChangeNotifier {
       _badVideos = BadVideos.none;
       _additionalVideos = const {};
       _videoDurations = const {};
+      _trims = const {};
       _projects = const [];
       _soundtrackWorks = SoundtrackWorks.none;
       _rejectedSongRequests = RejectedSongRequests.none;
@@ -962,6 +974,7 @@ class SongCatalog extends ChangeNotifier {
     _badVideos = read.badVideos;
     _additionalVideos = read.additionalVideos;
     _videoDurations = read.videoDurations;
+    _trims = read.trims;
     _projects = read.projects;
     _soundtrackWorks = read.works;
     _rejectedSongRequests = read.rejected;
@@ -1036,6 +1049,7 @@ class SongCatalog extends ChangeNotifier {
       final badVideos = _readBadVideos(db, tables);
       final additionalVideos = _readAdditionalVideos(db, tables);
       final videoDurations = _readVideoDurations(db, tables);
+      final videoTrims = _readVideoTrims(db, tables);
       final projects = _readProjects(db);
       final works = SoundtrackWorks.read(db, tables);
       final rejected = RejectedSongRequests.read(db);
@@ -1048,6 +1062,7 @@ class SongCatalog extends ChangeNotifier {
         badVideos: badVideos,
         additionalVideos: additionalVideos,
         videoDurations: videoDurations,
+        trims: {...videoTrims, ...serverFiles.trims},
         projects: projects,
         works: works,
         rejected: rejected,
@@ -1064,10 +1079,15 @@ class SongCatalog extends ChangeNotifier {
   /// `files.db`'s files of each song, the largest one when a song has several; empty when there's
   /// no `files.db` or it can't be read (with [error]) — the songs still load, only without server
   /// files.
-  static ({Map<int, ServerFile> files, String? error}) _readServerFiles(
-    String path,
-  ) {
-    if (!File(path).existsSync()) return (files: const {}, error: null);
+  static ({
+    Map<int, ServerFile> files,
+    Map<RecordingKey, RecordingTrim> trims,
+    String? error,
+  })
+  _readServerFiles(String path) {
+    if (!File(path).existsSync()) {
+      return (files: const {}, trims: const {}, error: null);
+    }
     try {
       final db = sqlite3.open(path, mode: OpenMode.readOnly);
       try {
@@ -1091,12 +1111,12 @@ class SongCatalog extends ChangeNotifier {
             ),
           );
         }
-        return (files: found, error: null);
+        return (files: found, trims: _readFileTrims(db), error: null);
       } finally {
         db.close();
       }
     } catch (e) {
-      return (files: const {}, error: '$e');
+      return (files: const {}, trims: const {}, error: '$e');
     }
   }
 
@@ -1463,6 +1483,40 @@ class SongCatalog extends ChangeNotifier {
           seconds: row['duration_s']! as int,
         ),
     };
+  }
+
+  /// `youtube_video_trims` (hand-off `musicdatabase-recording-trims.md`); empty before it.
+  static Map<RecordingKey, RecordingTrim> _readVideoTrims(
+    Database db,
+    Set<String> tables,
+  ) {
+    if (!tables.contains('youtube_video_trims')) return const {};
+    return {
+      for (final row in db.select(
+        'SELECT video_id, start_ms, end_ms FROM youtube_video_trims',
+      ))
+        (RecordingSource.youtube, row['video_id']! as String): ?_trimOf(row),
+    };
+  }
+
+  /// files.db's `file_trims` (hand-off `musicdatabase-recording-trims.md`); empty before it.
+  static Map<RecordingKey, RecordingTrim> _readFileTrims(Database db) {
+    if (!_hasColumn(db, 'file_trims', 'file_id')) return const {};
+    return {
+      for (final row in db.select(
+        'SELECT file_id, start_ms, end_ms FROM file_trims',
+      ))
+        (RecordingSource.server, '${row['file_id']}'): ?_trimOf(row),
+    };
+  }
+
+  static RecordingTrim? _trimOf(Map<String, Object?> row) {
+    Duration? at(String column) => switch (row[column]) {
+      final int ms when ms > 0 => Duration(milliseconds: ms),
+      _ => null,
+    };
+    final trim = RecordingTrim(start: at('start_ms'), end: at('end_ms'));
+    return trim.isEmpty ? null : trim;
   }
 
   /// `projects` (MusicDatabase's migration 0019); empty before it.

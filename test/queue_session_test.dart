@@ -45,7 +45,11 @@ class _Backend implements AudioBackend {
   void showParked(NowPlaying track) {}
 
   @override
-  Future<void> crossfadeTo(NowPlaying track, Duration fade) async {}
+  Future<void> crossfadeTo(
+    NowPlaying track,
+    Duration fade, {
+    Duration start = Duration.zero,
+  }) async {}
   @override
   Future<void> play() async {
     calls.add('play');
@@ -59,6 +63,9 @@ class _Backend implements AudioBackend {
   Future<void> pause() async => _state.add((playing: false, completed: false));
   @override
   Future<void> fadeOutAndPause(Duration fade) => pause();
+
+  @override
+  Future<void> setMuted(bool muted) async {}
   @override
   Future<void> seek(Duration position) async {
     seeks.add(position);

@@ -589,6 +589,7 @@ Future<void> showSongMenu(
   SearchHit hit, {
   required String idPrefix,
   List<MenuSheetEntry> extra = const [],
+  List<MenuSheetEntry> quickExtra = const [],
 }) {
   FocusScope.of(context).unfocus();
   return showMenuSheet(
@@ -604,6 +605,7 @@ Future<void> showSongMenu(
       ?downloadEntry(context, hit),
       ?sleepTimerEntry(context),
       ?hideEntry(context, hit),
+      ...quickExtra,
     ],
     entries: [
       MenuSheetEntry(

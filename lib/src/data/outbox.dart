@@ -12,6 +12,7 @@ import '../l10n.dart';
 import 'song_catalog.dart';
 import 'album_requests.dart';
 import 'lyrics_offsets.dart';
+import 'recording_trims.dart';
 import 'recordings.dart';
 import 'song_requests.dart';
 import 'text_normalizer.dart';
@@ -342,6 +343,67 @@ class Outbox extends ChangeNotifier {
     }, conflictAlgorithm: ConflictAlgorithm.replace),
     table: _lyricsOffsets,
   );
+
+  /// Where the user says a recording's music starts and ends ("Ustaw początek i koniec",
+  /// `recording_trims.dart`); both empty = cleared. A waiting one for the same recording is
+  /// replaced: the latest counts.
+  Future<bool> reportRecordingTrim(RecordingTrimReport report) => _write(
+    (db) async => db.insert(_recordingTrims, {
+      'song_id': report.songId,
+      'title': report.title,
+      'artist': report.artist,
+      'recording_kind': report.recording.$1.name,
+      'recording_id': report.recording.$2,
+      'start_ms': report.trim.start?.inMilliseconds,
+      'end_ms': report.trim.end?.inMilliseconds,
+      'duration_ms': report.duration?.inMilliseconds,
+      'set_at': _timestamp(report.setAt),
+    }, conflictAlgorithm: ConflictAlgorithm.replace),
+    table: _recordingTrims,
+  );
+
+  /// The recording trims in the requests waiting to be sent, in the order they were set.
+  Future<List<RecordingTrimReport>> waitingRecordingTrims() =>
+      _inTurn(() async {
+        final factory = factoryOverride ?? databaseFactory;
+        final reports = <RecordingTrimReport>[];
+        Duration? ms(Object? value) =>
+            value is int ? Duration(milliseconds: value) : null;
+        for (final file in await pending()) {
+          final db = await factory.openDatabase(
+            file.path,
+            options: OpenDatabaseOptions(readOnly: true),
+          );
+          try {
+            if (!await _hasTable(db, _recordingTrims)) continue;
+            for (final row in await db.query(_recordingTrims)) {
+              reports.add(
+                RecordingTrimReport(
+                  songId: row['song_id'] as int?,
+                  title: row['title']! as String,
+                  artist: row['artist'] as String?,
+                  recording: (
+                    RecordingSource.values.byName(
+                      row['recording_kind']! as String,
+                    ),
+                    row['recording_id']! as String,
+                  ),
+                  trim: RecordingTrim(
+                    start: ms(row['start_ms']),
+                    end: ms(row['end_ms']),
+                  ),
+                  duration: ms(row['duration_ms']),
+                  setAt: DateTime.parse(row['set_at']! as String),
+                ),
+              );
+            }
+          } finally {
+            await db.close();
+          }
+        }
+        reports.sort((a, b) => a.setAt.compareTo(b.setAt));
+        return reports;
+      });
 
   /// The lyrics shifts in the requests waiting to be sent, in the order they were set.
   Future<List<LyricsOffsetReport>> waitingLyricsOffsets() => _inTurn(() async {
@@ -1182,6 +1244,7 @@ class Outbox extends ChangeNotifier {
   static const _songRequests = 'song_requests';
   static const _albumRequests = 'album_requests';
   static const _lyricsOffsets = 'lyrics_offsets';
+  static const _recordingTrims = 'recording_trims';
 
   // Each kind of report gets files of its own: MusicDatabase keeps a whole file unprocessed
   // while it doesn't know one of its tables, and corrections came after dead links.
@@ -1245,6 +1308,19 @@ class Outbox extends ChangeNotifier {
       offset_ms INTEGER NOT NULL,
       synced_hash TEXT NOT NULL,
       lrclib_id INTEGER,
+      set_at TEXT NOT NULL,
+      PRIMARY KEY (recording_kind, recording_id)
+    )''',
+    _recordingTrims: '''
+    CREATE TABLE recording_trims (
+      song_id INTEGER,
+      title TEXT NOT NULL,
+      artist TEXT,
+      recording_kind TEXT NOT NULL,
+      recording_id TEXT NOT NULL,
+      start_ms INTEGER,
+      end_ms INTEGER,
+      duration_ms INTEGER,
       set_at TEXT NOT NULL,
       PRIMARY KEY (recording_kind, recording_id)
     )''',

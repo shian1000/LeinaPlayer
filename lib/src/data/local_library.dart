@@ -180,7 +180,7 @@ class LocalLibrary extends ChangeNotifier {
   final String? Function() _downloadFolder;
 
   /// `local.db`'s version; a backup from a newer one isn't restored (`user_backup.dart`).
-  static const schemaVersion = 27;
+  static const schemaVersion = 28;
 
   static const _foldersKey = 'local_music.folders';
   static const _lastScanKey = 'local_music.last_scan_ms';
@@ -294,6 +294,7 @@ class LocalLibrary extends ChangeNotifier {
           await _createAgeRestrictedTable(db);
           await _createLyricsOffsetsTable(db);
           await _createSpectraTable(db);
+          await _createRecordingTrimsTable(db);
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createYouTubeTables(db);
@@ -321,6 +322,7 @@ class LocalLibrary extends ChangeNotifier {
           if (from < 25) await _createAgeRestrictedTable(db);
           if (from < 26) await _createLyricsOffsetsTable(db);
           if (from < 27) await _createSpectraTable(db);
+          if (from < 28) await _createRecordingTrimsTable(db);
         },
       ),
     );
@@ -417,6 +419,20 @@ class LocalLibrary extends ChangeNotifier {
         data BLOB NOT NULL,
         size INTEGER NOT NULL,
         used_at INTEGER NOT NULL,
+        PRIMARY KEY (source, key)
+      )''');
+  }
+
+  /// Version 28: where each recording's music starts and ends (`recording_trims.dart`), keyed
+  /// like `recordings`; `NULL` = from the very start / to the very end, both `NULL` = cleared.
+  static Future<void> _createRecordingTrimsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE recording_trims (
+        source VARCHAR NOT NULL,
+        key VARCHAR NOT NULL,
+        start_ms INTEGER,
+        end_ms INTEGER,
+        changed_at INTEGER NOT NULL,
         PRIMARY KEY (source, key)
       )''');
   }

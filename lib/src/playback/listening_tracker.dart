@@ -69,7 +69,7 @@ class ListeningTracker {
           moodUid: mood?.global == false ? mood?.uid : null,
           globalMoodId: mood?.global == true ? mood?.globalId : null,
           moodName: mood?.name,
-          duration: _player.duration,
+          duration: _player.playedLength ?? _player.duration,
         )
         .catchError((Object e) {
           _failed(e);
@@ -80,10 +80,13 @@ class ListeningTracker {
   void _moved(Duration position) {
     final last = _last;
     _last = position;
-    if (last == null || !_player.playing) return;
+    // Past a trimmed end the song plays on silenced until the next one starts.
+    if (last == null || !_player.playing || _player.completed) return;
     final step = position - last;
     if (step <= Duration.zero || step > maxStep) return;
-    log.listened(step, duration: _player.duration).catchError(_failed);
+    log
+        .listened(step, duration: _player.playedLength ?? _player.duration)
+        .catchError(_failed);
   }
 
   /// Writes what's been heard so far (the app going to the background may be its last chance).

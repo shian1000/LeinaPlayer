@@ -197,6 +197,11 @@ void main() {
     expect(
       tester
           .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+          // Only the volume's switches; the one above them isn't about it.
+          .where(
+            (t) =>
+                (t.title! as Text).data != 'Pomijaj wstawki przed i po utworze',
+          )
           .map((t) => t.onChanged),
       everyElement(isNull),
     );

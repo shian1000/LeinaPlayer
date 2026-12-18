@@ -3008,7 +3008,7 @@
   "privacyScreenIntro": "Aplikacja nie ma reklam, analityki ani raportów o awariach. Łączy się z siecią tylko wtedy, gdy wymaga tego funkcja, której używasz albo którą masz włączoną.",
   "privacyScreenLocalOnly": "Biblioteka (playlisty, nastroje, polubione, „Na później”), polecenia znajomych, statystyki słuchania, historia i ustawienia zostają tylko na telefonie — dopóki nie zalogujesz się na serwer MusicDatabase.",
   "privacyScreenServerSection": "Serwer MusicDatabase",
-  "privacyScreenServerText": "Baza utworów, Twoje pliki muzyczne (źródło „Prywatny serwer”; też okładki zapisane w tych plikach — sam początek pliku, bez muzyki), teksty piosenek (dostaje id utworu, gdy otwarty jest pełny odtwarzacz) i zgłoszenia poprawek (też przesunięcie tekstu ustawione dla nagrania, które serwer zna). Po zalogowaniu także synchronizacja konta: playlisty, nastroje, foldery, okładki, polubione, „Na później”, linki na później (z imieniem nadawcy) i każde odtworzenie — co, kiedy, jak długo i skąd. Przy logowaniu wysyła też model telefonu (np. „Google Pixel 7a”), żeby właściciel serwera wiedział, który telefon trzyma które logowanie.",
+  "privacyScreenServerText": "Baza utworów, Twoje pliki muzyczne (źródło „Prywatny serwer”; też okładki zapisane w tych plikach — sam początek pliku, bez muzyki), teksty piosenek (dostaje id utworu, gdy otwarty jest pełny odtwarzacz) i zgłoszenia poprawek (też przesunięcie tekstu oraz początek i koniec muzyki ustawione dla nagrania, które serwer zna). Po zalogowaniu także synchronizacja konta: playlisty, nastroje, foldery, okładki, polubione, „Na później”, linki na później (z imieniem nadawcy) i każde odtworzenie — co, kiedy, jak długo i skąd. Przy logowaniu wysyła też model telefonu (np. „Google Pixel 7a”), żeby właściciel serwera wiedział, który telefon trzyma które logowanie.",
   "privacyScreenServerNone": "nie łączy się — żaden serwer nie jest ustawiony",
   "privacyScreenGoServerAddresses": "Synchronizacja › Prywatny serwer: adresy",
   "privacyScreenGoSync": "Synchronizacja: co łączy się z serwerem",
@@ -5501,5 +5501,58 @@
   "@friendsScreenRemoved": {"placeholders": {"title": {"type": "String"}}},
   "friendsScreenPersonMenu": "Menu osoby (⋮)",
   "friendsScreenRemovePersonWarning": "Znikną też jej polecenia i linki zapisane od niej „Na później”.",
-  "songInfoSectionRecommendedBy": "Polecili"
+  "songInfoSectionRecommendedBy": "Polecili",
+  "recordingTrimRange": "{start} – {end}",
+  "@recordingTrimRange": {
+    "description": "Where a recording's music starts and ends",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingTrimToEnd": "koniec",
+  "recordingTrimCleared": "wyczyszczone",
+  "outboxContentsScreenRecordingTrims": "Początek i koniec muzyki ustawione dla nagrań, które MusicDatabase zna.",
+  "trimSheetTitle": "Ustaw początek i koniec",
+  "trimSheetEntryOn": "Początek i koniec: {range}",
+  "@trimSheetEntryOn": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "trimSheetHint": "Gdzie w tym nagraniu zaczyna się i kończy muzyka – wstawki przed i po niej będą pomijane. Na czas ustawiania gra całe nagranie.",
+  "trimSheetSent": "Czasy dotyczą tylko tego nagrania i pójdą też do MusicDatabase.",
+  "trimSheetNotSent": "Czasy dotyczą tylko tego nagrania. MusicDatabase go nie zna, więc zostaną na telefonie.",
+  "trimSheetPhoneOnly": "Plik z telefonu: czasy zostaną tylko na tym telefonie.",
+  "trimSheetFromMusicDatabase": "Obecne czasy pochodzą z MusicDatabase.",
+  "trimSheetStart": "Początek",
+  "trimSheetEnd": "Koniec",
+  "trimSheetFromBeginning": "od samego początku",
+  "trimSheetToEnd": "do samego końca",
+  "trimSheetEarlier": "0,5 s wcześniej",
+  "trimSheetLater": "0,5 s później",
+  "trimSheetHere": "Tutaj",
+  "trimSheetHear": "Odsłuchaj",
+  "trimSheetClear": "Wyczyść",
+  "trimSheetClearAll": "Wyczyść oba",
+  "trimSheetCancel": "Anuluj",
+  "trimSheetSave": "Zapisz",
+  "trimSheetEndBeforeStart": "Koniec musi być po początku.",
+  "playbackSettingsScreenUseTrims": "Pomijaj wstawki przed i po utworze",
+  "playbackSettingsScreenUseTrimsNote": "Gdy dla nagrania ustawiono początek i koniec muzyki (⋮ w odtwarzaczu › Ustaw początek i koniec), gra tylko ta część.",
+  "settingsScreenKwSkipAddedParts": "Pomijaj wstawki przed i po utworze",
+  "trimSheetPoint": "{label}: {value}",
+  "@trimSheetPoint": {
+    "description": "\"Początek: 0:12\" in the trim sheet",
+    "placeholders": {
+      "label": {"type": "String"},
+      "value": {"type": "String"}
+    }
+  }
 }

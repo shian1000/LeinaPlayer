@@ -130,6 +130,7 @@ class SourceSettings extends ChangeNotifier {
   static const _lyricsKey = 'data_saver.lyrics';
   static const _crossfadeKey = 'playback.crossfade_seconds';
   static const _swipePlaysNextKey = 'playback.swipe_right_plays_next';
+  static const _useTrimsKey = 'playback.use_recording_trims';
   static const _laterQueuedListenedKey = 'later.queued_marks_listened';
   static const _levelingKey = 'playback.volume_leveling';
   static const _levelingPercentKey = 'playback.volume_leveling_percent';
@@ -172,6 +173,7 @@ class SourceSettings extends ChangeNotifier {
   bool _lyrics = true;
   int _crossfadeSeconds = 0;
   bool _swipePlaysNext = true;
+  bool _useTrims = true;
   bool _laterQueuedListened = true;
   bool _leveling = true;
   int _levelingPercent = defaultLevelingPercent;
@@ -262,6 +264,10 @@ class SourceSettings extends ChangeNotifier {
   /// What dragging a song row to the right does (Ustawienia › Odtwarzanie): "Odtwórz jako
   /// następny" (true, the default) or "Dodaj do kolejki".
   bool get swipePlaysNext => _swipePlaysNext;
+
+  /// "Pomijaj wstawki przed i po utworze": songs play from where their recording's music starts
+  /// to where it ends (`recording_trims.dart`), not the whole upload.
+  bool get useTrims => _useTrims;
 
   /// A link from "Na później" put in the queue counts as listened to (Na później › Ustawienia).
   bool get laterQueuedListened => _laterQueuedListened;
@@ -397,6 +403,7 @@ class SourceSettings extends ChangeNotifier {
     _crossfadeSeconds = (prefs.getInt(_crossfadeKey) ?? _crossfadeSeconds)
         .clamp(0, maxCrossfadeSeconds);
     _swipePlaysNext = prefs.getBool(_swipePlaysNextKey) ?? _swipePlaysNext;
+    _useTrims = prefs.getBool(_useTrimsKey) ?? _useTrims;
     _laterQueuedListened =
         prefs.getBool(_laterQueuedListenedKey) ?? _laterQueuedListened;
     _leveling = prefs.getBool(_levelingKey) ?? _leveling;
@@ -586,6 +593,12 @@ class SourceSettings extends ChangeNotifier {
       _crossfadeKey,
       _crossfadeSeconds,
     );
+  }
+
+  Future<void> setUseTrims(bool value) async {
+    _useTrims = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(_useTrimsKey, value);
   }
 
   Future<void> setSwipePlaysNext(bool value) async {

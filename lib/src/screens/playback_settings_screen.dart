@@ -12,7 +12,7 @@ import 'playback_sources_screen.dart';
 import '../widgets/themed_icon.dart';
 
 /// "Ustawienia › Odtwarzanie": which source plays a song (and through it each source's
-/// settings), "Przenikanie utworów", "Wyrównywanie głośności", "Korektor", and what dragging a song row
+/// settings), "Przenikanie utworów", "Pomijaj wstawki przed i po utworze", "Wyrównywanie głośności", "Korektor", and what dragging a song row
 /// to the right does.
 class PlaybackSettingsScreen extends StatefulWidget {
   const PlaybackSettingsScreen({super.key});
@@ -115,6 +115,13 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 fontSize: AppFontSize.small,
               ),
             ),
+          ),
+          SwitchListTile(
+            secondary: const ThemedIcon(Icons.content_cut),
+            title: Text(l10n.playbackSettingsScreenUseTrims),
+            subtitle: Text(l10n.playbackSettingsScreenUseTrimsNote),
+            value: settings.useTrims,
+            onChanged: settings.setUseTrims,
           ),
           SectionTitle(l10n.playbackSettingsScreenVolume),
           FutureBuilder(

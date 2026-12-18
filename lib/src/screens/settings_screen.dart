@@ -202,6 +202,7 @@ List<(String, List<_SettingsEntry>)> get _sections => [
           l10n.settingsScreenKwHiddenSongs,
           l10n.settingsScreenKwTransitions,
           l10n.settingsScreenKwCrossfade,
+          l10n.settingsScreenKwSkipAddedParts,
           l10n.settingsScreenKwVolumeLeveling,
           l10n.settingsScreenKwVolumeNormalization,
           l10n.settingsScreenKwMeasureLoudness,

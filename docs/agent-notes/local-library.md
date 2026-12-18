@@ -255,6 +255,17 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart`, `combined_search.
   fade: every user pick (`_play` with `allowExternal`) calls `cancelFade` and switches at once;
   a pause ends a fade (old song stops). Checked on the Huawei: `dumpsys audio` shows two
   started AudioTracks of the app for the fade, then one.
+- Recording trims ("Pomijaj wstawki przed i po utworze", ADR 0019, `RecordingTrims`):
+  `PlayerController.trimOf` (set in `main.dart`, none while the setting is off) gives the song's
+  trim, `trim` the part of it its length allows. `play` seeks to the start (`crossfadeTo`'s
+  `start` = just_audio's `initialPosition`, so a fade-in doesn't start at 0:00); the position
+  reaching the end calls the same `_finished` a real completion does, after
+  `AudioBackend.setMuted(true)` — the upload plays on silenced while the next song loads, never
+  paused (see "Never pause between songs"); `open` / `stopAtEnd` give the sound back.
+  `_checkNearEnd` and the fade length use the trimmed end and length, `seek` clamps into the
+  trim, `playedLength` / `completed` keep the listening stats to the heard part. While the
+  sheet is open `editingTrim` plays the whole recording. The media notification's own seek
+  goes to the player directly and isn't clamped.
 - "Korektor" (Ustawienia › Odtwarzanie › Korektor and the full player's panel,
   `SourceSettings.equalizer*`, default off): the same `DynamicsProcessing` as the leveling below,
   as its pre-EQ — the effect's config is fixed when it's made and two effects on one session
