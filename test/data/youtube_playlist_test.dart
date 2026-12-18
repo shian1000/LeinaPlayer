@@ -1634,4 +1634,97 @@ void main() {
       expect(p('Kinas - Daina', 'Kinos').artist, 'Kinas');
     });
   });
+
+  group('the playlist "SSメテリク (2020-11)" (2026-12-17)', () {
+    String? artistNamed(String name) => const {
+      'walk off the earth': 'Walk off the Earth',
+      'lady gaga': 'Lady Gaga',
+      'jura stublic': 'Jura Stublić',
+      'film': 'Film',
+      'alex metric': 'Alex Metric',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('"Artist「Title」" with the upload\'s junk after it', () {
+      expect(p('嘘とカメレオン「されど奇術師は賽を振る」MV', '嘘とカメレオンofficial'), (
+        artist: '嘘とカメレオン',
+        title: 'されど奇術師は賽を振る',
+      ));
+      expect(p('ポルカドットスティングレイ「テレキャスター･ストライプ」MV', 'x'), (
+        artist: 'ポルカドットスティングレイ',
+        title: 'テレキャスター･ストライプ',
+      ));
+      expect(p('SHISHAMO「中庭の少女たち」', 'shishamoofficial'), (
+        artist: 'SHISHAMO',
+        title: '中庭の少女たち',
+      ));
+      expect(p('Saucy Dog「いつか」MUSIC VIDEO', 'Saucy Dog'), (
+        artist: 'Saucy Dog',
+        title: 'いつか',
+      ));
+      expect(p('シンリズム「彼女のカメラ」', 'シンリズム OFFICIAL CHANNEL'), (
+        artist: 'シンリズム',
+        title: '彼女のカメラ',
+      ));
+      // Anything else after the brackets leaves the title unread.
+      expect(p('Saucy Dog「いつか」(Live at Budokan)', 'x').artist, 'x');
+      // A channel's "OFFICIAL CHANNEL" is no part of the artist's name.
+      expect(p('彼女のカメラ', 'シンリズム OFFICIAL CHANNEL').artist, 'シンリズム');
+    });
+
+    test('a title in single quotes after "ARTIST ft. GUEST"; a soundtrack', () {
+      expect(
+        p('DIE ANTWOORD ft. The Black Goat ‘ALIEN’ (Official Video)', 'x'),
+        (artist: 'DIE ANTWOORD feat. The Black Goat', title: 'ALIEN'),
+      );
+      expect(p("Guns N' Roses 'Patience'", 'x').title, isNot('Patience'));
+      expect(p('Phantom Brave "BAR" OST', 'RpgOverlordGamer'), (
+        artist: 'Phantom Brave OST',
+        title: 'BAR',
+      ));
+    });
+
+    test('"Title - Performer (Original Cover) Ft. Guest" by the performer', () {
+      expect(
+        p(
+          'The Edge of Glory - Walk off the Earth (Lady Gaga Cover) Ft. Roomie',
+          'Walk off the Earth',
+        ),
+        (
+          artist: 'Walk off the Earth feat. Roomie',
+          title: 'The Edge of Glory (Lady Gaga cover)',
+        ),
+      );
+      // A performer neither the channel nor known stays as read.
+      expect(
+        p('The Edge of Glory - Some Band (Lady Gaga Cover)', 'Fan').artist,
+        'The Edge of Glory',
+      );
+    });
+
+    test('a soundtrack before a glued "Artist- Title"; a joined credit', () {
+      expect(
+        p('FIFA 12 Soundtrack- Alex Metric and Steve- Open Your Eyes', 'x'),
+        (artist: 'Alex Metric and Steve', title: 'Open Your Eyes'),
+      );
+      expect(p('Jura Stublić & Film-Srce na cesti', 'YUGOgent'), (
+        artist: 'Jura Stublić & Film',
+        title: 'Srce na cesti',
+      ));
+    });
+
+    test('explicit and clean versions are cut for matching only', () {
+      expect(
+        titlesToMatch('Enter The Ninja (Explicit Version)'),
+        contains('Enter The Ninja'),
+      );
+      expect(titlesToMatch('Alien (Clean Version)'), contains('Alien'));
+      expect(titlesToMatch('Alien (Explicit)'), contains('Alien'));
+      expect(
+        titleCoreKey('Enter The Ninja (Explicit Version)'),
+        'enter the ninja',
+      );
+    });
+  });
 }

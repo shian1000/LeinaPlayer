@@ -24,6 +24,21 @@ void main() {
     expect(normalizeForSearch('ポップ'), 'ホッフ');
   });
 
+  test(
+    'normalizeForSearch reads halfwidth and fullwidth forms as NFKD does',
+    () {
+      // "･" (U+FF65) and "・" (U+30FB): ポルカドットスティングレイ's "テレキャスター･ストライプ"
+      // (playlist "SSメテリク (2020-11)", 2026-12-17).
+      expect(
+        normalizeForSearch('テレキャスター･ストライプ'),
+        normalizeForSearch('テレキャスター・ストライプ'),
+      );
+      expect(normalizeForSearch('ﾃﾚｷｬｽﾀｰ'), normalizeForSearch('テレキャスター'));
+      expect(normalizeForSearch('ｶﾞｷﾞ'), normalizeForSearch('ガギ'));
+      expect(normalizeForSearch('ＳＨＩＳＨＡＭＯ！ １２'), 'shishamo 12');
+    },
+  );
+
   test('normalizeForSearch: punctuation, spaces, apostrophes, case', () {
     expect(normalizeForSearch("  Don't\tStop_Me--NOW!  "), 'dont stop_me now');
     expect(normalizeForSearch('a\u00a0b\u3000c\u2028d'), 'a b c d');

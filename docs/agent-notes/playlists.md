@@ -269,7 +269,26 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    year at the end ("SKALINADA 1986" — `titleCoreKey`, MusicDatabase's `_TRAILING_YEAR`; tried
    after the exact steps, so "Party Like It's 1999" still meets itself), and "• Title • Artist •
    Album" names the part before the channel's / a known artist's name (`bulletedTitle`, for the
-   parse and for stored titles). Not done: a " - Topic" channel with no name ("Melancholia") —
+   parse and for stored titles). Playlist "SSメテリク (2020-11)" (2026-12-17; 0 of 19 such
+   tracks found before, 15 of 21 benchmark cases after — the rest were wrong rows of that DB copy
+   or unreachable by name): "Artist「Title」" / "『』" with only upload junk after it ("MV", "MUSIC
+   VIDEO", junk brackets — `_splitCornerQuoted`; anything else after it leaves the title unread);
+   a channel's "OFFICIAL CHANNEL" goes like "Official"; `normalizeForSearch` reads halfwidth
+   katakana and fullwidth ASCII as NFKD does ("･" is "・"); "(Explicit)", "(Explicit Version)",
+   "(Clean Version)" are matching junk (`_explicitOrClean`); a title in single quotes after
+   "ARTIST ft. GUEST" ('DIE ANTWOORD ft. The Black Goat ‘ALIEN’', guests not counted in the five
+   words, "ft." written "feat."), 'Phantom Brave "BAR" OST' is "Phantom Brave OST"'s "BAR";
+   "Title - Performer (Original Cover) Ft. Guest" by the performer's channel or a known
+   performer is "Title (Original cover)" by "Performer feat. Guest" (`_swappedCover`), and such a
+   credit naming a known artist other than the row's also finds the performer's row not marked
+   as a cover yet (`_exact` — never with "(cover)" alone or "(jazz cover)"); a version whose
+   own `version_label` the video names past the song's names, or the channel is ("Signals -
+   Paraesthesia - Secret Sessions"), is that version (`_byNamedVersionLabel`, first in
+   `findByVideoTitle`; a plain title still never names a version); `_bySimilarTitle` allows a
+   one-letter change in a four-letter word of a title of ≥ 3 words and ≥ 15 letters ("boonika bata
+   doba"); a compilation before a glued "Artist- Title" ("FIFA 12 Soundtrack- Alex Metric and
+   Steve- Open Your Eyes") and a tight dash after a joined credit of known artists ("Jura
+   Stublić & Film-Srce na cesti"). Not done: a " - Topic" channel with no name ("Melancholia") —
    the "Provided to YouTube by" description would name the artists, but playlist items carry
    no description (NewPipe / youtube_explode) and a call per video isn't worth it; a bare
    "Artist , Title" is read only when the artist is known (`channelVideoReadings`). Stored

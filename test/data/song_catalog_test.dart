@@ -2651,6 +2651,146 @@ void main() {
       expect(again.searchFields, {SearchField.year, SearchField.title});
     });
 
+    test('the playlist "SSメテリク (2020-11)" (2026-12-17): Japanese '
+        '"Artist「Title」", explicit versions, quoted titles, a swapped cover, a '
+        'version named by its label, typos, soundtracks', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final column in [
+        'covered_artist_id INTEGER',
+        'version_kind TEXT',
+        'version_label TEXT',
+        'version_of INTEGER',
+      ]) {
+        await db.execute('ALTER TABLE songs ADD COLUMN $column');
+      }
+      for (final (id, name) in [
+        (200, '嘘とカメレオン'),
+        (201, 'ポルカドットスティングレイ'),
+        (202, 'SHISHAMO'),
+        (203, 'Saucy Dog'),
+        (204, 'シンリズム'),
+        (205, 'Die Antwoord'),
+        (206, 'Walk off the Earth'),
+        (207, 'Lady Gaga'),
+        (208, 'Signals'),
+        (209, 'Zdob și Zdub'),
+        (210, 'Alex Metric'),
+        (211, 'Steve'),
+        (212, 'Jura Stublić'),
+        (213, 'Film'),
+        (214, 'Phantom Brave OST'),
+        (215, 'Radiohead'),
+      ]) {
+        await db.insert('artists', {'id': id, 'name': name});
+      }
+      for (final (id, title, artist, kind, label) in [
+        (300, 'されど奇術師は賽を振る', 200, null, null),
+        (301, 'テレキャスター・ストライプ', 201, null, null),
+        (302, '中庭の少女たち', 202, null, null),
+        (303, 'いつか', 203, null, null),
+        (304, '彼女のカメラ', 204, null, null),
+        (305, 'Enter the Ninja', 205, null, null),
+        (306, 'Alien', 205, null, null),
+        // Walk off the Earth's cover, not marked as one yet.
+        (307, 'The Edge of Glory', 206, null, null),
+        (308, 'The Edge of Glory', 207, null, null),
+        (309, 'Paraesthesia', 208, 'live', 'Secret Sessions'),
+        (310, 'Boonika bate doba', 209, null, null),
+        (311, 'Open Your Eyes', 210, null, null),
+        (312, 'Srce na cesti', 212, null, null),
+        (313, 'Bar', 214, null, null),
+        (314, 'Creep', 215, null, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'version_kind': kind,
+          'version_label': label,
+        });
+      }
+      await db.rawInsert(
+        'INSERT INTO additional_song_artists VALUES '
+        "(311, 211, 'main'), (312, 213, 'main')",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+
+      // "Artist「Title」" with the upload's junk after it; "･" is "・".
+      expect(video('嘘とカメレオン「されど奇術師は賽を振る」MV', '嘘とカメレオンofficial'), 300);
+      expect(video('ポルカドットスティングレイ「テレキャスター･ストライプ」MV', 'ポルカドットスティングレイ'), 301);
+      expect(video('SHISHAMO「中庭の少女たち」', 'shishamoofficial'), 302);
+      expect(video('Saucy Dog「いつか」MUSIC VIDEO', 'Saucy Dog'), 303);
+      expect(video('シンリズム「彼女のカメラ」', 'シンリズム OFFICIAL CHANNEL'), 304);
+      // An explicit / clean version is the same recording; a title in single quotes.
+      expect(
+        video(
+          'Die Antwoord - Enter The Ninja (Explicit Version)',
+          'DieAntwoordVEVO',
+        ),
+        305,
+      );
+      expect(
+        catalog
+            .findByName(
+              title: 'Enter The Ninja (Clean Version)',
+              artist: 'Die Antwoord',
+            )
+            ?.id,
+        305,
+      );
+      expect(
+        video(
+          'DIE ANTWOORD ft. The Black Goat ‘ALIEN’ (Official Video)',
+          'Die Antwoord',
+        ),
+        306,
+      );
+      // "Title - Performer (Original Cover) Ft. Guest": the performer's row of that title,
+      // even before MusicDatabase marks it as a cover — never the original's row.
+      expect(
+        video(
+          'The Edge of Glory - Walk off the Earth (Lady Gaga Cover) Ft. Roomie',
+          'Walk off the Earth',
+        ),
+        307,
+      );
+      expect(
+        catalog.findByName(title: 'Creep (jazz cover)', artist: 'Radiohead'),
+        isNull,
+      );
+      expect(
+        catalog.findByName(
+          title: 'Creep (Radiohead cover)',
+          artist: 'Radiohead',
+        ),
+        isNull,
+      );
+      // A version whose label the video names (or its channel is); a plain title never.
+      expect(
+        video('Signals -  Paraesthesia - Secret Sessions', 'Secret Sessions'),
+        309,
+      );
+      expect(video('Signals - Paraesthesia', 'Signals'), isNull);
+      // A letter off in a long title of a known artist named in the video's title.
+      expect(video('zdob si zdub boonika bata doba', 'susHolland'), 310);
+      // A game's soundtrack and a dash glued to the words; a joined credit; a quoted title of
+      // a soundtrack.
+      expect(
+        video(
+          'FIFA 12 Soundtrack- Alex Metric and Steve- Open Your Eyes',
+          'Migueltr959',
+        ),
+        311,
+      );
+      expect(video('Jura Stublić & Film-Srce na cesti', 'YUGOgent'), 312);
+      expect(video('Phantom Brave "BAR" OST', 'RpgOverlordGamer'), 313);
+    });
+
     test('YouTube link: id, "N/A" annotation, or nothing stored', () async {
       await loadSample();
       CatalogSong song(String title) => catalog.search(title).first;

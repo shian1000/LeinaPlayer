@@ -54,9 +54,26 @@ const _special = {
   'đ': 'd',
 };
 
+// Halfwidth katakana and their punctuation (U+FF61–U+FF9D), as NFKD writes them: "ﾃﾚｷｬｽﾀｰ"
+// is "テレキャスター", "･" (U+FF65) "・". The halfwidth voiced marks after them (U+FF9E, U+FF9F)
+// are dropped, as the combining ones are.
+const _halfwidth =
+    '｡｢｣､･ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ';
+const _fullwidthKana =
+    '。「」、・ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン';
+
 final _letterMap = <int, String>{
   for (var i = 0; i < _accented.length; i++) _accented.codeUnitAt(i): _plain[i],
   for (final e in _special.entries) e.key.codeUnitAt(0): e.value,
+  // Fullwidth ASCII ("ＡＢＣ！", U+FF01–U+FF5E) as ASCII and the ideographic space as a space,
+  // as NFKD writes them.
+  for (var unit = 0xff01; unit <= 0xff5e; unit++)
+    unit: String.fromCharCode(unit - 0xfee0),
+  0x3000: ' ',
+  for (var i = 0; i < _halfwidth.length; i++)
+    _halfwidth.codeUnitAt(i): _fullwidthKana[i],
+  0xff9e: '',
+  0xff9f: '',
 };
 
 final _apostrophes = RegExp(

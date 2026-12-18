@@ -1631,14 +1631,41 @@ class SongCatalog extends ChangeNotifier {
     final performer = credit.performer == null
         ? null
         : normalizeForSearch(credit.performer!);
-    return _titled(credit.title, project, everyTitle: everyTitle)
+    final covers = _titled(credit.title, project, everyTitle: everyTitle);
+    if (covers
+            .where(
+              (s) =>
+                  s.coverOf != null &&
+                  (byArtist(s) || s._normalizedArtists.contains(performer)),
+            )
+            .firstOrNull
+        case final cover?) {
+      return cover;
+    }
+    // "The Edge of Glory (Lady Gaga cover)" by Walk off the Earth: their song of that title not
+    // marked as a cover yet — only when the credit names an artist music.db knows, and not the
+    // song's own ("Radiohead - Creep (cover)" or "(jazz cover)" by a fan never is Radiohead's
+    // row).
+    final covered = _coveredName.allMatches(title).lastOrNull?.group(1);
+    if (credit.performer != null || covered == null) return null;
+    final original = artistNamed(covered);
+    if (original == null) return null;
+    final keys = {normalizeForSearch(original), normalizeForSearch(covered)};
+    return covers
         .where(
           (s) =>
-              s.coverOf != null &&
-              (byArtist(s) || s._normalizedArtists.contains(performer)),
+              s.coverOf == null &&
+              byArtist(s) &&
+              !s._normalizedArtists.any(keys.contains),
         )
         .firstOrNull;
   }
+
+  // "(Lady Gaga Cover)": the artist a cover credit names.
+  static final _coveredName = RegExp(
+    r'[(\[]\s*([^()\[\]]*\S)\s+cover\s*[)\]]',
+    caseSensitive: false,
+  );
 
   /// Whether a song credits [artist] by any name its artists go by, "&" read as "and" too, and
   /// a leading "The" either side not counting ("Velvet Underground" is "The Velvet
@@ -2171,7 +2198,9 @@ class SongCatalog extends ChangeNotifier {
   /// differs from one of [titles]' by a typo in one word: "Noveau Americain" is Brazilian
   /// Girls' "Nouveau Americain" (playlist "ффф (2020-02)", 2026-12-11). As many words, all
   /// equal but one, both of five letters or more and one edit apart (two from eight letters);
-  /// the title at least ten letters, the digits alike ("Part 1" / "Part 2" stay apart).
+  /// the title at least ten letters, the digits alike ("Part 1" / "Part 2" stay apart). In a
+  /// title of three words or more and fifteen letters or more, a four-letter word may differ by
+  /// one letter in its place too: "boonika bata doba" is Zdob și Zdub's "Boonika bate doba".
   /// Never a version, a project's song or a full album; several songs fitting: none.
   CatalogSong? _bySimilarTitle(List<String> titles, String artist) {
     final cores = {for (final title in titles) ?titleCoreKey(title)};
@@ -2208,6 +2237,8 @@ class SongCatalog extends ChangeNotifier {
           if (otherWords.length != words.length) continue;
           var differing = 0;
           var alike = true;
+          final long =
+              words.length >= 3 && core.replaceAll(' ', '').length >= 15;
           for (var i = 0; i < words.length && alike; i++) {
             final (a, b) = (words[i], otherWords[i]);
             if (a == b) continue;
@@ -2217,8 +2248,13 @@ class SongCatalog extends ChangeNotifier {
             final allowed = shorter >= 8 ? 2 : 1;
             alike =
                 differing == 1 &&
-                shorter >= 5 &&
-                (1 - levenshteinSimilarity(a, b)) * longer <= allowed + 0.001;
+                (shorter >= 5 &&
+                        (1 - levenshteinSimilarity(a, b)) * longer <=
+                            allowed + 0.001 ||
+                    long &&
+                        a.length == 4 &&
+                        b.length == 4 &&
+                        _oneLetterApart(a, b));
           }
           if (alike && differing == 1) found.add(song);
         }
@@ -2228,6 +2264,15 @@ class SongCatalog extends ChangeNotifier {
   }
 
   static final _notDigit = RegExp(r'\D');
+
+  /// [a] and [b], as long, differ in exactly one letter, in the same place.
+  static bool _oneLetterApart(String a, String b) {
+    var differing = 0;
+    for (var i = 0; i < a.length; i++) {
+      if (a.codeUnitAt(i) != b.codeUnitAt(i)) differing++;
+    }
+    return differing == 1;
+  }
 
   /// The one song of [artist] (or of it without a "feat.") whose title's core is [title]'s
   /// start, cut where an upload's own words begin ([titlePrefixReadings]): "Hora Din Moldova -
@@ -2866,7 +2911,9 @@ class SongCatalog extends ChangeNotifier {
       parsed,
       ...channelVideoReadings(videoTitle, channel, artistNamed),
     ];
-    if (_byFullRelease(parsed.title, parsed.artist) case final song?) {
+    if (_byFullRelease(parsed.title, parsed.artist) ??
+            _byNamedVersionLabel(readings, videoTitle, channel)
+        case final song?) {
       return song;
     }
     for (final everyTitle in [false, true]) {
@@ -2882,6 +2929,49 @@ class SongCatalog extends ChangeNotifier {
     }
     return _pastExactNames(titlesToMatch(parsed.title), parsed.artist) ??
         _byOtherReadings(parsed.title, parsed.artist, byTitleAlone: false);
+  }
+
+  /// The one version ([CatalogSong.version]) of a reading's title and artist whose own label
+  /// (`songs.version_label`) the video names — in its title, past the song's own name, or as
+  /// the channel: "Signals - Paraesthesia - Secret Sessions" by Secret Sessions is Signals'
+  /// "Paraesthesia (Secret Sessions)" (playlist "SSメテリク (2020-11)", 2026-12-17). A label of
+  /// four letters or more, as whole words, never one the title or artist itself holds; a title
+  /// that reads a version itself ([readVersion]) is left to [_titled]; several fitting: none.
+  /// Without the label named, a plain title keeps naming the original ([_titled]).
+  CatalogSong? _byNamedVersionLabel(
+    List<({String artist, String title})> readings,
+    String videoTitle,
+    String channel,
+  ) {
+    final video = ' ${normalizeForSearch(videoTitle)} ';
+    final channelKey = normalizeForSearch(channel);
+    final byTitle = _byTitle ??= _indexBy(
+      'tytuły',
+      (song) => [song._normalizedTitle],
+    );
+    final found = <CatalogSong>{};
+    for (final r in readings) {
+      if (readVersion(r.title) != null) continue;
+      final titleKey = normalizeForSearch(r.title);
+      final named = ' $titleKey ${normalizeForSearch(r.artist)} ';
+      final credits = [
+        for (final name in {r.artist, ?withoutFeatCredits(r.artist)})
+          _creditsArtist(name),
+      ];
+      for (final song in byTitle[titleKey] ?? const <CatalogSong>[]) {
+        final label = song.version?.label;
+        if (label == null || song.project != null) continue;
+        final key = normalizeForSearch(label);
+        if (key.replaceAll(' ', '').length < 4 || named.contains(' $key ')) {
+          continue;
+        }
+        if ((video.contains(' $key ') || channelKey == key) &&
+            credits.any((c) => c(song))) {
+          found.add(song);
+        }
+      }
+    }
+    return found.length == 1 ? found.single : null;
   }
 
   /// For names crediting a film, game or anime instead of who sings it — a listed work, one of

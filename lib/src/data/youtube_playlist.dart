@@ -270,7 +270,7 @@ _readYouTubeTrack(
     title = withoutChannel ?? title;
     final quoted = _splitQuoted(title, artistNamed);
     final dashed = quoted == null
-        ? _withoutCompilation(_splitSpaced(title)) ?? _splitGlued(title)
+        ? _withoutCompilation(_splitSpaced(title) ?? _splitGlued(title))
         : null;
     final colon = quoted == null && dashed == null
         ? _splitColon(title, channel, artistNamed)
@@ -318,7 +318,11 @@ _readYouTubeTrack(
         song = split?.$2 ?? title;
         fromTitle = split != null;
         if ((dashed ?? tight) case final swappable? when artistNamed != null) {
-          if (_artistAfterTitle(swappable.$1, swappable.$2, artistNamed)
+          if (_swappedCover(swappable.$1, swappable.$2, channel, artistNamed)
+              case (:final performer, :final cover)) {
+            artist = performer;
+            song = cover;
+          } else if (_artistAfterTitle(swappable.$1, swappable.$2, artistNamed)
               case final named?) {
             artist = named;
             song = swappable.$1;
@@ -473,6 +477,42 @@ String? _artistAfterTitle(
 }
 
 final _withCredit = RegExp(r'^(.+?)\s+with\s+\S', caseSensitive: false);
+
+// "Walk off the Earth (Lady Gaga Cover) Ft. Roomie": the performer, the covered artist, a guest.
+final _performerOfCover = RegExp(
+  r'^(.+?)\s*[(\[]\s*([^()\[\]]+?)\s+cover\s*[)\]]\s*(?:(?:feat|ft|featuring)\.?\s+(.+))?$',
+  caseSensitive: false,
+);
+
+/// "The Edge of Glory - Walk off the Earth (Lady Gaga Cover) Ft. Roomie" by Walk off the Earth:
+/// a "Title - Performer (Original Cover)[ ft. Guest]" upload, read as the performer's cover
+/// ("The Edge of Glory (Lady Gaga cover)", artist "Walk off the Earth feat. Roomie") when the
+/// performer is the channel or an artist music.db knows and the title isn't one. `null` otherwise.
+({String performer, String cover})? _swappedCover(
+  String left,
+  String right,
+  String channel,
+  String? Function(String name) artistNamed,
+) {
+  final m = _performerOfCover.firstMatch(right.trim());
+  if (m == null || artistNamed(left) != null) return null;
+  final name = m.group(1)!.trim();
+  final key = normalizeForSearch(name).replaceAll(' ', '');
+  final channelKey = normalizeForSearch(_cleanChannel(channel))
+      .replaceAll(' ', '');
+  final known = artistNamed(name);
+  if (key.isEmpty || (known == null && key != channelKey)) return null;
+  final original = m.group(2)!.trim();
+  final guest = m.group(3)?.trim();
+  final performer = known ?? name;
+  return (
+    performer: guest == null || guest.isEmpty
+        ? performer
+        : '$performer feat. $guest',
+    cover: '$left (${artistNamed(original) ?? original} cover)',
+  );
+}
+
 final _nickname = RegExp(
   r'''^(\S.*?)\s+(?:''|["“„'‘])([^"“”'‘’]+)(?:''|["”'’])\s+(\S.*)$''',
 );
@@ -721,6 +761,13 @@ const _compoundEnds = {
       final left = title.substring(0, dash.start).trim();
       final right = title.substring(dash.end).trim();
       if (left.length > 1 && right.isNotEmpty && artistNamed(left) != null) {
+        return (left, right);
+      }
+      // "Jura Stublić & Film-Srce na cesti": a joined credit of artists music.db all knows.
+      final parts = artistCreditParts(left);
+      if (right.isNotEmpty &&
+          parts != null &&
+          parts.every((part) => artistNamed(part) != null)) {
         return (left, right);
       }
     }
@@ -1027,6 +1074,12 @@ final _matchingJunkPhrases = {
     if (!RegExp(r'\b(?:edit|mix|version|explicit)\b').hasMatch(phrase)) phrase,
   'original',
 };
+// "(Explicit)", "(Explicit Version)", "(Clean Version)": the same recording, its words bleeped
+// or not — "Enter The Ninja (Explicit Version)" is Die Antwoord's "Enter the Ninja".
+final _explicitOrClean = RegExp(
+  r'^(?:explicit(?:\s+version)?|clean\s+version)$',
+  caseSensitive: false,
+);
 // "(Version II)", "(Video Version 2)": which music video, the same recording.
 final _videoVersion = RegExp(
   r'^(?:video\s+|music\s+video\s+)?version\s+(?:[ivx]+|\d+)$',
@@ -1184,6 +1237,7 @@ bool _isMatchingJunk(String content) {
       _junkSuffixWords.hasMatch(inside) ||
       _uploadQuality.hasMatch(inside) ||
       _matchingJunkPhrases.contains(inside.toLowerCase()) ||
+      _explicitOrClean.hasMatch(inside) ||
       _videoVersion.hasMatch(inside) ||
       _fullVersion.hasMatch(inside) ||
       _subtitlesOrShow.hasMatch(inside);
@@ -1516,7 +1570,61 @@ final _quotedFirst = RegExp(r'^\s*["“„«]([^"“”„«»]+)["“”»]\s+[
 final _quotedAfterName = RegExp(
   r'^([^"“”„«»()\[\]\-–—|:]+?)\s+["“„«]([^"“”„«»]+)["“”»]\s*(.*)$',
 );
+// "DIE ANTWOORD ft. The Black Goat ‘ALIEN’ (Official Video)": a title in single quotes — the
+// name before it holds none, so "Guns N' Roses" is never cut at its apostrophe.
+final _singleQuotedAfterName = RegExp(
+  r"""^([^'‘’"“”„«»()\[\]\-–—|:]+?)\s+['‘]([^'‘’"“”]+)['’]\s*(.*)$""",
+);
+// 'Phantom Brave "BAR" OST': the work's soundtrack the quoted song is from.
+final _soundtrackAfter = RegExp(
+  r'^(?:ost|o\.s\.t\.?|soundtrack)$',
+  caseSensitive: false,
+);
+// "嘘とカメレオン「されど奇術師は賽を振る」MV": Japanese corner brackets holding the title.
+final _cornerQuoted = RegExp(r'^([^「」『』]+?)\s*[「『]([^「」『』]+)[」』]\s*(.*)$');
+// What may follow a cornered title: the upload's own words ("MV", "MUSIC VIDEO").
+final _cornerJunk = RegExp(
+  r'^(?:(?:official|music|lyric|lyrics|video|mv|m/v|pv|audio|full|hd|hq|4k)\b\s*)+$',
+  caseSensitive: false,
+);
+final _featWord = RegExp(r'^(?:ft|feat|featuring)\.?$', caseSensitive: false);
 final _lowercaseStart = RegExp(r'^\p{Ll}', unicode: true);
+
+/// "Artist「Title」" with nothing but the upload's junk after it ([_cornerJunk], junk brackets);
+/// `null` otherwise — a version's bracket after it ("「Title」(Live)") is left unread.
+(String, String)? _splitCornerQuoted(String title) {
+  final m = _cornerQuoted.firstMatch(title);
+  if (m == null) return null;
+  final artist = m.group(1)!.trim();
+  final song = m.group(2)!.trim();
+  var rest = m.group(3)!;
+  for (final bracket in _anyBracket.allMatches(rest)) {
+    if (!_isJunkBracket(bracket.group(1)!) &&
+        !_junkPhrases.contains(bracket.group(1)!.trim().toLowerCase())) {
+      return null;
+    }
+  }
+  rest = rest
+      .replaceAll(_anyBracket, ' ')
+      .replaceFirst(RegExp(r'^[-–—]\s*'), '')
+      .trim();
+  if (artist.isEmpty ||
+      song.isEmpty ||
+      artist.split(_spaces).length > 5 ||
+      (rest.isNotEmpty && !_cornerJunk.hasMatch(rest))) {
+    return null;
+  }
+  return (artist, song);
+}
+
+/// [artist] with a featured artist's "ft." / "featuring" written as "feat." ("DIE ANTWOORD
+/// feat. The Black Goat"), as the other readings give a guest.
+String _featSpelled(String artist) {
+  final words = artist.split(_spaces);
+  final at = words.indexWhere(_featWord.hasMatch);
+  if (at <= 0 || at == words.length - 1) return artist;
+  return '${words.take(at).join(' ')} feat. ${words.skip(at + 1).join(' ')}';
+}
 
 /// A title in quotes beside its artist: '"Title" - Artist[ - album]', or 'Artist "Title"'
 /// followed by nothing, brackets or " - junk" — the name before it looking like one (one to
@@ -1538,9 +1646,12 @@ final _lowercaseStart = RegExp(r'^\p{Ll}', unicode: true);
     final artist = _splitSpaced(rest)?.$1 ?? rest;
     return artist.isEmpty || song.isEmpty ? null : (artist, song);
   }
-  final m = _quotedAfterName.firstMatch(title);
+  if (_splitCornerQuoted(title) case final split?) return split;
+  final m =
+      _quotedAfterName.firstMatch(title) ??
+      _singleQuotedAfterName.firstMatch(title);
   if (m == null) return null;
-  final artist = m.group(1)!.trim();
+  var artist = m.group(1)!.trim();
   final song = m.group(2)!.trim();
   final rest = m.group(3)!.replaceAll(_anyBracket, ' ').trim();
   // 'GTA 4 "The Journey" - Tangerine Dream - Remote Viewing': a game's radio station named in
@@ -1553,12 +1664,19 @@ final _lowercaseStart = RegExp(r'^\p{Ll}', unicode: true);
     }
   }
   final words = artist.split(_spaces);
+  // Only the main artist's words count: "DIE ANTWOORD ft. The Black Goat".
+  final feat = words.indexWhere(_featWord.hasMatch);
+  final mainWords = feat > 0 ? feat : words.length;
+  final soundtrack = _soundtrackAfter.hasMatch(rest);
   if (song.isEmpty ||
-      words.length > 5 ||
-      words.any(_lowercaseStart.hasMatch) ||
-      (rest.isNotEmpty && !RegExp(r'^[-–—]\s').hasMatch(rest))) {
+      mainWords > 5 ||
+      words.any((w) => _lowercaseStart.hasMatch(w) && !_featWord.hasMatch(w)) ||
+      (rest.isNotEmpty && !soundtrack && !RegExp(r'^[-–—]\s').hasMatch(rest))) {
     return null;
   }
+  artist = _featSpelled(artist);
+  // 'Phantom Brave "BAR" OST': the song of the work's soundtrack, music.db's "Phantom Brave OST".
+  if (soundtrack) artist = '$artist OST';
   return (artist, song);
 }
 
@@ -1568,11 +1686,11 @@ final _compilationName = RegExp(
   caseSensitive: false,
 );
 
-/// "Fifa 2000 Soundtrack - Gay Dad - Joy!": a compilation's name before "Artist - Title" goes;
-/// [split] itself otherwise.
+/// "Fifa 2000 Soundtrack - Gay Dad - Joy!", "FIFA 12 Soundtrack- Alex Metric and Steve- Open
+/// Your Eyes": a compilation's name before "Artist - Title" goes; [split] itself otherwise.
 (String, String)? _withoutCompilation((String, String)? split) {
   if (split == null || !_compilationName.hasMatch(split.$1)) return split;
-  return _splitSpaced(split.$2) ?? split;
+  return _splitSpaced(split.$2) ?? _splitGlued(split.$2) ?? split;
 }
 
 /// [title] without a last "` - <channel>`" or "` - <channel> <word>`" part ("… - BBC Arts" by BBC):
@@ -1744,7 +1862,11 @@ final _officialPrefix = RegExp(
   r'^(?:[Oo]fficial\s+|Official(?=\p{Lu}))',
   unicode: true,
 );
-final _channelSuffix = RegExp(r'\s*(?:VEVO|Official)$', caseSensitive: false);
+// "シンリズム OFFICIAL CHANNEL", "嘘とカメレオンofficial": never part of the artist's name.
+final _channelSuffix = RegExp(
+  r'\s*(?:VEVO|Official(?:\s+Channel)?)$',
+  caseSensitive: false,
+);
 // "PomplamooseMusic", "Pomplamoose Music": glued only after a small letter, so "BIGMUSIC" stays.
 final _musicSuffix = RegExp(
   r'(?:\s+[Mm]usic|(?<=\p{Ll})Music)$',
