@@ -2166,6 +2166,7 @@
   "trimSheetSent": "The times belong to this recording only and also go to MusicDatabase.",
   "trimSheetNotSent": "The times belong to this recording only. MusicDatabase doesn't know it, so they stay on the phone.",
   "trimSheetPhoneOnly": "A file on the phone: the times stay on this phone only.",
+  "trimSheetNoPermission": "The times stay on the phone: sending them to MusicDatabase needs an account allowed to set where recordings start and end.",
   "trimSheetFromMusicDatabase": "The current times come from MusicDatabase.",
   "trimSheetStart": "Start",
   "trimSheetEnd": "End",

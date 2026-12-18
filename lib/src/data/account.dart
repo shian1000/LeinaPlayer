@@ -42,6 +42,10 @@ class Account extends ChangeNotifier {
   /// Adding songs to and removing them from global moods ([ADR 0008](../../../docs/decisions/0008-moods.md)).
   static const editGlobalMoods = 'edit_global_moods';
 
+  /// Sending where a recording's music starts and ends ([ADR 0019](../../../docs/decisions/0019-recording-trims.md)):
+  /// MusicDatabase drops trims from anyone else.
+  static const editRecordingTrims = 'edit_recording_trims';
+
   /// How long to wait for the server before trying the next address (or giving up).
   static const timeout = Duration(seconds: 8);
 

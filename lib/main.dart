@@ -453,6 +453,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
   );
 
   Future<void> _reportRecordingTrim(RecordingTrimChange change) async {
+    if (!_account.hasPermission(Account.editRecordingTrims)) return;
     final report = RecordingTrimReport.of(
       change,
       additionalVideos: _songCatalog.additionalVideos,

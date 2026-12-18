@@ -186,7 +186,8 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     playing position), "Odsłuchaj" (from the start / the last 4 s up to the end, then pause)
     and ✕; "Wyczyść oba", "Anuluj", "Zapisz"; the whole recording plays while it's open, and
     it closes when the song changes. Per recording, sent to MusicDatabase when it knows the
-    recording — `recording_trims.dart`, ADR 0019).
+    recording and the account has the `edit_recording_trims` permission — else kept on the
+    phone, as the sheet says — `recording_trims.dart`, ADR 0019).
   - The position bar shows the whole recording; what its trim cuts off is greyed out
     (`TrimmedTrackShape`), seeks stay inside it and the time left counts to its end.
   - Scrolled down: **Tekst** (**implemented**, a card right under the player, scrolling inside

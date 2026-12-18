@@ -42,10 +42,11 @@ screen with reordering, swipe-to-remove and groups folded and moved whole, cachi
 restarts, and so is the queue of several songs that playing something else replaced, brought
 back by Kolejka's "Przywróć poprzednią kolejkę"), crossfading into the next song (Ustawienia ›
 Odtwarzanie, 0–12 s), skipping what an upload adds before and after the music (full player's ⋮ ›
-"Ustaw początek i koniec", per recording, sent to MusicDatabase, which gives them back in music.db's
+"Ustaw początek i koniec", per recording, sent to MusicDatabase — only with the account's
+`edit_recording_trims` permission, owner's decision —, which gives them back in music.db's
 `youtube_video_trims` / files.db's `file_trims`; Odtwarzanie's "Pomijaj wstawki przed i po
 utworze" — [ADR 0019](docs/decisions/0019-recording-trims.md), `recording_trims.dart`;
-MusicDatabase's side is a [hand-off](docs/handoffs/musicdatabase-recording-trims.md) not passed on yet), volume leveling there too (Android's DynamicsProcessing on both
+MusicDatabase's side: [hand-off](docs/handoffs/musicdatabase-recording-trims.md)), volume leveling there too (Android's DynamicsProcessing on both
 players, on/off and a strength: one steady gain for the whole song, no compressor — from
 ReplayGain tags or the phone's own EBU R128 measurement of files it has whole, kept per
 recording, never per song; [`local-library.md`](docs/agent-notes/local-library.md)), dragging a song row right to play it next or add it to the queue (as

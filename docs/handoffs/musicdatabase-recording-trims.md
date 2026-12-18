@@ -98,6 +98,10 @@ with neither time. Names and columns above are what the phone already reads
 
 - MusicDatabase's value always wins once it has one: the phone keeps its own only until then
   (except a trim the user changed since the app started).
+- Trims are accepted only from a logged-in user with the `edit_recording_trims` permission,
+  listed in `GET /users/<name>`'s `permissions` like `edit_global_moods`; the phone sends them
+  only with it (owner's decision). A trim the owner set in MusicDatabase is never replaced by
+  one from a phone.
 - The owner may want to see and correct trims in MusicDatabase itself (e.g. in the song's
   actions, per video / file) and to review the incoming ones like other requests; how is
   MusicDatabase's call.

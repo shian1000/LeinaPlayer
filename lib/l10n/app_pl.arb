@@ -5530,6 +5530,7 @@
   "trimSheetSent": "Czasy dotyczą tylko tego nagrania i pójdą też do MusicDatabase.",
   "trimSheetNotSent": "Czasy dotyczą tylko tego nagrania. MusicDatabase go nie zna, więc zostaną na telefonie.",
   "trimSheetPhoneOnly": "Plik z telefonu: czasy zostaną tylko na tym telefonie.",
+  "trimSheetNoPermission": "Czasy zostaną na telefonie: do wysyłania ich do MusicDatabase potrzebne jest konto z uprawnieniem do ustawiania początku i końca nagrań.",
   "trimSheetFromMusicDatabase": "Obecne czasy pochodzą z MusicDatabase.",
   "trimSheetStart": "Początek",
   "trimSheetEnd": "Koniec",

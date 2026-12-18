@@ -26,7 +26,11 @@ rest, with a setting to switch it off (on by default).
   sent on "Zapisz" as the outbox's `recording_trims`, in files of their own (ADR 0005), for
   recordings MusicDatabase knows: a server file, or the song's link, music video or one of its
   `additional_youtube_videos`; for a song music.db lacks, its song request's video. Phone files
-  stay on the phone.
+  stay on the phone. Only a logged-in account with MusicDatabase's `edit_recording_trims`
+  permission sends them (`Account.editRecordingTrims`; the owner's decision — a wrong trim would
+  cut the song on every phone, and MusicDatabase drops trims from anyone else); without it they
+  stay on the phone and the sheet says so. A trim the owner set in MusicDatabase is never
+  replaced by a phone's.
 - **Given back** where the recording's link already lives (the owner asked where is best):
   - YouTube videos in **music.db**'s `youtube_video_trims`, keyed by the video like
     `youtube_video_durations` — music.db goes to GitHub too, so phones without a server get

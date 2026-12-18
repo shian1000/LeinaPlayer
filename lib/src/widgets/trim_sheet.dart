@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/account.dart';
 import '../data/combined_search.dart';
 import '../data/recording_trims.dart';
 import '../data/recordings.dart';
@@ -40,7 +41,11 @@ Future<void> showTrimSheet(BuildContext context, SearchHit hit) async {
   final recording = player.current?.recording;
   if (trims == null || recording == null) return;
   final catalog = SongCatalogScope.maybeOf(context);
-  final sent =
+  final allowed =
+      AccountScope.maybeOf(context)
+          ?.hasPermission(Account.editRecordingTrims) ??
+      false;
+  final known =
       RecordingTrimReport.of((
         hit: hit,
         recording: recording,
@@ -58,7 +63,8 @@ Future<void> showTrimSheet(BuildContext context, SearchHit hit) async {
       trims: trims,
       hit: hit,
       recording: recording,
-      sent: sent,
+      sent: allowed && known,
+      allowed: allowed,
     ),
   );
 }
@@ -70,6 +76,7 @@ class _TrimSheet extends StatefulWidget {
     required this.hit,
     required this.recording,
     required this.sent,
+    required this.allowed,
   });
 
   final PlayerController player;
@@ -79,6 +86,9 @@ class _TrimSheet extends StatefulWidget {
 
   /// MusicDatabase hears of the trim (it knows the recording).
   final bool sent;
+
+  /// The account may send trims (MusicDatabase's `edit_recording_trims`).
+  final bool allowed;
 
   @override
   State<_TrimSheet> createState() => _TrimSheetState();
@@ -209,6 +219,8 @@ class _TrimSheetState extends State<_TrimSheet> {
               Text(
                 widget.recording.$1 == RecordingSource.file
                     ? l10n.trimSheetPhoneOnly
+                    : !widget.allowed
+                    ? l10n.trimSheetNoPermission
                     : widget.sent
                     ? l10n.trimSheetSent
                     : l10n.trimSheetNotSent,
