@@ -305,7 +305,20 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    as NFKC does (`foldStyledLetters`, in the parse and in `normalizeForSearch`) and
    "(Unofficial)" is junk; a hashtag that is the whole part after the dash is the title ("Vavan
    Noggano - #НЕКОРОНА"); "TheCranberriesTV" is The Cranberries when music.db knows the name
-   (`withoutTvSuffix`, the channel and a stored artist). `_byDistinctiveTitle` guesses only for
+   (`withoutTvSuffix`, the channel and a stored artist). Playlist "Для гітаристы крайна струна
+   (2021-04)" (2026-12-18; 0 of 15 benchmark cases found before, 12 after): " _ " splits artist
+   and title; a trailing upper-case "MV" / "PV" and "[PV]" / "［MV］" are junk; junk between
+   slashes ("/Official Music Video/") is a bracket, "A / B" stays; "(Studio Version)" is the
+   original; "X | Artist - Title" takes the pipe part whose artist music.db knows
+   (`_pipePartWithArtist`); "Title by A & B" only on that artist's channel (`_titleByChannel`,
+   "Killed by Death" stays a title); `findByVideoTitle` also tries `titlesToMatch`; "／" splits
+   like "/" in `_byTitlePart`; a stored title's part after "〜" / "～" of 6+ letters
+   (`_waveDashSubtitleCore`); an artist with initials ("С. Шнуров") tried without them when the
+   rest is a known name or synonym; 'Artist "Title"' with one quoted part and no version word
+   (`_quotedTitleOfArtist`); a Roman volume after "OST" is the same soundtrack ("Noir OST I"),
+   a number isn't (a sequel). `_bySurname` (last step: a one-word artist of 5+ letters = the one
+   artist whose longer name ends with it, title core 10+ letters) is the riskiest rule — a
+   one-word band could get a person's song of that title. `_byDistinctiveTitle` guesses only for
    an artist that looks like a channel's handle (`_looksLikeChannel`): a stored "Rick Astley"
    track had been linked to The Black Keys' "Never Gonna Give You Up". Not done: a " - Topic" channel with no name ("Melancholia") —
    the "Provided to YouTube by" description would name the artists, but playlist items carry

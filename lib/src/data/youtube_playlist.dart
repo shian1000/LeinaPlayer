@@ -77,6 +77,11 @@ String? extractPlaylistId(String raw) {
   String? Function(String name)? artistNamed,
 }) {
   final read = _readYouTubeTrack(videoTitle, channel, artistNamed);
+  if (read.fromChannel) {
+    if (_titleByChannel(read.title, channel) case final byChannel?) {
+      return byChannel;
+    }
+  }
   if (artistNamed != null &&
       read.fromChannel &&
       artistNamed(read.artist.replaceFirst(_featSuffix, '')) == null) {
@@ -132,6 +137,29 @@ String? _channelSpelling(
   final spelled = artistNamed(name) ?? name;
   return guest == null ? spelled : '$spelled${guest.group(0)!}';
 }
+
+/// "WHAT I LIVE FOR by Rob Bailey & The Hustle Standard" on The Hustle Standard's channel
+/// (playlist of 2026-12-18): "Title by Artist", the artist the channel or a joined credit
+/// naming it ([artistCreditParts]) — the title before " by ". Only the channel's own name
+/// counts, so "Killed by Death" on Motörhead's channel stays one title. `null` otherwise.
+({String artist, String title})? _titleByChannel(String title, String channel) {
+  final name = normalizeForSearch(_cleanChannel(channel));
+  if (name.isEmpty) return null;
+  for (final by in _byWord.allMatches(title)) {
+    final song = title.substring(0, by.start).trim();
+    final artist = title.substring(by.end).trim();
+    if (song.isEmpty || artist.isEmpty) continue;
+    if ([
+      artist,
+      ...?artistCreditParts(artist),
+    ].any((part) => normalizeForSearch(part) == name)) {
+      return (artist: artist, title: song);
+    }
+  }
+  return null;
+}
+
+final _byWord = RegExp(r'\s+by\s+', caseSensitive: false);
 
 // MusicDatabase's SONG_REQUEST_CHANNEL_SPELLING_MIN_SIMILARITY / _MIN_LETTERS.
 const _channelSpellingMinSimilarity = 0.8;
@@ -236,6 +264,7 @@ _readYouTubeTrack(
     title =
         _pipedArtists(title, artistNamed) ??
         _knownArtistPipe(title, channel, artistNamed) ??
+        _pipePartWithArtist(title, artistNamed) ??
         title;
   }
   title = title.replaceAll(_pipeSuffix, '');
@@ -425,11 +454,32 @@ final _guestCredit = RegExp(
   caseSensitive: false,
 );
 bool _isJunkBracket(String bracket) =>
-    _junkAnywhere.hasMatch(bracket) && !_versionMarker.hasMatch(bracket);
+    (_junkAnywhere.hasMatch(bracket) ||
+        _studioVersion.hasMatch(bracket.trim())) &&
+    !_versionMarker.hasMatch(bracket);
+
+// "Money - Pink Floyd HD (Studio Version)": the studio recording is the song itself, never
+// another version of it.
+final _studioVersion = RegExp(
+  r'^(?:original\s+)?studio\s+(?:version|recording)$',
+  caseSensitive: false,
+);
+
+// "Такі Молоді /Official Music Video/": junk between slashes instead of a bracket's.
+final _slashWrapped = RegExp(r'(?<=\s)/([^/()\[\]]+)/(?=\s|$)');
+
+/// [title] with a part between slashes ([_slashWrapped]) that [isJunk] says is junk written
+/// as a bracket, for the bracket rules to cut; slashes between titles ("A / B") stay.
+String _slashedJunkAsBracket(String title, bool Function(String) isJunk) =>
+    title.replaceAllMapped(
+      _slashWrapped,
+      (m) => isJunk(m.group(1)!) ? '(${m.group(1)!.trim()})' : m.group(0)!,
+    );
 
 /// [title] without its junk brackets ([_junkAnywhere], not a version's) and the credits listed
 /// after one ([_creditsAfterJunk]); the brackets become spaces.
 String _withoutJunkBrackets(String title) {
+  title = _slashedJunkAsBracket(title, _isJunkBracket);
   if (_creditsAfterJunk.firstMatch(title) case final credits?
       when credits.start > 0 && _isJunkBracket(credits.group(1)!)) {
     title = title.substring(0, credits.start);
@@ -755,6 +805,25 @@ String? _knownArtistPipe(
     return null;
   }
   return '${parts.first} - $song';
+}
+
+/// "If Minecraft was a Rhythm Game | Clean Bandit - Higher feat. iann dior" by DoodleChaos
+/// (playlist of 2026-12-18): the uploader's own words first, the song as "Artist - Title" in a
+/// later pipe part — that part, when its artist (without a "feat.") is one music.db knows
+/// ([artistNamed]) and the first part splits at no dash. `null` for any other title.
+String? _pipePartWithArtist(
+  String title,
+  String? Function(String name) artistNamed,
+) {
+  final parts = title.split(_pipe).map((p) => p.trim()).toList();
+  if (parts.length < 2 || _splitSpaced(parts.first) != null) return null;
+  for (final part in parts.skip(1)) {
+    if (_splitSpaced(part) case (final artist, _)
+        when artistNamed(withoutFeatCredits(artist) ?? artist) != null) {
+      return part;
+    }
+  }
+  return null;
 }
 
 // "Nina Simone-I Loves You Porgy": a dash with no space on either side.
@@ -1115,6 +1184,9 @@ final _explicitOrClean = RegExp(
   r'^(?:explicit(?:\s+version)?|clean\s+version)$',
   caseSensitive: false,
 );
+// "[LNT BLEND]": an uploader's blend of the song (playlist of 2026-12-18), for matching only —
+// the request keeps it, and a plain title never names a version row ([readVersion]).
+final _blend = RegExp(r'^(?:\S+\s+)?blend$', caseSensitive: false);
 // "(Version II)", "(Video Version 2)": which music video, the same recording.
 final _videoVersion = RegExp(
   r'^(?:video\s+|music\s+video\s+)?version\s+(?:[ivx]+|\d+)$',
@@ -1166,7 +1238,7 @@ List<String> titlesToMatch(String title) {
       .replaceAll(_guestWord, ' feat. ')
       .replaceFirst(_mediaExtension, '')
       .replaceAll(_starredQuality, ' ');
-  clean = withoutProducerCredits(clean)
+  clean = withoutProducerCredits(_slashedJunkAsBracket(clean, _isMatchingJunk))
       .replaceAllMapped(
         _anyBracket,
         (m) => m.start > 0 && _isMatchingJunk(m.group(1)!) ? ' ' : m.group(0)!,
@@ -1279,10 +1351,12 @@ bool _isMatchingJunk(String content) {
   final inside = content.trim();
   if (_versionMarker.hasMatch(inside)) return false;
   return _junkAnywhere.hasMatch(inside) ||
+      _studioVersion.hasMatch(inside) ||
       _junkSuffixWords.hasMatch(inside) ||
       _uploadQuality.hasMatch(inside) ||
       _matchingJunkPhrases.contains(inside.toLowerCase()) ||
       _explicitOrClean.hasMatch(inside) ||
+      _blend.hasMatch(inside) ||
       _videoVersion.hasMatch(inside) ||
       _fullVersion.hasMatch(inside) ||
       _subtitlesOrShow.hasMatch(inside);
@@ -1456,10 +1530,10 @@ final _quoted = RegExp(r"^(?:''|[‘’'«»])(.+?)(?:''|[‘’'«»])$");
 final _gluedDash = RegExp(r'(?<=\S)[-–—]\s+');
 
 /// A bracket with one of these words anywhere in the title is junk (MusicDatabase's
-/// YOUTUBE_TITLE_JUNK_MARKER_WORDS_ANYWHERE).
+/// YOUTUBE_TITLE_JUNK_MARKER_WORDS_ANYWHERE; "mv" / "pv" the phone's own — "[PV]").
 final _junkAnywhere = RegExp(
   r'\b(animation|official|lyrics|lyric|visualiser|visualizer|video|clip|officiel|'
-  r'oryginał|subtitles|4k|remaster|remastered|oficial|unofficial|teledysk|tekst)\b',
+  r'oryginał|subtitles|4k|remaster|remastered|oficial|unofficial|teledysk|tekst|mv|pv)\b',
   caseSensitive: false,
 );
 
@@ -1538,6 +1612,10 @@ final _titleJunkSuffix = RegExp(
   caseSensitive: false,
 );
 final _leftoverSeparator = RegExp(r'\s*[-–—:|]+$');
+// "Falling MV", "… PV": a music video's mark in capitals (K-pop, J-pop uploads) — only in
+// capitals, after a word, so a title ending in a word "Mv" stays. The phone's own, not
+// MusicDatabase's `TITLE_JUNK_SUFFIXES`.
+final _upperCaseVideoWord = RegExp(r'(?<=\S)\s+(?:MV|PV)$');
 
 /// [title] without the junk phrases stacked at its end ("Song Music Video Official Audio") and
 /// the separator one leaves dangling ("Secret Youth - Music Video"); a title that is nothing but
@@ -1546,7 +1624,10 @@ final _leftoverSeparator = RegExp(r'\s*[-–—:|]+$');
 String stripTrailingJunkSuffix(String title) {
   var result = title.trim();
   while (true) {
-    final cut = result.replaceFirst(_titleJunkSuffix, '').trim();
+    final cut = result
+        .replaceFirst(_titleJunkSuffix, '')
+        .replaceFirst(_upperCaseVideoWord, '')
+        .trim();
     final left = cut.replaceFirst(_leftoverSeparator, '');
     if (cut == result || left.isEmpty) return result;
     result = left;
@@ -1598,7 +1679,8 @@ String _stripJunkTail(String title) {
 }
 
 (String, String)? _splitSpaced(String title) {
-  for (final separator in [' - ', ' – ', ' — ']) {
+  // "John Park(존박) _ Falling MV" (1theK, playlist of 2026-12-18): a spaced underscore too.
+  for (final separator in [' - ', ' – ', ' — ', ' _ ']) {
     final at = _outsideBrackets(title, separator);
     if (at > 0) {
       final artist = title.substring(0, at).trim();

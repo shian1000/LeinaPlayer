@@ -2934,6 +2934,147 @@ void main() {
       expect(video('Dreams', 'TheCranberriesTV'), 512);
     });
 
+    test(
+      'the playlist of 2026-12-18: " _ " and "MV", a title in two alphabets, '
+      'junk between slashes, a Latin name and an English subtitle, a swapped '
+      'upload, "Title by A & B", an initial before a synonym, a surname, a '
+      'blend, a quoted title by the channel, a pipe part',
+      () async {
+        final path = (await sync.localFile('music.db')).path;
+        await writeMusicDb(path);
+        final db = await databaseFactoryFfi.openDatabase(path);
+        await db.execute('ALTER TABLE artists ADD COLUMN name_latin VARCHAR');
+        for (final column in [
+          'title_latin VARCHAR',
+          'version_kind TEXT',
+          'version_label TEXT',
+          'version_of INTEGER',
+        ]) {
+          await db.execute('ALTER TABLE songs ADD COLUMN $column');
+        }
+        for (final (id, name, synonyms, latin) in [
+          (600, 'John Park(존박)', null, 'John Park(Jonbak)'),
+          (601, 'PSY・S', null, null),
+          (602, 'Ivan Navi', null, null),
+          (603, '杏里', null, 'Anri'),
+          (604, 'Pink Floyd', null, null),
+          (605, 'Rob Bailey', null, null),
+          (606, 'The Hustle Standard', null, null),
+          (607, 'Ленинград', 'Шнуров', 'Leningrad'),
+          (608, 'Fryderyk Chopin', null, null),
+          (609, 'Chopin', null, null),
+          (610, 'Quebonafide', null, null),
+          (611, 'Bitamina', null, null),
+          (612, 'Бумбокс', 'familyboombox, BoomBox', 'Bumboks'),
+          (613, 'Clean Bandit', null, null),
+          (614, 'Anna Maria Jopek', null, null),
+          (615, 'Noir OST I', null, null),
+        ]) {
+          await db.insert('artists', {
+            'id': id,
+            'name': name,
+            'synonyms': synonyms,
+            'name_latin': latin,
+          });
+        }
+        for (final (id, title, artist, latin, kind) in [
+          (700, 'Falling', 600, null, null),
+          (701, 'パラシュート・リミット', 601, 'Parachute Limit', null),
+          (702, 'Такі Молоді', 602, 'Taki Molodi', null),
+          (
+            703,
+            "悲しみがとまらない 〜I CAN'T STOP THE LONELINESS",
+            603,
+            "Kanashimi ga tomaranai ~I CAN'T STOP THE LONELINESS",
+            null,
+          ),
+          (704, 'Money', 604, null, null),
+          (705, 'What I Live For', 605, null, null),
+          (706, 'никого не жалко', 607, 'nikogo ne zhalko', null),
+          (707, 'Prelude in E Minor, Op. 28, No. 4', 608, null, null),
+          (708, 'Nocturne', 609, null, null),
+          (709, 'Zbuduje ci dom', 610, null, null),
+          (710, 'Люди', 612, 'Liudy', null),
+          (711, 'Higher', 613, null, null),
+          (712, 'Dłoń zanurzasz we śnie', 614, null, null),
+          (713, 'Romance', 615, null, null),
+        ]) {
+          await db.insert('songs', {
+            'id': id,
+            'title': title,
+            'artist_id': artist,
+            'title_latin': latin,
+            'version_kind': kind,
+          });
+        }
+        await db.rawInsert(
+          'INSERT INTO additional_song_artists VALUES '
+          "(705, 606, 'main'), (709, 611, 'main')",
+        );
+        await db.close();
+        await catalog.ensureLoaded();
+        int? video(String title, String channel) =>
+            catalog.findByVideoTitle(title, channel)?.id;
+
+        expect(video('John Park(존박) _ Falling MV', '1theK (원더케이)'), 700);
+        // Either half of the title, the Latin one by `title_latin`.
+        expect(
+          video('ＰＳＹ・Ｓ - PARACHUTE LIMIT／パラシュート・リミット [PV]', 'Agent DoubleOOP'),
+          701,
+        );
+        expect(video('PSY・S - PARACHUTE LIMIT', 'x'), 701);
+        expect(
+          video('Ivan NAVI - Такі Молоді /Official Music Video/', 'Ivan NAVI'),
+          702,
+        );
+        // The artist's Latin form, the stored title's part after the wave dash.
+        expect(
+          video("ANRI - I Can't Stop The Loneliness", 'ozakamikaz5433'),
+          703,
+        );
+        expect(video('ANRI - Kanashimi ga tomaranai', 'x'), isNull);
+        expect(video('Money - Pink Floyd HD (Studio Version)', 'Arturo'), 704);
+        expect(
+          video(
+            'WHAT I LIVE FOR by Rob Bailey & The Hustle Standard',
+            'The Hustle Standard',
+          ),
+          705,
+        );
+        expect(
+          video('С. Шнуров "НИКОГО НЕ ЖАЛКО"', 'secularist nameless'),
+          706,
+        );
+        // "Chopin" is an artist of its own here too: the one artist whose name ends with it.
+        expect(
+          video('Chopin - Prelude in E Minor op 28 no 4', 'Il Padrino'),
+          707,
+        );
+        expect(video('Chopin - Short Title', 'x'), isNull);
+        expect(
+          video('Quebonafide x Bitamina - ZBUDUJE CI DOM [LNT BLEND]', 'LNT'),
+          709,
+        );
+        expect(video('10 років кліпу "Люди"', 'familyboombox'), 710);
+        // Not when the rest of the title names another recording.
+        expect(video('"Люди" live', 'familyboombox'), isNull);
+        expect(
+          video(
+            'If Minecraft was a Rhythm Game | Clean Bandit - Higher feat. iann dior',
+            'DoodleChaos',
+          ),
+          711,
+        );
+        // A soundtrack's volume in Roman numerals.
+        expect(video('Noir OST - Romance', 'NoirAtOnline'), 713);
+        // A live upload never names the studio song.
+        expect(
+          video('Dłoń zanurzasz we śnie (Live)', 'Anna Maria Jopek - Topic'),
+          isNull,
+        );
+      },
+    );
+
     test('YouTube link: id, "N/A" annotation, or nothing stored', () async {
       await loadSample();
       CatalogSong song(String title) => catalog.search(title).first;

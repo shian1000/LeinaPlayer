@@ -2236,8 +2236,11 @@ class SongCatalog extends ChangeNotifier {
   /// - a game's or film's name before a colon ("Mafia 2: Lucille", "Mafia 2: (Bonus: Cut):
   ///   Catch a Falling Star") goes — the part after the last colon outside brackets;
   /// - a medley "Miód/Nazywam się niebo" names the one of its two songs music.db has, none when
-  ///   it has both.
+  ///   it has both; so does a title in two alphabets split by a fullwidth slash ("PARACHUTE
+  ///   LIMIT／パラシュート・リミット" — both halves name PSY・S's one song, the Latin one by its
+  ///   `title_latin`; playlist of 2026-12-18).
   CatalogSong? _byTitlePart(String title, String artist) {
+    title = title.replaceAll('／', '/');
     CatalogSong? exactly(String title) {
       for (final everyTitle in [false, true]) {
         for (final t in titlesToMatch(title)) {
@@ -2318,7 +2321,34 @@ class SongCatalog extends ChangeNotifier {
     for (final title in titles) {
       if (_byTitlePrefix(title, artist) case final song?) return song;
     }
-    return _bySimilarTitle(titles, artist);
+    return _bySimilarTitle(titles, artist) ?? _bySurname(titles, artist);
+  }
+
+  /// For an artist named by one word, a surname ("Chopin - Prelude in E Minor op 28 no 4" —
+  /// music.db's "Fryderyk Chopin"; playlist of 2026-12-18): the song titled so (versions kept
+  /// apart as [_titled] says) of the one artist with a name of two words or more ending in it.
+  /// Only a name of five letters or more and a title whose core has ten letters or more, never
+  /// for names reading a project; several artists: none.
+  CatalogSong? _bySurname(List<String> titles, String artist) {
+    final key = normalizeForSearch(withoutFeatCredits(artist) ?? artist);
+    if (key.contains(' ') || key.length < 5) return null;
+    for (final title in titles) {
+      if (readProject(artist, title, _projects) != null) return null;
+      final core = titleCoreKey(title);
+      if (core == null || core.replaceAll(' ', '').length < 10) continue;
+      for (final everyTitle in [false, true]) {
+        final found = _titled(title, null, everyTitle: everyTitle)
+            .where(
+              (s) => s._normalizedArtists.any((name) => name.endsWith(' $key')),
+            )
+            .toList();
+        if (found.isEmpty) continue;
+        return {for (final s in found) s.artistLabel}.length == 1
+            ? found.first
+            : null;
+      }
+    }
+    return null;
   }
 
   /// The one song of [artist] (or of it without a "feat.") whose title's core ([titleCoreKey])
@@ -2564,6 +2594,11 @@ class SongCatalog extends ChangeNotifier {
     // Only when no other name of the credit is an artist music.db knows: "Tiësto & The Weeknd"
     // — "Secrets" is The Weeknd's song, not Tiësto's.
     if (!known) {
+      // "С. Шнуров": an initial before the surname, which music.db has as a name or synonym
+      // ("Шнуров" of Ленинград — playlist of 2026-12-18).
+      if (_leadingInitials.firstMatch(artist.trim()) case final m?) {
+        yield (title, artist.trim().substring(m.end));
+      }
       if (_creditFirst(artist) case final first?) yield (title, first);
       // "Duke Ellington with Ivie Anderson": the singer named after the band leader's credit
       // (playlist "ффф (2020-02)", 2026-12-11).
@@ -2625,6 +2660,10 @@ class SongCatalog extends ChangeNotifier {
     return null;
   }
 
+  static final _leadingInitials = RegExp(
+    r'^(?:\p{Lu}\.\s*)+(?=\p{L}{3})',
+    unicode: true,
+  );
   static final _withSinger = RegExp(
     r'^(.+?)\s+with\s+\S',
     caseSensitive: false,
@@ -3007,9 +3046,23 @@ class SongCatalog extends ChangeNotifier {
             song.title.replaceFirst(remasterSuffix, ''),
             ?song.titleLatin,
             ...song.otherTitles,
-          })
-            ?titleCoreKey(title),
+          }) ...[?titleCoreKey(title), ?_waveDashSubtitleCore(title)],
         ];
+
+  /// The core of the part of [title] after a wave dash, a Japanese title's English subtitle
+  /// ("悲しみがとまらない 〜I CAN'T STOP THE LONELINESS" — 杏里's song is uploaded as "ANRI - I
+  /// Can't Stop The Loneliness"; playlist of 2026-12-18); `null` without one or for a part
+  /// under six letters.
+  static String? _waveDashSubtitleCore(String title) {
+    final at = _waveDash.firstMatch(title);
+    if (at == null || at.start == 0) return null;
+    final part = title.substring(at.end).replaceFirst(_trailingWaveDash, '');
+    final core = titleCoreKey(part);
+    return core == null || core.replaceAll(' ', '').length < 6 ? null : core;
+  }
+
+  static final _waveDash = RegExp(r'\s*[〜～]\s*|\s+~\s*');
+  static final _trailingWaveDash = RegExp(r'\s*[〜～~]\s*$');
 
   CatalogSong? _byArtistName(
     String title,
@@ -3056,6 +3109,7 @@ class SongCatalog extends ChangeNotifier {
     final readings = [
       parsed,
       ...channelVideoReadings(videoTitle, channel, artistNamed),
+      ?_quotedTitleOfArtist(videoTitle, parsed.artist),
     ];
     if (_byFullRelease(parsed.title, parsed.artist) ??
             _byNamedVersionLabel(readings, videoTitle, channel)
@@ -3064,9 +3118,13 @@ class SongCatalog extends ChangeNotifier {
     }
     for (final everyTitle in [false, true]) {
       for (final r in readings) {
-        if (_byArtistName(r.title, r.artist, everyTitle: everyTitle)
-            case final song?) {
-          return song;
+        // Each reading also without the junk only matching cuts ("ZBUDUJE CI DOM [LNT
+        // BLEND]" — playlist of 2026-12-18), as [findByName] tries a stored title.
+        for (final title in titlesToMatch(r.title)) {
+          if (_byArtistName(title, r.artist, everyTitle: everyTitle)
+              case final song?) {
+            return song;
+          }
         }
       }
     }
@@ -3077,6 +3135,30 @@ class SongCatalog extends ChangeNotifier {
     return _pastExactNames(titlesToMatch(parsed.title), parsed.artist) ??
         _byOtherReadings(parsed.title, parsed.artist, byTitleAlone: false);
   }
+
+  /// '10 років кліпу "Люди"' on Бумбокс's channel (familyboombox, playlist of 2026-12-18): the
+  /// only title in double quotes, by [artist] — an artist music.db knows — when the rest of the
+  /// video's title says nothing of another recording ([_versionWords]). `null` otherwise.
+  ({String artist, String title})? _quotedTitleOfArtist(
+    String videoTitle,
+    String artist,
+  ) {
+    if (artistNamed(artist) == null) return null;
+    final quoted = _doubleQuoted.allMatches(videoTitle).toList();
+    if (quoted.length != 1) return null;
+    final rest = videoTitle.replaceRange(
+      quoted.single.start,
+      quoted.single.end,
+      ' ',
+    );
+    final title = quoted.single.group(1)!.trim();
+    if (_versionWords.hasMatch(rest) || normalizeForSearch(title).isEmpty) {
+      return null;
+    }
+    return (artist: artist, title: title);
+  }
+
+  static final _doubleQuoted = RegExp(r'["“„«]([^"“”„«»]+)["“”»]');
 
   /// For a YouTube Music "`<Artist> - Topic`" channel naming an artist music.db doesn't know by
   /// that name: the song titled so (versions kept apart as [_titled] says) of the one artist

@@ -546,9 +546,10 @@ void main() {
         artist: 'YeYe',
         title: 'ゆらゆら',
       ));
+      // "［MV］" is junk too since the playlist of 2026-12-18 ("[PV]").
       expect(p('YeYe - ゆらゆら［MV］（Official Video）', 'x'), (
         artist: 'YeYe',
-        title: 'ゆらゆら［MV］',
+        title: 'ゆらゆら',
       ));
       expect(p('YeYe - ゆらゆら（Live）', 'x'), (
         artist: 'YeYe',
@@ -1835,6 +1836,91 @@ void main() {
       expect(p('Dreams', 'TheCranberriesTV').artist, 'The Cranberries');
       expect(p('Song', 'UnknownBandTV').artist, 'UnknownBandTV');
       expect(withoutTvSuffix('MTV'), isNull);
+    });
+  });
+
+  group('the playlist of 2026-12-18 (Leina Player\'s missing songs)', () {
+    String? artistNamed(String name) => const {
+      'pink floyd': 'Pink Floyd',
+      'clean bandit': 'Clean Bandit',
+      'the hustle standard': 'The Hustle Standard',
+      'motorhead': 'Motörhead',
+      'death': 'Death',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('" _ " splits artist and title; a capital "MV" / "PV" is junk', () {
+      expect(p('John Park(존박) _ Falling MV', '1theK (원더케이)'), (
+        artist: 'John Park(존박)',
+        title: 'Falling',
+      ));
+      expect(p('ＰＳＹ・Ｓ - PARACHUTE LIMIT／パラシュート・リミット [PV]', 'Agent DoubleOOP'), (
+        artist: 'ＰＳＹ・Ｓ',
+        title: 'PARACHUTE LIMIT／パラシュート・リミット',
+      ));
+      // Only in capitals.
+      expect(p('Band - Song Mv', 'x').title, 'Song Mv');
+    });
+
+    test(
+      'junk between slashes is a junk bracket; titles between them stay',
+      () {
+        expect(
+          p('Ivan NAVI - Такі Молоді /Official Music Video/', 'Ivan NAVI'),
+          (artist: 'Ivan NAVI', title: 'Такі Молоді'),
+        );
+        expect(
+          titlesToMatch('Такі Молоді /Official Music Video/'),
+          contains('Такі Молоді'),
+        );
+        expect(p('Band - Love / Hate', 'x').title, 'Love / Hate');
+      },
+    );
+
+    test('"(Studio Version)" is junk; a swapped "Title - Artist HD"', () {
+      expect(p('Money - Pink Floyd HD (Studio Version)', 'Arturo'), (
+        artist: 'Pink Floyd',
+        title: 'Money',
+      ));
+      expect(titlesToMatch('Money (Studio Version)'), contains('Money'));
+    });
+
+    test('"Title by Artist & Channel" on the channel', () {
+      expect(
+        p(
+          'WHAT I LIVE FOR by Rob Bailey & The Hustle Standard',
+          'The Hustle Standard',
+        ),
+        (artist: 'Rob Bailey & The Hustle Standard', title: 'WHAT I LIVE FOR'),
+      );
+      // "by" naming anyone but the channel stays part of the title.
+      expect(p('Killed by Death', 'Motörhead').title, 'Killed by Death');
+    });
+
+    test('a pipe part "Artist - Title" with a known artist', () {
+      expect(
+        p(
+          'If Minecraft was a Rhythm Game | Clean Bandit - Higher feat. iann dior',
+          'DoodleChaos',
+        ),
+        (artist: 'Clean Bandit', title: 'Higher feat. iann dior'),
+      );
+      expect(
+        p('If Minecraft was a Rhythm Game | Nobody - Higher', 'DoodleChaos'),
+        (artist: 'DoodleChaos', title: 'If Minecraft was a Rhythm Game'),
+      );
+    });
+
+    test('an uploader\'s "[… BLEND]" is cut for matching only', () {
+      expect(
+        titlesToMatch('ZBUDUJE CI DOM [LNT BLEND]'),
+        contains('ZBUDUJE CI DOM'),
+      );
+      expect(
+        p('Quebonafide x Bitamina - ZBUDUJE CI DOM [LNT BLEND]', 'LNT').title,
+        'ZBUDUJE CI DOM [LNT BLEND]',
+      );
     });
   });
 }

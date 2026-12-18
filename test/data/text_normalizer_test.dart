@@ -120,6 +120,11 @@ void main() {
     expect(soundtrackArtistKey('Soundtrack'), isNull);
     expect(soundtrackArtistKey('Ostatni'), isNull);
     expect(soundtrackArtistKey('Golden Sun 2 OST'), isNot(key));
+    // A volume in Roman numerals is the same soundtrack ("Noir OST I", 2026-12-18); a number
+    // may be the sequel.
+    expect(soundtrackArtistKey('Golden Sun OST II'), key);
+    expect(soundtrackArtistKey('Golden Sun OST 2'), isNot(key));
+    expect(soundtrackArtistKey('Golden Sun Music II'), isNull);
   });
 
   test(
