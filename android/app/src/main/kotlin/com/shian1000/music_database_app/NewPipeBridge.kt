@@ -9,6 +9,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.channel.ChannelInfo
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
@@ -18,6 +22,7 @@ import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeChannelLinkHandlerFactory
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubePlaylistLinkHandlerFactory
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeStreamLinkHandlerFactory
@@ -71,6 +76,32 @@ class NewPipeBridge(val messenger: BinaryMessenger) : MethodChannel.MethodCallHa
                     return
                 }
                 runInBackground(result) { searchPlaylists(query) }
+            }
+            "searchChannels" -> {
+                val query = call.argument<String>("query")
+                if (query == null) {
+                    result.error("bad_args", "query missing", null)
+                    return
+                }
+                runInBackground(result) { searchChannels(query) }
+            }
+            "searchMusicSongs" -> {
+                val query = call.argument<String>("query")
+                if (query == null) {
+                    result.error("bad_args", "query missing", null)
+                    return
+                }
+                runInBackground(result) { searchMusicSongs(query) }
+            }
+            "channel" -> {
+                val channelId = call.argument<String>("channelId")
+                if (channelId == null) {
+                    result.error("bad_args", "channelId missing", null)
+                    return
+                }
+                val tabs = call.argument<List<String>>("tabs") ?: listOf(ChannelTabs.VIDEOS)
+                val maxVideos = call.argument<Int>("maxVideos") ?: MAX_CHANNEL_VIDEOS
+                runInBackground(result) { channel(channelId, tabs, maxVideos) }
             }
             "playlist" -> {
                 val playlistId = call.argument<String>("playlistId")
@@ -182,6 +213,136 @@ class NewPipeBridge(val messenger: BinaryMessenger) : MethodChannel.MethodCallHa
             }
     }
 
+    /** Channels only, first results page: the artist page looks for the artist's own channel. */
+    private fun searchChannels(query: String): List<Map<String, Any?>> {
+        val youtube = ServiceList.YouTube
+        val handler = youtube.searchQHFactory.fromQuery(
+            query,
+            listOf(YoutubeSearchQueryHandlerFactory.CHANNELS),
+            "",
+        )
+        return SearchInfo.getInfo(youtube, handler).relatedItems
+            .filterIsInstance<ChannelInfoItem>()
+            .map {
+                mapOf(
+                    "id" to channelIdOf(it.url),
+                    "name" to it.name,
+                    // -1 when unknown.
+                    "subscribers" to it.subscriberCount,
+                    "videos" to it.streamCount,
+                    "verified" to it.isVerified,
+                )
+            }
+    }
+
+    /**
+     * YouTube Music's "songs" filter, first results page: the uploader is the song's artist (a
+     * "Topic" channel's name without the suffix), the title the song's own.
+     */
+    private fun searchMusicSongs(query: String): List<Map<String, Any?>> {
+        val youtube = ServiceList.YouTube
+        val handler = youtube.searchQHFactory.fromQuery(
+            query,
+            listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
+            "",
+        )
+        val links = YoutubeStreamLinkHandlerFactory.getInstance()
+        return SearchInfo.getInfo(youtube, handler).relatedItems
+            .filterIsInstance<StreamInfoItem>()
+            .map {
+                mapOf(
+                    "id" to links.getId(it.url),
+                    "title" to it.name,
+                    "channel" to it.uploaderName,
+                    "duration" to it.duration,
+                    "views" to it.viewCount,
+                )
+            }
+    }
+
+    /**
+     * A channel's name and the tabs asked for ([ChannelTabs] names): its videos (up to
+     * [maxVideos], following pages), and its releases (albums) and playlists as playlists. A
+     * tab the channel doesn't have is left out; one that fails too, unless every one asked for
+     * failed.
+     */
+    private fun channel(channelId: String, tabs: List<String>, maxVideos: Int): Map<String, Any?> {
+        val youtube = ServiceList.YouTube
+        val url = when {
+            channelId.startsWith("UC") -> "https://www.youtube.com/channel/$channelId"
+            channelId.startsWith("http") -> channelId
+            else -> "https://www.youtube.com/$channelId"
+        }
+        val info = ChannelInfo.getInfo(youtube, url)
+        val streams = YoutubeStreamLinkHandlerFactory.getInstance()
+        val playlistLinks = YoutubePlaylistLinkHandlerFactory.getInstance()
+        val videos = mutableListOf<Map<String, Any?>>()
+        val releases = mutableListOf<Map<String, Any?>>()
+        val playlists = mutableListOf<Map<String, Any?>>()
+        var read = 0
+        var failure: Exception? = null
+        for (tab in info.tabs) {
+            val name = tab.contentFilters.firstOrNull() ?: continue
+            if (name !in tabs) continue
+            try {
+                val tabInfo = ChannelTabInfo.getInfo(youtube, tab)
+                val items = tabInfo.relatedItems.toMutableList()
+                var page = tabInfo.nextPage
+                val isVideos = name == ChannelTabs.VIDEOS || name == ChannelTabs.TRACKS
+                while (isVideos && Page.isValid(page) && items.size < maxVideos) {
+                    val more = ChannelTabInfo.getMoreItems(youtube, tab, page)
+                    items += more.items
+                    page = more.nextPage
+                }
+                when (name) {
+                    ChannelTabs.VIDEOS, ChannelTabs.TRACKS ->
+                        items.filterIsInstance<StreamInfoItem>().take(maxVideos).mapTo(videos) {
+                            mapOf(
+                                "id" to streams.getId(it.url),
+                                "title" to it.name,
+                                "channel" to (it.uploaderName ?: info.name),
+                                "duration" to it.duration,
+                                "views" to it.viewCount,
+                            )
+                        }
+                    else ->
+                        items.filterIsInstance<PlaylistInfoItem>().mapTo(
+                            if (name == ChannelTabs.ALBUMS) releases else playlists,
+                        ) {
+                            mapOf(
+                                "id" to playlistLinks.getId(it.url),
+                                "name" to it.name,
+                                "owner" to (it.uploaderName ?: info.name),
+                                "count" to it.streamCount,
+                                "thumbnail" to it.thumbnails.maxByOrNull { t -> t.width }?.url,
+                            )
+                        }
+                }
+                read++
+            } catch (e: Exception) {
+                failure = e
+            }
+        }
+        if (read == 0 && failure != null) throw failure
+        return mapOf(
+            "id" to channelId,
+            "name" to info.name,
+            "videos" to videos,
+            "releases" to releases,
+            "playlists" to playlists,
+        )
+    }
+
+    /** "UC…" from a channel's address, else the address's path ("@handle", "user/…"). */
+    private fun channelIdOf(url: String): String {
+        Regex("/channel/(UC[\\w-]+)").find(url)?.let { return it.groupValues[1] }
+        return try {
+            YoutubeChannelLinkHandlerFactory.getInstance().getId(url).removePrefix("channel/")
+        } catch (e: Exception) {
+            url
+        }
+    }
+
     /**
      * Name, owner and every video of a playlist (all pages, at most [MAX_PLAYLIST_VIDEOS]). With
      * [language] YouTube is asked in that language instead of NewPipe's default (en-GB): it gives
@@ -220,6 +381,7 @@ class NewPipeBridge(val messenger: BinaryMessenger) : MethodChannel.MethodCallHa
 
     companion object {
         private const val MAX_PLAYLIST_VIDEOS = 5000
+        private const val MAX_CHANNEL_VIDEOS = 100
         private var initialized = false
 
         @Synchronized

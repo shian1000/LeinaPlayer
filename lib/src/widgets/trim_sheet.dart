@@ -133,8 +133,21 @@ class _TrimSheetState extends State<_TrimSheet> {
     if (_closing || _player.current?.recording == widget.recording) return;
     _closing = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) _closeSheet(ModalRoute.of(context));
     });
+  }
+
+  /// Closes this sheet's own [route] — never what's under it — if nothing closed it already
+  /// (dragged down while the song changed: a bare `pop` then found no route, "Bad state: No
+  /// element", or popped the screen below).
+  static void _closeSheet(ModalRoute<Object?>? route) {
+    final navigator = route?.navigator;
+    if (route == null || navigator == null || !route.isActive) return;
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
   }
 
   void _moved(Duration position) {
@@ -170,7 +183,7 @@ class _TrimSheetState extends State<_TrimSheet> {
 
   Future<void> _save() async {
     final draft = _draft;
-    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     if (draft != _saved) {
       await widget.trims.set(widget.recording, draft);
       await widget.trims.report(
@@ -181,13 +194,13 @@ class _TrimSheetState extends State<_TrimSheet> {
     }
     if (_closing) return;
     _closing = true;
-    navigator.pop();
+    _closeSheet(route);
   }
 
   void _close() {
     if (_closing) return;
     _closing = true;
-    Navigator.of(context).pop();
+    _closeSheet(ModalRoute.of(context));
   }
 
   @override

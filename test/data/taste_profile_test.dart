@@ -105,15 +105,18 @@ void main() {
       hidden: [4],
     );
     expect(taste.song(1)!.liked, isTrue);
-    expect(taste.song(1)!.score, TasteProfile.likeWeight);
-    expect(taste.song(2)!.score, TasteProfile.savedWeight);
+    expect(taste.song(1)!.score, const DiscoverWeights().likeBonus / 100);
+    expect(taste.song(2)!.score, const DiscoverWeights().savedBonus / 100);
     expect(taste.song(4)!.hidden, isTrue);
     expect(taste.songSignal(4), lessThan(-0.8));
     expect(taste.song(3)!.playCount, 4);
     expect(taste.song(3)!.muchHeard, isTrue);
     expect(taste.songSignal(3), greaterThan(0.7));
     expect(taste.songSignal(99), 0);
-    expect(taste.artists['kino'], closeTo(4 + TasteProfile.likeWeight, 1e-9));
+    expect(
+      taste.artists['kino'],
+      closeTo(4 + const DiscoverWeights().likeBonus / 100, 1e-9),
+    );
   });
 
   test('plays of songs music.db lacks are left out', () {

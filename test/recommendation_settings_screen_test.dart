@@ -54,4 +54,43 @@ void main() {
     await tester.scrollUntilVisible(find.text('30 dni'), 300);
     expect(find.text('Okres półtrwania odtworzeń'), findsOneWidget);
   });
+
+  testWidgets('Odkrywaj\'s groups: close to the taste, learning from Odkrywaj, '
+      'the stats', (tester) async {
+    final settings = RecommendationSettings();
+    await tester.runAsync(
+      () => settings.set(RecommendationSettings.discoverBriefSeconds, 5),
+    );
+    await tester.pumpWidget(app(settings));
+    for (final text in [
+      'Co jest blisko Twojego gustu',
+      'Dekada',
+      'Uczenie z Odkrywaj',
+      'Odtworzony drugi raz, polubiony lub zapisany',
+      'Domyślnie: 100% odtworzenia',
+      '5 sekund',
+      'Domyślnie: 10 sekund',
+      'Statystyki słuchania',
+      'Ukryty utwór odejmuje',
+      'Domyślnie: 500% odtworzenia',
+    ]) {
+      await tester.scrollUntilVisible(find.text(text), 300);
+      expect(find.text(text), findsWidgets, reason: text);
+    }
+  });
+
+  testWidgets('"Nastroje dopasowane do gustu" switches the mood decks', (
+    tester,
+  ) async {
+    final settings = RecommendationSettings();
+    await tester.pumpWidget(app(settings));
+    await tester.scrollUntilVisible(
+      find.text('Nastroje dopasowane do gustu'),
+      300,
+    );
+    await tester.pump();
+    await tester.tap(find.text('Nastroje dopasowane do gustu'));
+    await tester.pump();
+    expect(settings.moodsMatchTaste, isFalse);
+  });
 }

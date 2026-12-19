@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 export '../data/song_catalog.dart' show artistNamesOf;
 
+import 'player_navigation.dart';
 import '../data/album_link.dart';
 import '../data/saved_songs.dart';
 import '../data/combined_search.dart';
@@ -25,6 +26,8 @@ import 'menu_sheet.dart';
 import 'mood_sheet.dart';
 import 'playing_bars.dart';
 import 'queue_toast.dart';
+import '../data/artist_page.dart';
+import '../screens/artist_screen.dart';
 import '../screens/queue_screen.dart';
 import '../screens/song_list_screen.dart';
 import '../screens/song_radio_screen.dart';
@@ -648,11 +651,11 @@ Future<void> showSongMenu(
         Icons.person_outline,
         l10n.songTileGoToArtists,
         submenu: () => [
-          for (final artist in artistNamesOf(hit.artistLabel))
+          for (final artist in artistsOfHit(SongCatalogScope.of(context), hit))
             MenuSheetEntry(
               Icons.person_outline,
-              artist,
-              onTap: () => openArtistSongs(context, artist),
+              artist.name,
+              onTap: () => openArtistSongs(context, artist.name, id: artist.id),
             ),
         ],
       ),
@@ -694,16 +697,13 @@ class SongMenuButton extends StatelessWidget {
   );
 }
 
-/// A lite artist page: every song (music.db and the phone) with [artist] among its artists.
-Future<void> openArtistSongs(BuildContext context, String artist) =>
-    SongListScreen.open(
-      context,
-      title: artist,
-      subtitle: l10n.songTileArtist,
-      songs: (context) => artistSongs(context, artist),
-    );
+/// The artist page ([ArtistScreen]) of [artist] — music.db's artist [id] when known, else the
+/// one music.db knows by that name, else the name alone.
+Future<void> openArtistSongs(BuildContext context, String artist, {int? id}) =>
+    openArtistPage(context, artist, id: id);
 
-/// The songs [openArtistSongs] lists.
+/// Every song (music.db and the phone) with [artist] among its artists, by name (Home's artist
+/// cards).
 List<SearchHit> artistSongs(BuildContext context, String artist) {
   final wanted = normalizeForSearch(artist);
   return [
@@ -805,7 +805,7 @@ Future<void> openSongRadio(BuildContext context, CatalogSong seed) =>
 /// (`songs.album_id`; other artists' albums of that title left out), else every song carrying
 /// the name — a full album of it first, to listen to it whole.
 Future<void> openAlbumSongs(BuildContext context, String album, {int? id}) =>
-    Navigator.of(context).push(albumSongsRoute(album, id: id));
+    PlayerNavigation.push(context, albumSongsRoute(album, id: id));
 
 /// The screen [openAlbumSongs] opens, for a navigator reached without a context below it (a
 /// Leina Player link opened in the current tab). Its ⋮ menu shares the album.

@@ -26,6 +26,42 @@ yt-dlp via server (**not implemented** — MusicDatabase's server has no endpoin
 Data API (needs a key; ~100 searches/day of quota). YouTube is only searched on an explicit action
 (the "Wyszukaj na YouTubie" button, or tapping a song no source has), never per keystroke.
 
+### The artist page's YouTube (`artist_online.dart`, `docs/ideas/artist-page.md`)
+
+Only on its "Szukaj na YouTube" button. Three more NewPipe calls on the same channel:
+`searchChannels` (`YoutubeSearchQueryHandlerFactory.CHANNELS` → `ChannelInfoItem`s: the id read
+from `/channel/UC…`, else `YoutubeChannelLinkHandlerFactory.getId`), `searchMusicSongs`
+(`MUSIC_SONGS` → YouTube Music's `StreamInfoItem`s, uploader = the artist) and `channel`
+(`ChannelInfo.getInfo` → its `tabs`, each `ListLinkHandler`'s first content filter a
+`ChannelTabs` name; `ChannelTabInfo.getInfo` / `getMoreItems` for `videos` — up to 100 —,
+`albums` (releases) and `playlists`; a missing tab is skipped, a failing one too unless all
+failed). `YouTubeSearch.searchChannels` / `channel` try NewPipe then youtube_explode (channel
+search; uploads only, no releases), never the Data API; `searchSongs` falls back to plain video
+search without NewPipe. All three are swappable in tests (`newPipeChannels`, `newPipeChannel`,
+`newPipeMusicSongs`…).
+
+The channel is recognised (`recogniseChannel`): channels named after any of the artist's names
+(name, Latin form, synonyms — after dropping "- Topic", "VEVO", "Official", "Music", "TV"…;
+verified first, Topic channels last) are candidates; the videos of up to three are read and the
+ones music.db credits to the artist's id counted (by the video, the phone's match, then
+`findByVideoTitle`). Three (or all of an artist with fewer songs) → it's theirs, remembered;
+so is a channel YouTube verified that's named exactly like the artist, whatever it uploaded —
+a big artist's channel lists its newest videos first, so the 100 read may hold none of the older
+songs music.db has (Kylie Minogue's official channel: only Christmas and recent singles, while
+music.db has her 2000–2003 albums; checked on the phone 2026-12-19), and the channel search
+returns a dozen fan channels of exactly that name, none verified;
+fewer, or an artist music.db doesn't have → the page asks "Czy „X” to kanał wykonawcy?" (Tak /
+Nie — remembered as no channel / Wybierz inny). The answer is kept per `artists.id`
+(`ArtistChannels`, the `shared_preferences` key `artist_page.youtube_channels`, so it's in the
+backup), changed or forgotten from the page's ⋮.
+
+Results: only videos that look like music (`looksLikeMusic`: no interview / vlog / trailer /
+shorts… in the title, 1–20 min unless a full album or concert), read through `hitForSearchedVideo`
+(`parseYouTubeTrack` with `artistNamed`; a channel video is read with the artist as its channel,
+YouTube Music's songs as a "- Topic" channel), music.db's songs dropped (they're on the page),
+only those whose main credit is the artist, and each title once across the page, the channel,
+the search and Spotify.
+
 ## Matching a song to a video (`youtube_matcher.dart`)
 
 `pickYouTubeVideo()` is a lite version of MusicDatabase's `score_result()`: title gate (whole

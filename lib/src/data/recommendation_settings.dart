@@ -88,6 +88,19 @@ class DiscoverWeights {
     this.close = 60,
     this.near = 25,
     this.random = 15,
+    this.artist = 3,
+    this.genres = 2,
+    this.moods = 2,
+    this.language = 1,
+    this.country = 1,
+    this.years = 1,
+    this.chance = 2,
+    this.keptBonus = 100,
+    this.droppedPenalty = 25,
+    this.briefSeconds = 10,
+    this.likeBonus = 200,
+    this.savedBonus = 100,
+    this.hiddenPenalty = 500,
     this.skipPenalty = 20,
     this.halfLifeDays = 90,
     this.heardPlays = 2,
@@ -100,6 +113,35 @@ class DiscoverWeights {
   final int close;
   final int near;
   final int random;
+
+  /// How much each of the user's likings counts in the close part (and its near counterpart):
+  /// the strongest liking of each gives this many points.
+  final double artist;
+  final double genres;
+  final double moods;
+  final double language;
+  final double country;
+
+  /// The song's decade.
+  final double years;
+
+  /// Points drawn at random, from 0 to this.
+  final double chance;
+
+  /// A song played from "Dla Ciebie" twice ("Fragment", then "Od początku"), or liked or saved
+  /// after it: this much more, in percent of a whole play.
+  final int keptBonus;
+
+  /// A song whose plays from "Dla Ciebie" all stopped under [briefSeconds]: this much less, in
+  /// percent of a play, on top of the skip.
+  final int droppedPenalty;
+  final int briefSeconds;
+
+  /// A liked song, a song saved "Na później": this much, in percent of a whole play; a hidden
+  /// song takes away [hiddenPenalty].
+  final int likeBonus;
+  final int savedBonus;
+  final int hiddenPenalty;
 
   /// How much a skip takes away, in percent of what a whole play gives.
   final int skipPenalty;
@@ -258,6 +300,97 @@ class RecommendationSettings extends ChangeNotifier {
     max: 100,
     step: 5,
   );
+  static const discoverArtist = RecommendationCoefficient(
+    'discover.artist',
+    defaultValue: 3,
+    min: 0,
+    max: 6,
+    step: 0.5,
+  );
+  static const discoverGenres = RecommendationCoefficient(
+    'discover.genres',
+    defaultValue: 2,
+    min: 0,
+    max: 5,
+    step: 0.5,
+  );
+  static const discoverMoods = RecommendationCoefficient(
+    'discover.moods',
+    defaultValue: 2,
+    min: 0,
+    max: 5,
+    step: 0.5,
+  );
+  static const discoverLanguage = RecommendationCoefficient(
+    'discover.language',
+    defaultValue: 1,
+    min: 0,
+    max: 5,
+    step: 0.5,
+  );
+  static const discoverCountry = RecommendationCoefficient(
+    'discover.country',
+    defaultValue: 1,
+    min: 0,
+    max: 5,
+    step: 0.5,
+  );
+  static const discoverYears = RecommendationCoefficient(
+    'discover.years',
+    defaultValue: 1,
+    min: 0,
+    max: 5,
+    step: 0.5,
+  );
+  static const discoverChance = RecommendationCoefficient(
+    'discover.chance',
+    defaultValue: 2,
+    min: 0,
+    max: 6,
+    step: 0.5,
+  );
+  static const discoverKeptBonus = RecommendationCoefficient(
+    'discover.kept_bonus',
+    defaultValue: 100,
+    min: 0,
+    max: 300,
+    step: 25,
+  );
+  static const discoverDroppedPenalty = RecommendationCoefficient(
+    'discover.dropped_penalty',
+    defaultValue: 25,
+    min: 0,
+    max: 100,
+    step: 5,
+  );
+  static const discoverBriefSeconds = RecommendationCoefficient(
+    'discover.brief_seconds',
+    defaultValue: 10,
+    min: 1,
+    max: 30,
+    step: 1,
+  );
+  static const discoverLikeBonus = RecommendationCoefficient(
+    'discover.like_bonus',
+    defaultValue: 200,
+    min: 0,
+    max: 500,
+    step: 25,
+  );
+  static const discoverSavedBonus = RecommendationCoefficient(
+    'discover.saved_bonus',
+    defaultValue: 100,
+    min: 0,
+    max: 500,
+    step: 25,
+  );
+  static const discoverHiddenPenalty = RecommendationCoefficient(
+    'discover.hidden_penalty',
+    defaultValue: 500,
+    min: 0,
+    max: 1000,
+    step: 50,
+  );
   static const discoverSkipPenalty = RecommendationCoefficient(
     'discover.skip_penalty',
     defaultValue: 20,
@@ -315,9 +448,32 @@ class RecommendationSettings extends ChangeNotifier {
 
   static const discoverMix = [discoverClose, discoverNear, discoverRandom];
 
+  /// The close part's weights ("Co jest blisko Twojego gustu").
+  static const discoverAlike = [
+    discoverArtist,
+    discoverGenres,
+    discoverMoods,
+    discoverLanguage,
+    discoverCountry,
+    discoverYears,
+    discoverChance,
+  ];
+
+  /// "Uczenie z Odkrywaj".
+  static const discoverLearning = [
+    discoverKeptBonus,
+    discoverDroppedPenalty,
+    discoverBriefSeconds,
+  ];
+
   static const discover = [
     ...discoverMix,
+    ...discoverAlike,
+    ...discoverLearning,
     discoverSkipPenalty,
+    discoverLikeBonus,
+    discoverSavedBonus,
+    discoverHiddenPenalty,
     discoverHalfLife,
     discoverHeardPlays,
     discoverPerArtist,
@@ -325,9 +481,12 @@ class RecommendationSettings extends ChangeNotifier {
   ];
 
   static const _endlessRadioKey = 'recommendations.radio.endless';
+  static const _moodsMatchTasteKey =
+      'recommendations.discover.moods_match_taste';
 
   final Map<RecommendationCoefficient, double> _values = {};
   bool _endlessRadio = false;
+  bool _moodsMatchTaste = true;
 
   /// Bumped on every change, for whatever keeps a result worked out from these values.
   int get version => _version;
@@ -342,6 +501,10 @@ class RecommendationSettings extends ChangeNotifier {
   /// "Radio bez końca": a radio's queue gets more songs like the last ones heard as it nears its
   /// end; off, the radio is its list.
   bool get endlessRadio => _endlessRadio;
+
+  /// "Nastroje dopasowane do gustu": Odkrywaj's mood tabs put the mood's songs closest to the
+  /// taste first; off, they're shuffled.
+  bool get moodsMatchTaste => _moodsMatchTaste;
 
   RadioWeights get radioWeights => RadioWeights(
     artist: value(radioArtist),
@@ -366,6 +529,19 @@ class RecommendationSettings extends ChangeNotifier {
     close: value(discoverClose).round(),
     near: value(discoverNear).round(),
     random: value(discoverRandom).round(),
+    artist: value(discoverArtist),
+    genres: value(discoverGenres),
+    moods: value(discoverMoods),
+    language: value(discoverLanguage),
+    country: value(discoverCountry),
+    years: value(discoverYears),
+    chance: value(discoverChance),
+    keptBonus: value(discoverKeptBonus).round(),
+    droppedPenalty: value(discoverDroppedPenalty).round(),
+    briefSeconds: value(discoverBriefSeconds).round(),
+    likeBonus: value(discoverLikeBonus).round(),
+    savedBonus: value(discoverSavedBonus).round(),
+    hiddenPenalty: value(discoverHiddenPenalty).round(),
     skipPenalty: value(discoverSkipPenalty).round(),
     halfLifeDays: value(discoverHalfLife).round(),
     heardPlays: value(discoverHeardPlays).round(),
@@ -380,6 +556,7 @@ class RecommendationSettings extends ChangeNotifier {
       if (stored != null) _values[coefficient] = coefficient.clamp(stored);
     }
     _endlessRadio = prefs.getBool(_endlessRadioKey) ?? false;
+    _moodsMatchTaste = prefs.getBool(_moodsMatchTasteKey) ?? true;
     _changed();
   }
 
@@ -422,6 +599,15 @@ class RecommendationSettings extends ChangeNotifier {
     await (await SharedPreferences.getInstance()).setBool(_endlessRadioKey, on);
   }
 
+  Future<void> setMoodsMatchTaste(bool on) async {
+    _moodsMatchTaste = on;
+    _changed();
+    await (await SharedPreferences.getInstance()).setBool(
+      _moodsMatchTasteKey,
+      on,
+    );
+  }
+
   /// "Przywróć domyślne" of the radio's section (with "Radio bez końca" off again).
   Future<void> resetRadio() async {
     for (final coefficient in radio) {
@@ -436,16 +622,18 @@ class RecommendationSettings extends ChangeNotifier {
     await prefs.remove(_endlessRadioKey);
   }
 
-  /// "Przywróć domyślne" of Odkrywaj's section.
+  /// "Przywróć domyślne" of Odkrywaj's section (with "Nastroje dopasowane do gustu" on again).
   Future<void> resetDiscover() async {
     for (final coefficient in discover) {
       _values.remove(coefficient);
     }
+    _moodsMatchTaste = true;
     _changed();
     final prefs = await SharedPreferences.getInstance();
     for (final coefficient in discover) {
       await prefs.remove(coefficient.key);
     }
+    await prefs.remove(_moodsMatchTasteKey);
   }
 
   void _changed() {

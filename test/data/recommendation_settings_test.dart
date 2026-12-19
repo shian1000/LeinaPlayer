@@ -74,4 +74,66 @@ void main() {
     expect(again.radioWeights.genres, 2);
     expect(again.discoverWeights.halfLifeDays, 90);
   });
+
+  test('Odkrywaj has its own close weights and learning, kept apart from the '
+      'radio\'s and reset with its section', () async {
+    final settings = RecommendationSettings();
+    await settings.load();
+    var discover = settings.discoverWeights;
+    final radio = settings.radioWeights;
+    expect(
+      (discover.artist, discover.genres, discover.moods, discover.language),
+      (radio.artist, radio.genres, radio.moods, radio.language),
+    );
+    expect(
+      (discover.country, discover.years, discover.chance),
+      (radio.country, radio.years, radio.chance),
+    );
+    expect(
+      (discover.keptBonus, discover.droppedPenalty, discover.briefSeconds),
+      (100, 25, 10),
+    );
+    await settings.set(RecommendationSettings.discoverArtist, 5);
+    await settings.set(RecommendationSettings.discoverKeptBonus, 160);
+    await settings.set(RecommendationSettings.discoverBriefSeconds, 99);
+    discover = settings.discoverWeights;
+    expect(
+      (discover.artist, discover.keptBonus, discover.briefSeconds),
+      (5.0, 150, 30),
+    );
+    expect(settings.radioWeights.artist, 3);
+    await settings.resetDiscover();
+    discover = settings.discoverWeights;
+    expect(
+      (discover.artist, discover.keptBonus, discover.briefSeconds),
+      (3.0, 100, 10),
+    );
+  });
+
+  test(
+    'likes, "Na później" and hidden songs have sliders; moods matched to '
+    'the taste is on by default and kept; both back with the reset',
+    () async {
+      final settings = RecommendationSettings();
+      await settings.load();
+      var discover = settings.discoverWeights;
+      expect(
+        (discover.likeBonus, discover.savedBonus, discover.hiddenPenalty),
+        (200, 100, 500),
+      );
+      expect(settings.moodsMatchTaste, isTrue);
+      await settings.set(RecommendationSettings.discoverHiddenPenalty, 230);
+      final version = settings.version;
+      await settings.setMoodsMatchTaste(false);
+      expect(settings.version, greaterThan(version));
+      final again = RecommendationSettings();
+      await again.load();
+      expect(again.discoverWeights.hiddenPenalty, 250);
+      expect(again.moodsMatchTaste, isFalse);
+      await again.resetDiscover();
+      discover = again.discoverWeights;
+      expect(discover.hiddenPenalty, 500);
+      expect(again.moodsMatchTaste, isTrue);
+    },
+  );
 }

@@ -114,8 +114,17 @@ MusicDatabase account, both ways ([ADR 0007](docs/decisions/0007-playlist-sync.m
 The layout follows Juxtopposed's Spotify redesign
 ([`ideas/`](docs/ideas/spotify-redesign-juxtopposed.md)): tabs Home, Odkrywaj, Wyszukaj,
 Biblioteka, Ja (the profile, no avatar or drawer); Home's rows arranged by the user (pin, move,
-hide, rows from Biblioteka — `home_layout.dart`); Odkrywaj — one song at a time from all of
-MusicDatabase or a mood; Biblioteka as categories, with "Polubione utwory" (liked in the
+hide, rows from Biblioteka — `home_layout.dart`); Odkrywaj — one song at a time: "Dla Ciebie" (first; a deck
+from the listening stats — songs like the artists / genres / moods heard, the liked, saved and
+hidden ones, mixed with a few kept for later and random picks; `discover_deck.dart`, its own
+sliders in Ustawienia › Radio i Odkrywaj, [`discover-for-you.md`](docs/ideas/discover-for-you.md)),
+all of MusicDatabase (pure random) or a mood (matched to the taste unless switched off);
+an artist page (`artist_screen.dart`, keyed by music.db's `artists.id`: their radio, top
+listened, albums, all songs, guest songs, and on request their YouTube channel — recognised by
+its videos being their music.db songs, or YouTube's check mark on a channel named exactly like
+them, else asked, remembered per artist — YouTube Music songs and, with an API key, Spotify;
+[`artist-page.md`](docs/ideas/artist-page.md)) opened by a tap on the full player's artist, the
+song menu's "Przejdź do wykonawców" and Informacje o utworze; Biblioteka as categories, with "Polubione utwory" (liked in the
 "Dodaj do playlisty" sheet / submenu or with the players' heart — a like is always a heart, empty or full, user's rule),
 (`saved_songs.dart`, synced with the account — [ADR 0013](docs/decisions/0013-saved-songs-sync.md);
 songs saved "Na później", synced the same way, are shown only by Home's row — no Biblioteka
@@ -167,9 +176,7 @@ every playlist weighs the same, imported or not, user's decision — and a sligh
 listening stats; one place per version family; worked out in an isolate — `song_radio.dart`,
 `radio_sources.dart`; every weight, the threshold, the limits per artist / album and "Radio bez
 końca" — more songs as a radio's queue nears its end — are the user's to set in Ustawienia ›
-Radio i Odkrywaj, `RecommendationSettings`, phone only; plans for Odkrywaj's "Dla Ciebie" and an
-artist page: [`discover-for-you.md`](docs/ideas/discover-for-you.md),
-[`artist-page.md`](docs/ideas/artist-page.md)), "Pobierz" for a song or playlist (kept offline for good; a queue in
+Radio i Odkrywaj, `RecommendationSettings`, phone only), "Pobierz" for a song or playlist (kept offline for good; a queue in
 `local.db` that resumes, under a foreground service — `playback/downloads.dart`; in the app's
 storage or a folder the user picked, as "Artist - Title" — Oszczędzanie danych › Miejsce na
 pobrane utwory, `download_files.dart`; re-encoded as MP3 256 kbps unless "Pobieraj jako MP3" is off —
@@ -291,7 +298,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
 ## Project layout
 
 - `lib/main.dart` — app entry point.
-- `lib/src/screens/` — one file per screen/sheet; `app_shell.dart` holds the bottom nav and
+- `lib/src/screens/` — one file per screen/sheet (the artist page: `artist_screen.dart`, `openArtistOf`); `app_shell.dart` holds the bottom nav and
   per-tab navigators.
 - `lib/src/widgets/` — shared widgets (placeholder cover art, menu bottom sheet, chips, headers,
   `SongTile` — the song row with its source icon (the first source in the playback order that has it, "*" when not in MusicDatabase, a pin when playable offline) used by search, playlists, the queue and history;
@@ -307,7 +314,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   adding to the queue; `mood_sheet.dart` — "Dodaj do nastroju", "Nastrój dla wszystkich utworów", the "Filtr nastrojów" sheet and `moodIcon` (the crescent moon used for moods everywhere); `SongInfoCard` — everything about a song under the full player (also from a song's menu, `showSongInfoSheet`); `SongCover` — a song's album cover, with the cover
   filters from `cover_filters.dart`; `CollectionCover` — a playlist's or mood's cover (picked or
   collage); `color_picker.dart`; `TextInputDialog` and
-  `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) and `CopyableName` / `copyName` (a name copied on a long press) and `WindowTitleBar` (a theme's window title bar over the full player's cover) in `common.dart`; `listening_charts.dart` — the stats' hour and month charts;
+  `PlayerNavigation` in `player_navigation.dart` — a screen opened from the full player goes into the tab under it; `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) and `CopyableName` / `copyName` (a name copied on a long press) and `WindowTitleBar` (a theme's window title bar over the full player's cover) in `common.dart`; `listening_charts.dart` — the stats' hour and month charts;
   `PlayerPanel` — what a tap on the full player's cover shows (`player_panel.dart`, parts like `LcdDisplay`, `SpectrumAnalyser` and `EqualizerPanel`); `equalizer_bands.dart` — Korektor's upright sliders and its presets menu (`showEqualizerPresets`); `ScrollingText` — a text that slides when it does not fit; `showShareSheet` in `share_sheet.dart`; `sleep_timer_sheet.dart` — "Wyłącznik czasowy"; `lyrics_panel.dart` — the lyrics card under the full player and its full screen; `trim_sheet.dart` — "Ustaw początek i koniec" and `trimmed_track.dart` — a slider track with a trim's cut parts greyed out; `KeepScreenOn` — the screen kept on while it's shown (the lyrics' full screen; `ScreenBridge` in `MainActivity.kt`); `update_dialog.dart` — "Dostępna nowa wersja"; `feature_info.dart` — the long-press explanation sheet (`showFeatureInfo`, texts in `screens/feature_infos.dart`); `song_names.dart` — `shownTitle` / `shownArtist` /
   `shownAlbum`, a song's names as screens show them, with the Latin form when switched on).
 - `lib/src/data/` — data: downloading MusicDatabase's files from a server or GitHub (`database_sync.dart`), each synced function's sources and their order (`sync_sources.dart`), reading
@@ -339,7 +346,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   (`listening_stats.dart`, `listening_highlights.dart`, `listening_summary.dart`), music source settings, playback order and
   queue caching (`source_settings.dart`), telling "no connection" from other failures
   (`network_errors.dart`), the "Jakość" line of Informacje o utworze (`audio_quality.dart`), what the phone found out about each recording — its loudness for volume leveling and its length (`recordings.dart`), Latin forms of names in other alphabets (`latin_names.dart`), music.db's language codes and their names (`language_codes.dart`), reading a version's marker from a title (`version_names.dart`, lite `read_version()`), the project a song's names say — Tiny Desk, Męskie Granie (`project_names.dart`, lite `read_project()`), the films, games and anime a song may be credited to instead of its singer — "Nana - Kuroi Namida" (`soundtrack_works.dart`, music.db's `soundtrack_works`; lite `match_work()`), and the
-  port of MusicDatabase's `normalize()` (`text_normalizer.dart`), lyrics from the server or LRCLIB (`lyrics.dart`), how far the user shifted a recording's synced lyrics (`lyrics_offsets.dart`), where each recording's music starts and ends (`recording_trims.dart`), the update check against GitHub releases (`app_updates.dart`), the error log and problem reports (`error_log.dart`, `problem_report.dart`), the performance recorder — slow frames, a blocked main isolate, named steps (`PerfLog.span`), sent with a problem report (`perf_log.dart`, [`startup.md`](docs/agent-notes/startup.md)), Korektor's bands and presets (`equalizer.dart`), the spectrum analyser's bars of each recording (`spectra.dart`), asking Shazam what a microphone sample is (`song_recognition.dart`), the backup file ("Kopia zapasowa", `user_backup.dart`), server files kept with "Pobierz" (`server_downloads.dart`), and a song's radio — songs like it, phone-only (`song_radio.dart`; gathered and run in isolates by `radio_sources.dart`, with the playlists and own moods songs share — `playlist_affinity.dart` — and the taste worked out from the listening stats — `taste_profile.dart`, meant for Odkrywaj's "Dla Ciebie" too), the radio's and Odkrywaj's coefficients (`recommendation_settings.dart`).
+  port of MusicDatabase's `normalize()` (`text_normalizer.dart`), lyrics from the server or LRCLIB (`lyrics.dart`), how far the user shifted a recording's synced lyrics (`lyrics_offsets.dart`), where each recording's music starts and ends (`recording_trims.dart`), the update check against GitHub releases (`app_updates.dart`), the error log and problem reports (`error_log.dart`, `problem_report.dart`), the performance recorder — slow frames, a blocked main isolate, named steps (`PerfLog.span`), sent with a problem report (`perf_log.dart`, [`startup.md`](docs/agent-notes/startup.md)), Korektor's bands and presets (`equalizer.dart`), the spectrum analyser's bars of each recording (`spectra.dart`), asking Shazam what a microphone sample is (`song_recognition.dart`), the backup file ("Kopia zapasowa", `user_backup.dart`), server files kept with "Pobierz" (`server_downloads.dart`), and a song's radio — songs like it, phone-only (`song_radio.dart`; gathered and run in isolates by `radio_sources.dart`, with the playlists and own moods songs share — `playlist_affinity.dart` — and the taste worked out from the listening stats — `taste_profile.dart`, also behind Odkrywaj's "Dla Ciebie" deck — `discover_deck.dart`), an artist's page — their songs, albums and top listened (`artist_page.dart`, `ArtistRef`), their remembered YouTube channel, recognising it and sifting what YouTube / Spotify give (`artist_online.dart`, `ArtistChannels`; a channel's videos, releases and playlists — `youtube_channel.dart`), the radio's and Odkrywaj's coefficients (`recommendation_settings.dart`).
 - `lib/src/playback/` — `PlayerController` (`just_audio`, one song; two players only while
   crossfading), `PlaybackQueue` (what plays
   next), `TrackPlayer` (plays one song from the user's preferred source, no UI), `QueueSession`
@@ -382,7 +389,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   introduce a state-management package (Provider, Riverpod, Bloc, etc.) or a networking layer
   until there is an actual feature that needs it.
 - App-wide state is a `ChangeNotifier` created in `main.dart` and exposed through an
-  `InheritedNotifier` scope (`RecommendationSettingsScope`, `ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
+  `InheritedNotifier` scope (`RecommendationSettingsScope`, `ArtistChannelsScope`, `ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
   `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `HomeLayoutScope`,
   `AlbumCoversScope`, `CustomCoversScope`, `SpectraScope`,
   `PlayerScope`,
@@ -455,6 +462,10 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   Material icon needs `tool/generate_icon_variants.py` rerun ([`theming.md`](docs/agent-notes/theming.md)).
 - Screens never hard-code colours or font sizes: `context.palette` and `AppFontSize`
   ([`theming.md`](docs/agent-notes/theming.md), [`ui-sizing.md`](docs/agent-notes/ui-sizing.md)).
+- A screen opened from the full player (an artist's page, an album) goes through
+  `PlayerNavigation.push`, not `Navigator.push`: the player (on the root navigator) closes and
+  the screen opens in the tab under it, with the mini player and the bottom bar (the reference
+  app's way; pushed over the player it hid both). `openArtistPage` / `openAlbumSongs` already do.
 - System Back in `AppShell` pops tab routes directly (bypassing their `PopScope`), so a pushed
   sub-screen can't hand a result back through `pop` — pass a callback instead. Keep Flutter's
   `PredictiveBackPageTransitionsBuilder` out of the theme: on Android 16+ it lets a hidden tab

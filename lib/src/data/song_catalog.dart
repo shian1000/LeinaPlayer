@@ -209,6 +209,8 @@ class CatalogSong {
     this.serverFile,
     this.keptOffShowcase = false,
     this.albumPosition,
+    this.artistIds = const [],
+    this.guestArtistIds = const [],
   }) : countries = [
          ...{
            for (final origin in origins)
@@ -277,6 +279,8 @@ class CatalogSong {
       serverFile = song.serverFile,
       keptOffShowcase = song.keptOffShowcase,
       albumPosition = song.albumPosition,
+      artistIds = song.artistIds,
+      guestArtistIds = song.guestArtistIds,
       youTubeTarget = song.youTubeTarget,
       userLinks = links,
       _fromMusicDb = song,
@@ -313,6 +317,13 @@ class CatalogSong {
 
   final int id;
   final String title;
+
+  /// music.db's `artists.id` of its main artists (`songs.artist_id` first, then the
+  /// `additional_song_artists` of role `main`) — the artist page's key, names drift.
+  final List<int> artistIds;
+
+  /// `additional_song_artists` of role `feat`: the artists who are guests on it.
+  final List<int> guestArtistIds;
 
   /// Main artist(s), then featured ones: "A, B feat. C".
   final String artistLabel;
@@ -604,6 +615,57 @@ typedef _FieldSource = ({
 
 enum CatalogStatus { notLoaded, loading, ready, noDatabase, error }
 
+/// One row of music.db's `artists`, for the artist page.
+class CatalogArtist {
+  const CatalogArtist({
+    required this.id,
+    required this.name,
+    this.nameLatin,
+    this.origin,
+    this.synonyms = const [],
+  });
+
+  final int id;
+  final String name;
+
+  /// `artists.name_latin`; `null` before MusicDatabase's Latin forms or when not set.
+  final String? nameLatin;
+
+  /// `artists.origin`: "Kraj - Region - Miasto".
+  final String? origin;
+
+  /// `artists.synonyms`, split at commas: other names, often channel names.
+  final List<String> synonyms;
+
+  /// [name], [nameLatin] and [synonyms], each once.
+  List<String> get allNames => [
+    ...{name, ?nameLatin, ...synonyms},
+  ];
+}
+
+/// One row of music.db's `albums` (MusicDatabase's migration 0005).
+class CatalogAlbum {
+  const CatalogAlbum({
+    required this.id,
+    required this.title,
+    this.titleLatin,
+    this.artistId,
+    this.year,
+    this.type,
+  });
+
+  final int id;
+  final String title;
+  final String? titleLatin;
+
+  /// `null`: various artists (a compilation or a soundtrack).
+  final int? artistId;
+  final int? year;
+
+  /// `album`, `ep`, `single`, `compilation`, `soundtrack`; `null` when not known.
+  final String? type;
+}
+
 /// What [SongCatalog] reads from music.db and files.db at once.
 typedef _CatalogRead = ({
   List<CatalogSong> songs,
@@ -617,6 +679,8 @@ typedef _CatalogRead = ({
   SettledSongRequests settled,
   Map<int, int?> idChanges,
   Map<String, Map<String, String>> latinAlternatives,
+  Map<int, CatalogArtist> artists,
+  Map<int, CatalogAlbum> albums,
   String? filesError,
 });
 
@@ -922,6 +986,8 @@ class SongCatalog extends ChangeNotifier {
         _soundtrackWorks = SoundtrackWorks.none;
         _rejectedSongRequests = RejectedSongRequests.none;
         _settledSongRequests = SettledSongRequests.none;
+        _artists = const {};
+        _albums = const {};
         _status = CatalogStatus.noDatabase;
       } else {
         final filesDb = (await _sync.localFile('files.db')).path;
@@ -972,6 +1038,8 @@ class SongCatalog extends ChangeNotifier {
       _soundtrackWorks = SoundtrackWorks.none;
       _rejectedSongRequests = RejectedSongRequests.none;
       _settledSongRequests = SettledSongRequests.none;
+      _artists = const {};
+      _albums = const {};
       _status = CatalogStatus.error;
     } finally {
       _searchTexts = null;
@@ -988,6 +1056,7 @@ class SongCatalog extends ChangeNotifier {
       _byId = null;
       _positionOfId = null;
       _versionsByOriginal = null;
+      _artistIdByName = null;
       _derived = {};
       if (_status != CatalogStatus.ready) {
         _nameMatches = {};
@@ -1014,6 +1083,71 @@ class SongCatalog extends ChangeNotifier {
     _settledSongRequests = read.settled;
     _idChanges = read.idChanges;
     _latinAlternatives = read.latinAlternatives;
+    _artists = read.artists;
+    _albums = read.albums;
+  }
+
+  Map<int, CatalogArtist> _artists = const {};
+  Map<int, CatalogAlbum> _albums = const {};
+  Map<String, int?>? _artistIdByName;
+
+  /// music.db's artist [id]; `null` for an id it doesn't have.
+  CatalogArtist? artist(int id) => _artists[id];
+
+  /// music.db's album row [id] (`songs.album_id`).
+  CatalogAlbum? album(int id) => _albums[id];
+
+  /// The id of the artist going by [name] — its name, Latin form or one of its synonyms,
+  /// normalized (else as [artistNamed] reads it); `null` when none does, or several do.
+  int? artistIdNamed(String name) {
+    final index = _artistIdByName ??= () {
+      final index = <String, int?>{};
+      void put(String name, int id) {
+        final key = normalizeForSearch(name);
+        if (key.isEmpty) return;
+        index[key] = index.containsKey(key) && index[key] != id ? null : id;
+      }
+
+      // Own names first: another artist's synonym mustn't take one's own name away.
+      for (final a in _artists.values) {
+        put(a.name, a.id);
+      }
+      final own = Map.of(index);
+      for (final a in _artists.values) {
+        for (final other in [?a.nameLatin, ...a.synonyms]) {
+          if (!own.containsKey(normalizeForSearch(other))) put(other, a.id);
+        }
+      }
+      return index;
+    }();
+    final key = normalizeForSearch(name);
+    if (index.containsKey(key)) return index[key];
+    final named = artistNamed(name);
+    return named == null ? null : index[normalizeForSearch(named)];
+  }
+
+  /// The music.db songs [artistId] is a main artist of ([CatalogSong.artistIds]) and those it
+  /// is a guest on ([CatalogSong.guestArtistIds]), once per music.db read.
+  ({List<CatalogSong> own, List<CatalogSong> guest}) songsOfArtist(
+    int artistId,
+  ) {
+    final index = derived('songs by artist id', (songs) {
+      final own = <int, List<CatalogSong>>{};
+      final guest = <int, List<CatalogSong>>{};
+      for (final song in songs) {
+        for (final id in song.artistIds) {
+          (own[id] ??= []).add(song);
+        }
+        for (final id in song.guestArtistIds) {
+          (guest[id] ??= []).add(song);
+        }
+      }
+      return (own: own, guest: guest);
+    });
+    return (
+      own: index.own[artistId] ?? const [],
+      guest: index.guest[artistId] ?? const [],
+    );
   }
 
   /// The music.db file the songs were read from, for [_matchInBackground].
@@ -1088,6 +1222,8 @@ class SongCatalog extends ChangeNotifier {
       final rejected = RejectedSongRequests.read(db);
       final settled = SettledSongRequests.read(db);
       final idChanges = _readIdChanges(db, tables);
+      final artists = _readArtists(db);
+      final albums = _readAlbums(db, tables);
       final serverFiles = await serverFilesRead;
       final alternatives = <String, Map<String, String>>{};
       return (
@@ -1102,6 +1238,8 @@ class SongCatalog extends ChangeNotifier {
         settled: settled,
         idChanges: idChanges,
         latinAlternatives: alternatives,
+        artists: artists,
+        albums: albums,
         filesError: serverFiles.error,
       );
     } finally {
@@ -1346,6 +1484,14 @@ class SongCatalog extends ChangeNotifier {
       project: row['project'] as String?,
       serverFile: serverFile,
       keptOffShowcase: row['showcase_hidden'] == 1,
+      artistIds: [
+        for (final a in artists)
+          if (a.role == 'main') ?a.id,
+      ],
+      guestArtistIds: [
+        for (final a in artists)
+          if (a.role == 'feat') ?a.id,
+      ],
       albumPosition: switch (row['track_number']) {
         final int track => ((row['disc_number'] as int?) ?? 1) * 1000 + track,
         _ => null,
@@ -1419,6 +1565,7 @@ class SongCatalog extends ChangeNotifier {
               : a.name);
       if (name == null) return null;
       latin.add((
+        id: a.id,
         role: a.role,
         name: name,
         origin: a.origin,
@@ -1444,6 +1591,7 @@ class SongCatalog extends ChangeNotifier {
     String role,
     Map<int, Map<String, String>> transliterations,
   ) => (
+    id: row['artist_id'] as int?,
     role: role,
     name: (row['artist'] ?? row['name'])! as String,
     origin: row['origin'] as String?,
@@ -1451,6 +1599,51 @@ class SongCatalog extends ChangeNotifier {
     nameLatin: row['name_latin'] as String?,
     transliterations: transliterations[row['artist_id'] as int?] ?? const {},
   );
+
+  static Map<int, CatalogArtist> _readArtists(Database db) {
+    final latin = _hasColumn(db, 'artists', 'name_latin')
+        ? 'name_latin'
+        : 'NULL';
+    String? present(Object? s) =>
+        s is String && s.trim().isNotEmpty ? s.trim() : null;
+    return {
+      for (final row in db.select(
+        'SELECT id, name, origin, synonyms, $latin AS name_latin FROM artists',
+      ))
+        row['id']! as int: CatalogArtist(
+          id: row['id']! as int,
+          name: row['name']! as String,
+          nameLatin: present(row['name_latin']),
+          origin: present(row['origin']),
+          synonyms: [
+            for (final s in (row['synonyms'] as String? ?? '').split(','))
+              ?present(s),
+          ],
+        ),
+    };
+  }
+
+  /// `albums` (MusicDatabase's migration 0005); empty before it.
+  static Map<int, CatalogAlbum> _readAlbums(Database db, Set<String> tables) {
+    if (!tables.contains('albums')) return const {};
+    String column(String name) =>
+        _hasColumn(db, 'albums', name) ? name : 'NULL';
+    return {
+      for (final row in db.select(
+        'SELECT id, title, ${column('title_latin')} AS title_latin, '
+        '${column('artist_id')} AS artist_id, ${column('year')} AS year, '
+        '${column('type')} AS type FROM albums',
+      ))
+        row['id']! as int: CatalogAlbum(
+          id: row['id']! as int,
+          title: row['title']! as String,
+          titleLatin: row['title_latin'] as String?,
+          artistId: row['artist_id'] as int?,
+          year: row['year'] as int?,
+          type: row['type'] as String?,
+        ),
+    };
+  }
 
   /// `song_id_changes`: what each old id became when MusicDatabase merged or renumbered a song
   /// (`null`: deleted); empty for databases before that table.
@@ -3515,6 +3708,7 @@ class _SearchTexts {
 }
 
 typedef _Artist = ({
+  int? id,
   String role,
   String name,
   String? origin,

@@ -8,6 +8,7 @@ import '../data/moods.dart';
 import '../data/playlist_library.dart';
 import '../data/source_settings.dart';
 import '../data/youtube_library.dart';
+import '../data/discover_deck.dart';
 import '../l10n.dart';
 import '../playback/mood_recorder.dart';
 import '../playback/playback_queue.dart';
@@ -66,7 +67,10 @@ class QueueScreen extends StatefulWidget {
   /// The heading over a run of songs queued from [origin].
   static String heading(PlaybackQueue queue, QueueOrigin? origin) {
     if (origin == null) return l10n.queueScreenNextInQueue;
-    final name = origin.playlistName;
+    final name = switch (origin.playlistName) {
+      final stored? => shownQueueName(stored),
+      null => null,
+    };
     if (identical(origin, queue.mainOrigin)) {
       final query = origin.searchQuery;
       return name ??

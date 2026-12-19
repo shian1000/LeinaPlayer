@@ -4,6 +4,7 @@ import '../data/recommendation_settings.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/mood_sheet.dart';
 import '../widgets/themed_icon.dart';
 
 /// Ustawienia › "Radio i Odkrywaj": a slider for every coefficient of a song's radio and of
@@ -53,8 +54,31 @@ class _RecommendationSettingsScreenState
     RecommendationSettings.discoverClose => l10n.recommendationSettingsClose,
     RecommendationSettings.discoverNear => l10n.recommendationSettingsNear,
     RecommendationSettings.discoverRandom => l10n.recommendationSettingsRandom,
+    RecommendationSettings.discoverArtist =>
+      l10n.recommendationSettingsDiscoverArtist,
+    RecommendationSettings.discoverGenres => l10n.recommendationSettingsGenres,
+    RecommendationSettings.discoverMoods =>
+      l10n.recommendationSettingsDiscoverMoods,
+    RecommendationSettings.discoverLanguage =>
+      l10n.recommendationSettingsLanguage,
+    RecommendationSettings.discoverCountry =>
+      l10n.recommendationSettingsCountry,
+    RecommendationSettings.discoverYears => l10n.recommendationSettingsDecade,
+    RecommendationSettings.discoverChance => l10n.recommendationSettingsChance,
+    RecommendationSettings.discoverKeptBonus =>
+      l10n.recommendationSettingsKeptBonus,
+    RecommendationSettings.discoverDroppedPenalty =>
+      l10n.recommendationSettingsDroppedPenalty,
+    RecommendationSettings.discoverBriefSeconds =>
+      l10n.recommendationSettingsBriefSeconds,
     RecommendationSettings.discoverSkipPenalty =>
       l10n.recommendationSettingsSkipPenalty,
+    RecommendationSettings.discoverLikeBonus =>
+      l10n.recommendationSettingsLikeBonus,
+    RecommendationSettings.discoverSavedBonus =>
+      l10n.recommendationSettingsSavedBonus,
+    RecommendationSettings.discoverHiddenPenalty =>
+      l10n.recommendationSettingsHiddenPenalty,
     RecommendationSettings.discoverHalfLife =>
       l10n.recommendationSettingsHalfLife,
     RecommendationSettings.discoverHeardPlays =>
@@ -84,8 +108,15 @@ class _RecommendationSettingsScreenState
       RecommendationSettings.discoverNear ||
       RecommendationSettings.discoverRandom =>
         l10n.recommendationSettingsPercent(whole),
-      RecommendationSettings.discoverSkipPenalty =>
+      RecommendationSettings.discoverSkipPenalty ||
+      RecommendationSettings.discoverKeptBonus ||
+      RecommendationSettings.discoverLikeBonus ||
+      RecommendationSettings.discoverSavedBonus ||
+      RecommendationSettings.discoverHiddenPenalty ||
+      RecommendationSettings.discoverDroppedPenalty =>
         l10n.recommendationSettingsPercentOfPlay(whole),
+      RecommendationSettings.discoverBriefSeconds =>
+        l10n.recommendationSettingsSeconds(whole),
       RecommendationSettings.discoverHalfLife =>
         l10n.recommendationSettingsDays(whole),
       RecommendationSettings.discoverHeardPlays ||
@@ -162,6 +193,35 @@ class _RecommendationSettingsScreenState
     ),
   );
 
+  /// A group of sliders' heading with what they're about.
+  Widget _group(String title, String? note) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: context.palette.textPrimary,
+            fontSize: AppFontSize.body,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              note,
+              style: TextStyle(
+                color: context.palette.textSecondary,
+                fontSize: AppFontSize.small,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
   Future<void> _reset(String question, Future<void> Function() reset) async {
     final sure = await showDialog<bool>(
       context: context,
@@ -217,11 +277,33 @@ class _RecommendationSettingsScreenState
           ),
           SectionTitle(l10n.recommendationSettingsSectionDiscover),
           _note(l10n.recommendationSettingsDiscoverNote),
+          SwitchListTile(
+            secondary: const ThemedIcon(moodIcon),
+            title: Text(l10n.recommendationSettingsMoodsMatchTaste),
+            subtitle: Text(l10n.recommendationSettingsMoodsMatchTasteSubtitle),
+            value: settings.moodsMatchTaste,
+            onChanged: settings.setMoodsMatchTaste,
+          ),
           for (final c in RecommendationSettings.discoverMix)
             _slider(settings, c),
           _note(l10n.recommendationSettingsMixNote),
+          _group(
+            l10n.recommendationSettingsAlikeTitle,
+            l10n.recommendationSettingsAlikeNote,
+          ),
+          for (final c in RecommendationSettings.discoverAlike)
+            _slider(settings, c),
+          _group(
+            l10n.recommendationSettingsLearningTitle,
+            l10n.recommendationSettingsLearningNote,
+          ),
+          for (final c in RecommendationSettings.discoverLearning)
+            _slider(settings, c),
+          _group(l10n.recommendationSettingsOtherTitle, null),
           for (final c in RecommendationSettings.discover)
-            if (!RecommendationSettings.discoverMix.contains(c))
+            if (!RecommendationSettings.discoverMix.contains(c) &&
+                !RecommendationSettings.discoverAlike.contains(c) &&
+                !RecommendationSettings.discoverLearning.contains(c))
               _slider(settings, c),
           _resetTile(
             l10n.recommendationSettingsResetDiscover,

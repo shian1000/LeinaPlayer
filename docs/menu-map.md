@@ -49,8 +49,8 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
   12 and older show no heart: `audio_service` gives a custom control only to the session's
   `PlaybackState` (what 13+ draws), never as a notification action — it would need another patch
   of `third_party/audio_service` (not done; the user's Pixel has it, that was enough). Headset and car buttons work too.
-- Mini player — appears above the bottom bar once something plays: cover, title, artist,
-  play/pause, thin progress line. Dragging the song (cover and titles) sideways, like the
+- Mini player — appears above the bottom bar once something plays: cover, title, artist (no tap of its
+  own — the artist page is reached from the full player, user's decision), play/pause, thin progress line. Dragging the song (cover and titles) sideways, like the
   reference app (**implemented**): left — the next song, right — the previous one (always that
   song, not the start of this one, unlike "Poprzedni"); past a quarter of its width it slides
   out and the new one slides in; with nothing that way it only gives a little and springs back.
@@ -63,7 +63,10 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
   (toggles "Na później"), Playlista (**→ Dodaj do playlisty**) and Więcej (**→ the song's menu**). Tapping it **→ full player** (slides up, covers the bottom bar):
   - Header: ⌄ (collapse), "Odtwarzanie z wyników wyszukiwania / „<query>” w wyszukiwarce" (the
     menu ⋮ is in the bottom row, by the thumb).
-  - Big cover, title, artist, Nastrój (**implemented**: the moon, accent when the song is in a
+  - Big cover, title, artist (tapped **→ the artist page**, several artists — "A feat. B" —
+    first a small menu to pick one, `openArtistOf`; the player closes and the page opens in the
+    tab under it, with the mini player — as an album from the player's menu does —
+    `PlayerNavigation`; a long press still copies the name), Nastrój (**implemented**: the moon, accent when the song is in a
     mood — tapping it **→ Dodaj do nastroju**; where "Polub" was), Dodaj do playlisty (⊕,
     **implemented**: the song menu's sheet) and ♡ — Polub (**implemented**, as on the mini player;
     a liked song is shown by a heart everywhere, empty or full — user's rule).
@@ -300,13 +303,25 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
 
 ## Odkrywaj (`discover_screen.dart`) — **implemented**
 
-- Category tabs at the top: "Wszystko" (30 random MusicDatabase songs, no full albums) and every mood (global,
-  then own; 30 of its songs shuffled), and 🎲 "Wylosuj inne". Drawn again after a new music.db.
-  Every deck skips songs by artists kept off the showcase (`artists.showcase_hidden`, `showcase.dart`).
+- Category tabs at the top: "Dla Ciebie" (first, selected when Odkrywaj opens — 30 songs not
+  heard properly yet, from the listening stats: `forYouDeck` in `discover_deck.dart`, worked out
+  in a background isolate by `RadioSources.forYou`, a spinner meanwhile; mixed close / near /
+  random as Ustawienia › Radio i Odkrywaj says; with too few plays all by chance, with the note
+  "Za mało odsłuchów — na razie losowo"; its queue is named "Odkrywaj › Dla Ciebie", which the
+  taste profile reads back — the full player, Kolejka and "Przywróć poprzednią kolejkę" show it
+  and "Odkrywaj" in the app's language, `shownQueueName`; drawn again by 🎲, a new music.db or a change of those settings,
+  never by plays, likes or hiding), "Wszystko" (30 random MusicDatabase songs, no full albums)
+  and every mood (global, then own; 30 of its songs — with "Nastroje dopasowane do gustu" on,
+  the default, the closest to the taste first, `tasteOrder`, worked out in the background with
+  a spinner, songs music.db lacks mixed in at random; off, shuffled; with too few plays shuffled too, with
+  the same note as "Dla Ciebie"), and
+  🎲 "Wylosuj inne". Drawn again
+  after a new music.db. Every deck skips songs by artists kept off the showcase
+  (`artists.showcase_hidden`, `showcase.dart`).
 - One card per song, swiped up for the next (vertical `PageView`): cover with ▶ (plays the
   category's songs from this one as a fragment — about a third in; nothing plays by itself),
   title, artist • album, tags (year, language, moods), "Fragment" and "Od początku". Beside it:
-  Artysta (**→ the artist's songs**, see the song menu), Na później (**implemented**: bookmark,
+  Artysta (**→ the artist page**, see the song menu), Na później (**implemented**: bookmark,
   accent when saved — `SavedSongs`), Playlista (**→ Dodaj do playlisty**), Udostępnij (**→
   Udostępnij utwór**), Więcej (**→ the song's menu**).
 
@@ -605,13 +620,22 @@ import, Wyświetlanie, Dane, Aplikacja.
   points a song needs, without chance and the stats; explained under it), all in 0.5 steps;
   Utworów jednego wykonawcy (1–30, 8), Utworów z jednego albumu (1–30, 4), Długość radia (10–200 utworów in tens, 50); "Przywróć domyślne" (dialog
   "Czy na pewno?": Anuluj / Przywróć — the endless radio goes off too). Section *Odkrywaj › Dla
-  Ciebie* (used by Odkrywaj's "Dla Ciebie" — `docs/ideas/discover-for-you.md`; the half-life and
-  the skip penalty also by the radio's stats tilt): a note, Najbliższe Twojemu gustowi (60 %),
-  Obok Twojego gustu (25 %), Zupełnie losowe (15 %) — the three stay at 100 %, a change shares
-  the rest between the other two in their proportion — a note saying so; Kara za pominięcie
-  (0–100 % of a play, 20 %), Okres półtrwania odtworzeń (7–365 dni, 90), Już słyszane od (1–10
-  odtworzeń, 2), Kart jednego wykonawcy (1–10, 2), Jak „Wszystko”, gdy odtworzeń mniej niż
-  (0–100, 20); "Przywróć domyślne" (the same dialog).
+  Ciebie* (used by Odkrywaj's "Dla Ciebie" — `docs/ideas/discover-for-you.md`; the half-life,
+  the skip penalty and the learning from Odkrywaj also by the radio's stats tilt): a note, the switch "Nastroje
+  dopasowane do gustu" (on; off = a mood's songs in random order),
+  Najbliższe Twojemu gustowi (60 %), Obok Twojego gustu (25 %), Zupełnie losowe (15 %) — the
+  three stay at 100 %, a change shares the rest between the other two in their proportion — a
+  note saying so; group *Co jest blisko Twojego gustu* with a note: Wykonawca (0–6, 3), Gatunki
+  (0–5, 2), Nastroje (0–5, 2), Język (0–5, 1), Kraj (0–5, 1), Dekada (0–5, 1), Przypadek (0–6,
+  2), in 0.5 steps — Odkrywaj's own, apart from the radio's; group *Uczenie z Odkrywaj* with a
+  note: Odtworzony drugi raz, polubiony lub zapisany (0–300 % of a play in 25s, 100 %),
+  Fragment przerwany od razu (0–100 % of a play, 25 %), „Od razu”, czyli krócej niż (1–30
+  sekund, 10); group *Statystyki słuchania*: Kara za pominięcie (0–100 % of a play, 20 %), Polubiony utwór
+  (0–500 % of a play in 25s, 200 %), Utwór zapisany na później (0–500 %, 100 %), Ukryty utwór
+  odejmuje (0–1000 % in 50s, 500 %), Okres
+  półtrwania odtworzeń (7–365 dni, 90), Już słyszane od (1–10 odtworzeń, 2), Kart jednego
+  wykonawcy (1–10, 2), Jak „Wszystko”, gdy odtworzeń mniej niż (0–100, 20); "Przywróć
+  domyślne" (the same dialog, every slider of the section, the switch back on).
 - Historia odtwarzania **→ Historia odtwarzania** (`history_settings_screen.dart`) —
   **implemented**: "Przechowuj historię" (dialog: 7 / 30 / 90 — default / 180 dni, Rok, Bez
   limitu; older plays are deleted on start and with each new play, `PlayHistory.keepDays`;
@@ -1022,10 +1046,9 @@ value its own way ("Skopiowano do schowka.").
     Ostatnie (`Ostatnie › Utwór › Menu (⋮)`). Entries with › unfold their options under them in
     the same sheet (`MenuSheetEntry.submenu`): Dodaj do playlisty › (Polub / Usuń z polubionych,
     Nowa playlista, then every saved playlist — those in a folder unfolding under its row —, ✓ on
-    those holding the song, tapped to add or take it out — see the sheet "Dodaj do playlisty") and Przejdź do wykonawców › (each artist of the song — **→ its
-    songs**: `openArtistSongs`, every song in music.db and on the phone with that artist, a song
-    list with Odtwórz / Losowo and a ⋮ with Dodaj do kolejki / Odtwórz jako następny for all
-    its songs; `song_list_screen.dart`).
+    those holding the song, tapped to add or take it out — see the sheet "Dodaj do playlisty") and Przejdź do wykonawców › (each artist of the song — music.db's
+    main artists then guests by their ids, else the credit's names — **→ its page**:
+    `openArtistSongs` → [Wykonawca](#wykonawca-artist_screendart--implemented)).
   - **The song menu** (`showSongMenu` in `song_tile.dart`): the same entries as this ⋮ — Dodaj do
     kolejki, Odtwórz jako następny, Dodaj do nastroju, Dodaj do playlisty, the dummies, Udostępnij — open
     with a long press on song rows outside a selection area (YouTube results, Kolejka's
@@ -1375,6 +1398,34 @@ The system file picker (`.txt`, `.csv`, `.tsv`, `.xlsx`, `.docx`; `.doc` / `.xls
    (an `album_requests` row for MusicDatabase) · Wyszukaj i dodaj (also looks the album up on
    Spotify with the user's key, else YouTube, and puts its tracks in its place). Snackbar
    "Utworzono playlistę „…” (N utworów)", plus the albums asked for / not found online.
+
+## Wykonawca (`artist_screen.dart`) — **implemented**
+
+The artist page (`docs/ideas/artist-page.md`), kept by music.db's `artists.id` (`ArtistRef`,
+`artist_page.dart`); an artist music.db doesn't have goes by its name. Reached from a song's menu
+(Przejdź do wykonawców ›), Odkrywaj's Artysta, Biblioteka's and Home's artists, the listening
+stats' Wykonawcy, the players' artist line and Informacje o utworze (an artist section's heading
+›, or the artist field of a song music.db doesn't have).
+- App bar: the artist's shown name (Latin form as set; a long press copies the raw name), ⋮ —
+  `<name> › Menu (⋮)`: Dodaj do kolejki / Odtwórz jako następny (all its songs), "Zmień kanał
+  YouTube" (with YouTube search on: the channel search again, to pick from; the remembered channel
+  or "Bez kanału" under it), "Zapomnij kanał YouTube" (once one is remembered).
+- "Wykonawca • N utw.", Odtwórz / Losowo (its own songs), "Radio wykonawcy" (with music.db songs:
+  **→** a song list of `RadioSources.artistRadio`, `ArtistRadioScreen`).
+- "Najczęściej słuchane przez Ciebie" — up to 5 of its songs most played in the listening stats.
+- Albumy / EP-ki / Single / Kompilacje / Ścieżki dźwiękowe — music.db's albums of its songs
+  (`songs.album_id`, `albums.type`), newest first, sideways; a tap **→ the album's songs**.
+- "Wszystkie utwory" (music.db's songs it is a main artist of, and the phone's files music.db
+  lacks that credit it), "Występuje też w" (music.db's songs it's a guest on,
+  `additional_song_artists` role `feat`) — `SongTile`s with selection and swipes.
+- "Szukaj na YouTube" (with YouTube search on) / "Szukaj na Spotify" (with a Spotify API key) —
+  online only on these buttons (`artist_online.dart`): "Z kanału <channel>" (its releases and
+  playlists as rows opening a preview, then its videos that are the artist's songs music.db
+  lacks), or the question "Czy „<channel>” to kanał wykonawcy <artist>?" (Tak / Nie / Wybierz
+  inny), or "Nie znaleziono kanału…" with "Wybierz kanał"; "Z wyszukiwania" (YouTube Music's
+  songs); "Ze Spotify" (its albums, then its top tracks music.db lacks). Rows not in music.db show
+  "*".
+- "O wykonawcy": Pochodzenie, Zapis łacińskimi literami, Inne nazwy (a long press copies).
 
 ## Deliberately left out
 

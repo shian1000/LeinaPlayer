@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/album_covers.dart';
 import '../data/audio_quality.dart';
 import '../data/combined_search.dart';
+import '../data/discover_deck.dart';
 import '../l10n.dart';
 import '../data/source_settings.dart';
 import '../data/mood_filter.dart';
@@ -38,6 +39,9 @@ import '../widgets/themed_icon.dart';
 import '../widgets/trim_sheet.dart';
 import '../widgets/trimmed_track.dart';
 import '../data/recording_trims.dart';
+import 'app_shell.dart';
+import 'artist_screen.dart';
+import '../widgets/player_navigation.dart';
 
 const _id = 'Odtwarzacz';
 
@@ -661,17 +665,31 @@ class NowPlayingScreen extends StatefulWidget {
   /// Opens on the root navigator, so it covers the bottom bar like in the reference app.
   static Future<void> open(BuildContext context) {
     QueueToastScope.maybeOf(context)?.hide();
-    return Navigator.of(context, rootNavigator: true).push(
-      PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => const NowPlayingScreen(),
-        transitionsBuilder: (_, animation, _, child) => SlideTransition(
-          position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
-            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-          ),
-          child: child,
+    final shell = AppShell.maybeOf(context);
+    late final PageRouteBuilder<void> player;
+    Future<void> openInTab(Route<void> route) {
+      final navigator = player.navigator;
+      if (shell == null || !shell.mounted || navigator == null) {
+        return (navigator ?? Navigator.of(context)).push(route);
+      }
+      if (player.isActive) {
+        navigator.popUntil((r) => r == player);
+        navigator.pop();
+      }
+      return shell.pushInCurrentTab(route);
+    }
+
+    player = PageRouteBuilder<void>(
+      pageBuilder: (_, _, _) =>
+          PlayerNavigation(open: openInTab, child: const NowPlayingScreen()),
+      transitionsBuilder: (_, animation, _, child) => SlideTransition(
+        position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
         ),
+        child: child,
       ),
     );
+    return Navigator.of(context, rootNavigator: true).push(player);
   }
 
   /// The song in the YouTube app (inside its playlist when played from one), from the moment
@@ -828,10 +846,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   if (track.playlistName != null ||
                                       track.searchQuery != null)
                                     ScrollingText(
-                                      track.playlistName ??
-                                          l10n.nowPlayingSearchQuery(
-                                            track.searchQuery!,
-                                          ),
+                                      switch (track.playlistName) {
+                                        final name? => shownQueueName(name),
+                                        null => l10n.nowPlayingSearchQuery(
+                                          track.searchQuery!,
+                                        ),
+                                      },
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: AppFontSize.body,
@@ -934,6 +954,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   ),
                                   CopyableName(
                                     text: track.artist,
+                                    onTap: switch (queue.current) {
+                                      final hit? => () => openArtistOf(
+                                        context,
+                                        hit,
+                                      ),
+                                      null => null,
+                                    },
                                     child: ScrollingText(
                                       withFullAlbumLabel(
                                         queue.current,

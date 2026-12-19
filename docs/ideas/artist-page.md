@@ -1,16 +1,23 @@
 # The artist page ("Inne utwory wykonawcy")
 
-**Status (2026-12-18):** agreed with the user, not built. Subscriptions are for later, not part
-of it. Today `openArtistSongs` (`widgets/song_tile.dart`) opens a flat `SongListScreen` of the
-songs whose artist *name* matches — music.db, phone files, phone-found YouTube — from a song's
-menu ("Przejdź do wykonawców ›"), Odkrywaj, Biblioteka, Home and the listening stats. The full
-player's artist line only copies the name on a long press; a tap does nothing.
+**Status (2026-12-19):** built — `screens/artist_screen.dart` (the page, `ArtistRadioScreen`,
+`openArtistOf`), `data/artist_page.dart` (`ArtistRef`, its songs, albums, top songs),
+`data/artist_online.dart` (the remembered channel `ArtistChannels`, recognising the channel,
+filtering online results), the channel / YouTube Music calls in `NewPipeBridge.kt`,
+`newpipe.dart` and `youtube_search.dart`, and Spotify's artist in `spotify_playlist.dart`.
+Subscriptions are for later, not part of it. Checked on the Huawei (2026-12-19). Decided after
+building: a channel of an artist music.db lacks is kept by name (no id to key it by); a channel
+is sure from 3 matching songs, up to 3 candidates checked, or when YouTube verified a channel named
+exactly like the artist (a big artist's newest 100 uploads may hold none of music.db's older songs —
+seen with Kylie Minogue on the phone); Spotify's market is the phone's
+country (`US` when unknown).
 
 ## Reaching it
 
 - **A tap on the artist** in the full player (the long press keeps copying the name —
   `CopyableName`); one artist opens the page at once, several ("A feat. B") a small menu to pick
-  one. Likewise the mini player and the heading of Informacje o utworze.
+  one. Likewise the heading of Informacje o utworze — not the mini player, which only opens
+  the full player (user's decision, 2026-12-19).
 - **By `artist_id`, not by name.** Names drift ("Кино" / "Kino", `artists.synonyms`,
   `name_latin`); subscriptions later need a stable key anyway. Songs only on the phone (no
   music.db artist) still go by name.

@@ -23,6 +23,7 @@ import '../theme.dart';
 import 'common.dart';
 import 'song_tile.dart';
 import 'themed_icon.dart';
+import '../screens/artist_screen.dart';
 
 /// "Wyświetl informacje o utworze" from a song's menu: the same [SongInfoCard] as under the
 /// full player, in a sheet that can be dragged up to the whole screen.
@@ -144,7 +145,11 @@ class _SongInfoCardState extends State<SongInfoCard> {
       if (details == null)
         _Section(l10n.songInfoSectionSong, [
           _Field(l10n.songInfoLabelTitle, hit.title),
-          _Field(l10n.songInfoSectionArtist, hit.artistLabel),
+          _Field(
+            l10n.songInfoSectionArtist,
+            hit.artistLabel,
+            onTap: () => openArtistOf(context, hit),
+          ),
           _Field(l10n.songInfoLabelAlbum, hit.album),
           _Field(l10n.songInfoLabelYear, hit.year?.toString()),
           if (mainSong != null) ...[
@@ -332,7 +337,18 @@ class _SongInfoCardState extends State<SongInfoCard> {
   /// [song] is given for the song's own artist (`songs.artist_id`), the first section.
   Widget _artistSection(String role, DbRow artist, {DbRow? song}) {
     final row = _withLatinColumn(artist, 'name', 'name_latin');
+    final name = _text(artist['name']);
     return _Section(
+      onOpen: name == null
+          ? null
+          : () => openArtistPage(
+              context,
+              name,
+              id: switch (artist['id']) {
+                final int id => id,
+                _ => null,
+              },
+            ),
       song != null
           ? l10n.songInfoSectionArtist
           : role == 'feat'
@@ -1302,10 +1318,13 @@ class _Note extends StatelessWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section(this.title, this.children);
+  const _Section(this.title, this.children, {this.onOpen});
 
   final String title;
   final List<Widget> children;
+
+  /// A heading's tap: an artist's section opens the artist page.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -1319,13 +1338,27 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: AppFontSize.listTitle,
-                fontWeight: FontWeight.bold,
+          InkWell(
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: AppFontSize.listTitle,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  if (onOpen != null)
+                    Tooltip(
+                      message: l10n.artistScreenOpenArtist,
+                      child: const ThemedIcon(Icons.chevron_right),
+                    ),
+                ],
               ),
             ),
           ),
@@ -1348,6 +1381,7 @@ class _Field extends StatelessWidget {
     this.correctionLink,
     this.fromPlayer = false,
     this.trailing,
+    this.onTap,
   });
 
   final String label;
@@ -1355,6 +1389,9 @@ class _Field extends StatelessWidget {
   /// Not shown at all when `null`.
   final String? value;
   final Uri? link;
+
+  /// What a tap does instead of opening a [link] (the artist opens its page).
+  final VoidCallback? onTap;
   final VoidCallback? onEdit;
 
   /// The user's correction waiting for MusicDatabase, under the value.
@@ -1376,7 +1413,9 @@ class _Field extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final player = fromPlayer ? PlayerScope.of(context) : null;
     return InkWell(
-      onTap: link == null ? null : () => _openLink(link!, player: player),
+      onTap:
+          onTap ??
+          (link == null ? null : () => _openLink(link!, player: player)),
       onLongPress: () {
         Clipboard.setData(ClipboardData(text: value!));
         messenger.showSnackBar(SnackBar(content: Text(l10n.songInfoCopied)));
@@ -1405,7 +1444,9 @@ class _Field extends StatelessWidget {
                     value!,
                     style: TextStyle(
                       fontSize: AppFontSize.small,
-                      color: link == null ? null : palette.accent,
+                      color: link == null && onTap == null
+                          ? null
+                          : palette.accent,
                     ),
                   ),
                   if (correction != null)

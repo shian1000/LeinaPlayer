@@ -9,6 +9,7 @@ import '../data/hidden_songs.dart';
 import '../data/mood_filter.dart';
 import '../data/track_ref.dart';
 import '../data/youtube_video.dart';
+import '../data/discover_deck.dart';
 import '../l10n.dart';
 import 'player_controller.dart';
 import 'track_player.dart';
@@ -154,8 +155,10 @@ class ReplacedQueue {
   String? get name {
     final origin = _state.mainOrigin;
     final query = origin?.searchQuery;
-    return origin?.playlistName ??
-        (query == null ? null : l10n.playbackQueueSearchName(query));
+    return switch (origin?.playlistName) {
+      final stored? => shownQueueName(stored),
+      null => query == null ? null : l10n.playbackQueueSearchName(query),
+    };
   }
 
   SearchHit get current => _state.current.hit;

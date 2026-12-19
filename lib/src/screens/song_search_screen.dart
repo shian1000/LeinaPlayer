@@ -694,7 +694,7 @@ class _OnlineSection extends StatelessWidget {
             part,
             label: l10n.songSearchScreenYouTubePlaylists,
             empty: l10n.songSearchScreenNoYouTubePlaylists(query),
-            found: (playlists) => [_PlaylistRow(playlists)],
+            found: (playlists) => [FoundPlaylistRow(playlists)],
           ),
         if (results.spotifyPlaylists case final part?)
           ..._part(
@@ -702,7 +702,7 @@ class _OnlineSection extends StatelessWidget {
             part,
             label: l10n.songSearchScreenSpotifyPlaylists,
             empty: l10n.songSearchScreenNoSpotifyPlaylists(query),
-            found: (playlists) => [_PlaylistRow(playlists)],
+            found: (playlists) => [FoundPlaylistRow(playlists)],
           ),
         if (results.videos case final part?)
           ..._part(
@@ -848,8 +848,8 @@ class _SectionLabel extends StatelessWidget {
 
 /// Playlists found online, as a row of covers scrolled sideways (they'd push the songs far
 /// down as a list). A tap opens the playlist's preview.
-class _PlaylistRow extends StatelessWidget {
-  const _PlaylistRow(this.playlists);
+class FoundPlaylistRow extends StatelessWidget {
+  const FoundPlaylistRow(this.playlists, {super.key});
 
   final List<FoundPlaylist> playlists;
 
@@ -915,7 +915,7 @@ class _PlaylistRow extends StatelessWidget {
   }
 }
 
-/// Albums found, sideways like [_PlaylistRow]; a tap opens the album's songs.
+/// Albums found, sideways like [FoundPlaylistRow]; a tap opens the album's songs.
 class _AlbumRow extends StatelessWidget {
   const _AlbumRow(this.albums);
 

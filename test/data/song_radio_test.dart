@@ -2,11 +2,13 @@ import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/cover_credit.dart';
+import 'package:music_database_app/src/data/listening_log.dart';
 import 'package:music_database_app/src/data/playlist_affinity.dart';
 import 'package:music_database_app/src/data/recommendation_settings.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/data/song_radio.dart';
 import 'package:music_database_app/src/data/soundtrack_works.dart';
+import 'package:music_database_app/src/data/taste_profile.dart';
 import 'package:music_database_app/src/data/version_names.dart';
 
 CatalogSong _song(
@@ -238,6 +240,58 @@ void main() {
       songRadio(seed, songs, taste: {2: -0.9}, weights: weights),
     );
     expect(skipped, [1, 3, 2]);
+  });
+
+  test('the stats tilt worked out in the isolate from the plays is the one '
+      'given as signals', () async {
+    final seed = _song(1, 'A', genre: 'jazz');
+    final songs = [
+      seed,
+      _song(2, 'B', genre: 'jazz'),
+      _song(3, 'C', genre: 'jazz'),
+      _song(4, 'D'),
+    ];
+    final features = RadioFeatures.build([
+      for (final s in songs) RadioSongFields.of(s),
+    ]);
+    final now = DateTime(2026, 12, 18);
+    final plays = await TastePlays.gather(
+      [
+        for (var k = 0; k < 3; k++)
+          Listen(
+            uid: '$k',
+            startedAt: now,
+            title: '',
+            source: ListenSource.phone,
+            songId: 3,
+            listened: const Duration(minutes: 3),
+            duration: const Duration(minutes: 3),
+          ),
+      ],
+      current: (id) => id,
+      now: now,
+    );
+    const weights = RadioWeights(chance: 0);
+    final fromPlays = await Isolate.run(
+      () => radioIds(
+        features,
+        [1],
+        inputs: RadioInputs.of(plays: plays),
+        weights: weights,
+      ),
+    );
+    final signal = plays.profile(features).songSignal(3);
+    expect(signal, greaterThan(0.7));
+    expect(fromPlays, [1, 3, 2]);
+    expect(
+      fromPlays,
+      radioIds(
+        features,
+        [1],
+        inputs: RadioInputs.of(taste: {3: signal}),
+        weights: weights,
+      ),
+    );
   });
 
   test('weights from the settings: a zero weight drops its signal', () {

@@ -6,6 +6,7 @@ import 'playlist_affinity.dart';
 import 'recommendation_settings.dart';
 import 'song_catalog.dart';
 import 'soundtrack_works.dart';
+import 'taste_profile.dart';
 import 'text_normalizer.dart';
 
 /// What a song's radio needs of one music.db song, gathered on the main isolate (no work, only
@@ -183,11 +184,14 @@ class RadioFeatures {
     required this.artists,
     required this.genreStart,
     required this.genres,
+    required this.genreNames,
     required this.genreWordStart,
     required this.genreWords,
     required this.countryStart,
     required this.countries,
+    required this.countryNames,
     required this.language,
+    required this.languageValues,
     required this.year,
     required this.albumId,
     required this.family,
@@ -299,11 +303,14 @@ class RadioFeatures {
       artists: Int32List.fromList(artists),
       genreStart: genreStart,
       genres: Int32List.fromList(genres),
+      genreNames: genreIndex.keys.toList(),
       genreWordStart: genreWordStart,
       genreWords: Int32List.fromList(genreWords),
       countryStart: countryStart,
       countries: Int32List.fromList(countries),
+      countryNames: countryIndex.keys.toList(),
       language: language,
+      languageValues: languageIndex.keys.toList(),
       year: year,
       albumId: albumId,
       family: family,
@@ -324,14 +331,21 @@ class RadioFeatures {
   final Int32List genreStart;
   final Int32List genres;
 
+  /// Each genre's normalized name, by its number.
+  final List<String> genreNames;
+
   /// Each genre's words that say something ([_genreWords]), by the genre's number.
   final Int32List genreWordStart;
   final Int32List genreWords;
   final Int32List countryStart;
   final Int32List countries;
+  final List<String> countryNames;
 
   /// The whole `songs.language` value's number, [none] when not known.
   final Int32List language;
+
+  /// Each [language] number's whole `songs.language` value ("eng / jpn").
+  final List<String> languageValues;
 
   /// 0 when not known.
   final Int32List year;
@@ -361,8 +375,9 @@ class RadioFeatures {
 
 /// What the user's own data adds to a radio, in plain lists for the isolate: the moods each
 /// song is in (pairs of a song id and a mood's number), the Biblioteka playlists and own moods
-/// ([PlaylistAffinity]), each song's taste signal (`TasteProfile.songSignal`), and songs never
-/// to pick (hidden ones, the queue's).
+/// ([PlaylistAffinity]), each song's taste signal (`TasteProfile.songSignal`) — or the [plays]
+/// to work it out from in the isolate ([withTaste]) —, and songs never to pick (hidden ones,
+/// the queue's).
 class RadioInputs {
   RadioInputs({
     Int32List? moodSongs,
@@ -371,6 +386,7 @@ class RadioInputs {
     Int32List? tasteIds,
     Float64List? tasteSignals,
     Int32List? exclude,
+    this.plays,
   }) : moodSongs = moodSongs ?? Int32List(0),
        moodKeys = moodKeys ?? Int32List(0),
        tasteIds = tasteIds ?? Int32List(0),
@@ -382,6 +398,7 @@ class RadioInputs {
     List<AffinityGroup> groups = const [],
     Map<int, double> taste = const {},
     Iterable<int> exclude = const [],
+    TastePlays? plays,
   }) {
     final keys = <String, int>{};
     final songs = <int>[];
@@ -399,6 +416,7 @@ class RadioInputs {
       tasteIds: Int32List.fromList(taste.keys.toList()),
       tasteSignals: Float64List.fromList(taste.values.toList()),
       exclude: Int32List.fromList(exclude.toList()),
+      plays: plays,
     );
   }
 
@@ -408,6 +426,26 @@ class RadioInputs {
   final Int32List tasteIds;
   final Float64List tasteSignals;
   final Int32List exclude;
+
+  /// What the taste signals are worked out from, when they aren't given yet.
+  final TastePlays? plays;
+
+  /// With the taste signals from [plays] (built over [features]); these as they are without.
+  RadioInputs withTaste(RadioFeatures features) {
+    final plays = this.plays;
+    if (plays == null) return this;
+    final taste = plays.profile(features).songs;
+    return RadioInputs(
+      moodSongs: moodSongs,
+      moodKeys: moodKeys,
+      groups: groups,
+      tasteIds: Int32List.fromList(taste.keys.toList()),
+      tasteSignals: Float64List.fromList([
+        for (final song in taste.values) song.signal,
+      ]),
+      exclude: exclude,
+    );
+  }
 }
 
 /// "Przejdź do radia utworu": [seedIds] first (with [withSeeds]), then up to `weights.length`
@@ -441,7 +479,7 @@ List<int> radioIds(
   int? size,
   int? randomSeed,
 }) {
-  final radio = _Radio(features, inputs ?? RadioInputs());
+  final radio = _Radio(features, (inputs ?? RadioInputs()).withTaste(features));
   final seeds = [
     for (final id in seedIds)
       if (radio.indexOf[id] case final i?) radio.seed(i),
@@ -532,6 +570,7 @@ List<int> artistRadioIds(
   final key = normalizeForSearch(artist);
   final name = features.names.indexOf(key);
   if (name < 0) return const [];
+  inputs = inputs?.withTaste(features);
   final taste = {
     for (final (k, id) in (inputs?.tasteIds ?? Int32List(0)).indexed)
       id: inputs!.tasteSignals[k],

@@ -50,6 +50,23 @@ class SpotifyPlaylistData {
   final bool album;
 }
 
+/// An artist on Spotify for the artist page: its top tracks and its albums and singles.
+class SpotifyArtistData {
+  const SpotifyArtistData({
+    required this.id,
+    required this.name,
+    this.topTracks = const [],
+    this.albums = const [],
+  });
+
+  final String id;
+  final String name;
+  final List<SpotifyTrack> topTracks;
+
+  /// Newest first; [PlaylistSource.spotifyAlbum], so a tap opens the album's preview.
+  final List<FoundPlaylist> albums;
+}
+
 /// Why a Spotify playlist couldn't be read; [message] is shown to the user as is.
 class SpotifyException implements Exception {
   const SpotifyException(this.message);
@@ -405,6 +422,71 @@ class SpotifyPlaylists {
     return parseSpotifyAlbumSearch(reply.body);
   }
 
+  /// The artist page's Spotify part, through the Web API with the user's [apiKey]: the first
+  /// artist of Spotify's artist search for [query] that [isArtist] accepts, with its top tracks
+  /// (in [market]) and its albums and singles, newest first; `null` when no artist found is the
+  /// one asked for. Throws [SpotifyException].
+  Future<SpotifyArtistData?> artist(
+    String query, {
+    required bool Function(String name) isArtist,
+    required SpotifyApiKey apiKey,
+    String market = 'US',
+  }) async {
+    final found = parseSpotifyArtistSearch(
+      await _apiGet(
+        Uri.https('api.spotify.com', '/v1/search', {
+          'q': query,
+          'type': 'artist',
+          'limit': '10',
+        }),
+        apiKey,
+      ),
+    ).where((a) => isArtist(a.name)).firstOrNull;
+    if (found == null) return null;
+    final top = await _apiGet(
+      Uri.https('api.spotify.com', '/v1/artists/${found.id}/top-tracks', {
+        'market': market,
+      }),
+      apiKey,
+    );
+    final albums = await _apiGet(
+      Uri.https('api.spotify.com', '/v1/artists/${found.id}/albums', {
+        'include_groups': 'album,single',
+        'limit': '50',
+      }),
+      apiKey,
+    );
+    return SpotifyArtistData(
+      id: found.id,
+      name: found.name,
+      topTracks: parseSpotifyTopTracks(top),
+      albums: parseSpotifyArtistAlbums(albums),
+    );
+  }
+
+  /// The body of a Web API GET with the user's key; throws [SpotifyException].
+  Future<String> _apiGet(Uri uri, SpotifyApiKey apiKey) async {
+    final HttpReply reply;
+    try {
+      final token = await _apiAccessToken(apiKey);
+      reply = await _call(uri, headers: {'Authorization': 'Bearer $token'});
+    } on SpotifyException {
+      rethrow;
+    } catch (e) {
+      debugPrint('Spotify API ${uri.path} failed: $e');
+      throw SpotifyException(
+        isNetworkError(e)
+            ? l10n.spotifyPlaylistNoConnection
+            : l10n.spotifyPlaylistErrorGeneric,
+      );
+    }
+    if (reply.status == HttpStatus.unauthorized) _apiToken = null;
+    if (reply.status != HttpStatus.ok) {
+      throw SpotifyException(l10n.spotifyPlaylistHttpResponse(reply.status));
+    }
+    return reply.body;
+  }
+
   ({String key, String token, DateTime expires})? _apiToken;
 
   Future<List<FoundPlaylist>> _searchWithApi(
@@ -666,6 +748,72 @@ List<FoundPlaylist> parseSpotifyAlbumSearch(String body) {
           trackCount: item['total_tracks'] as int?,
         ),
   ];
+}
+
+/// Artists in the Web API's `/v1/search?type=artist` answer, as (id, name).
+List<({String id, String name})> parseSpotifyArtistSearch(String body) {
+  final items = switch (jsonDecode(body)) {
+    {'artists': {'items': final List items}} => items,
+    _ => const [],
+  };
+  return [
+    for (final item in items)
+      if (item case {'id': final String id, 'name': final String name})
+        (id: id, name: name),
+  ];
+}
+
+/// The tracks of the Web API's `/v1/artists/<id>/top-tracks` answer.
+List<SpotifyTrack> parseSpotifyTopTracks(String body) {
+  final tracks = switch (jsonDecode(body)) {
+    {'tracks': final List tracks} => tracks,
+    _ => const [],
+  };
+  return [
+    for (final track in tracks)
+      if (track case {'id': final String id, 'name': final String title})
+        SpotifyTrack(
+          id: id,
+          title: title,
+          artists: switch (track['artists']) {
+            final List artists => [
+              for (final a in artists)
+                if (a case {'name': final String name}) name,
+            ],
+            _ => const [],
+          },
+          duration: switch (track['duration_ms']) {
+            final int ms => Duration(milliseconds: ms),
+            _ => null,
+          },
+        ),
+  ];
+}
+
+/// The albums of the Web API's `/v1/artists/<id>/albums` answer, newest first.
+List<FoundPlaylist> parseSpotifyArtistAlbums(String body) {
+  final items = switch (jsonDecode(body)) {
+    {'items': final List items} => items,
+    _ => const [],
+  };
+  final albums = [
+    for (final item in items)
+      if (item case {'id': final String id, 'name': final String name})
+        (
+          date: item['release_date'] as String? ?? '',
+          album: FoundPlaylist(
+            source: PlaylistSource.spotifyAlbum,
+            id: id,
+            name: name,
+            trackCount: item['total_tracks'] as int?,
+            thumbnail: switch (item['images']) {
+              [{'url': final String url}, ...] => Uri.tryParse(url),
+              _ => null,
+            },
+          ),
+        ),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+  return [for (final a in albums) a.album];
 }
 
 /// Playlists in the web player's `searchPlaylists` answer (`data.searchV2.playlists.items`).

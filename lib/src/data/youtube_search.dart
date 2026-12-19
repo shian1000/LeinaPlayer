@@ -13,10 +13,12 @@ import 'playlist_search.dart';
 import 'source_settings.dart';
 import 'spotify_playlist.dart';
 import 'youtube_audio.dart';
+import 'youtube_channel.dart';
 import 'youtube_playlist.dart';
 import 'youtube_titles.dart';
 import 'youtube_video.dart';
 
+export 'youtube_channel.dart';
 export 'youtube_video.dart';
 
 /// Why no [YouTubeSearch] method returned results; [message] is shown to the user as is.
@@ -45,6 +47,13 @@ typedef YouTubeApiPlaylistSearchFn = Future<List<FoundPlaylist>> Function(
   String query,
   String apiKey,
 );
+typedef YouTubeChannelSearchFn = Future<List<YouTubeChannel>> Function(
+  String query,
+);
+typedef YouTubeChannelFn = Future<YouTubeChannelContents> Function(
+  String channelId,
+  Set<YouTubeChannelTab> tabs,
+);
 
 /// Searches YouTube with the methods switched on in [SourceSettings], in [YouTubeMethod] order,
 /// moving to the next one when a method fails. The functions can be replaced in tests.
@@ -58,8 +67,19 @@ class YouTubeSearch {
     YouTubePlaylistSearchFn? newPipePlaylists,
     YouTubePlaylistSearchFn? explodePlaylists,
     YouTubeApiPlaylistSearchFn? apiPlaylists,
+    YouTubeChannelSearchFn? newPipeChannels,
+    YouTubeChannelSearchFn? explodeChannels,
+    YouTubeChannelFn? newPipeChannel,
+    YouTubeChannelFn? explodeChannel,
+    YouTubeSearchFn? newPipeMusicSongs,
     bool? newPipeAvailable,
   }) : _newPipe = newPipe ?? newPipeSearch,
+       _newPipeChannels = newPipeChannels ?? newPipeSearchChannels,
+       _explodeChannels = explodeChannels ?? _searchChannelsWithExplode,
+       _newPipeChannel =
+           newPipeChannel ?? ((id, tabs) => newPipeChannelTabs(id, tabs: tabs)),
+       _explodeChannel = explodeChannel ?? _channelWithExplode,
+       _newPipeMusicSongs = newPipeMusicSongs ?? newPipeSearchMusicSongs,
        _explode = explode ?? _searchWithExplode,
        _api = api ?? _searchWithApi,
        _newPipePlaylists = newPipePlaylists ?? newPipeSearchPlaylists,
@@ -79,6 +99,11 @@ class YouTubeSearch {
   final YouTubePlaylistSearchFn _newPipePlaylists;
   final YouTubePlaylistSearchFn _explodePlaylists;
   final YouTubeApiPlaylistSearchFn _apiPlaylists;
+  final YouTubeChannelSearchFn _newPipeChannels;
+  final YouTubeChannelSearchFn _explodeChannels;
+  final YouTubeChannelFn _newPipeChannel;
+  final YouTubeChannelFn _explodeChannel;
+  final YouTubeSearchFn _newPipeMusicSongs;
 
   /// NewPipeExtractor is a Java library, so only the Android build has it.
   final bool newPipeAvailable;
@@ -105,12 +130,56 @@ class YouTubeSearch {
     api: (key) => _apiPlaylists(query, key),
   );
 
-  /// The result of the first switched-on method that works, in [YouTubeMethod] order.
+  /// Channels for [query] (the artist page looking for the artist's own channel): NewPipe,
+  /// then youtube_explode, as switched on; the Data API isn't asked (its quota is small).
+  Future<List<YouTubeChannel>> searchChannels(
+    String query,
+    SourceSettings settings,
+  ) => _firstWorking(
+    settings,
+    newPipe: () async =>
+        (await _newPipeChannels(query)).take(maxResults).toList(),
+    explode: () => _explodeChannels(query),
+  );
+
+  /// The [tabs] of the channel [channelId], like [searchChannels]. youtube_explode reads only
+  /// its uploads ([YouTubeChannelTab.videos]).
+  Future<YouTubeChannelContents> channel(
+    String channelId,
+    SourceSettings settings, {
+    Set<YouTubeChannelTab> tabs = const {YouTubeChannelTab.videos},
+  }) => _firstWorking(
+    settings,
+    newPipe: () => _newPipeChannel(channelId, tabs),
+    explode: () => _explodeChannel(channelId, tabs),
+  );
+
+  /// Songs for [query] from YouTube Music's "songs" filter (NewPipe) — clean titles, the
+  /// artist as the channel ("`<Artist>` - Topic"); without NewPipe, plain videos ([search]).
+  Future<({List<YouTubeVideo> videos, bool musicSongs})> searchSongs(
+    String query,
+    SourceSettings settings,
+  ) async {
+    if (newPipeAvailable && settings.methods.contains(YouTubeMethod.newPipe)) {
+      try {
+        return (
+          videos: (await _newPipeMusicSongs(query)).take(maxResults).toList(),
+          musicSongs: true,
+        );
+      } catch (e) {
+        debugPrint('YouTube Music song search failed: $e');
+      }
+    }
+    return (videos: await search(query, settings), musicSongs: false);
+  }
+
+  /// The result of the first switched-on method that works, in [YouTubeMethod] order; without
+  /// [api] the Data API is passed over.
   Future<T> _firstWorking<T>(
     SourceSettings settings, {
     required Future<T> Function() newPipe,
     required Future<T> Function() explode,
-    required Future<T> Function(String apiKey) api,
+    Future<T> Function(String apiKey)? api,
   }) async {
     final methods = [
       for (final m in YouTubeMethod.values)
@@ -140,7 +209,10 @@ class YouTubeSearch {
             continue;
           case YouTubeMethod.api:
             final key = settings.apiKey;
-            if (key == null) {
+            if (api == null) {
+              errors.add('API: ${l10n.youtubeSearchApiCannot}');
+              continue;
+            } else if (key == null) {
               errors.add('API: ${l10n.youtubeSearchNoApiKey}');
               continue;
             } else {
@@ -252,6 +324,56 @@ class YouTubeSearch {
             viewCount: v.engagement.viewCount,
           ),
       ];
+    } finally {
+      yt.close();
+    }
+  }
+
+  static Future<List<YouTubeChannel>> _searchChannelsWithExplode(
+    String query,
+  ) async {
+    final yt = YoutubeExplode();
+    try {
+      final results = await yt.search.searchContent(
+        query,
+        filter: TypeFilters.channel,
+      );
+      return [
+        for (final c in results.whereType<SearchChannel>().take(maxResults))
+          YouTubeChannel(
+            id: c.id.value,
+            name: c.name,
+            videoCount: c.videoCount > 0 ? c.videoCount : null,
+          ),
+      ];
+    } finally {
+      yt.close();
+    }
+  }
+
+  static Future<YouTubeChannelContents> _channelWithExplode(
+    String channelId,
+    Set<YouTubeChannelTab> tabs,
+  ) async {
+    final yt = YoutubeExplode();
+    try {
+      final channel = await yt.channels.get(channelId);
+      final videos = tabs.contains(YouTubeChannelTab.videos)
+          ? await yt.channels.getUploads(channelId).take(100).toList()
+          : const <Video>[];
+      return YouTubeChannelContents(
+        channel: YouTubeChannel(id: channelId, name: channel.title),
+        videos: [
+          for (final v in videos)
+            YouTubeVideo(
+              id: v.id.value,
+              title: v.title,
+              channel: v.author,
+              duration: v.duration,
+              viewCount: v.engagement.viewCount,
+            ),
+        ],
+      );
     } finally {
       yt.close();
     }

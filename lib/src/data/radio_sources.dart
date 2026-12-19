@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
 import 'account.dart';
+import 'discover_deck.dart';
 import 'hidden_songs.dart';
 import 'listening_log.dart';
 import 'moods.dart';
@@ -142,6 +144,49 @@ class RadioSources {
     ),
   );
 
+  static Future<({List<DiscoverCard> cards, bool coldStart})>
+  _forYouInBackground(
+    RadioFeatures features,
+    TastePlays plays,
+    Int32List exclude,
+    int seed,
+  ) => Isolate.run(() {
+    final inputs = DiscoverInputs.of(
+      plays.profile(features),
+      moodsOf: plays.moodsOf(),
+      exclude: exclude,
+      weights: plays.weights,
+    );
+    return (
+      cards: forYouDeck(features, inputs, weights: plays.weights, seed: seed),
+      coldStart: inputs.coldStart,
+    );
+  });
+
+  static Future<({List<int>? order, bool coldStart})> _moodInBackground(
+    RadioFeatures features,
+    TastePlays plays,
+    Int32List ids,
+    int seed,
+  ) => Isolate.run(() {
+    final inputs = DiscoverInputs.of(
+      plays.profile(features),
+      moodsOf: plays.moodsOf(),
+      weights: plays.weights,
+    );
+    if (inputs.coldStart) return (order: null, coldStart: true);
+    return (
+      order: tasteOrder(
+        features,
+        inputs,
+        ids,
+        weights: plays.weights,
+        seed: seed,
+      ),
+      coldStart: false,
+    );
+  });
+
   static Future<List<int>> _artistRadioInBackground(
     RadioFeatures features,
     String artist,
@@ -151,47 +196,119 @@ class RadioSources {
     () => artistRadioIds(features, artist, inputs: inputs, weights: weights),
   );
 
-  /// The user's moods, lists and taste, and [exclude] with the hidden songs, for [radioIds].
+  /// The user's moods, lists and plays (the taste is worked out from them in the radio's
+  /// isolate — [RadioInputs.withTaste]), and [exclude] with the hidden songs, for [radioIds].
   Future<RadioInputs> inputs({Iterable<int> exclude = const []}) async {
-    final userName = this.userName?.call();
-    final plays = await listens?.listens(account: userName) ?? const <Listen>[];
-    return PerfLog.span('radio: dane użytkownika', () {
-      final moodsOf = <int, List<String>>{};
-      final moods = this.moods;
-      if (moods != null) {
-        for (final mood in [...moods.globalMoods, ...moods.userMoods]) {
-          for (final id in mood.songIds) {
-            (moodsOf[id] ??= []).add(mood.key);
-          }
-        }
-      }
-      int? current(int? id) => id == null ? null : catalog.current(id)?.id;
-      final hiddenIds = [
-        for (final ref in hidden?.songs ?? const []) ?current(ref.mainDbId),
-      ];
-      final taste = TasteProfile.of(
-        plays,
-        song: catalog.current,
-        liked: [for (final ref in liked?.songs ?? const []) ?ref.mainDbId],
-        saved: [for (final ref in saved?.songs ?? const []) ?ref.mainDbId],
-        hidden: hiddenIds,
-        weights: settings?.discoverWeights ?? const DiscoverWeights(),
-      );
-      return RadioInputs.of(
+    final moodsOf = _moodsOf();
+    final hiddenIds = _hiddenIds();
+    final plays = await _tastePlays(moodsOf, hiddenIds);
+    return PerfLog.span(
+      'radio: dane użytkownika',
+      () => RadioInputs.of(
         moods: moodsOf,
         groups: [
           ...?playlists?.affinityGroups,
           for (final mood in moods?.userMoods ?? const <Mood>[])
             AffinityGroup.of(mood.songIds, ordered: false),
         ],
-        taste: {
-          for (final MapEntry(:key, :value) in taste.songs.entries)
-            key: value.signal,
-        },
         exclude: [...exclude, ...hiddenIds],
-      );
-    });
+        plays: plays,
+      ),
+    );
   }
+
+  /// What the taste profile is built from, as plain values for the isolate: the listening
+  /// stats' plays, liked / saved / hidden songs and moods, with Odkrywaj's settings — the
+  /// radio's stats tilt and "Dla Ciebie" read one profile.
+  Future<TastePlays> _tastePlays(
+    Map<int, List<String>> moodsOf,
+    List<int> hiddenIds,
+  ) async {
+    final userName = this.userName?.call();
+    final plays = await listens?.listens(account: userName) ?? const <Listen>[];
+    return PerfLog.spanAsync(
+      'radio: odtworzenia',
+      () => TastePlays.gather(
+        plays,
+        current: (id) => catalog.current(id)?.id,
+        liked: [for (final ref in liked?.songs ?? const []) ?ref.mainDbId],
+        saved: [for (final ref in saved?.songs ?? const []) ?ref.mainDbId],
+        hidden: hiddenIds,
+        moodsOf: moodsOf,
+        isForYou: playedFromForYou,
+        weights: discoverWeights,
+      ),
+    );
+  }
+
+  Map<int, List<String>> _moodsOf() {
+    final moodsOf = <int, List<String>>{};
+    final moods = this.moods;
+    if (moods != null) {
+      for (final mood in [...moods.globalMoods, ...moods.userMoods]) {
+        for (final id in mood.songIds) {
+          (moodsOf[id] ??= []).add(mood.key);
+        }
+      }
+    }
+    return moodsOf;
+  }
+
+  List<int> _hiddenIds() {
+    int? current(int? id) => id == null ? null : catalog.current(id)?.id;
+    return [
+      for (final ref in hidden?.songs ?? const []) ?current(ref.mainDbId),
+    ];
+  }
+
+  DiscoverWeights get discoverWeights =>
+      settings?.discoverWeights ?? const DiscoverWeights();
+
+  /// Odkrywaj's "Dla Ciebie" ([forYouDeck]) drawn with [seed]; empty without music.db.
+  /// `coldStart`: too few plays, so the deck is all chance. The taste profile and the deck are
+  /// both worked out in a background isolate.
+  Future<({List<CatalogSong> songs, bool coldStart})> forYou(int seed) async {
+    final features = await this.features();
+    if (features == null) {
+      return (songs: const <CatalogSong>[], coldStart: false);
+    }
+    final hiddenIds = _hiddenIds();
+    final plays = await _tastePlays(_moodsOf(), hiddenIds);
+    final exclude = Int32List.fromList([...hiddenIds, ..._keptOffShowcase()]);
+    final deck = await PerfLog.spanAsync(
+      'Odkrywaj: Dla Ciebie',
+      () => _forYouInBackground(features, plays, exclude, seed),
+    );
+    return (
+      songs: _songs([for (final card in deck.cards) card.id]),
+      coldStart: deck.coldStart,
+    );
+  }
+
+  /// A mood's music.db songs ([songIds]) in Odkrywaj's order for a mood matched to the taste
+  /// ([tasteOrder]), drawn with [seed]; no order without music.db or with too few plays to tell
+  /// a taste ([coldStart]) — the mood is shuffled then. Worked out in a background isolate.
+  Future<({List<int>? order, bool coldStart})> moodOrder(
+    List<int> songIds,
+    int seed,
+  ) async {
+    final features = await this.features();
+    if (features == null) return (order: null, coldStart: false);
+    final plays = await _tastePlays(_moodsOf(), _hiddenIds());
+    return PerfLog.spanAsync(
+      'Odkrywaj: nastrój',
+      () =>
+          _moodInBackground(features, plays, Int32List.fromList(songIds), seed),
+    );
+  }
+
+  Int32List _keptOffShowcase() => catalog.derived(
+    'songs kept off the showcase',
+    (songs) => Int32List.fromList([
+      for (final song in songs)
+        if (song.keptOffShowcase) song.id,
+    ]),
+  );
 
   /// "Przejdź do radia utworu": [seed] first, then the songs like it ([radioIds]); `[seed]`
   /// alone without music.db.

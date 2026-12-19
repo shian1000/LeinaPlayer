@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../data/album_covers.dart';
 import '../data/combined_search.dart';
+import '../data/discover_deck.dart';
 import '../data/local_library.dart';
 import '../data/moods.dart';
+import '../data/radio_sources.dart';
+import '../data/recommendation_settings.dart';
 import '../data/hidden_songs.dart';
 import '../data/language_codes.dart';
 import '../data/saved_songs.dart';
@@ -28,10 +31,16 @@ import '../widgets/themed_icon.dart';
 const _id = 'Odkrywaj';
 const _deckSize = 30;
 
+/// [_DiscoverScreenState._category] of "Dla Ciebie"; no mood's key looks like it.
+const _forYou = '\u0000dla ciebie';
+
 /// "Odkrywaj": one song at a time, swiped up for the next, from a category picked at the top —
-/// songs from all of MusicDatabase, or a mood's. Beside each: save it for later (apart
-/// from playlists and liked songs), add to a playlist, share (Juxtopposed's Spotify redesign,
-/// which moved the reference app's autoplaying Home feed here). Nothing plays until ▶ is tapped.
+/// "Dla Ciebie" (the default: songs not heard yet, drawn from the listening stats —
+/// `forYouDeck`), songs from all of MusicDatabase, or a mood's (closest to the taste first —
+/// `tasteOrder` — unless "Nastroje dopasowane do gustu" is off). Beside each: save it for later
+/// (apart from playlists and liked songs), add to a playlist, share (Juxtopposed's Spotify
+/// redesign, which moved the reference app's autoplaying Home feed here). Nothing plays until ▶
+/// is tapped.
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
 
@@ -40,13 +49,21 @@ class DiscoverScreen extends StatefulWidget {
 }
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
-  /// `null`: everything ("Wszystko"); else a mood's key.
-  String? _category;
+  /// [_forYou], `null` for everything ("Wszystko"), else a mood's key.
+  String? _category = _forYou;
   final _decks = <String?, List<SearchHit>>{};
 
   /// The catalog's size the decks were drawn from; a new download draws them again.
   int _drawnFrom = -1;
   int _seed = DateTime.now().millisecondsSinceEpoch;
+
+  /// Decks worked out in the background — "Dla Ciebie" and moods matched to the taste — by
+  /// category: what each was drawn for (music.db, the settings, the dice) and the deck, `null`
+  /// while it's worked out. Plays, likes and hidden songs don't draw one again: the deck
+  /// doesn't change under the user's finger.
+  final _tasteDecks =
+      <String, ({Object key, List<SearchHit>? deck, bool coldStart})>{};
+  int _draws = 0;
 
   List<SearchHit> _deck(
     BuildContext context,
@@ -86,13 +103,116 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     while (picked.length < min(_deckSize, songs.length)) {
       picked.add(random.nextInt(songs.length));
     }
-    return [
-      for (final i in picked)
-        withPhoneYouTube(
-          SearchHit.main(songs[i], library.filesOf(songs[i].id)),
-          youTube,
-        ),
-    ];
+    return [for (final i in picked) _hit(songs[i], library, youTube)];
+  }
+
+  static SearchHit _hit(
+    CatalogSong song,
+    LocalLibrary library,
+    YouTubeLibrary youTube,
+  ) =>
+      withPhoneYouTube(SearchHit.main(song, library.filesOf(song.id)), youTube);
+
+  /// A deck worked out in the background for [category], drawn again when what it depends on
+  /// changed: `null` while it's worked out.
+  ({List<SearchHit>? deck, bool coldStart}) _tasteDeck(
+    BuildContext context,
+    String category,
+    Future<({List<SearchHit> deck, bool coldStart})> Function(
+      RadioSources sources,
+    )
+    draw,
+    SongCatalog catalog,
+  ) {
+    final settings = RecommendationSettingsScope.maybeOf(context);
+    final key = (catalog.loadedDatabase, settings?.version, _seed);
+    final kept = _tasteDecks[category];
+    if (kept != null && kept.key == key) {
+      return (deck: kept.deck, coldStart: kept.coldStart);
+    }
+    _tasteDecks[category] = (key: key, deck: null, coldStart: false);
+    final sources = RadioSources.of(context);
+    draw(sources).then((drawn) {
+      if (!mounted || _tasteDecks[category]?.key != key) return;
+      setState(() {
+        _tasteDecks[category] = (
+          key: key,
+          deck: drawn.deck,
+          coldStart: drawn.coldStart,
+        );
+        _draws++;
+      });
+    });
+    return (deck: null, coldStart: false);
+  }
+
+  Future<({List<SearchHit> deck, bool coldStart})> _drawForYou(
+    RadioSources sources,
+    SongCatalog catalog,
+    LocalLibrary library,
+    YouTubeLibrary youTube,
+  ) async {
+    final seed = _seed;
+    try {
+      final drawn = await sources.forYou(seed);
+      return (
+        deck: [for (final song in drawn.songs) _hit(song, library, youTube)],
+        coldStart: drawn.coldStart,
+      );
+    } catch (e) {
+      debugPrint('Drawing Odkrywaj\'s "Dla Ciebie" deck failed: $e');
+      final songs = discoverableSongs(catalog.songs)..shuffle(Random(seed));
+      return (
+        deck: [
+          for (final song in songs.take(_deckSize))
+            _hit(song, library, youTube),
+        ],
+        coldStart: false,
+      );
+    }
+  }
+
+  /// [mood]'s songs closest to the taste first ([RadioSources.moodOrder]); songs music.db
+  /// doesn't have can't be scored, so they go in at random places. Shuffled as with the switch
+  /// off when there's no taste yet.
+  Future<({List<SearchHit> deck, bool coldStart})> _drawMood(
+    RadioSources sources,
+    Mood mood,
+    SongCatalog catalog,
+    LocalLibrary library,
+    YouTubeLibrary youTube,
+  ) async {
+    final seed = _seed;
+    final random = Random(seed ^ mood.key.hashCode);
+    final hits = moodHits(
+      mood,
+      catalog,
+      library,
+      youTube,
+    ).where(fitForShowcase).toList();
+    final byId = <int, SearchHit>{
+      for (final hit in hits)
+        if (hit.mainSong case final song?) song.id: hit,
+    };
+    List<int>? order;
+    var coldStart = false;
+    try {
+      (:order, :coldStart) = await sources.moodOrder(byId.keys.toList(), seed);
+    } catch (e) {
+      debugPrint('Ordering a mood for Odkrywaj failed: $e');
+    }
+    if (order == null) {
+      return (
+        deck: (hits..shuffle(random)).take(_deckSize).toList(),
+        coldStart: coldStart,
+      );
+    }
+    final deck = mixedIn(
+      [for (final id in order) ?byId[id]],
+      hits.where((hit) => hit.mainSong == null),
+      random,
+    );
+    return (deck: deck.take(_deckSize).toList(), coldStart: false);
   }
 
   @override
@@ -104,11 +224,35 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final moodLibrary = MoodLibraryScope.maybeOf(context);
     final moods = [...?moodLibrary?.globalMoods, ...?moodLibrary?.userMoods];
     final hidden = HiddenSongsScope.maybeOf(context);
+    final forYou = _category == _forYou;
+    final mood = moods.where((m) => m.key == _category).firstOrNull;
+    final matched =
+        mood != null &&
+        (RecommendationSettingsScope.maybeOf(context)?.moodsMatchTaste ?? true);
+    final background = forYou
+        ? _tasteDeck(
+            context,
+            _forYou,
+            (sources) => _drawForYou(sources, catalog, library, youTube),
+            catalog,
+          )
+        : matched
+        ? _tasteDeck(
+            context,
+            mood.key,
+            (sources) => _drawMood(sources, mood, catalog, library, youTube),
+            catalog,
+          )
+        : null;
+    final drawn = background == null
+        ? _deck(context, catalog, library, youTube, moods)
+        : background.deck;
     final deck = [
-      for (final hit in _deck(context, catalog, library, youTube, moods))
+      for (final hit in drawn ?? const <SearchHit>[])
         if (!(hidden?.contains(hit) ?? false)) hit,
     ];
     final categories = <(String?, String)>[
+      (_forYou, l10n.discoverScreenForYou),
       (null, l10n.discoverScreenEverything),
       for (final mood in moods) (mood.key, mood.name),
     ];
@@ -138,8 +282,22 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ],
             ),
           ),
+          if (drawn != null && (background?.coldStart ?? false))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(
+                l10n.discoverScreenForYouColdStart,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: AppFontSize.small,
+                  color: palette.textSecondary,
+                ),
+              ),
+            ),
           Expanded(
-            child: deck.isEmpty
+            child: drawn == null
+                ? const Center(child: CircularProgressIndicator())
+                : deck.isEmpty
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(32),
@@ -153,7 +311,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     ),
                   )
                 : PageView.builder(
-                    key: ValueKey('$_category $_seed'),
+                    key: ValueKey('$_category $_seed $_draws'),
                     scrollDirection: Axis.vertical,
                     itemCount: deck.length,
                     itemBuilder: (context, i) => _DiscoverCard(
@@ -161,14 +319,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       onPlay: ({required bool fragment}) {
                         final queue = PlaybackQueueScope.of(context);
                         final player = PlayerScope.of(context);
-                        final mood = moods
-                            .where((m) => m.key == _category)
-                            .firstOrNull;
                         runQueueAction(context, (onStatus) async {
                           final outcome = await queue.start(
                             deck,
                             i,
-                            playlistName: mood?.name ?? 'Odkrywaj',
+                            playlistName: forYou
+                                ? forYouQueueName
+                                : mood?.name ?? discoverQueueName,
                             moodKey: mood?.key,
                             onStatus: onStatus,
                           );

@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 
-import 'playlist_library.dart';
 import 'playlist_search.dart';
 import 'youtube_audio.dart';
+import 'youtube_channel.dart';
 import 'youtube_playlist.dart';
 import 'youtube_video.dart';
 
@@ -56,18 +56,62 @@ Future<List<FoundPlaylist>> newPipeSearchPlaylists(String query) async {
   );
   return [
     for (final p in raw ?? const <Map<Object?, Object?>>[])
-      FoundPlaylist(
-        source: PlaylistSource.youtube,
-        id: p['id']! as String,
-        name: p['name']! as String,
-        owner: p['owner'] as String?,
-        trackCount: (p['count'] as int? ?? -1) < 0 ? null : p['count'] as int,
-        thumbnail: switch (p['thumbnail']) {
-          final String url => Uri.tryParse(url),
-          _ => null,
-        },
+      foundYouTubePlaylist(p),
+  ];
+}
+
+/// Channels on the first page of YouTube's channel search for [query].
+Future<List<YouTubeChannel>> newPipeSearchChannels(String query) async {
+  final raw = await _channel.invokeListMethod<Map<Object?, Object?>>(
+    'searchChannels',
+    {'query': query},
+  );
+  return [
+    for (final c in raw ?? const <Map<Object?, Object?>>[])
+      YouTubeChannel(
+        id: c['id']! as String,
+        name: c['name']! as String,
+        subscribers: (c['subscribers'] as int? ?? -1) < 0
+            ? null
+            : c['subscribers'] as int,
+        videoCount: (c['videos'] as int? ?? -1) < 0 ? null : c['videos'] as int,
+        verified: c['verified'] as bool? ?? false,
       ),
   ];
+}
+
+/// Songs on the first page of YouTube Music's search for [query] (its "songs" filter): the
+/// channel is the song's artist.
+Future<List<YouTubeVideo>> newPipeSearchMusicSongs(String query) async {
+  final raw = await _channel.invokeListMethod<Map<Object?, Object?>>(
+    'searchMusicSongs',
+    {'query': query},
+  );
+  return [for (final v in raw ?? const <Map<Object?, Object?>>[]) _video(v)];
+}
+
+/// The [tabs] of the channel [channelId]; at most [maxVideos] videos.
+Future<YouTubeChannelContents> newPipeChannelTabs(
+  String channelId, {
+  required Set<YouTubeChannelTab> tabs,
+  int maxVideos = 100,
+}) async {
+  final raw = (await _channel.invokeMapMethod<String, Object?>('channel', {
+    'channelId': channelId,
+    'tabs': [for (final tab in tabs) tab.newPipeName],
+    'maxVideos': maxVideos,
+  }))!;
+  List<Map<Object?, Object?>> list(String key) =>
+      (raw[key] as List? ?? const []).cast<Map<Object?, Object?>>();
+  return YouTubeChannelContents(
+    channel: YouTubeChannel(
+      id: channelId,
+      name: raw['name'] as String? ?? channelId,
+    ),
+    videos: [for (final v in list('videos')) _video(v)],
+    releases: [for (final p in list('releases')) foundYouTubePlaylist(p)],
+    playlists: [for (final p in list('playlists')) foundYouTubePlaylist(p)],
+  );
 }
 
 /// Name, owner and every video of a YouTube playlist, YouTube asked in [language] (a language

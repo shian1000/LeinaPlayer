@@ -583,14 +583,23 @@ void copyName(BuildContext context, String text) {
 
 /// A name (a song's title, a playlist's, an album's…) copied by a long press — see [copyName].
 class CopyableName extends StatelessWidget {
-  const CopyableName({super.key, required this.text, required this.child});
+  const CopyableName({
+    super.key,
+    required this.text,
+    required this.child,
+    this.onTap,
+  });
 
   final String text;
   final Widget child;
 
+  /// What a tap does (the players' artist opens its page).
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
+    onTap: onTap,
     onLongPress: () => copyName(context, text),
     child: child,
   );

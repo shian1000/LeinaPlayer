@@ -78,6 +78,9 @@ class AppShell extends StatefulWidget {
   static AppShellState of(BuildContext context) =>
       context.findAncestorStateOfType<AppShellState>()!;
 
+  static AppShellState? maybeOf(BuildContext context) =>
+      context.findAncestorStateOfType<AppShellState>();
+
   @override
   State<AppShell> createState() => AppShellState();
 }
@@ -349,6 +352,10 @@ class AppShellState extends State<AppShell> {
   void _tell(String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
+
+  /// [route] in the tab shown (a screen opened from the full player — `PlayerNavigation`).
+  Future<void> pushInCurrentTab(Route<void> route) =>
+      _navigatorKeys[_currentTab].currentState!.push(route);
 
   /// A Leina Player album link: the album's songs in the tab shown, as "Przejdź do albumu"
   /// opens them.
