@@ -316,7 +316,33 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    (`_waveDashSubtitleCore`); an artist with initials ("С. Шнуров") tried without them when the
    rest is a known name or synonym; 'Artist "Title"' with one quoted part and no version word
    (`_quotedTitleOfArtist`); a Roman volume after "OST" is the same soundtrack ("Noir OST I"),
-   a number isn't (a sequel). `_bySurname` (last step: a one-word artist of 5+ letters = the one
+   a number isn't (a sequel). Playlist "Nowa rzeczywistość" (2026-12-19; songs imported from mp3
+   files, no YouTube link: 1 of 21 benchmark cases found before, 17 after): "Группа" / "Group" /
+   "Grupa" / "Zespół" before a band's name (`_bandWord`); "new video by X" before the artist
+   (`withoutUploaderPhrase`, in the parse and for stored artists); a joined credit in another
+   order than music.db's one row ("MARO & NASAYA" / "NASAYA & MARO", `_byEveryArtist`) and one
+   naming a known artist beside the song's ("Nile Rodgers & CHIC" — `_byOneJoinedArtist`: the only
+   song of that title crediting any of its names, every main artist of it named; "Artur Rojek i
+   Afina" stays apart from Artur Rojek & CatchUp's "Pusty"); "(Single / Album / Original / LP
+   Version)" are matching junk (`_releaseVersion`), and so are "[Musikvideo]", a year before the
+   title ("1984 - Tora Tora Tora") and a glued catalogue number after it ("Believe Zero056");
+   "[Album]" alone names a full album; a stored title that is only "?" and a bracket has the
+   bracket as its core; a title crediting guests is the artist's one song of the bare title
+   crediting them all, a project's too (`_byGuestCredit`: Nosowska's Męskie Granie "Boję się"
+   with Łona); a long artist name (two words or eight letters) repeated at the title's start or
+   end is cut (`_withoutArtistAtEdge`, "… Good Wolf Sessions"); a stored "<title> - <translation>"
+   matches by either part's core (`_byTitleHalf`, "Barikadn - Barricades"); a version's other
+   title holding its marker names it, and a year between the title and a run-on marker doesn't
+   count ("… Mine 1976 Extended Meow Mix" — `_titled`); "(English Version)" names the plain song
+   when music.db stores it in that language (`_languageOfVersion`); a channel-like uploader gets
+   the one song with an exact title of two words and 12+ letters (`_byDistinctiveTitle`,
+   "Ружовыя Акуляры" by "lyapisvideo"); a full album whose title's words are the video's but
+   the artist's ("David Dean Burkhart Playlist | September 2021" — `_byFullAlbumWords`, video
+   title only: the stored title lost "September 2021" to the pipe). Left: "Lucky Star (Live)"
+   for a row not marked live (a live upload never names the studio row — MusicDatabase marked
+   the row since), "Kto może mi to dać..." / "Kto może to dać" (a word more), Gorillaz's "Every
+   Planet We Reach - Demon Days" (the album after a cut title) and "tonight" on "Release - Topic"
+   (no artist; 11 songs share the title). `_bySurname` (last step: a one-word artist of 5+ letters = the one
    artist whose longer name ends with it, title core 10+ letters) is the riskiest rule — a
    one-word band could get a person's song of that title. `_byDistinctiveTitle` guesses only for
    an artist that looks like a channel's handle (`_looksLikeChannel`): a stored "Rick Astley"

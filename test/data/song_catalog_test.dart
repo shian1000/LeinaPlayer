@@ -1993,6 +1993,187 @@ void main() {
       expect(found('Виктор Цой', 'Звезда по имени Солнце'), isNull);
     });
 
+    test('the playlist "Nowa rzeczywistość": tracks of mp3 imports without a '
+        'link, matched by name only', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE artists ADD COLUMN name_latin VARCHAR');
+      for (final column in [
+        'title_latin VARCHAR',
+        'version_kind TEXT',
+        'version_label TEXT',
+        'version_of INTEGER',
+        'other_titles TEXT',
+        'kind TEXT',
+        'project_id INTEGER',
+      ]) {
+        await db.execute('ALTER TABLE songs ADD COLUMN $column');
+      }
+      await db.execute(
+        'CREATE TABLE projects (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL, '
+        'aliases VARCHAR, channels VARCHAR)',
+      );
+      await db.rawInsert(
+        "INSERT INTO projects VALUES (4, 'Męskie Granie', NULL, NULL)",
+      );
+      for (final (id, name, synonyms, latin) in [
+        (201, 'Кино', 'Виктор Цой', 'Kino'),
+        (202, 'NASAYA & MARO', null, null),
+        (203, 'Prince', null, null),
+        (204, 'Nena', null, null),
+        (205, 'Н.Р.М.', null, 'N.R.M.'),
+        (206, 'The Klezmatics', null, null),
+        (207, 'Nosowska', null, null),
+        (208, 'Łona', null, null),
+        (209, 'Ляпис Трубецкой', null, 'Lapis Trubieckoj'),
+        (210, 'Chic', null, null),
+        (211, 'Nile Rodgers', null, null),
+        (212, 'Lou Rawls', null, null),
+        (213, 'Numero Uno', null, null),
+        (214, 'Burning Rangers', null, null),
+        (215, 'Good Wolf Sessions', null, null),
+        (216, 'Dimitris Nikopoulos', null, null),
+        (217, 'Kyojaku', null, null),
+        (218, 'David Dean Burkhart', null, null),
+        (219, 'Big Band', null, null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+          'name_latin': latin,
+        });
+      }
+      for (final (id, title, artist, language, others) in [
+        (7133, 'Группа крови', 201, 'rus', null),
+        (1678, 'I SEE IT COMING', 202, 'eng', null),
+        (1785, 'I Wanna Be Your Lover', 203, 'eng', null),
+        (1702, '? (Fragezeichen)', 204, 'deu', null),
+        (6043, 'Мінск-Менск', 205, 'bel', null),
+        (1674, 'Barikadn - Barricades', 206, 'yid', null),
+        (1688, 'Boję się', 207, 'pol', null),
+        (6615, 'Boję się', 207, 'pol', null),
+        (6046, 'Ружовыя акуляры', 209, 'bel', null),
+        (1762, 'Good Times', 210, 'eng', null),
+        (1709, 'I Want Your Love', 210, 'eng', null),
+        (
+          1710,
+          'I Want Your Love',
+          210,
+          'eng',
+          'I Want Your Love 1978 Disco Purrfection Version',
+        ),
+        (1657, "You'll Never Find Another Love Like Mine", 212, 'eng', null),
+        (1658, "You'll Never Find Another Love Like Mine", 212, 'eng', null),
+        (1693, 'Tora, Tora, Tora', 213, 'eng', null),
+        (1596, 'I Just Smile', 214, 'eng', null),
+        (1597, 'Angel Island Zone', 214, 'jpn', null),
+        (6063, 'Miette Hope My Love', 215, 'eng', null),
+        (1635, 'Believe', 216, 'eng', null),
+        (1742, 'Kokou no Gadan', 217, 'jpn', null),
+        (1714, 'September 2021 Playlist', 218, 'eng', null),
+        (1715, 'Kolorowe sny', 219, 'pol', null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'language': language,
+          'other_titles': others,
+          'version_kind': switch (id) {
+            6615 => 'live',
+            1710 => 'other',
+            1658 => 'remix',
+            _ => null,
+          },
+          'version_label': switch (id) {
+            1710 => 'Disco Purrfection Version',
+            1658 => 'Extended Meow Mix',
+            _ => null,
+          },
+          'kind': id == 1742 || id == 1714 ? 'full_album' : null,
+          'project_id': id == 1688 ? 4 : null,
+        });
+      }
+      await db.rawInsert(
+        "INSERT INTO additional_song_artists VALUES (1688, 208, 'feat')",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+
+      int? found(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+      // The word "band" before the name; joined names in another order.
+      expect(found('Группа КИНО', 'Группа крови'), 7133);
+      expect(found('Group Kino', 'Группа крови'), 7133);
+      expect(found('MARO & NASAYA', 'I SEE IT COMING'), 1678);
+      expect(found('MARO & Prince', 'I SEE IT COMING'), isNull);
+      // A release's version, a year and "Musikvideo" in brackets, a title only "?" and a bracket.
+      expect(found('Prince', 'I Wanna Be Your Lover (Single Version)'), 1785);
+      expect(found('Prince', 'I Wanna Be Your Lover (Album Version)'), 1785);
+      expect(found('Prince', 'I Wanna Be Your Lover (Radio Edit)'), isNull);
+      expect(found('Nena', '? Fragezeichen [1984] [Musikvideo]'), 1702);
+      expect(found('Nena', 'Fragezeichen'), 1702);
+      // An uploader's "new video by", the names in Latin letters.
+      expect(found('new video by N.R.M.', 'Minsk-Mensk'), 6043);
+      // No leading "The"; a stored "<title> - <translation>" by either part.
+      expect(found('KLEZMATICS', 'Barikadn'), 1674);
+      expect(found('The Klezmatics', 'Barricades'), 1674);
+      // A guest credited in the title: the song crediting the guest, a project's too.
+      expect(found('Nosowska', 'Boję się feat. Łona'), 1688);
+      expect(found('Nosowska', 'Boję się feat. Kayah'), isNull);
+      // A channel's name: one song alone has the title, case aside.
+      expect(found('lyapisvideo', 'Ружовыя Акуляры'), 6046);
+      expect(found('lyapisvideo', 'Good Times'), isNull);
+      // One of a joined credit's artists.
+      expect(found('Nile Rodgers & CHIC', 'Good Times'), 1762);
+      // A version by its other title; a year before a run-on marker — never the plain song.
+      expect(
+        found('Chic', 'I Want Your Love 1978 Disco Purrfection Version'),
+        1710,
+      );
+      expect(
+        found(
+          'Lou Rawls',
+          "You'll Never Find Another Love Like Mine 1976 Extended Meow Mix",
+        ),
+        1658,
+      );
+      expect(
+        found(
+          'Lou Rawls',
+          "You'll Never Find Another Love Like Mine 1976 Disco Mix",
+        ),
+        isNull,
+      );
+      // A year before the title; a language version of a song stored in it.
+      expect(found('Numero Uno', '1984 - Tora Tora Tora'), 1693);
+      expect(found('Burning Rangers', 'I Just Smile (English Version)'), 1596);
+      expect(
+        found('Burning Rangers', 'Angel Island Zone (English Version)'),
+        isNull,
+      );
+      // The channel naming itself after the title — a long name only.
+      expect(
+        found('Good Wolf Sessions', 'Miette Hope My Love Good Wolf Sessions'),
+        6063,
+      );
+      expect(found('Big Band', 'Kolorowe sny Big Band'), 1715);
+      // A label's catalogue number; a bracketed "Album" names a full album.
+      expect(found('Dimitris Nikopoulos feat. Dyan', 'Believe Zero056'), 1635);
+      expect(found('Kyojaku', 'Kokou no Gadan [Album]'), 1742);
+      expect(
+        catalog
+            .findByVideoTitle(
+              'David Dean Burkhart Playlist | September 2021',
+              'Indie Playlists',
+            )
+            ?.id,
+        1714,
+      );
+    });
+
     test('the playlist "Preuzimati (2019-10)": 26 tracks "outside the '
         'database" that music.db had, matched by name only', () async {
       final path = (await sync.localFile('music.db')).path;

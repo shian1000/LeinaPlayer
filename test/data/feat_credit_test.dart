@@ -32,6 +32,13 @@ void main() {
     expect(artistCreditParts('Kaśka Sochacka'), isNull);
   });
 
+  test('featCredits: the guests a title credits', () {
+    expect(featCredits('Boję się feat. Łona'), ['Łona']);
+    expect(featCredits('Song (feat. A & B) (Remix)'), ['A', 'B']);
+    expect(featCredits('Song (with X)'), ['X']);
+    expect(featCredits('Defeat'), isEmpty);
+  });
+
   test('no credit, or nothing but one: null', () {
     expect(withoutFeatCredits('Dziwny jest ten świat (Bonus track)'), isNull);
     expect(withoutFeatCredits('Die With a Smile'), isNull);

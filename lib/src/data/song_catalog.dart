@@ -1019,6 +1019,7 @@ class SongCatalog extends ChangeNotifier {
         _looseTitleCoreIndex = null;
         _spacelessTitleCoreIndex = null;
         _songsByArtist = null;
+        _titleHalfIndex = null;
         _byYouTubeId = null;
         _byId = null;
         _positionOfId = null;
@@ -1052,6 +1053,7 @@ class SongCatalog extends ChangeNotifier {
       _looseTitleCoreIndex = null;
       _spacelessTitleCoreIndex = null;
       _songsByArtist = null;
+      _titleHalfIndex = null;
       _byYouTubeId = null;
       _byId = null;
       _positionOfId = null;
@@ -1805,6 +1807,7 @@ class SongCatalog extends ChangeNotifier {
   Map<String, List<CatalogSong>>? _titleCoreIndex;
   Map<String, List<CatalogSong>>? _looseTitleCoreIndex;
   Map<String, List<CatalogSong>>? _spacelessTitleCoreIndex;
+  Map<String, List<CatalogSong>>? _titleHalfIndex;
   Map<String, List<CatalogSong>>? _songsByArtist;
   Map<String, CatalogSong>? _byYouTubeId;
 
@@ -2055,14 +2058,29 @@ class SongCatalog extends ChangeNotifier {
               'tytuły z wersją',
               (song) => markedTitles(song, [song.title]),
             );
+      final key = normalizeForSearch(title);
+      // "You'll Never Find Another Love Like Mine 1976 Extended Meow Mix" (playlist "Nowa
+      // rzeczywistość", 2026-12-19): a year between the title and the run-on marker.
+      final yearless = key.replaceAll(_yearWord, '');
       return [
         ...titled,
-        ...?byMarkedTitle[normalizeForSearch(title)]?.where(
-          (song) => song.project == project,
-        ),
+        // "I Want Your Love 1978 Disco Purrfection Version": a version's own other title,
+        // holding its marker, names that version.
+        if (everyTitle)
+          for (final song in titledSo(title))
+            if (song.version case final version?
+                when key.contains(version.markerKey) &&
+                    song.otherTitles.any((t) => normalizeForSearch(t) == key))
+              song,
+        ...?byMarkedTitle[key]?.where((song) => song.project == project),
+        if (yearless != key)
+          ...?byMarkedTitle[yearless]?.where((song) => song.project == project),
       ];
     }
     final marker = normalizeForSearch(wanted.label ?? wanted.kind.label);
+    final language = wanted.kind == VersionKind.other
+        ? _languageOfVersion(wanted.label)
+        : null;
     final versions = [
       for (final song in titledSo(wanted.title))
         if (song.version?.kind == wanted.kind) song,
@@ -2078,7 +2096,30 @@ class SongCatalog extends ChangeNotifier {
       if (wanted.kind == VersionKind.other && _namesEdition(wanted.label))
         for (final song in titledSo(wanted.title))
           if (song.version == null) song,
+      // "I Just Smile (English Version)" (playlist "Nowa rzeczywistość", 2026-12-19): a
+      // language's version names the song without it when music.db has it in that language.
+      if (language != null)
+        for (final song in titledSo(wanted.title))
+          if (song.version == null &&
+              languagesOf(song.language).contains(language))
+            song,
     ];
+  }
+
+  static final _yearWord = RegExp(r' (?:19|20)\d{2}(?= )');
+
+  /// The language code a plain "version" marker [label] names ("English Version", "wersja
+  /// polska" → eng, pol), `null` when it names none.
+  static String? _languageOfVersion(String? label) {
+    final words = normalizeForSearch(label).split(' ')
+      ..removeWhere((w) => w.isEmpty || w == 'version' || w == 'wersja');
+    if (words.length != 1) return null;
+    final code = languageValueOfTyped(words.single);
+    return code != null &&
+            code != unknownLanguage &&
+            languageCodes.contains(code)
+        ? code
+        : null;
   }
 
   /// Whether a plain "version" marker [label] names only which edition or region's release
@@ -2385,7 +2426,11 @@ class SongCatalog extends ChangeNotifier {
 
   CatalogSong? _findByName(String title, String artist) {
     if (_byFullRelease(title, artist) case final song?) return song;
-    final titles = titlesToMatch(title);
+    final titles = {
+      ...titlesToMatch(title),
+      for (final bare in _withoutArtistAtEdge(title, artist))
+        ...titlesToMatch(bare),
+    }.toList();
     for (final everyTitle in [false, true]) {
       for (final title in titles) {
         if (_byArtistName(title, artist, everyTitle: everyTitle)
@@ -2395,11 +2440,65 @@ class SongCatalog extends ChangeNotifier {
       }
     }
     if (_byTitlePart(title, artist) case final song?) return song;
+    if (_byGuestCredit(title, artist) case final song?) return song;
     if (_pastExactNames(titles, artist) case final song?) return song;
     if (artistNamed(title) != null && artistNamed(artist) == null) {
       return _byTitleCore(titlesToMatch(artist), title);
     }
     return null;
+  }
+
+  /// [title] without [artist]'s name at its end or start, as whole words ("Miette Hope "My
+  /// Love" Good Wolf Sessions" by Good Wolf Sessions — the channel naming itself after the song;
+  /// playlist "Nowa rzeczywistość", 2026-12-19); a name of two words or eight letters or more,
+  /// never all of the title. Tried after the title as it is.
+  static List<String> _withoutArtistAtEdge(String title, String artist) {
+    final key = normalizeForSearch(artist);
+    // "Queen" of "Killer Queen" is too short a name to be told from a title's word.
+    if (!key.contains(' ') && key.length < 8) return const [];
+    final words = title.trim().split(_whitespace);
+    final found = <String>[];
+    for (var n = 1; n < words.length; n++) {
+      for (final atEnd in [true, false]) {
+        final name = atEnd ? words.sublist(words.length - n) : words.take(n);
+        if (normalizeForSearch(name.join(' ')) != key) continue;
+        final rest = _trimSeparators(
+          (atEnd ? words.take(words.length - n) : words.skip(n)).join(' '),
+        );
+        if (normalizeForSearch(rest).isNotEmpty) found.add(rest);
+      }
+    }
+    return found;
+  }
+
+  /// A title crediting guests ("Boję się feat. Łona" on Nosowska's Topic channel): the one song
+  /// of [artist] titled without the credit, versions kept apart, crediting every guest — of a
+  /// project too, which no name says here (the Męskie Granie recording; playlist "Nowa
+  /// rzeczywistość", 2026-12-19), but only when no song of no project fits the names. Several
+  /// fitting: none.
+  CatalogSong? _byGuestCredit(String title, String artist) {
+    final bare = withoutFeatCredits(title);
+    final guests = [
+      for (final guest in featCredits(title)) normalizeForSearch(guest),
+    ]..removeWhere((g) => g.isEmpty);
+    if (bare == null || guests.isEmpty) return null;
+    final credits = [
+      for (final name in {artist, ?withoutFeatCredits(artist)})
+        _creditsArtist(name),
+    ];
+    final byTitle = _byTitle ??= _indexBy(
+      'tytuły',
+      (song) => song._ownTitleKeys,
+    );
+    final found = {
+      for (final song
+          in byTitle[normalizeForSearch(bare)] ?? const <CatalogSong>[])
+        if (song.version == null &&
+            credits.any((c) => c(song)) &&
+            guests.every(song._normalizedArtists.contains))
+          song,
+    };
+    return found.length == 1 ? found.single : null;
   }
 
   /// A whole release's upload ("What's Paradise (Full Album)", "Skinshape LP [Full Album]" —
@@ -2504,7 +2603,10 @@ class SongCatalog extends ChangeNotifier {
     for (final title in titles) {
       if (_creditedToWork(title, artist) case final song?) return song;
     }
-    if (_byTitleCore(titles, artist) case final song?) return song;
+    if (_byTitleCore(titles, artist) ?? _byTitleHalf(titles, artist)
+        case final song?) {
+      return song;
+    }
     for (final title in titles) {
       if (_byCensoredTitle(title, artist) case final song?) return song;
     }
@@ -2690,6 +2792,9 @@ class SongCatalog extends ChangeNotifier {
       if (artistNamed(artist) == null) continue;
       if (_findByName(title, artist) case final song?) return song;
     }
+    if (!known) {
+      if (_byOneJoinedArtist(title, artist) case final song?) return song;
+    }
     if (_byArtistInTitle(title, artist, known) case final song?) return song;
     if (!known) {
       // "Плач Єремії" by a fan's channel: the title is a band music.db knows, its self-titled
@@ -2704,6 +2809,41 @@ class SongCatalog extends ChangeNotifier {
     return known || !byTitleAlone || !_looksLikeChannel(artist)
         ? null
         : _byDistinctiveTitle(titlesToMatch(title), artist);
+  }
+
+  /// A joined credit music.db doesn't know as one ("Nile Rodgers & CHIC" — Chic's "Good Times";
+  /// playlist "Nowa rzeczywistość", 2026-12-19): the song titled [title] (versions kept apart as
+  /// [_titled] says) of the credit's names, when it is the only one of that title crediting any
+  /// of them and the credit names its every main artist. "Artur Rojek i Afina" isn't Artur Rojek
+  /// & CatchUp's "Pusty" (CatchUp not named), nor "Tiësto & The Weeknd" either one's "Secrets".
+  CatalogSong? _byOneJoinedArtist(String title, String artist) {
+    final parts = {
+      for (final part
+          in artistCreditParts(withoutFeatCredits(artist) ?? artist) ??
+              const <String>[])
+        if (_withoutThe(normalizeForSearch(part)) case final key
+            when key.replaceAll(' ', '').length >= 3)
+          key,
+    };
+    if (parts.isEmpty) return null;
+    final credits = [for (final part in parts) _creditsArtist(part)];
+    bool namedEach(CatalogSong song) =>
+        song.youTubeTarget.mainArtists.isNotEmpty &&
+        song.youTubeTarget.mainArtists.every(
+          (a) => a.names.any(
+            (name) => parts.contains(_withoutThe(normalizeForSearch(name))),
+          ),
+        );
+    for (final everyTitle in [false, true]) {
+      final found = {
+        for (final t in titlesToMatch(title))
+          for (final song in _titled(t, null, everyTitle: everyTitle))
+            if (credits.any((c) => c(song))) song,
+      };
+      if (found.isEmpty) continue;
+      return found.length == 1 && namedEach(found.single) ? found.single : null;
+    }
+    return null;
   }
 
   /// Whether [artist] reads like a YouTube channel's handle rather than a performer's name: a
@@ -2781,6 +2921,13 @@ class SongCatalog extends ChangeNotifier {
     if (_artistJunk.firstMatch(artist) case final m?) {
       yield (title, m.group(1)!.trim());
     }
+    // '"Minsk-Mensk" - new video by N.R.M.', read before the parser knew it.
+    if (withoutUploaderPhrase(artist) case final bare?) yield (title, bare);
+    // "Группа КИНО" (the band's channel, playlist "Nowa rzeczywistość", 2026-12-19): the word
+    // "band" before its name.
+    if (_bandWord.firstMatch(artist.trim()) case final m? when !known) {
+      yield (title, artist.trim().substring(m.end));
+    }
     if (_artistQuotedTitle.firstMatch(artist.trim()) case final m?) {
       yield (m.group(2)!.trim(), m.group(1)!.trim());
     }
@@ -2853,6 +3000,11 @@ class SongCatalog extends ChangeNotifier {
     return null;
   }
 
+  static final _bandWord = RegExp(
+    r'^(?:группа|гурт|гурту|group|grupa|gruppa|zespół|zespol|band)\s+(?=\S)',
+    caseSensitive: false,
+    unicode: true,
+  );
   static final _leadingInitials = RegExp(
     r'^(?:\p{Lu}\.\s*)+(?=\p{L}{3})',
     unicode: true,
@@ -3031,6 +3183,27 @@ class SongCatalog extends ChangeNotifier {
           when !only._normalizedArtists.any(
             (name) => wordsOf(name).any(given.contains),
           )) {
+        return only;
+      }
+    }
+    // "Ружовыя Акуляры" by "lyapisvideo" (playlist "Nowa rzeczywistość", 2026-12-19): a shorter
+    // title, two words and twelve letters or more, as one song alone has it, case aside.
+    final byTitle = _byEveryTitle ??= _indexBy(
+      'wszystkie tytuły',
+      (song) => song._normalizedTitles,
+    );
+    for (final title in titles) {
+      final key = normalizeForSearch(title);
+      if (key.split(' ').length < 2 || key.replaceAll(' ', '').length < 12) {
+        continue;
+      }
+      if (byTitle[key] case [final only]
+          when only.version == null &&
+              only.project == null &&
+              !only.isFullAlbum &&
+              !only._normalizedArtists.any(
+                (name) => wordsOf(name).any(given.contains),
+              )) {
         return only;
       }
     }
@@ -3217,6 +3390,42 @@ class SongCatalog extends ChangeNotifier {
     return null;
   }
 
+  /// The one song of [artist] (or of it without a "feat.") one of whose titles is two parts
+  /// joined by a spaced dash — a title and its translation, "Barikadn - Barricades" — the core
+  /// ([titleCoreKey]) of one part being one of [titles]' (The Klezmatics' "Barikadn"; playlist
+  /// "Nowa rzeczywistość", 2026-12-19). A lite part of MusicDatabase's `_title_phrases()`; parts
+  /// of four letters or more, never a version, a project's song or a full album; several: none.
+  CatalogSong? _byTitleHalf(List<String> titles, String artist) {
+    final cores = {for (final title in titles) ?titleCoreKey(title)};
+    if (cores.isEmpty) return null;
+    final credits = [
+      for (final name in {artist, ?withoutFeatCredits(artist)})
+        _creditsArtist(name),
+    ];
+    final byHalf = _titleHalfIndex ??= _indexBy('połowy tytułów', (song) {
+      if (song.version != null || song.project != null || song.isFullAlbum) {
+        return const <String>[];
+      }
+      return [
+        for (final title in [song.title, ?song.titleLatin, ...song.otherTitles])
+          if (_spacedDash.allMatches(title).toList() case [final dash])
+            for (final part in [
+              title.substring(0, dash.start),
+              title.substring(dash.end),
+            ])
+              if (titleCoreKey(part) case final core?
+                  when core.replaceAll(' ', '').length >= 4)
+                core,
+      ];
+    });
+    final found = {
+      for (final core in cores)
+        for (final song in byHalf[core] ?? const <CatalogSong>[])
+          if (credits.any((c) => c(song))) song,
+    };
+    return found.length == 1 ? found.single : null;
+  }
+
   /// [core]'s [looseLatinKey] without spaces, `null` under eight letters: a short one
   /// ("a bc" / "ab c") may well be another title.
   static String? _spacelessKey(String core) {
@@ -3305,6 +3514,7 @@ class SongCatalog extends ChangeNotifier {
       ?_quotedTitleOfArtist(videoTitle, parsed.artist),
     ];
     if (_byFullRelease(parsed.title, parsed.artist) ??
+            _byFullAlbumWords(videoTitle, parsed.artist) ??
             _byNamedVersionLabel(readings, videoTitle, channel)
         case final song?) {
       return song;
@@ -3327,6 +3537,30 @@ class SongCatalog extends ChangeNotifier {
     }
     return _pastExactNames(titlesToMatch(parsed.title), parsed.artist) ??
         _byOtherReadings(parsed.title, parsed.artist, byTitleAlone: false);
+  }
+
+  /// The full album ([CatalogSong.isFullAlbum]) of [artist] — an artist music.db knows — whose
+  /// title's words are the video title's but the artist's, in another order: "David Dean
+  /// Burkhart Playlist | September 2021" is his "September 2021 Playlist" (playlist "Nowa
+  /// rzeczywistość", 2026-12-19). Two words or more; several: none.
+  CatalogSong? _byFullAlbumWords(String videoTitle, String artist) {
+    final named = artistNamed(artist);
+    if (named == null) return null;
+    final name = ' ${normalizeForSearch(artist)} ';
+    final words = ' ${normalizeForSearch(videoTitle)} '.replaceFirst(name, ' ');
+    final sorted = _sortedWords(words);
+    if (sorted.split(' ').length < 2) return null;
+    final byArtist = _songsByArtist ??= _indexBy(
+      'wykonawcy utworów',
+      (s) => s._normalizedArtists,
+    );
+    final found = {
+      for (final song
+          in byArtist[normalizeForSearch(named)] ?? const <CatalogSong>[])
+        if (song.isFullAlbum && _sortedWords(song._normalizedTitle) == sorted)
+          song,
+    };
+    return found.length == 1 ? found.single : null;
   }
 
   /// '10 років кліпу "Люди"' on Бумбокс's channel (familyboombox, playlist of 2026-12-18): the
@@ -3483,11 +3717,19 @@ class SongCatalog extends ChangeNotifier {
     final parts = artistCreditParts(artist)?.map(normalizeForSearch).toList();
     if (parts != null) {
       if (parts.any((part) => part.isEmpty)) return null;
-      return _titled(
-        title,
-        project,
-        everyTitle: everyTitle,
-      ).where((s) => parts.every(s._normalizedArtists.contains)).firstOrNull;
+      final titled = _titled(title, project, everyTitle: everyTitle);
+      // "MARO & NASAYA" is music.db's "NASAYA & MARO" (playlist "Nowa rzeczywistość",
+      // 2026-12-19): one artist row of the same names in another order.
+      final sorted = _sortedWords(parts.join(' '));
+      return titled
+              .where((s) => parts.every(s._normalizedArtists.contains))
+              .firstOrNull ??
+          titled
+              .where(
+                (s) =>
+                    s._normalizedArtists.any((n) => _sortedWords(n) == sorted),
+              )
+              .firstOrNull;
     }
     final words = normalizeForSearch(artist).split(' ');
     if (words.length < 2) return null;
@@ -3497,6 +3739,12 @@ class SongCatalog extends ChangeNotifier {
       everyTitle: everyTitle,
     ).where((s) => _namesInRow(words, s._normalizedArtists)).firstOrNull;
   }
+
+  static String _sortedWords(String normalized) =>
+      (normalized.split(' ')
+            ..removeWhere((w) => w.isEmpty)
+            ..sort())
+          .join(' ');
 
   /// music.db's name of the artist that goes by [name]: its name, its Latin form or one of its
   /// `artists.synonyms` (a channel name — "familyboombox" is "Бумбокс"), compared after

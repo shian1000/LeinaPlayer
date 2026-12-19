@@ -835,6 +835,52 @@ void main() {
     );
   });
 
+  test('playlist "Nowa rzeczywistość": what matching cuts, the uploader\'s '
+      'words before an artist', () {
+    // Release versions, a bracketed year and "Musikvideo", a year before the title, a label's
+    // catalogue number.
+    expect(
+      titlesToMatch('I Wanna Be Your Lover (Single Version)'),
+      contains('I Wanna Be Your Lover'),
+    );
+    expect(
+      titlesToMatch('I Wanna Be Your Lover (Original Version)'),
+      contains('I Wanna Be Your Lover'),
+    );
+    expect(
+      titlesToMatch('I Wanna Be Your Lover (Radio Edit)'),
+      isNot(contains('I Wanna Be Your Lover')),
+    );
+    expect(
+      titlesToMatch('? Fragezeichen [1984] [Musikvideo]'),
+      contains('? Fragezeichen'),
+    );
+    expect(titlesToMatch('1984 - Tora Tora Tora'), contains('Tora Tora Tora'));
+    expect(titlesToMatch('1984 - 1985'), contains('1984 - 1985'));
+    expect(titlesToMatch('Believe Zero056'), contains('Believe'));
+    expect(titlesToMatch('Blink 182'), ['Blink 182']);
+    // A title that is only a bracket is the bracket.
+    expect(titleCoreKey('? (Fragezeichen)'), 'fragezeichen');
+    expect(titleCoreKey('(Live)'), isNull);
+    expect(
+      withoutFullReleaseMarker('Kokou no Gadan [Album]'),
+      'Kokou no Gadan',
+    );
+    expect(withoutFullReleaseMarker('[Album]'), isNull);
+    expect(withoutFullReleaseMarker('Album'), isNull);
+    // "new video by X".
+    expect(
+      parseYouTubeTrack(
+        '"Minsk-Mensk" - new video by N.R.M.',
+        'Thomas Nordanstad',
+      ),
+      (artist: 'N.R.M.', title: 'Minsk-Mensk'),
+    );
+    expect(withoutUploaderPhrase('Official video by Kult'), 'Kult');
+    expect(withoutUploaderPhrase('Video by'), isNull);
+    expect(withoutUploaderPhrase('Videoman'), isNull);
+  });
+
   test('parts between bullets: the channel\'s name or a known artist', () {
     // Playlist "ダウンロード" (2026-12-16).
     expect(

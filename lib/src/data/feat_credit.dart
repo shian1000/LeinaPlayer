@@ -29,6 +29,28 @@ String? withoutFeatCredits(String title) {
   return bare.isEmpty || bare == title.trim() ? null : bare;
 }
 
+/// The guests [title]'s featured-artist credits name ("Boję się feat. Łona" → Łona, "Song (feat.
+/// A & B)" → A, B), as written; empty without a credit. A lite version of MusicDatabase's
+/// `feat_credits()` (`src/utils/common/artist_credits.py`; ADR 0003).
+List<String> featCredits(String title) {
+  final credits = [
+    for (final m in _bracket.allMatches(title))
+      if (_creditInBracket.hasMatch('${m.group(1)!} ')) m.group(1)!,
+    for (final m in _bareCredit.allMatches(title)) m.group(0)!,
+  ];
+  return [
+    for (final credit in credits)
+      if (credit.replaceFirst(_creditWord, '').trim() case final names
+          when names.isNotEmpty)
+        ...(artistCreditParts(names) ?? [names]),
+  ];
+}
+
+final _creditWord = RegExp(
+  r'^\s*(?:feat\.?|ft\.?|featuring|with)\s*',
+  caseSensitive: false,
+);
+
 // Between equal artists, as MusicDatabase's `_MAIN_SEPARATOR`: " x " lowercase only ("Malcolm X").
 final _mainJoin = RegExp(r',\s+|\s+(?:&|x|/|\+|vs\.?)\s+');
 // … and its ARTIST_JOINING_WORDS ("Dawid Podsiadło i Kaśka Sochacka"), any case.

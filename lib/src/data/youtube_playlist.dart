@@ -372,6 +372,7 @@ _readYouTubeTrack(
       }
     }
   }
+  artist = withoutUploaderPhrase(artist) ?? artist;
   song = _stripArtist(song, artist);
   song = withoutProducerCredits(song).replaceFirst(_playerCredit, '').trim();
   if (_guestCredit.firstMatch(song) case final guest? when guest.start > 0) {
@@ -407,6 +408,23 @@ _readYouTubeTrack(
     fromChannel: fromChannel,
     hashtags: hashtags,
   );
+}
+
+// '"Minsk-Mensk" - new video by N.R.M.' (playlist "Nowa rzeczywistość", 2026-12-19): the
+// uploader's words before the artist's name.
+final _uploaderPhrase = RegExp(
+  r'^(?:(?:the\s+)?(?:brand\s+)?(?:new|latest|official)\s+)?(?:music\s+)?'
+  r'(?:video|videoclip|clip|single|song|track)\s+(?:by|from)\s+(?=\S)',
+  caseSensitive: false,
+);
+
+/// [artist] without an uploader's words before the name ("new video by N.R.M.", "official
+/// video by X"); `null` when it has none or nothing would be left.
+String? withoutUploaderPhrase(String artist) {
+  final m = _uploaderPhrase.firstMatch(artist.trim());
+  if (m == null) return null;
+  final rest = artist.trim().substring(m.end).trim();
+  return normalizeForSearch(rest).isEmpty ? null : rest;
 }
 
 // "┃" / "｜" glued to the text are pipes too ("SILHOUETTE (シルエット)┃Cover by Raon Lee").
@@ -1273,8 +1291,24 @@ List<String> titlesToMatch(String title) {
     ?_leadingQuoted(clean),
     if (_leadingTrackNumber.hasMatch(clean))
       clean.replaceFirst(_leadingTrackNumber, ''),
+    ?_withoutEdge(clean, _leadingYear),
+    ?_withoutEdge(clean, _catalogNumber),
   }.toList();
 }
+
+/// [title] without what [edge] matches at its start or end, `null` when it doesn't match or
+/// nothing named would be left.
+String? _withoutEdge(String title, RegExp edge) {
+  final cut = title.replaceFirst(edge, '').trim();
+  return cut == title || normalizeForSearch(cut).isEmpty ? null : cut;
+}
+
+// "Numero Uno - 1984 - Tora Tora Tora" (playlist "Nowa rzeczywistość", 2026-12-19): the release
+// year before the title.
+final _leadingYear = RegExp(r'^(?:19|20)\d{2}\s*[-–—]\s+(?=\S)');
+// "Believe Zero056": a label's catalogue number after the title — letters, then three digits
+// or more, glued.
+final _catalogNumber = RegExp(r'(?<=\S)\s+[A-Za-z]{2,}\d{3,}$');
 
 // "Beautiful World -2021 Remastered-", "Song - 2011 Remaster", "Song - Remastered 2009": a
 // remaster named after a dash — which release, never another recording. MusicDatabase now cuts
@@ -1321,11 +1355,19 @@ final _fullReleaseMarker = RegExp(
   caseSensitive: false,
 );
 
+// "Kyojaku - Kokou no Gadan [Album]" (playlist "Nowa rzeczywistość", 2026-12-19): "album" alone
+// in the last bracket.
+final _bracketedAlbum = RegExp(
+  r'\s*[(\[]\s*album\s*[)\]]\s*$',
+  caseSensitive: false,
+);
+
 /// [title] without its marker of a whole release ("What's Paradise (Full Album)", "Gaijin 外人 -
 /// [ Full LP ]", "Feng Suave EP (2017 - Full EP Stream)"), for a song music.db marks as a full
 /// album (`songs.kind`); `null` without one.
 String? withoutFullReleaseMarker(String title) {
-  final m = _fullReleaseMarker.firstMatch(title);
+  final m =
+      _fullReleaseMarker.firstMatch(title) ?? _bracketedAlbum.firstMatch(title);
   if (m == null || m.start == 0) return null;
   final rest = title.substring(0, m.start).trim();
   return rest.isEmpty ? null : rest;
@@ -1351,6 +1393,7 @@ bool _isMatchingJunk(String content) {
   final inside = content.trim();
   if (_versionMarker.hasMatch(inside)) return false;
   return _junkAnywhere.hasMatch(inside) ||
+      _releaseVersion.hasMatch(inside) ||
       _studioVersion.hasMatch(inside) ||
       _junkSuffixWords.hasMatch(inside) ||
       _uploadQuality.hasMatch(inside) ||
@@ -1361,6 +1404,14 @@ bool _isMatchingJunk(String content) {
       _fullVersion.hasMatch(inside) ||
       _subtitlesOrShow.hasMatch(inside);
 }
+
+// "I Wanna Be Your Lover (Single Version)" (playlist "Nowa rzeczywistość", 2026-12-19): which
+// release the recording is on — the song itself, for matching only. "(Radio Edit)" or "(Original
+// Mix)" still keep a title apart.
+final _releaseVersion = RegExp(
+  r'^(?:single|album|original|lp)\s+version$',
+  caseSensitive: false,
+);
 
 // "[Рус суб / Eng subs]", "(z serialu Rojst na Showmax)": the upload's subtitles, or the show
 // the song was in (playlist "ффф (2020-02)", 2026-12-11).
@@ -1407,7 +1458,11 @@ String? titleCoreKey(String title) {
     return ' ';
   });
   if (keptApart) return null;
-  final junkless = stripTrailingJunkSuffix(bare);
+  // "? (Fragezeichen)": nothing named outside the bracket — the bracket is the title.
+  final named = normalizeForSearch(bare).isNotEmpty
+      ? bare
+      : withDroppedG(title).replaceAll(_bracketMarks, ' ');
+  final junkless = stripTrailingJunkSuffix(named);
   final all = normalizeForSearch(
     _orIfEmpty(junkless.replaceFirst(_coreYear, ''), junkless),
   ).split(' ')..removeWhere((w) => w.isEmpty);
@@ -1488,6 +1543,8 @@ final _openingQuote = RegExp(r"(?:^|[\s(\[])['‘](?=\p{L})", unicode: true);
 String withDroppedG(String title) =>
     _openingQuote.hasMatch(title) ? title : title.replaceAll(_droppedG, 'g');
 
+final _bracketMarks = RegExp(r'[()\[\]【】（）［］]');
+
 // MusicDatabase's TITLE_AMPERSAND_WORDS: normalization drops the "&" itself.
 const _ampersandWords = {'and', 'und', 'et', 'i', 'y', 'n'};
 final _fullAlbum = RegExp(r'\bfull\s+album\b', caseSensitive: false);
@@ -1533,7 +1590,8 @@ final _gluedDash = RegExp(r'(?<=\S)[-–—]\s+');
 /// YOUTUBE_TITLE_JUNK_MARKER_WORDS_ANYWHERE; "mv" / "pv" the phone's own — "[PV]").
 final _junkAnywhere = RegExp(
   r'\b(animation|official|lyrics|lyric|visualiser|visualizer|video|clip|officiel|'
-  r'oryginał|subtitles|4k|remaster|remastered|oficial|unofficial|teledysk|tekst|mv|pv)\b',
+  r'oryginał|subtitles|4k|remaster|remastered|oficial|unofficial|teledysk|tekst|mv|pv|'
+  r'musikvideo)\b',
   caseSensitive: false,
 );
 
