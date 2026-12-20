@@ -39,9 +39,11 @@ const _plain =
     'かきくけこさしすせそたちつてとははひひふふへへほほうゝ'
     'カキクケコサシスセソタチツテトハハヒヒフフヘヘホホウワヰヱヲヽ';
 
-/// Letters that don't decompose; same table as `_SPECIAL_REPLACEMENTS` in normalizer.py.
+/// Letters that don't decompose; same table as `_SPECIAL_REPLACEMENTS` in normalizer.py, plus
+/// the capital "ẞ" ("WEIẞT" is "weisst" — normalize.py lower-cases it to "ß" after the table).
 const _special = {
   'ß': 'ss',
+  'ẞ': 'SS',
   'Æ': 'AE',
   'æ': 'ae',
   'Œ': 'OE',

@@ -35,16 +35,15 @@ void main() {
     final lines = <String>[];
     for (final c in cases) {
       final inDb = c['was_in_db_before'] == true;
-      final title = c['video_title'] as String;
-      final channel = c['channel'] as String;
-      final parsed = parseYouTubeTrack(
-        title,
-        channel,
-        artistNamed: catalog.artistNamed,
-      );
+      // A request with no video (a song list's line) has only the names sent.
+      final title = c['video_title'] as String? ?? '';
+      final channel = c['channel'] as String? ?? '';
+      final parsed = title.isEmpty
+          ? (artist: c['req_artist'] as String, title: c['req_title'] as String)
+          : parseYouTubeTrack(title, channel, artistNamed: catalog.artistNamed);
       // A fresh import: by the video's title and channel, then (shown) by the stored names.
       final song =
-          catalog.findByVideoTitle(title, channel) ??
+          (title.isEmpty ? null : catalog.findByVideoTitle(title, channel)) ??
           catalog.findByName(title: parsed.title, artist: parsed.artist);
       final expected = c['expected_song'] as int?;
       if (!inDb) {
@@ -72,7 +71,7 @@ void main() {
         mark = 'MISS';
       }
       lines.add(
-        '$mark #$expected | $title | $channel => '
+        '$mark #$expected | ${title.isEmpty ? '(no video)' : title} | $channel => '
         '${parsed.artist} / ${parsed.title}'
         '${song != null && song.id != expected ? ' GOT ${song.id} ${song.artistLabel} - ${song.title}' : ''}',
       );

@@ -932,7 +932,8 @@ void main() {
           'ADHD – Dzieci Burzy z Salki ⚡🌩️ | LIVE',
           'Zespół ADHD',
         ),
-        (artist: 'ADHD', title: 'Dzieci Burzy z Salki'),
+        // A version after the pipe is the song's (playlist "Pidvallia", 2026-12-20).
+        (artist: 'ADHD', title: 'Dzieci Burzy z Salki (LIVE)'),
       );
       expect(parseYouTubeTrack('ADHD - Apokalipsa 🔥', 'Zespół ADHD'), (
         artist: 'ADHD',
@@ -1966,6 +1967,156 @@ void main() {
       expect(
         p('Quebonafide x Bitamina - ZBUDUJE CI DOM [LNT BLEND]', 'LNT').title,
         'ZBUDUJE CI DOM [LNT BLEND]',
+      );
+    });
+  });
+
+  group('the playlist "Pidvallia" (2026-12-20)', () {
+    const known = {
+      'Daft Punk',
+      'Pomplamoose',
+      'Django Reinhardt',
+      'Pixies',
+      'Radiohead',
+      'AURORA',
+      'Martin Miller',
+      'Sabaton',
+      'Held',
+    };
+    String? artistNamed(String name) {
+      for (final artist in known) {
+        if (normalizeForSearch(artist) == normalizeForSearch(name)) {
+          return artist;
+        }
+      }
+      return null;
+    }
+
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('"Original | Title | Performer" by the performer\'s channel', () {
+      expect(
+        p('Daft Punk | Something About Us | Pomplamoose', 'PomplamooseMusic'),
+        (artist: 'Pomplamoose', title: 'Something About Us (Daft Punk cover)'),
+      );
+      // The title first: the parts after the pipe go, as before.
+      expect(
+        p(
+          'Les Yeux Noirs (Dark Eyes) | Django Reinhardt | Pomplamoose',
+          'PomplamooseMusic',
+        ),
+        (artist: 'Pomplamoose', title: 'Les Yeux Noirs (Dark Eyes)'),
+      );
+      // The last part isn't the channel's artist.
+      expect(
+        p('Daft Punk | Something About Us | Someone', 'PomplamooseMusic').title,
+        isNot(contains('Something About Us')),
+      );
+    });
+
+    test('subtitles junk goes whole, never cut inside a bracket', () {
+      expect(
+        p(
+          'Sabaton - The Hammer Has Fallen PL (polskie napisy)',
+          'GhostDog780430',
+        ),
+        (artist: 'Sabaton', title: 'The Hammer Has Fallen'),
+      );
+      expect(
+        p('Sabaton - The Hammer Has Fallen (napisy PL)', 'x').title,
+        'The Hammer Has Fallen',
+      );
+      expect(
+        p('Sabaton - The Hammer Has Fallen polskie napisy', 'x').title,
+        'The Hammer Has Fallen',
+      );
+      expect(
+        p('Sabaton - The Hammer Has Fallen with lyrics/subs', 'x').title,
+        'The Hammer Has Fallen',
+      );
+      // A language alone isn't junk, nor a bracket without a subtitles word.
+      expect(
+        p('Sabaton - The Hammer Has Fallen (English)', 'x').title,
+        'The Hammer Has Fallen (English)',
+      );
+      expect(
+        titlesToMatch('The Hammer Has Fallen PL (polskie napisy)'),
+        contains('The Hammer Has Fallen'),
+      );
+    });
+
+    test('"Title - Original (cover) by Performer"', () {
+      expect(
+        p('where is my mind? - pixies (cover) by alicia widar', 'Alicia Widar'),
+        (artist: 'Alicia Widar', title: 'where is my mind? (Pixies cover)'),
+      );
+      // "Artist - Title (cover) by X" as before.
+      expect(p('Radiohead - Creep (cover) by alicia widar', 'Alicia Widar'), (
+        artist: 'Alicia Widar',
+        title: 'Creep (cover)',
+      ));
+    });
+
+    test('a show before a colon, then a known artist and a quoted title', () {
+      expect(
+        p(
+          'P3 Christine Live: AURORA "Believer" (Imagine Dragons cover)',
+          'NRK P3',
+        ),
+        (artist: 'AURORA', title: 'Believer (Imagine Dragons cover)'),
+      );
+      expect(
+        p('P3 Christine Live: Nobody Known "Believer"', 'NRK P3').artist,
+        isNot('Nobody Known'),
+      );
+    });
+
+    test('"Title (Cover) - Performer - Live in Studio": the version is the '
+        'song\'s', () {
+      expect(
+        p(
+          'Get Lucky (Daft Punk & Pharrell Williams Cover) - Martin Miller & '
+              'Kirk Fletcher - Live in Studio',
+          'Martin Miller',
+        ),
+        (
+          artist: 'Martin Miller & Kirk Fletcher',
+          title:
+              'Get Lucky (Daft Punk & Pharrell Williams Cover) '
+              '(Live in Studio)',
+        ),
+      );
+    });
+
+    test('a description between emoji at the end isn\'t the artist\'s', () {
+      expect(
+        p(
+          '"NUR weißt DU nichts DAVON" - Held 🎵 Gothic Hip Hop 🎶',
+          'Jorgenson',
+        ),
+        (artist: 'Held', title: 'NUR weißt DU nichts DAVON'),
+      );
+      expect(p('Kult - Arahja 🔥 Remix 🔥', 'Fan'), (
+        artist: 'Kult',
+        title: 'Arahja Remix',
+      ));
+      expect(normalizeForSearch('weißt'), normalizeForSearch('weisst'));
+      expect(normalizeForSearch('WEIẞT'), 'weisst');
+    });
+
+    test('a version after a pipe stays the title\'s', () {
+      expect(p('Rick & Morty - Evil Morty | Sad Piano Version', 'Lucas King'), (
+        artist: 'Rick & Morty',
+        title: 'Evil Morty (Sad Piano Version)',
+      ));
+      expect(
+        p('Rick & Morty - Evil Morty | Official Video', 'Lucas King').title,
+        'Evil Morty',
+      );
+      expect(
+        p('Rick & Morty - Evil Morty | Radio Edit', 'Lucas King').title,
+        'Evil Morty',
       );
     });
   });

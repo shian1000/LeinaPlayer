@@ -119,7 +119,9 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    request per video — ~115 for a playlist like "Preuzeti") instead of only the differing ones.
 2. Each video → artist/title with `parseYouTubeTrack()`, a lite version of MusicDatabase's
    `build_metadata_from_item()` (Topic channel = artist; "Artist - Title"; junk brackets, pipe
-   suffix, hashtags dropped — but a title that is only hashtags keeps their words: YouTube lists
+   suffix, hashtags dropped — except a pipe part naming a version, which becomes a bracket
+   ("Evil Morty | Sad Piano Version", "… | LIVE": the request asks for that version, owner's playlist
+   "Pidvallia", 2026-12-20; a release name or junk after the pipe is still cut) — but a title that is only hashtags keeps their words: YouTube lists
    Karaś/Rogucki's "#Życzliwość" so, and the empty title left the track unrequestable (`SongRequest.of`
    skips it) until re-imported; real versions like Remix/Live kept). When the part after " - " is
    junk only ("Glow - Lyric Video (English / French)" by Attic Ocean) the left part is the

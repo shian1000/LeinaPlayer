@@ -707,6 +707,208 @@ void main() {
       );
     });
 
+    test('the playlist "Pidvallia" (2026-12-20): a cover between pipes, '
+        'subtitles junk, "Title - Original (cover) by X", a show before a '
+        'quoted title, a version after the performer, a series between emoji, '
+        'a version after a pipe, a title in several languages, versions '
+        'kept apart, a cover named inside an upload\'s title', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final column in [
+        'version_kind TEXT',
+        'version_label TEXT',
+        'version_of INTEGER',
+        'covered_artist_id INTEGER',
+      ]) {
+        await db.execute('ALTER TABLE songs ADD COLUMN $column');
+      }
+      for (final (id, name, synonyms) in [
+        (100, 'Pomplamoose', 'PomplamooseMusic'),
+        (101, 'Daft Punk', null),
+        (102, 'Sabaton', null),
+        (103, 'Alicia Widar', null),
+        (104, 'Pixies', null),
+        (105, 'AURORA', null),
+        (106, 'Imagine Dragons', null),
+        (107, 'Martin Miller', null),
+        (108, 'Kirk Fletcher', null),
+        (109, 'Held', null),
+        (110, 'Rick and Morty', null),
+        (111, 'Hrdza', null),
+        (112, 'Jamiroquai', null),
+        (113, 'Mia Rodriguez', null),
+        (114, 'Philipp', null),
+        (115, 'Foster the People', null),
+        (116, 'GTASeriesVideos', null),
+        (117, 'Michael Hunter', null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+        });
+      }
+      for (final (id, title, artist, cover, version, label, of) in [
+        (200, 'Something About Us', 100, 101, null, null, null),
+        (201, 'Around the World', 101, null, null, null, null),
+        (202, 'The Hammer Has Fallen', 102, null, null, null, null),
+        (203, 'Where is my Mind', 103, 104, null, null, null),
+        (204, 'Where Is My Mind?', 104, null, null, null, null),
+        (205, 'Believer', 105, 106, null, null, null),
+        (206, 'Believer', 106, null, null, null, null),
+        (207, 'Get Lucky', 107, 101, 'live', 'Live in Studio', null),
+        (208, 'Nur weisst du nichts davon', 109, null, null, null, null),
+        (209, 'Evil Morty Sad Piano Version', 110, null, null, null, null),
+        (210, 'Štefan', 111, null, null, null, null),
+        (211, 'Morava', 111, null, null, null, null),
+        (212, 'Space Cowboy', 112, null, null, null, null),
+        (213, 'Space Cowboy', 112, null, 'demo', 'Demo Version', 212),
+        (214, 'Psycho', 113, null, null, null, null),
+        (215, 'Pumped Up Kicks', 114, 115, null, null, null),
+        (216, 'Bohemian Rhapsody', 114, null, null, null, null),
+        (217, 'Pumped Up Kicks', 115, null, null, null, null),
+        (218, 'GTA 4 Theme Song', 116, 117, null, null, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'covered_artist_id': cover,
+          'version_kind': version,
+          'version_label': label,
+          'version_of': of,
+        });
+      }
+      await db.rawInsert(
+        "INSERT INTO additional_song_artists VALUES (207, 108, 'main')",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+
+      int? byVideo(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+      int? found(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+      // 1. "Original | Title | Performer" by the performer's channel.
+      expect(
+        byVideo(
+          'Daft Punk | Something About Us | Pomplamoose',
+          'PomplamooseMusic',
+        ),
+        200,
+      );
+      // 2. Subtitles junk, never cut inside its bracket.
+      expect(
+        byVideo(
+          'Sabaton - The Hammer Has Fallen PL (polskie napisy)',
+          'GhostDog780430',
+        ),
+        202,
+      );
+      expect(found('Sabaton', 'The Hammer Has Fallen (napisy PL)'), 202);
+      // 3. "Title - Original (cover) by Performer".
+      expect(
+        byVideo(
+          'where is my mind? - pixies (cover) by alicia widar',
+          'Alicia Widar',
+        ),
+        203,
+      );
+      // 4. A show's name, then a known artist and the quoted title.
+      expect(
+        byVideo(
+          'P3 Christine Live: AURORA "Believer" (Imagine Dragons cover)',
+          'NRK P3',
+        ),
+        205,
+      );
+      // 5. The version after the performer is the song's.
+      expect(
+        byVideo(
+          'Get Lucky (Daft Punk & Pharrell Williams Cover) - Martin Miller & '
+              'Kirk Fletcher - Live in Studio',
+          'Martin Miller',
+        ),
+        207,
+      );
+      // 6. A series between emoji isn't the artist's; "ß" is "ss".
+      expect(
+        byVideo(
+          '"NUR weißt DU nichts DAVON" - Held 🎵 Gothic Hip Hop 🎶',
+          'Jorgenson',
+        ),
+        208,
+      );
+      // 7. A version after a pipe stays the title's.
+      expect(
+        byVideo('Rick & Morty - Evil Morty | Sad Piano Version', 'Lucas King'),
+        209,
+      );
+      // 8. A title in several languages: the one song a piece names.
+      expect(byVideo('Hrdza - Štefan / Stephen / Штефан', 'Hrdza'), 210);
+      expect(found('Hrdza', 'Stephen / Štefan'), 210);
+      expect(
+        found('Hrdza', 'Štefan / Stephen (Live)'),
+        isNull,
+        reason: 'a live recording',
+      );
+      // 9. A version's request names only a version of that kind.
+      expect(
+        byVideo(
+          'Jamiroquai - Space Cowboy (Demo Version) [Audio]',
+          'JamiroquaiVEVO',
+        ),
+        213,
+      );
+      expect(found('Jamiroquai', 'Space Cowboy'), 212);
+      expect(
+        byVideo(
+          'Mia Rodriguez - Psycho (Acoustic) [Official Music Video]',
+          'mia rodriguez',
+        ),
+        isNull,
+        reason: 'only the plain song',
+      );
+      expect(found('Mia Rodriguez', 'Psycho (Acoustic)'), isNull);
+      // 10. The performer's only song named inside an upload saying "cover", a cover.
+      expect(
+        byVideo(
+          'If Pumped Up Kicks was an 80s song... (Synthwave Cover)',
+          'Philipp',
+        ),
+        215,
+      );
+      expect(
+        byVideo(
+          'GTA 4 Theme Song Piano Cover (Liberty City Nocturne)',
+          'GTA Series Videos',
+        ),
+        218,
+      );
+      expect(
+        byVideo('If Pumped Up Kicks was an 80s song...', 'Philipp'),
+        isNull,
+        reason: 'no "cover" in the title',
+      );
+      expect(
+        byVideo(
+          'If Bohemian Rhapsody was an 80s song... (Synthwave Cover)',
+          'Philipp',
+        ),
+        isNull,
+        reason: 'not marked as a cover',
+      );
+      expect(
+        byVideo(
+          'Pumped Up Kicks meets Bohemian Rhapsody (Synthwave Cover)',
+          'Philipp',
+        ),
+        isNull,
+        reason: 'two of the performer\'s songs',
+      );
+    });
+
     test('versions: shown with their marker, matched by it only, '
         'listed with their original', () async {
       final path = (await sync.localFile('music.db')).path;

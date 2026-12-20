@@ -2530,7 +2530,9 @@ class SongCatalog extends ChangeNotifier {
   /// - a medley "Miód/Nazywam się niebo" names the one of its two songs music.db has, none when
   ///   it has both; so does a title in two alphabets split by a fullwidth slash ("PARACHUTE
   ///   LIMIT／パラシュート・リミット" — both halves name PSY・S's one song, the Latin one by its
-  ///   `title_latin`; playlist of 2026-12-18).
+  ///   `title_latin`; playlist of 2026-12-18);
+  /// - a title in several languages split by " / " ("Štefan / Stephen / Штефан") names the one
+  ///   song its pieces name, never when a piece reads as a version.
   CatalogSong? _byTitlePart(String title, String artist) {
     title = title.replaceAll('／', '/');
     CatalogSong? exactly(String title) {
@@ -2551,6 +2553,26 @@ class SongCatalog extends ChangeNotifier {
       if (normalizeForSearch(rest).isNotEmpty &&
           normalizeForSearch(title.substring(0, colons.first)).isNotEmpty) {
         if (exactly(rest) case final song?) return song;
+      }
+    }
+    // "Štefan / Stephen / Штефан" (Hrdza, playlist "Pidvallia", 2026-12-20): the title in
+    // several languages — the one song any piece names, none when pieces name several songs.
+    // Never when a piece reads as a version: "Dance With Somebody / Long Before Rock 'N' Roll
+    // (Live @ Summer Sonic '09)" is a live medley, not the studio song.
+    final spaced = _outsideBracketsAll(title, ' / ');
+    if (spaced.isNotEmpty) {
+      final parts = <String>[];
+      var from = 0;
+      for (final at in [...spaced, title.length]) {
+        parts.add(title.substring(from, at).trim());
+        from = at + 3;
+      }
+      if (parts.every(
+            (p) => normalizeForSearch(p).replaceAll(' ', '').length >= 3,
+          ) &&
+          !parts.any((p) => readVersion(p) != null)) {
+        final found = {for (final part in parts) ?exactly(part)};
+        if (found.length == 1) return found.single;
       }
     }
     final slashes = _outsideBracketsAll(title, '/');
@@ -2589,7 +2611,8 @@ class SongCatalog extends ChangeNotifier {
   /// [findByName]'s steps after the exact ones (and [findByVideoTitle]'s, on its first reading):
   /// a band named after the artist, an artist with a channel's junk, a film's or game's song,
   /// the titles' cores, a censored title, names split at a title's dash (or quotes), the title
-  /// with an upload's own words after it ([_byTitlePrefix]).
+  /// with an upload's own words after it ([_byTitlePrefix]), last a cover the performer's upload
+  /// names inside its title ([_byCoverInTitle]).
   CatalogSong? _pastExactNames(List<String> titles, String artist) {
     for (final everyTitle in [false, true]) {
       for (final title in titles) {
@@ -2616,8 +2639,55 @@ class SongCatalog extends ChangeNotifier {
     for (final title in titles) {
       if (_byTitlePrefix(title, artist) case final song?) return song;
     }
-    return _bySimilarTitle(titles, artist) ?? _bySurname(titles, artist);
+    return _bySimilarTitle(titles, artist) ??
+        _bySurname(titles, artist) ??
+        _byCoverInTitle(titles, artist);
   }
+
+  /// "If Pumped Up Kicks was an 80s song... (Synthwave Cover)" by Philipp, "GTA 4 Theme Song
+  /// Piano Cover (Liberty City Nocturne)" by GTA Series Videos (playlist "Pidvallia",
+  /// 2026-12-20): an upload saying "cover", whose title holds one of the performer's titles as
+  /// whole words — the only one of their songs it holds, and a song music.db marks as a cover
+  /// ([CatalogSong.coverOf]). Only an artist music.db knows, a title of eight letters or more;
+  /// never a version, a project's song or a full album.
+  CatalogSong? _byCoverInTitle(List<String> titles, String artist) {
+    if (!titles.any(_coverWordInTitle.hasMatch)) return null;
+    final names = {artist, ?withoutFeatCredits(artist)};
+    final named = {for (final name in names) ?artistNamed(name)};
+    if (named.isEmpty) return null;
+    final credits = [for (final name in names) _creditsArtist(name)];
+    final byArtist = _songsByArtist ??= _indexBy(
+      'wykonawcy utworów',
+      (s) => s._normalizedArtists,
+    );
+    final songs = {
+      for (final name in named)
+        for (final song
+            in byArtist[normalizeForSearch(name)] ?? const <CatalogSong>[])
+          if (credits.any((c) => c(song))) song,
+    };
+    for (final title in titles) {
+      final key = ' ${normalizeForSearch(title)} ';
+      final inside = {
+        for (final song in songs)
+          for (final own in song._normalizedTitles)
+            if (own.replaceAll(' ', '').length >= 8 && key.contains(' $own '))
+              song,
+      };
+      if (inside.isEmpty) continue;
+      final song = inside.length == 1 ? inside.single : null;
+      return song != null &&
+              song.coverOf != null &&
+              song.version == null &&
+              song.project == null &&
+              !song.isFullAlbum
+          ? song
+          : null;
+    }
+    return null;
+  }
+
+  static final _coverWordInTitle = RegExp(r'\bcover\b', caseSensitive: false);
 
   /// For an artist named by one word, a surname ("Chopin - Prelude in E Minor op 28 no 4" —
   /// music.db's "Fryderyk Chopin"; playlist of 2026-12-18): the song titled so (versions kept

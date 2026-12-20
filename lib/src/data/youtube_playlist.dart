@@ -62,13 +62,20 @@ String? extractPlaylistId(String raw) {
 /// subtitles ("… - English Sub & Singable Lyrics", [_withoutSubtitlePart]) and a leading square
 /// bracket naming the game ("[ Fatal Frame 2 ] Chou - …", [_withoutLeadingWork]); a cover the channel plays described after the
 /// dash is the channel's ([_styledCover]), and a pipe part made of the channel's words may be
-/// the artist ([_channelPipeArtist]).
+/// the artist ([_channelPipeArtist]). A version after a pipe stays the title's ("| Sad Piano
+/// Version" — [_pipeVersionAsBracket]), subtitles junk goes whole ("PL (polskie napisy)" —
+/// [_withoutTrailingLyricsWords]) and a description between emoji at the end isn't the artist's
+/// ("Held 🎵 Gothic Hip Hop 🎶" — [_withoutEmojiWrappedTail]).
 ///
 /// With [artistNamed] (`SongCatalog.artistNamed`) — for names that are stored or asked for — a
 /// video whose artist could only come from a channel music.db doesn't know as an artist is
 /// read by [channelVideoReadings] ("General Woo U mom zivotu" by a fan's channel), a title that
 /// is only a known artist takes its first hashtag as the song ("Łona #hot16challenge"), and
-/// "The Cure | Talk Talk | Foghorn - muzyka na jesień" names those artists; an unknown artist
+/// "The Cure | Talk Talk | Foghorn - muzyka na jesień" names those artists, "Daft Punk | Something
+/// About Us | Pomplamoose" by the performer's channel is its cover ([_coverBetweenPipes]), so is
+/// "where is my mind? - pixies (cover) by alicia widar", 'P3 Christine Live: AURORA "Believer"'
+/// is AURORA's ([_showThenQuoted]), a version after a swapped upload's performer ("… - Martin
+/// Miller & Kirk Fletcher - Live in Studio") is the song's; an unknown artist
 /// that is only a stylised spelling of the channel's name takes the channel's
 /// ([_channelSpelling]).
 ({String artist, String title}) parseYouTubeTrack(
@@ -225,7 +232,7 @@ _readYouTubeTrack(
   String? Function(String name)? artistNamed,
 ) {
   videoTitle = foldStyledLetters(
-    _orIfEmpty(withoutEmoji(videoTitle), videoTitle),
+    _orIfEmpty(withoutEmoji(_withoutEmojiWrappedTail(videoTitle)), videoTitle),
   );
   channel = foldStyledLetters(_orIfEmpty(withoutEmoji(channel), channel));
   var title = videoTitle
@@ -262,12 +269,13 @@ _readYouTubeTrack(
     title = '$artist - $song';
   } else if (artistNamed != null) {
     title =
+        _coverBetweenPipes(title, channel, artistNamed) ??
         _pipedArtists(title, artistNamed) ??
         _knownArtistPipe(title, channel, artistNamed) ??
         _pipePartWithArtist(title, artistNamed) ??
         title;
   }
-  title = title.replaceAll(_pipeSuffix, '');
+  title = _pipeVersionAsBracket(title).replaceAll(_pipeSuffix, '');
   title = _withoutUploadJunk(_withoutJunkBrackets(title));
   final withHashtags = title;
   final hashtags = [
@@ -348,6 +356,15 @@ _readYouTubeTrack(
       final original = split == null ? null : artistNamed?.call(split.$1);
       if (original != null && readCoverCredit(song) == null) {
         song = '$song ($original cover)';
+      } else if (split != null && original == null && artistNamed != null) {
+        // "where is my mind? - pixies (cover) by alicia widar" (playlist "Pidvallia",
+        // 2026-12-20, sent as her "pixies (cover)"): the title first, then the original's
+        // artist music.db knows with the credit.
+        if (readCoverCredit(split.$2) case (:final title, performer: null)) {
+          if (artistNamed(title) case final covered?) {
+            song = '${split.$1} ($covered cover)';
+          }
+        }
       }
     } else {
       fromChannel = split == null || _isJunkOnly(split.$2, split.$1, channel);
@@ -363,6 +380,15 @@ _readYouTubeTrack(
               case (:final performer, :final cover)) {
             artist = performer;
             song = cover;
+          } else if (_trailingVersionPart(swappable.$2)
+              case (final performer, final version)
+              when _artistAfterTitle(swappable.$1, performer, artistNamed) !=
+                  null) {
+            // "Get Lucky (Daft Punk & Pharrell Williams Cover) - Martin Miller & Kirk
+            // Fletcher - Live in Studio" (playlist "Pidvallia", 2026-12-20, sent with the
+            // version in the artist): the version after the performer is the song's.
+            artist = _artistAfterTitle(swappable.$1, performer, artistNamed)!;
+            song = '${swappable.$1} ($version)';
           } else if (_artistAfterTitle(swappable.$1, swappable.$2, artistNamed)
               case final named?) {
             artist = named;
@@ -579,6 +605,26 @@ String? _artistAfterTitle(
   return artistNamed(name.substring(0, bracket.start).trim());
 }
 
+/// [part] split at its last spaced dash when what follows names a version ([versionKindOf],
+/// not only a release): "Martin Miller & Kirk Fletcher - Live in Studio" is the performer and
+/// "Live in Studio"; `null` otherwise.
+(String, String)? _trailingVersionPart(String part) {
+  final dashes = [
+    for (final m in RegExp(r'\s[-–—]\s').allMatches(part))
+      if (_depthAt(part, m.start) == 0) m,
+  ];
+  if (dashes.isEmpty) return null;
+  final rest = part.substring(0, dashes.last.start).trim();
+  final version = part.substring(dashes.last.end).trim();
+  if (rest.isEmpty ||
+      versionKindOf(version) == null ||
+      namesRelease(version) ||
+      _junkAnywhere.hasMatch(version)) {
+    return null;
+  }
+  return (rest, version);
+}
+
 final _withCredit = RegExp(r'^(.+?)\s+with\s+\S', caseSensitive: false);
 
 // "Walk off the Earth (Lady Gaga Cover) Ft. Roomie": the performer, the covered artist, a guest.
@@ -686,6 +732,30 @@ String withoutEmoji(String text) {
       .trim();
 }
 
+/// [text] without a description set between emoji at its end: '"NUR weißt DU nichts DAVON" -
+/// Held 🎵 Gothic Hip Hop 🎶' by Jorgenson (playlist "Pidvallia", 2026-12-20) is Held's song,
+/// "Gothic Hip Hop" the series it belongs to — [withoutEmoji] alone left "Held Gothic Hip Hop"
+/// as the artist. Only with words before it, and never a version's marker ("🔥 Remix 🔥").
+String _withoutEmojiWrappedTail(String text) {
+  final emoji = _emoji.allMatches(text).toList();
+  if (emoji.length < 2) return text;
+  final last = emoji.last;
+  if (text.substring(last.end).trim().isNotEmpty) return text;
+  // The emoji right before the description, past any run of emoji at the end.
+  for (var i = emoji.length - 2; i >= 0; i--) {
+    final between = text.substring(emoji[i].end, emoji[i + 1].start);
+    if (between.trim().isEmpty) continue;
+    final before = text.substring(0, emoji[i].start);
+    if (normalizeForSearch(withoutEmoji(before)).isEmpty ||
+        normalizeForSearch(between).isEmpty ||
+        _versionMarker.hasMatch(between)) {
+      return text;
+    }
+    return before.trimRight();
+  }
+  return text;
+}
+
 String _orIfEmpty(String text, String fallback) =>
     text.isEmpty ? fallback : text;
 
@@ -748,6 +818,62 @@ String? _pipedArtists(String title, String? Function(String name) artistNamed) {
   final last = _splitSpaced(parts.last);
   if (last == null || artistNamed(parts.first) == null) return null;
   return '${[...parts.take(parts.length - 1), last.$1].join(', ')} - ${last.$2}';
+}
+
+/// "Daft Punk | Something About Us | Pomplamoose" by PomplamooseMusic (playlist "Pidvallia",
+/// 2026-12-20, sent as the channel's "Daft Punk"): "`<original artist> | <title> | <performer>`",
+/// the last part the channel's artist ([_channelArtist]) and the first one an artist music.db
+/// knows ([artistNamed]) while the middle one isn't — the performer's cover, as "performer -
+/// title (original cover)". `null` for any other title: "Les Yeux Noirs (Dark Eyes) | Django
+/// Reinhardt | Pomplamoose" names the title first, and [_pipeSuffix] keeps it.
+String? _coverBetweenPipes(
+  String title,
+  String channel,
+  String? Function(String name) artistNamed,
+) {
+  if (_splitSpaced(title) != null) return null;
+  final parts = title.split(_pipe).map((p) => p.trim()).toList();
+  if (parts.length != 3 || parts.any((p) => p.isEmpty)) return null;
+  String key(String name) =>
+      normalizeForSearch(withoutFeatCredits(name) ?? name).replaceAll(' ', '');
+  final channelArtist = _channelArtist(channel, title, artistNamed);
+  final performer = key(channelArtist);
+  // The channel's name may be one of the artist's synonyms ("PomplamooseMusic").
+  final known = artistNamed(withoutFeatCredits(parts.last) ?? parts.last);
+  if (performer.isEmpty ||
+      (key(parts.last) != performer &&
+          (known == null ||
+              known !=
+                  artistNamed(
+                    withoutFeatCredits(channelArtist) ?? channelArtist,
+                  )))) {
+    return null;
+  }
+  final original = artistNamed(parts.first);
+  if (original == null || artistNamed(parts[1]) != null) return null;
+  return '${parts.last} - ${parts[1]} ($original cover)';
+}
+
+/// [title] with the part after its first pipe written as a bracket when that part names a
+/// version ([versionKindOf]: "Rick & Morty - Evil Morty | Sad Piano Version" — playlist
+/// "Pidvallia", 2026-12-20, sent as "Evil Morty", while music.db has "Evil Morty Sad Piano
+/// Version"): another recording, not the channel's or the upload's words, which [_pipeSuffix]
+/// cuts. A release's name ("| Radio Edit") or upload junk ("| Official Video") isn't one.
+String _pipeVersionAsBracket(String title) {
+  final first = _pipe.firstMatch(title);
+  if (first == null || first.start == 0) return title;
+  final rest = title.substring(first.end);
+  final next = _pipe.firstMatch(rest);
+  final part = (next == null ? rest : rest.substring(0, next.start)).trim();
+  if (part.isEmpty ||
+      part.split(_spaces).length > 5 ||
+      versionKindOf(part) == null ||
+      namesRelease(part) ||
+      _junkAnywhere.hasMatch(part)) {
+    return title;
+  }
+  return '${title.substring(0, first.start)} ($part)'
+      '${next == null ? '' : rest.substring(next.start)}';
 }
 
 // "• WOLNYM TEMPEM • Agnieszka Musiał • błogo": bullets between a title's parts, with spaces
@@ -1036,6 +1162,11 @@ String? _withoutSubtitlePart(String title) {
 
 // Languages a lyrics upload names after "Lyrics", normalised ([normalizeForSearch]).
 const _lyricsLanguageWords = {
+  'pl',
+  'polskie',
+  'polskimi',
+  'po',
+  'polsku',
   'english',
   'eng',
   'espanol',
@@ -1073,38 +1204,56 @@ const _lyricsMarkerWords = {
   'traducao',
   'translation',
   'napisy',
+  'napisami',
   'tlumaczenie',
 };
 
 /// [title] without a run of lyrics / subtitle words and languages run on at its end, with no
 /// separator of its own: "When You're Gone - Akira Yamaoka & Mary Elizabeth McGlynn Lyrics
 /// Español English" (a friend's link, 2026-12-17) is "When You're Gone - Akira Yamaoka & Mary
-/// Elizabeth McGlynn". Only after the last " - " and only when words are left before the run
-/// there; the run needs a lyrics / subtitles word ([_lyricsMarkerWords]), not just a language.
-/// `null` when there's no such run.
+/// Elizabeth McGlynn", "Sabaton - The Hammer Has Fallen PL (polskie napisy)" (playlist
+/// "Pidvallia", 2026-12-20) "Sabaton - The Hammer Has Fallen", "… with lyrics/subs" goes too.
+/// A bracket is one piece of the run, whole or not at all — the cut never ends inside it (the
+/// Sabaton upload was sent as "The Hammer Has Fallen PL (polskie"). After the last " - " only,
+/// with words left before the run there; without a " - ", only a run holding a bracket ("Song
+/// (napisy PL)"). The run needs a lyrics / subtitles word ([_lyricsMarkerWords]), not just a
+/// language. `null` when there's no such run.
 String? _withoutTrailingLyricsWords(String title) {
   final dashes = [
     for (final m in RegExp(r'\s[-–—]\s').allMatches(title))
       if (_depthAt(title, m.start) == 0) m,
   ];
-  if (dashes.isEmpty) return null;
-  final words = title.substring(dashes.last.end).split(' ');
-  var keep = words.length;
+  final start = dashes.isEmpty ? 0 : dashes.last.end;
+  final pieces = [
+    for (final m in _wordOrBracket.allMatches(title.substring(start))) m[0]!,
+  ];
+  var keep = pieces.length;
   var marked = false;
+  var bracketed = false;
   while (keep > 1) {
-    final word = normalizeForSearch(words[keep - 1]);
-    if (_lyricsMarkerWords.contains(word)) {
-      marked = true;
-    } else if (!_lyricsLanguageWords.contains(word) &&
-        !_subtitleWords.contains(word)) {
+    final piece = pieces[keep - 1];
+    final words = normalizeForSearch(piece).split(' ')..remove('');
+    if (words.isEmpty ||
+        !words.every(
+          (w) =>
+              _lyricsMarkerWords.contains(w) ||
+              _lyricsLanguageWords.contains(w) ||
+              _subtitleWords.contains(w),
+        )) {
       break;
     }
+    if (words.any(_lyricsMarkerWords.contains)) marked = true;
+    if (_anyBracket.hasMatch(piece)) bracketed = true;
     keep--;
   }
-  if (!marked || keep == words.length) return null;
-  return '${title.substring(0, dashes.last.end)}${words.take(keep).join(' ')}'
-      .trim();
+  if (!marked || keep == pieces.length || (dashes.isEmpty && !bracketed)) {
+    return null;
+  }
+  return '${title.substring(0, start)}${pieces.take(keep).join(' ')}'.trim();
 }
+
+// A bracket whole, or a word outside one.
+final _wordOrBracket = RegExp(r'[(\[【（［][^()\[\]【】（）［］]*[)\]】）］]|[^\s(\[【（［]+');
 
 /// [text] is made only of [_subtitleWords], not only of "and" / "with".
 bool _isSubtitleJunk(String text) {
@@ -1286,6 +1435,7 @@ List<String> titlesToMatch(String title) {
     if (clean.isNotEmpty) clean,
     if (gluedCollaborator(clean) case (:final title, guest: _)) title,
     ?_slashAsBracket(clean),
+    ?_withoutTrailingLyricsWords(clean),
     ?withoutLatinGloss(clean),
     ?_beforeBackslash(clean),
     ?_leadingQuoted(clean),
@@ -1835,6 +1985,9 @@ String _featSpelled(String artist) {
     return artist.isEmpty || song.isEmpty ? null : (artist, song);
   }
   if (_splitCornerQuoted(title) case final split?) return split;
+  if (artistNamed != null) {
+    if (_showThenQuoted(title, artistNamed) case final split?) return split;
+  }
   final m =
       _quotedAfterName.firstMatch(title) ??
       _singleQuotedAfterName.firstMatch(title);
@@ -1877,6 +2030,37 @@ String _featSpelled(String artist) {
   // 'Phantom Brave "BAR" OST': the song of the work's soundtrack, music.db's "Phantom Brave OST".
   if (soundtrack) artist = '$artist OST';
   return (artist, song);
+}
+
+/// 'P3 Christine Live: AURORA "Believer" (Imagine Dragons cover)' by NRK P3 (playlist
+/// "Pidvallia", 2026-12-20): a show's name before a colon, then `<artist> "<title>"` with an
+/// artist music.db knows ([artistNamed]) — the artist and the title, with a version's or a
+/// cover's bracket after the quotes kept on it. `null` for any other title, also when anything
+/// else follows the quotes.
+(String, String)? _showThenQuoted(
+  String title,
+  String? Function(String name) artistNamed,
+) {
+  final at = _outsideBrackets(title, ': ');
+  if (at <= 0) return null;
+  final m = _quotedAfterName.firstMatch(title.substring(at + 2).trim());
+  if (m == null) return null;
+  final artist = m.group(1)!.trim();
+  final song = m.group(2)!.trim();
+  final rest = m.group(3)!;
+  if (song.isEmpty ||
+      artistNamed(artist) == null ||
+      normalizeForSearch(rest.replaceAll(_anyBracket, ' ')).isNotEmpty) {
+    return null;
+  }
+  return (
+    artist,
+    [
+      song,
+      for (final bracket in _anyBracket.allMatches(rest))
+        if (_versionMarker.hasMatch(bracket.group(1)!)) bracket.group(0)!,
+    ].join(' '),
+  );
 }
 
 // "Fifa 2000 Soundtrack", "Tekken 5 OST": a game's or film's compilation named first.
