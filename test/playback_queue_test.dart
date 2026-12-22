@@ -11,6 +11,7 @@ import 'package:music_database_app/src/data/hidden_songs.dart';
 import 'package:music_database_app/src/data/local_library.dart';
 import 'package:music_database_app/src/data/mood_filter.dart';
 import 'package:music_database_app/src/data/playlist_library.dart';
+import 'package:music_database_app/src/data/recording_trims.dart';
 import 'package:music_database_app/src/data/saved_songs.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/data/source_settings.dart';
@@ -178,6 +179,25 @@ void main() {
       expect(backend.opened, hasLength(2));
     },
   );
+
+  test('"Poprzedni" counts its 5 s from a trimmed start', () async {
+    const start = Duration(minutes: 1, seconds: 4);
+    player.trimOf = (track) => track.title == 'b'
+        ? const RecordingTrim(start: start)
+        : RecordingTrim.none;
+    await queue.start([_file('a'), _file('b')], 1);
+
+    backend.at(start + const Duration(seconds: 12));
+    await flush();
+    expect(await queue.previous(), isNull);
+    expect(backend.seeks.last, start);
+    expect(backend.opened, ['/music/b.mp3']);
+
+    backend.at(start + const Duration(seconds: 3));
+    await flush();
+    expect((await queue.previous())?.played, isTrue);
+    expect(backend.opened.last, '/music/a.mp3');
+  });
 
   test('"Następny" plays the next song, and does nothing at the end', () async {
     await queue.start([_file('a'), _file('b')], 0);

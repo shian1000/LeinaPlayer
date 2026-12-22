@@ -232,7 +232,7 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   `next()`: `next()` gives up on a song that fails and leaves the player empty — just_audio
   idle, which `MediaSession` reports as loading — so the notification hung on "loading"
   with nothing playing and no message (seen on the Pixel). "Poprzedni" uses
-  `PlayerController.currentPosition` (5 s rule). Entries are `SearchHit`s, resolved only when
+  `PlayerController.currentPosition` (5 s rule, counted from the trim's start). Entries are `SearchHit`s, resolved only when
   played (YouTube stream URLs expire). `just_audio`'s `play()` future completes only when
   playback stops — never await it. So `PlayerController.playing` turns true only a while after
   `play()` returns (when just_audio reports it): don't check it right after starting a song (test

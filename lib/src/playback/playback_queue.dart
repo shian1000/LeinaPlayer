@@ -234,8 +234,8 @@ class PlaybackQueue extends ChangeNotifier {
   /// by the next one, and the finished downloads would push useful songs out of the cache.
   final Duration prefetchDelay;
 
-  /// Within this much of a song's start, "Poprzedni" goes to the previous song; later it
-  /// restarts the current one.
+  /// Within this much of a song's start (where its trim starts, if set), "Poprzedni" goes to the
+  /// previous song; later it restarts the current one.
   static const restartThreshold = Duration(seconds: 5);
 
   final TrackPlayer _tracks;
@@ -978,8 +978,8 @@ class PlaybackQueue extends ChangeNotifier {
     void Function(String status)? onStatus,
   }) async {
     final player = _tracks.player;
-    if (!hasPrevious ||
-        (restart && player.currentPosition > restartThreshold)) {
+    final heard = player.currentPosition - (player.trim.start ?? Duration.zero);
+    if (!hasPrevious || (restart && heard > restartThreshold)) {
       await player.seek(Duration.zero);
       return null;
     }

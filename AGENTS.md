@@ -616,6 +616,9 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   only prints a warning — one test "removed" a song that way for weeks without removing it. Wait
   for a row that is on the screen (or set a taller `tester.view.physicalSize`), and `expect` the
   change itself after the wait; a passing test that takes over 30 s is this.
+- A test that plays a song gives `PlayerController` a fake `backend:`: the real one has no plugin
+  in tests, so the song fails and is looked for on YouTube, whose retry timer now and then
+  outlives the test ("A Timer is still pending" — a random failure).
 - After `tester.scrollUntilVisible(…)` call `await tester.pump()` before tapping what it found:
   it ends with an `ensureVisible` jump but draws no frame, so `tap` aims where the last drag left
   the widget. Where that is can depend on the screen's content — the listening stats test

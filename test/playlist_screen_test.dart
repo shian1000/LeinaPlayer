@@ -40,6 +40,43 @@ import 'data/fixtures.dart';
 import 'support/waiting.dart';
 import 'support/youtube_api_fakes.dart';
 
+/// Plays anything at once. The real player has no plugin in tests: a song it failed to play was
+/// looked for on YouTube, whose retry timer sometimes outlived the test.
+class _Backend implements AudioBackend {
+  final _state = StreamController<({bool playing, bool completed})>.broadcast();
+
+  @override
+  Stream<Duration> get position => const Stream.empty();
+  @override
+  Stream<Duration?> get duration => const Stream.empty();
+  @override
+  Stream<({bool playing, bool completed})> get state => _state.stream;
+  @override
+  Stream<MediaSkip> get skips => const Stream.empty();
+  @override
+  Future<void> open(NowPlaying track) async {}
+  @override
+  void showParked(NowPlaying track) {}
+  @override
+  Future<void> crossfadeTo(
+    NowPlaying track,
+    Duration fade, {
+    Duration start = Duration.zero,
+  }) => play();
+  @override
+  Future<void> play() async => _state.add((playing: true, completed: false));
+  @override
+  Future<void> pause() async => _state.add((playing: false, completed: false));
+  @override
+  Future<void> fadeOutAndPause(Duration fade) => pause();
+  @override
+  Future<void> setMuted(bool muted) async {}
+  @override
+  Future<void> seek(Duration position) async {}
+  @override
+  Future<void> dispose() => _state.close();
+}
+
 void main() {
   sqfliteFfiInit();
 
@@ -144,7 +181,7 @@ void main() {
       folders = LibraryFolders();
       liked = LikedSongs();
       bookmarks = PlaylistBookmarks();
-      player = PlayerController();
+      player = PlayerController(backend: _Backend.new);
       outbox = Outbox(
         storageRoot: () async => storage,
         factoryOverride: databaseFactoryFfi,
