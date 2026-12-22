@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/account.dart';
+import '../data/account_sync.dart';
 import '../data/app_updates.dart';
 import '../data/database_sync.dart';
 import '../data/later_links.dart';
@@ -9,8 +11,8 @@ import '../data/listening_log.dart';
 import '../data/moods.dart';
 import '../data/outbox.dart';
 import '../data/playlist_library.dart';
-import '../data/playlist_sync.dart';
 import '../data/saved_songs.dart';
+import '../data/sync_everything.dart';
 import '../data/sync_sources.dart';
 import '../l10n.dart';
 import '../theme.dart';
@@ -22,8 +24,7 @@ import '../data/formats.dart';
 /// One part of the account that syncs with MusicDatabase.
 typedef _SyncPart = ({
   String name,
-  bool syncing,
-  PlaylistSyncResult? Function() last,
+  AccountSync data,
   Future<void> Function() sync,
 });
 
@@ -46,15 +47,13 @@ List<_SyncPart> _accountSyncParts(BuildContext context) {
     if (playlists != null)
       (
         name: l10n.syncTilesPlaylists,
-        syncing: playlists.syncing,
-        last: () => playlists.lastSync,
+        data: playlists,
         sync: () async => playlists.sync(await servers()),
       ),
     if (moods != null)
       (
         name: l10n.syncTilesMoods,
-        syncing: moods.syncing,
-        last: () => moods.lastSync,
+        data: moods,
         sync: () async {
           final addresses = await servers();
           await account.refreshPermissions(addresses);
@@ -64,29 +63,25 @@ List<_SyncPart> _accountSyncParts(BuildContext context) {
     if (folders != null)
       (
         name: l10n.syncTilesFolders,
-        syncing: folders.syncing,
-        last: () => folders.lastSync,
+        data: folders,
         sync: () async => folders.sync(await servers()),
       ),
     if (listens != null)
       (
         name: l10n.syncTilesListeningStats,
-        syncing: listens.syncing,
-        last: () => listens.lastSync,
+        data: listens,
         sync: () async => listens.sync(await servers()),
       ),
     if (songs != null)
       (
         name: l10n.syncTilesSavedSongs,
-        syncing: songs.syncing,
-        last: () => songs.lastSync,
+        data: songs,
         sync: () async => songs.sync(await servers()),
       ),
     if (links != null)
       (
         name: l10n.syncTilesLaterLinks,
-        syncing: links.syncing,
-        last: () => links.lastSync,
+        data: links,
         sync: () async => links.sync(await servers()),
       ),
   ];
@@ -104,12 +99,12 @@ class AccountSyncTile extends StatelessWidget {
     if (parts.isEmpty) return const SizedBox.shrink();
 
     final error = Theme.of(context).colorScheme.error;
-    final syncing = parts.any((p) => p.syncing);
+    final syncing = parts.any((p) => p.data.syncing);
     final failed = [
       for (final p in parts)
-        if (p.last()?.problem != null) p,
+        if (p.data.lastSync?.problem != null) p,
     ];
-    final done = [for (final p in parts) p.last()?.at].nonNulls.toList()
+    final done = [for (final p in parts) p.data.lastSync?.at].nonNulls.toList()
       ..sort();
     final String subtitle;
     if (syncing) {
@@ -117,7 +112,7 @@ class AccountSyncTile extends StatelessWidget {
     } else if (failed.isNotEmpty) {
       subtitle = l10n.syncTilesPartsFailed(
         failed.map((p) => p.name).join(', '),
-        failed.first.last()!.problem!,
+        failed.first.data.lastSync!.problem!,
       );
     } else if (done.isEmpty) {
       subtitle = l10n.syncTilesNeverSynced;
@@ -150,89 +145,134 @@ class AccountSyncTile extends StatelessWidget {
   }
 }
 
-/// "Synchronizuj wszystko", on top of Synchronizacja: the account's library, the catalog,
-/// sending the waiting requests and the update check, one after another — each as its own tile
-/// at the end of its function's screen does it, from the sources switched on there.
-class SyncEverythingTile extends StatefulWidget {
-  const SyncEverythingTile({super.key});
+/// A row's progress bar while its function syncs, under the row's subtitle.
+class SyncBar extends StatelessWidget {
+  const SyncBar({super.key, required this.value, this.failed = false});
 
-  @override
-  State<SyncEverythingTile> createState() => SyncEverythingTileState();
-}
-
-class SyncEverythingTileState extends State<SyncEverythingTile> {
-  bool _running = false;
-  List<String>? _failed;
-  DateTime? _finishedAt;
-
-  Future<void> _syncEverything() async {
-    // Everything is looked up before the first await (see [_accountSyncParts]).
-    final loggedIn = AccountScope.maybeOf(context)?.loggedIn ?? false;
-    final catalog = DatabaseSyncScope.of(context);
-    final parts = loggedIn && catalog.usesServer(SyncFeature.library)
-        ? _accountSyncParts(context)
-        : <_SyncPart>[];
-    final outbox = OutboxScope.maybeOf(context);
-    final updates = AppUpdatesScope.maybeOf(context);
-    setState(() {
-      _running = true;
-      _failed = null;
-    });
-    final failed = <String>[];
-    try {
-      for (final part in parts) {
-        await part.sync();
-      }
-      if (parts.any((p) => p.last()?.problem != null)) {
-        failed.add(l10n.syncTilesFailedLibrary);
-      }
-      if (catalog.hasSource && !await catalog.syncNow()) {
-        failed.add(l10n.syncTilesFailedDatabase);
-      }
-      if (outbox != null &&
-          outbox.waiting > 0 &&
-          catalog.usesServer(SyncFeature.requests)) {
-        final sent = await outbox.send(
-          await catalog.serverAddresses(),
-          manual: true,
-        );
-        if (sent.problem != null) failed.add(l10n.syncTilesFailedRequests);
-      }
-      if (updates != null && updates.configured) {
-        await updates.check();
-        if (updates.problem != null) failed.add(l10n.syncTilesFailedUpdates);
-      }
-    } catch (e) {
-      debugPrint('Syncing everything failed: $e');
-      failed.add(l10n.syncTilesError('$e'));
-    } finally {
-      if (mounted) {
-        setState(() {
-          _running = false;
-          _failed = failed;
-          _finishedAt = DateTime.now();
-        });
-      }
-    }
-  }
+  /// 0–1; `null` moves without saying how much is done.
+  final double? value;
+  final bool failed;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: LinearProgressIndicator(
+        value: value,
+        minHeight: 4,
+        borderRadius: palette.radius(2),
+        color: failed ? Theme.of(context).colorScheme.error : palette.accent,
+        backgroundColor: palette.surfaceHigh,
+      ),
+    );
+  }
+}
+
+/// The subtitle of [step]'s row on Synchronizacja: how it stands with a bar while it syncs — in
+/// "Synchronizuj wszystko" or by itself —, else [idle].
+class SyncStepSubtitle extends StatelessWidget {
+  const SyncStepSubtitle({super.key, required this.step, required this.idle});
+
+  final SyncStep step;
+  final Widget idle;
+
+  @override
+  Widget build(BuildContext context) {
+    final everything = SyncEverythingScope.maybeOf(context);
+    final stage = everything?.stageOf(step);
+    if (stage != null) {
+      return _withBar(
+        switch (stage) {
+          SyncStage.waiting => l10n.syncTilesStepWaiting,
+          SyncStage.running => l10n.syncTilesSyncing,
+          SyncStage.done => l10n.syncTilesStepDone,
+          SyncStage.nothing => l10n.syncTilesStepNothing,
+          SyncStage.failed => l10n.syncTilesStepFailed,
+        },
+        SyncBar(
+          value: everything!.progressOf(step),
+          failed: stage == SyncStage.failed,
+        ),
+      );
+    }
+    final ValueListenable<double?>? alone;
+    switch (step) {
+      case SyncStep.database:
+        final database = DatabaseSyncScope.of(context);
+        alone = database.downloading ? database.progress : null;
+      case SyncStep.requests:
+        final outbox = OutboxScope.maybeOf(context);
+        alone = outbox != null && outbox.sending ? outbox.progress : null;
+      case SyncStep.library:
+        final loggedIn = AccountScope.maybeOf(context)?.loggedIn ?? false;
+        alone =
+            loggedIn && _accountSyncParts(context).any((p) => p.data.syncing)
+            ? _unknownProgress
+            : null;
+      case SyncStep.updates:
+        alone = AppUpdatesScope.maybeOf(context)?.checking ?? false
+            ? _unknownProgress
+            : null;
+      case SyncStep.errorReports:
+        alone = null;
+    }
+    if (alone == null) return idle;
+    return _withBar(
+      step == SyncStep.updates
+          ? l10n.aboutScreenChecking
+          : l10n.syncTilesSyncing,
+      ValueListenableBuilder(
+        valueListenable: alone,
+        builder: (_, value, _) => SyncBar(value: value),
+      ),
+    );
+  }
+
+  static const _unknownProgress = AlwaysStoppedAnimation<double?>(null);
+
+  static Widget _withBar(String text, Widget bar) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [Text(text), bar],
+  );
+}
+
+/// "Synchronizuj wszystko", on top of Synchronizacja: runs [SyncEverything] — the account's
+/// library, the catalog, sending the waiting requests and the update check — from the sources
+/// switched on for each.
+class SyncEverythingTile extends StatelessWidget {
+  const SyncEverythingTile({super.key});
+
+  static bool _syncsLibrary(BuildContext context) =>
+      (AccountScope.maybeOf(context)?.loggedIn ?? false) &&
+      DatabaseSyncScope.of(context).usesServer(SyncFeature.library);
+
+  static String _name(SyncStep step) => switch (step) {
+    SyncStep.library => l10n.syncTilesFailedLibrary,
+    SyncStep.database => l10n.syncTilesFailedDatabase,
+    SyncStep.requests => l10n.syncTilesFailedRequests,
+    SyncStep.errorReports => l10n.settingsScreenErrorReports,
+    SyncStep.updates => l10n.syncTilesFailedUpdates,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final everything = SyncEverythingScope.maybeOf(context);
+    if (everything == null) return const SizedBox.shrink();
+    final palette = context.palette;
     final error = Theme.of(context).colorScheme.error;
-    final failed = _failed;
-    final at = _finishedAt;
     final sync = DatabaseSyncScope.of(context);
+    final library = _syncsLibrary(context)
+        ? _accountSyncParts(context)
+        : const <_SyncPart>[];
+    final outbox = OutboxScope.maybeOf(context);
+    final updates = AppUpdatesScope.maybeOf(context);
     final parts = [
-      if ((AccountScope.maybeOf(context)?.loggedIn ?? false) &&
-          sync.usesServer(SyncFeature.library))
-        l10n.syncTilesPartLibrary,
+      if (_syncsLibrary(context)) l10n.syncTilesPartLibrary,
       if (sync.hasSource) l10n.syncTilesPartDatabase,
-      if (OutboxScope.maybeOf(context) != null &&
-          sync.usesServer(SyncFeature.requests))
+      if (outbox != null && sync.usesServer(SyncFeature.requests))
         l10n.syncTilesPartRequests,
-      if (AppUpdatesScope.maybeOf(context)?.configured ?? false)
-        l10n.syncTilesPartUpdates,
+      if (updates?.configured ?? false) l10n.syncTilesPartUpdates,
     ];
     final covers = parts.isEmpty
         ? l10n.syncTilesNothing
@@ -242,19 +282,30 @@ class SyncEverythingTileState extends State<SyncEverythingTile> {
             parts.sublist(0, parts.length - 1).join(', '),
             parts.last,
           );
+    final running = everything.running;
+    final failed = everything.failed;
+    final at = everything.finishedAt;
     final String subtitle;
-    if (_running) {
+    if (running) {
       subtitle = l10n.syncTilesSyncing;
-    } else if (failed != null && failed.isNotEmpty) {
-      subtitle = l10n.syncTilesEverythingFailed(failed.join(', '));
-    } else if (failed != null && at != null) {
+    } else if (failed.isNotEmpty) {
+      subtitle = l10n.syncTilesEverythingFailed(
+        [
+          for (final step in failed)
+            switch (everything.errorOf(step)) {
+              null => _name(step),
+              final e => '${_name(step)} (${l10n.syncTilesError('$e')})',
+            },
+        ].join(', '),
+      );
+    } else if (at != null) {
       subtitle = l10n.syncTilesSyncedAt(clockTime(at));
     } else {
       subtitle = '${covers[0].toUpperCase()}${covers.substring(1)}';
     }
-    final problem = failed != null && failed.isNotEmpty && !_running;
+    final problem = failed.isNotEmpty && !running;
     return ListTile(
-      enabled: !_running,
+      enabled: !running,
       leading: ThemedIcon(
         problem ? Icons.sync_problem : Icons.cloud_sync_outlined,
         color: problem ? error : palette.accent,
@@ -263,14 +314,23 @@ class SyncEverythingTileState extends State<SyncEverythingTile> {
         l10n.syncTilesSyncEverything,
         style: TextStyle(color: palette.accent, fontWeight: FontWeight.bold),
       ),
-      subtitle: Text(subtitle, style: problem ? TextStyle(color: error) : null),
-      trailing: _running
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : null,
-      onTap: _running ? null : _syncEverything,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(subtitle, style: problem ? TextStyle(color: error) : null),
+          if (running) SyncBar(value: everything.progress),
+        ],
+      ),
+      onTap: running
+          ? null
+          : () => everything.run(
+              database: sync,
+              library: [
+                for (final part in library) (data: part.data, sync: part.sync),
+              ],
+              outbox: outbox,
+              updates: updates,
+            ),
     );
   }
 }

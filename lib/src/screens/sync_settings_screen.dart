@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../data/account.dart';
+import '../data/app_updates.dart';
 import '../data/database_sync.dart';
 import '../data/outbox.dart';
+import '../data/sync_everything.dart';
 import '../data/sync_sources.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/feature_info.dart';
+import 'about_screen.dart';
 import 'account_screen.dart';
 import 'database_download_tiles.dart';
 import 'feature_infos.dart';
@@ -45,7 +48,15 @@ IconData _sourceIcon(SyncSource source) => switch (source) {
   SyncSource.privateServer => Icons.dns_outlined,
 };
 
-/// "Ustawienia › Synchronizacja": every function the phone syncs, each opening its own sources.
+SyncStep _step(SyncFeature feature) => switch (feature) {
+  SyncFeature.database => SyncStep.database,
+  SyncFeature.library => SyncStep.library,
+  SyncFeature.requests => SyncStep.requests,
+  SyncFeature.errorReports => SyncStep.errorReports,
+};
+
+/// "Ustawienia › Synchronizacja": every function the phone syncs, each opening its own sources,
+/// and the update check, as in Informacje i pomoc.
 class SyncSettingsScreen extends StatelessWidget {
   const SyncSettingsScreen({super.key});
 
@@ -78,7 +89,10 @@ class SyncSettingsScreen extends StatelessWidget {
             ListTile(
               leading: ThemedIcon(_featureIcon(feature), size: 28),
               title: Text(syncFeatureName(feature)),
-              subtitle: Text(summary(sync, feature)),
+              subtitle: SyncStepSubtitle(
+                step: _step(feature),
+                idle: Text(summary(sync, feature)),
+              ),
               trailing: const ThemedIcon(Icons.chevron_right),
               onLongPress: feature == SyncFeature.requests
                   ? () => showFeatureInfo(context, FeatureInfos.outbox)
@@ -89,6 +103,9 @@ class SyncSettingsScreen extends StatelessWidget {
                 ),
               ),
             ),
+          if (AppUpdatesScope.maybeOf(context) case final updates?
+              when updates.configured)
+            updateCheckTile(context, updates),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(

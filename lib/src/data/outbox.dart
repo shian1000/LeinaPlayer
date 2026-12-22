@@ -19,6 +19,7 @@ import 'text_normalizer.dart';
 import 'youtube_video.dart';
 import 'server_trust.dart';
 import 'formats.dart';
+import 'progress_value.dart';
 
 /// Requests for MusicDatabase, waiting on the phone until it can hand them over
 /// ([ADR 0005](../../../docs/decisions/0005-outbox-for-musicdatabase.md)). Each request is a small
@@ -77,6 +78,9 @@ class Outbox extends ChangeNotifier {
   /// Requests waiting to be sent (as of the last report, send or [refresh]).
   int get waiting => _waiting;
   bool get sending => _sending;
+
+  /// How many of the waiting requests the running [send] has dealt with.
+  final progress = ProgressValue();
 
   /// How the last [send] went; `null` before the first one.
   OutboxSendResult? get lastSend => _lastSend;
@@ -703,6 +707,7 @@ class Outbox extends ChangeNotifier {
     // Nothing to do: no connection attempt, and the last result stays shown.
     if ((await pending()).isEmpty) return const OutboxSendResult(sent: 0);
     _sending = true;
+    progress.start(0);
     notifyListeners();
     try {
       final result = await _inTurn(() => _sendAll(servers));
@@ -740,7 +745,9 @@ class Outbox extends ChangeNotifier {
         problem = null;
         var otherUser = 0;
         try {
-          for (final file in await pending()) {
+          final waiting = await pending();
+          progress.start(waiting.length);
+          for (final file in waiting) {
             final name = _baseName(file.path);
             final code = await _put(
               client,
@@ -787,6 +794,7 @@ class Outbox extends ChangeNotifier {
               default:
                 throw HttpException('HTTP $code');
             }
+            progress.add(1);
           }
           return OutboxSendResult(
             sent: sent,

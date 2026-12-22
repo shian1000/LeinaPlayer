@@ -319,7 +319,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   `PlayerNavigation` in `player_navigation.dart` — a screen opened from the full player goes into the tab under it; `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) and `CopyableName` / `copyName` (a name copied on a long press) and `WindowTitleBar` (a theme's window title bar over the full player's cover) in `common.dart`; `listening_charts.dart` — the stats' hour and month charts;
   `PlayerPanel` — what a tap on the full player's cover shows (`player_panel.dart`, parts like `LcdDisplay`, `SpectrumAnalyser` and `EqualizerPanel`); `equalizer_bands.dart` — Korektor's upright sliders and its presets menu (`showEqualizerPresets`); `ScrollingText` — a text that slides when it does not fit; `showShareSheet` in `share_sheet.dart`; `sleep_timer_sheet.dart` — "Wyłącznik czasowy"; `lyrics_panel.dart` — the lyrics card under the full player and its full screen; `trim_sheet.dart` — "Ustaw początek i koniec" and `trimmed_track.dart` — a slider track with a trim's cut parts greyed out; `KeepScreenOn` — the screen kept on while it's shown (the lyrics' full screen; `ScreenBridge` in `MainActivity.kt`); `update_dialog.dart` — "Dostępna nowa wersja"; `feature_info.dart` — the long-press explanation sheet (`showFeatureInfo`, texts in `screens/feature_infos.dart`); `song_names.dart` — `shownTitle` / `shownArtist` /
   `shownAlbum`, a song's names as screens show them, with the Latin form when switched on).
-- `lib/src/data/` — data: downloading MusicDatabase's files from a server or GitHub (`database_sync.dart`), each synced function's sources and their order (`sync_sources.dart`), reading
+- `lib/src/data/` — data: downloading MusicDatabase's files from a server or GitHub (`database_sync.dart`), each synced function's sources and their order (`sync_sources.dart`), "Synchronizuj wszystko" (`sync_everything.dart`) and how far a sync is (`progress_value.dart`), reading
   `music.db` and `files.db` (`song_catalog.dart`: the catalog and its search; its parts
   `song_catalog_reading.dart` — the SQL, in an isolate — and `song_catalog_matching.dart` — which
   song names from elsewhere are, its `_by…` steps tried from the surest to the loosest), the phone's `local.db` and folder scan (`local_library.dart`),
@@ -405,7 +405,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   each rebuild; a notifier's change such lists don't depend on is `notifyUncounted()`.
 - App-wide state is a `ChangeNotifier` created in `main.dart` and exposed through an
   `InheritedNotifier` scope (`RecommendationSettingsScope`, `ArtistChannelsScope`, `ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
-  `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `HomeLayoutScope`,
+  `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SyncEverythingScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `HomeLayoutScope`,
   `AlbumCoversScope`, `CustomCoversScope`, `SpectraScope`,
   `PlayerScope`,
   `PlaybackQueueScope`, `MoodRecorderScope`, `ScheduledMusicScope`, `NearbyMusicScope`, `SourceSettingsScope`; plus
@@ -493,7 +493,8 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   ("Ostatnia synchronizacja"), with the very widget its own screen uses (`DatabaseDownloadTiles`,
   `AccountSyncTile`, `OutboxSendTiles`), and "Synchronizuj wszystko" on top of Synchronizacja
   runs them in turn (`sync_tiles.dart`): something new that syncs gets a shared tile there and a
-  step in `SyncEverythingTile`.
+  step in `SyncEverything` (`sync_everything.dart`). How far a sync is goes through a
+  `ProgressValue`, never the data's own `notifyListeners` — its listeners do real work.
 - Each synced function chooses its own sources on Ustawienia › Synchronizacja (user's rule —
   [ADR 0018](docs/decisions/0018-sync-sources.md)): its sync takes the server's addresses from
   `DatabaseSync.serverAddressesFor(<its SyncFeature>)`, never the bare `serverAddresses()` — that

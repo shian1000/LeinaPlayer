@@ -441,9 +441,16 @@ import, Wyświetlanie, Dane, Aplikacja.
   wszystko"** (`SyncEverythingTile` in `sync_tiles.dart`, moved from Konto): the account's library
   (logged in, server switched on for it), the catalog, "Wyślij teraz" of the waiting requests
   (server switched on for them) and the update check (in builds that know their releases), one
-  after another — "Synchronizowanie…", then the time or which function failed. Then **Baza danych**, **Biblioteka
+  after another — "Synchronizowanie…", then the time or which function failed. The run is kept
+  above the screens (`SyncEverything`, `data/sync_everything.dart`), so it goes on and is still
+  shown after leaving Synchronizacja and coming back. While it runs, the tile and every row below
+  have a progress bar (`SyncBar`, `SyncStepSubtitle`) with "Czeka na swoją kolej",
+  "Synchronizowanie…", "Gotowe", "Nie udało się" or "Nic do zsynchronizowania" — always the last
+  for Raportowanie błędów, which nothing takes yet; a function syncing by itself shows its bar
+  too. Then **Baza danych**, **Biblioteka
   użytkownika**, **Prośby do bazy danych** (long press: the outbox's explanation), **Raportowanie
-  błędów**. Each **→ `SyncSourcesScreen`**: a short intro, *Źródła* — rows with a switch and a
+  błędów**, and in builds that know their releases **Aktualizacje** (`updateCheckTile`, the same
+  row as in Informacje i pomoc). Each function **→ `SyncSourcesScreen`**: a short intro, *Źródła* — rows with a switch and a
   ≡ handle to drag them into the order they are tried (`SliverReorderableList`, one scrollable
   with the page), then *Dane na telefonie* — "Telefon" (no switch, no order: the phone always
   keeps its data), and at the very end

@@ -15,6 +15,7 @@ import 'server_trust.dart';
 import 'sync_sources.dart';
 import '../l10n.dart';
 import 'perf_log.dart';
+import 'progress_value.dart';
 
 /// Where a download came from: one of the two server addresses, or the public copy on GitHub.
 enum DatabaseSource { remote, local, github }
@@ -138,6 +139,14 @@ class DatabaseSync extends ChangeNotifier {
   DateTime? get lastSync => _lastSync;
   DatabaseSource? get lastSource => _lastSource;
   bool get downloading => _downloading;
+
+  /// How much of the running download has arrived.
+  final progress = ProgressValue();
+
+  Completer<void>? _finished;
+
+  /// Done once the download running now ends, however it went.
+  Future<void> get downloadFinished => _finished?.future ?? Future.value();
 
   /// Whether the last download found the server's `music.db` without a single song while the
   /// phone's copy has some, and so kept the phone's copy (or took GitHub's) instead —
@@ -384,6 +393,8 @@ class DatabaseSync extends ChangeNotifier {
   Future<bool> syncNow({bool acceptEmptyServer = false}) async {
     if (!hasSource || _downloading) return false;
     _downloading = true;
+    final finished = _finished = Completer<void>();
+    progress.start(0);
     _lastError = null;
     final wasEmpty = _serverEmpty;
     _serverEmpty = false;
@@ -448,6 +459,7 @@ class DatabaseSync extends ChangeNotifier {
         );
       }
       notifyListeners();
+      finished.complete();
     }
   }
 
@@ -521,6 +533,13 @@ class DatabaseSync extends ChangeNotifier {
     try {
       final dir = await databaseDirectory();
       final missing = <String>[];
+      // The server doesn't tell the files' sizes together: the copies here stand for them until
+      // each answer gives the real one.
+      final expected = <String, int>{
+        for (final name in fileNames)
+          name: await _lengthOf(File('${dir.path}/$name')),
+      };
+      progress.start(expected.values.fold(0, (sum, size) => sum + size));
       for (final name in fileNames) {
         final part = File('${dir.path}/$name.part');
         parts.add(part);
@@ -530,6 +549,7 @@ class DatabaseSync extends ChangeNotifier {
           part,
           name,
           optional: optionalFileNames.contains(name),
+          onSize: (size) => progress.grow(size - expected[name]!),
         );
         if (!found) missing.add(name);
       }
@@ -587,12 +607,16 @@ class DatabaseSync extends ChangeNotifier {
         return (older: true, publishedAt: publishedAt);
       }
       final dir = await databaseDirectory();
+      progress.start(
+        gitHubFileNames.fold(0, (sum, name) => sum + version[name]!.$1),
+      );
       for (final name in gitHubFileNames) {
         final (size, hash) = version[name]!;
         final current = File('${dir.path}/$name');
         if (await current.exists() &&
             await current.length() == size &&
             await _sha256Of(current) == hash) {
+          progress.add(size);
           continue;
         }
         final part = File('${dir.path}/$name.part');
@@ -670,7 +694,7 @@ class DatabaseSync extends ChangeNotifier {
     return bytes;
   }
 
-  static Future<void> _fetchTo(
+  Future<void> _fetchTo(
     HttpClient client,
     Uri uri,
     File target,
@@ -679,11 +703,21 @@ class DatabaseSync extends ChangeNotifier {
     final response = await _get(client, uri, name);
     final sink = target.openWrite();
     try {
-      await sink.addStream(response.timeout(const Duration(seconds: 30)));
+      await sink.addStream(_counted(response));
     } finally {
       await sink.close();
     }
   }
+
+  /// [response]'s bytes, counted into [progress].
+  Stream<List<int>> _counted(HttpClientResponse response) =>
+      response.timeout(const Duration(seconds: 30)).map((chunk) {
+        progress.add(chunk.length);
+        return chunk;
+      });
+
+  static Future<int> _lengthOf(File file) async =>
+      await file.exists() ? await file.length() : 0;
 
   /// A GET that follows GitHub's redirect to its file host (HttpClient does, up to 5).
   static Future<HttpClientResponse> _get(
@@ -730,11 +764,13 @@ class DatabaseSync extends ChangeNotifier {
     File target,
     String name, {
     bool optional = false,
+    required void Function(int size) onSize,
   }) async {
     final request = await client.getUrl(uri);
     final response = await request.close();
     if (optional && response.statusCode == HttpStatus.notFound) {
       await response.drain<void>();
+      onSize(0);
       return false;
     }
     if (response.statusCode != HttpStatus.ok) {
@@ -743,9 +779,10 @@ class DatabaseSync extends ChangeNotifier {
         l10n.databaseSyncServerError(response.statusCode, name),
       );
     }
+    if (response.contentLength >= 0) onSize(response.contentLength);
     final sink = target.openWrite();
     try {
-      await sink.addStream(response.timeout(const Duration(seconds: 30)));
+      await sink.addStream(_counted(response));
     } finally {
       await sink.close();
     }

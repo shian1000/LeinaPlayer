@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/account.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
+import 'package:music_database_app/src/data/sync_everything.dart';
 import 'package:music_database_app/src/data/sync_sources.dart';
 import 'package:music_database_app/src/screens/account_screen.dart';
 import 'package:music_database_app/src/screens/sync_settings_screen.dart';
@@ -148,16 +149,27 @@ void main() {
         await account.load();
       });
 
+      final everything = SyncEverything();
       Widget app(Widget home) => DatabaseSyncScope(
         notifier: sync,
         child: AccountScope(
           notifier: account,
-          child: MaterialApp(theme: buildAppTheme(dummifyTheme), home: home),
+          child: SyncEverythingScope(
+            notifier: everything,
+            child: MaterialApp(theme: buildAppTheme(dummifyTheme), home: home),
+          ),
         ),
       );
       await tester.pumpWidget(app(const SyncSettingsScreen()));
       expect(find.text('Raportowanie błędów'), findsOneWidget);
       await tester.tap(find.text('Synchronizuj wszystko'));
+      await tester.pump();
+      // The whole run, and every function's row (nothing to do counts as done).
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(5));
+      expect(find.text('Nic do zsynchronizowania'), findsNWidgets(3));
+      // Left and opened again, the screen still shows the run.
+      await tester.pumpWidget(app(const SizedBox()));
+      await tester.pumpWidget(app(const SyncSettingsScreen()));
       await pumpUntil(
         tester,
         () => find

@@ -4389,6 +4389,10 @@
       }
     }
   },
+  "syncTilesStepWaiting": "Czeka na swoją kolej",
+  "syncTilesStepDone": "Gotowe",
+  "syncTilesStepFailed": "Nie udało się",
+  "syncTilesStepNothing": "Nic do zsynchronizowania",
   "syncTilesSyncEverything": "Synchronizuj wszystko",
   "syncTilesPhoneOnlyTap": "Dotknij, aby dodać je do konta",
   "syncTilesPhoneOnlyPlaylists": "Playlisty tylko na tym telefonie: {count}",

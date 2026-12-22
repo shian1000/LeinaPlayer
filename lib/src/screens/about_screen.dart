@@ -8,7 +8,9 @@ import '../data/app_updates.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/update_dialog.dart';
+import '../data/sync_everything.dart';
 import 'cache_settings_screen.dart';
+import 'sync_tiles.dart';
 import '../l10n.dart';
 import '../widgets/themed_icon.dart';
 import '../data/formats.dart';
@@ -133,14 +135,12 @@ List<Widget> _updateTiles(BuildContext context, AppUpdates updates) => [
 ];
 
 /// "Aktualizacje": the newest release on GitHub, tapped to download or to check now — in
-/// Informacje i pomoc.
+/// Informacje i pomoc and on Synchronizacja.
 Widget updateCheckTile(BuildContext context, AppUpdates updates) {
   final palette = context.palette;
   final release = updates.available;
   final last = updates.lastCheck;
-  final subtitle = updates.checking
-      ? l10n.aboutScreenChecking
-      : release != null
+  final subtitle = release != null
       ? l10n.aboutScreenUpdateAvailable(release.label)
       : updates.problem ??
             (last == null
@@ -155,9 +155,12 @@ Widget updateCheckTile(BuildContext context, AppUpdates updates) {
       color: release != null ? palette.accent : null,
     ),
     title: Text(l10n.aboutScreenUpdates),
-    subtitle: Text(
-      subtitle,
-      style: release != null ? TextStyle(color: palette.accent) : null,
+    subtitle: SyncStepSubtitle(
+      step: SyncStep.updates,
+      idle: Text(
+        subtitle,
+        style: release != null ? TextStyle(color: palette.accent) : null,
+      ),
     ),
     trailing: IconButton(
       tooltip: l10n.aboutScreenCheckNow,

@@ -13,6 +13,7 @@ import 'src/data/app_updates.dart';
 import 'src/data/combined_search.dart';
 import 'src/data/custom_covers.dart';
 import 'src/data/database_sync.dart';
+import 'src/data/sync_everything.dart';
 import 'src/data/sync_sources.dart';
 import 'src/data/error_log.dart';
 import 'src/data/perf_log.dart';
@@ -590,6 +591,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
         ) ??
         0,
   );
+  final _syncEverything = SyncEverything();
   final _smartPlaylists = SmartPlaylists();
   late final _userBackup = widget.userBackup ?? UserBackup();
   final _homeLayout = HomeLayout(defaults: HomeScreen.defaultSections);
@@ -1140,6 +1142,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _playlistBookmarks.dispose();
     _searchHistory.dispose();
     _artistChannels.dispose();
+    _syncEverything.dispose();
     _appUpdates.dispose();
     _smartPlaylists.dispose();
     _userBackup.dispose();
@@ -1177,6 +1180,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     (child) => ArtistChannelsScope(notifier: _artistChannels, child: child),
     (child) => UserBackupScope(notifier: _userBackup, child: child),
     (child) => AppUpdatesScope(notifier: _appUpdates, child: child),
+    (child) => SyncEverythingScope(notifier: _syncEverything, child: child),
     (child) => HiddenSongsScope(notifier: _hiddenSongs, child: child),
     (child) =>
         PlaylistBookmarksScope(notifier: _playlistBookmarks, child: child),
