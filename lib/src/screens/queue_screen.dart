@@ -12,6 +12,7 @@ import '../data/discover_deck.dart';
 import '../l10n.dart';
 import '../playback/mood_recorder.dart';
 import '../playback/playback_queue.dart';
+import '../playback/saved_queues.dart';
 import '../theme.dart';
 import '../widgets/scrolling_text.dart';
 import '../widgets/song_tile.dart';
@@ -23,6 +24,7 @@ import '../widgets/song_cover.dart';
 import '../widgets/swipe_actions.dart';
 import 'mood_screen.dart';
 import 'playlist_screen.dart';
+import 'saved_queues_screen.dart';
 import '../widgets/song_names.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/themed_icon.dart';
@@ -37,8 +39,8 @@ import '../widgets/themed_icon.dart';
 /// right makes it play next or moves it to the end ([SourceSettings.swipePlaysNext]). A long
 /// press ticks songs to come, for the bar of what can be done to all of them — the queue's own
 /// moves, and "Więcej", the menu a long press opens on the other rows. A tapped heading folds
-/// its songs away; a folded group moves as a whole by its handle. The queue that playing
-/// something else replaced comes back with "Przywróć poprzednią kolejkę".
+/// its songs away; a folded group moves as a whole by its handle. The queue can be saved, and
+/// the ones something else replaced come back, on Kolejki ([SavedQueuesScreen]).
 class QueueScreen extends StatefulWidget {
   const QueueScreen({super.key});
 
@@ -84,7 +86,7 @@ class QueueScreen extends StatefulWidget {
 
   /// Saves [songs] (every song listed: the previous ones, the one playing, what comes
   /// next) as a new Biblioteka playlist, named by the user.
-  static Future<void> _saveAsPlaylist(
+  static Future<void> saveAsPlaylist(
     BuildContext context,
     List<SearchHit> songs,
   ) async {
@@ -137,30 +139,34 @@ class QueueScreen extends StatefulWidget {
           (entry, at, false),
     ];
     if (removed.isEmpty) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            removed.length == 1
-                ? l10n.queueScreenRemoved(removed.single.$1.hit.title)
-                : l10n.queueScreenRemovedCount(removed.length),
-          ),
-          // With an action a SnackBar otherwise stays until closed by hand.
-          persist: false,
-          action: SnackBarAction(
-            label: l10n.commonUndo,
-            onPressed: () {
-              for (final (entry, at, played) in removed.reversed) {
-                played
-                    ? queue.reinsertPlayed(entry, at)
-                    : queue.reinsert(entry, at);
-              }
-            },
-          ),
-        ),
-      );
+    _sayRemoved(
+      context,
+      removed.length == 1
+          ? l10n.queueScreenRemoved(removed.single.$1.hit.title)
+          : l10n.queueScreenRemovedCount(removed.length),
+      () {
+        for (final (entry, at, played) in removed.reversed) {
+          played ? queue.reinsertPlayed(entry, at) : queue.reinsert(entry, at);
+        }
+      },
+    );
   }
+
+  /// The note that songs left the queue, with "Cofnij".
+  static void _sayRemoved(
+    BuildContext context,
+    String text,
+    VoidCallback undo,
+  ) => ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        // With an action a SnackBar otherwise stays until closed by hand.
+        persist: false,
+        action: SnackBarAction(label: l10n.commonUndo, onPressed: undo),
+      ),
+    );
 
   /// The bar under ticked songs: moves within the queue instead of queueing them once more.
   static List<SongSelectionAction> _selectionActions(
@@ -284,6 +290,66 @@ class _QueueScreenState extends State<QueueScreen> {
     return previous == 0 ? 0 : previous + 1;
   }
 
+  /// "Wyczyść kolejkę": a saved queue remembers it too, so it can be taken back.
+  static void _clear(BuildContext context, PlaybackQueue queue) {
+    final filling = queue.filling;
+    final cleared = queue.clearAdded();
+    QueueScreen._sayRemoved(
+      context,
+      l10n.queueScreenRemovedCount(cleared.length),
+      () {
+        if (queue.filling == filling) queue.reinsertCleared(cleared);
+      },
+    );
+  }
+
+  /// Kolejki; the queue picked there plays, and the list shows its song.
+  Future<void> _openQueues() async {
+    final queues = SavedQueuesScope.maybeOf(context)!;
+    final picked = await SavedQueuesScreen.openToPick(context);
+    if (picked == null || !mounted) return;
+    await runQueueAction(
+      context,
+      (onStatus) => queues.play(
+        picked.kept,
+        fromStart: picked.fromStart,
+        onStatus: onStatus,
+        onBack: () => WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _extent == null ? _measure() : _reveal(),
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _toggleSaved(
+    BuildContext context,
+    SavedQueues queues,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) => messenger
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    if (queues.queue.savedId != null) {
+      final name = queues.playing?.title ?? '';
+      await queues.stopSaving();
+      say(l10n.savedQueuesStopped(name));
+      return;
+    }
+    final name = await askQueueName(
+      context,
+      title: l10n.savedQueuesSave,
+      initial: queues.suggestedName(),
+    );
+    if (name == null) return;
+    try {
+      await queues.saveCurrent(name);
+      say(l10n.savedQueuesSaved(name));
+    } catch (e) {
+      debugPrint('Saving the play queue failed: $e');
+      say(l10n.savedQueuesSaveFailed);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -293,6 +359,7 @@ class _QueueScreenState extends State<QueueScreen> {
     final previous = queue.history;
     final moodFilter = MoodFilterScope.maybeOf(context);
     final filtering = moodFilter?.active ?? false;
+    final queues = SavedQueuesScope.maybeOf(context);
 
     // Headings and songs, as the list shows them: a folded group only by its heading. One list
     // from the oldest song to the last one to come, so a song can be dragged across the one
@@ -371,20 +438,43 @@ class _QueueScreenState extends State<QueueScreen> {
         child: Scaffold(
           appBar: AppBar(
             backgroundColor: palette.surface,
-            title: Text(l10n.queueScreenTitle),
-            actions: [
-              if (queue.replaced case final replaced?)
-                IconButton(
-                  tooltip: l10n.queueScreenRestorePrevious(
-                    [
-                      ?replaced.name,
-                      trackCountLabel(replaced.songCount),
-                    ].join(', '),
+            title: switch (queues?.playing) {
+              final playing? => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.queueScreenTitle),
+                  ScrollingText(
+                    playing.title,
+                    style: TextStyle(
+                      fontSize: AppFontSize.small,
+                      color: palette.accent,
+                    ),
                   ),
+                ],
+              ),
+              null => Text(l10n.queueScreenTitle),
+            },
+            actions: [
+              if (queues != null)
+                IconButton(
+                  tooltip: l10n.savedQueuesTitle,
                   icon: const ThemedIcon(Icons.restore),
-                  onPressed: () => runQueueAction(
-                    context,
-                    (onStatus) => queue.playReplaced(onStatus: onStatus),
+                  onPressed: _openQueues,
+                ),
+              if (current != null && queues != null)
+                // Its context is under the screen's own messenger, which shows the note.
+                Builder(
+                  builder: (context) => IconButton(
+                    tooltip: queue.savedId == null
+                        ? l10n.savedQueuesSave
+                        : l10n.savedQueuesStop,
+                    icon: ThemedIcon(
+                      queue.savedId == null
+                          ? Icons.bookmark_border
+                          : Icons.bookmark,
+                      color: queue.savedId == null ? null : palette.accent,
+                    ),
+                    onPressed: () => _toggleSaved(context, queues),
                   ),
                 ),
               if (current != null &&
@@ -394,7 +484,7 @@ class _QueueScreenState extends State<QueueScreen> {
                   builder: (context) => IconButton(
                     tooltip: l10n.queueScreenSaveAsPlaylist,
                     icon: const ThemedIcon(Icons.playlist_add),
-                    onPressed: () => QueueScreen._saveAsPlaylist(context, [
+                    onPressed: () => QueueScreen.saveAsPlaylist(context, [
                       for (final entry in previous) entry.hit,
                       current,
                       for (final entry in upcoming) entry.hit,
@@ -532,7 +622,7 @@ class _QueueScreenState extends State<QueueScreen> {
                               ],
                               if (heading.clear)
                                 TextButton(
-                                  onPressed: queue.clearAdded,
+                                  onPressed: () => _clear(context, queue),
                                   child: Text(l10n.queueScreenClear),
                                 ),
                               // Only folded: an open group's songs would stay behind while its

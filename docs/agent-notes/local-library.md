@@ -358,6 +358,14 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   without cancelling playback). A queue holds `SearchHit`s as they were when it was filled, so
   `TrackPlayer` re-checks `YouTubeLibrary.matchFor` before playing — otherwise a video found
   while caching ahead would be searched again.
+- Kept queues (`SavedQueues`, `saved_queues.dart`; `local.db`'s `saved_queues`, v29): the whole
+  queue as gzipped JSON (a queue of all of music.db would pass Android's ~2 MB limit for a row)
+  with a small `summary` for the list. The queue playing carries its saved row's id
+  (`PlaybackQueue.savedId`, kept in the session's snapshot): while it plays the session is the
+  truth and the row lags behind — it's written when the queue is replaced or the app is hidden,
+  so read the playing one from `queue.stored()`, never from its row. Writes go one at a time.
+  A test makes `SavedQueues` inside `tester.runAsync`: its first future made in fake time never
+  completes there.
 - Restoring after a restart (`QueueSession`): the snapshot (`PlaybackQueue.snapshot`, songs as
   `TrackRef` JSON) is saved on every queue/player change, every 10 s while playing and when the
   app is hidden; restored once `local.db`, the YouTube matches and music.db are loaded. The

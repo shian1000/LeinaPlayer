@@ -364,7 +364,7 @@ YouTube and Spotify links alike (Spotify's side: [`playlists.md`](playlists.md))
   the still empty queue, played, and the saved queue was never put back — it was lost (seen on
   the Pixel). Tried on the Huawei (Android 10) and the Pixel (Android 17): queued and played
   from the launcher / YouTube, and with the app killed all three answers open it, keeping the
-  queue ("Odtwórz teraz" leaves it for "Przywróć poprzednią kolejkę"). Testing a killed app:
+  queue ("Odtwórz teraz" leaves it in Kolejki's "Ostatnie"). Testing a killed app:
   with paused music `am kill` doesn't stop it (the foreground service), `am crash <package>`
   does and keeps the scheduled-music alarms, which `am force-stop` would cancel.
 - Remembered choices (ask / leina / app / browser, per service) live in native

@@ -121,10 +121,9 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     kolejki" at the very end of the queue, whatever it was filled from (user's decision,
     2026-10-31; only a round "Powtarzaj" queued again and not started yet stays after them);
     with nothing playing the first one starts at once. A queue of more than one song that
-    playing something else replaces is kept (`PlaybackQueue.replaced`, saved across restarts
-    by `QueueSession` under `playback.replaced_session`) — not when another song of the same
-    playlist / search is tapped with nothing added by hand; Kolejka's "Przywróć poprzednią
-    kolejkę" brings it back. Shuffle on: the main songs not played yet
+    playing something else replaces is kept in Kolejki's "Ostatnie" (`PlaybackQueue.onReplaced`)
+    — not when another song of the same playlist / search is tapped with nothing added by hand,
+    unless it's a saved queue. Shuffle on: the main songs not played yet
     (also those listed before the tapped one) take the main songs' places in random order;
     off: back to the playlist order after the main song played last; songs added or moved by
     hand stay where they are. When a song ends the next one plays, skipping songs that can't
@@ -271,11 +270,13 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     "Zapisz kolejkę jako playlistę" (**implemented**, `Icons.playlist_add` in the app bar): asks
     for a name and saves every song listed, in the screen's order, as a new Biblioteka
     playlist (synced with the account like any other); the note "Zapisano w Bibliotece: …" has
-    "Pokaż", which opens it. Left of it, "Przywróć poprzednią kolejkę" (**implemented**,
-    `Icons.restore`, only while there is one; the tooltip names it and its song count): the
-    queue of more than one song that playing something else replaced comes back, its song
-    playing from where it was; the queue it replaces is kept in its place (swapping back),
-    unless it was a single song.
+    "Pokaż", which opens it. Left of it, the
+    bookmark, "Zapisz kolejkę" (**implemented**, `SavedQueues`, user's request 2026-12-22): asks
+    for a name (suggested: where the queue is from and the day) and keeps the whole queue in
+    Kolejki; filled while the queue is a saved one, whose name then stands under "Kolejka", and
+    tapped again ("Przestań zapisywać kolejkę") it leaves the saved queue as it is and the music
+    playing. `Icons.restore` opens **→ Kolejki**. "Wyczyść kolejkę" has Cofnij, as a saved
+    queue remembers that too.
     A **long press on a song to come** (**implemented**; the song playing and "Poprzednie" keep
     the long press for the song menu) ticks it, as in any song list: taps then tick / untick,
     dragging sideways stops (the handle still moves a row), and the ticking bar takes the place
@@ -308,7 +309,7 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
   in a background isolate by `RadioSources.forYou`, a spinner meanwhile; mixed close / near /
   random as Ustawienia › Radio i Odkrywaj says; with too few plays all by chance, with the note
   "Za mało odsłuchów — na razie losowo"; its queue is named "Odkrywaj › Dla Ciebie", which the
-  taste profile reads back — the full player, Kolejka and "Przywróć poprzednią kolejkę" show it
+  taste profile reads back — the full player, Kolejka and Kolejki show it
   and "Odkrywaj" in the app's language, `shownQueueName`; drawn again by 🎲, a new music.db or a change of those settings,
   never by plays, likes or hiding), "Wszystko" (30 random MusicDatabase songs, no full albums)
   and every mood (global, then own; 30 of its songs — with "Nastroje dopasowane do gustu" on,
@@ -1145,6 +1146,17 @@ value its own way ("Skopiowano do schowka.").
   (`LibraryFolders.filters`, not synced). Lists the kinds ticked, with the folders holding them
   (inside, only those); with Foldery every folder, whole, and outside folders only the other kinds
   ticked. The search above ignores them.
+- **Kolejki** (`saved_queues_screen.dart`, `SavedQueues`, phone only — **implemented**), also from
+  Kolejka: "Zapisane" — queues the user saved, the one heard last first — and "Ostatnie", the last
+  10 something else replaced. A row: the cover and name of the song it stopped on, "12 z 48 •
+  song, 2:14" ("Teraz • …" for the saved one playing, "Wysłuchana" for one played to its end).
+  A tap plays it from there (a finished one from the beginning; opened from Kolejka it goes back
+  there), and the queue it replaces goes to "Ostatnie". A saved queue works like a bookmark: it
+  goes on remembering its place and the songs added or taken out (user's choice). The pin moves
+  one of the last to the saved ones. ⋮: Odtwórz od początku, Dodaj do kolejki / Odtwórz jako
+  następną, Zmień nazwę / Zapisz na stałe, Zapisz kolejkę jako playlistę, Usuń. Swipes: right
+  queues its songs, left deletes it (Cofnij). Biblioteka's category counts the saved ones, and
+  its search finds them.
 - **Dynamiczne playlisty** (`SmartPlaylists` in `data/smart_playlists.dart`, phone only): a
   saved filter — a song-search field (Tytuł, Wykonawca, Album, Gatunek, Rok, Język, Pochodzenie
   wykonawcy, Nastrój) and a value; its songs are searched in music.db and on the phone each time

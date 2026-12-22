@@ -61,6 +61,7 @@ import 'src/playback/mood_recorder.dart';
 import 'src/playback/playback_queue.dart';
 import 'src/playback/player_controller.dart';
 import 'src/playback/queue_session.dart';
+import 'src/playback/saved_queues.dart';
 import 'src/playback/scheduled_music.dart';
 import 'src/playback/track_player.dart';
 import 'src/playback/loudness_measurer.dart';
@@ -511,6 +512,12 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     resolve: (ref) =>
         resolveTrack(ref, _songCatalog, _localLibrary, _youTubeLibrary),
   );
+  late final _savedQueues = SavedQueues(
+    database: _localLibrary.database,
+    queue: _playbackQueue,
+    resolve: (ref) =>
+        resolveTrack(ref, _songCatalog, _localLibrary, _youTubeLibrary),
+  );
   late final _scheduledMusic = ScheduledMusic(
     platform: ChannelScheduledMusicPlatform(),
     play: _playScheduled,
@@ -733,6 +740,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       _appUpdates.load().then((_) => _appUpdates.checkIfDue()),
     );
     _attempt('Loading dynamic playlists', _smartPlaylists.load());
+    _attempt('Loading saved queues', _savedQueues.load());
     _attempt('Loading the Home layout', _homeLayout.load());
     _attempt('Loading backup dates', _userBackup.load());
     _coversLoaded = _attempt('Loading custom covers', _customCovers.load());
@@ -786,6 +794,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       },
       onHide: () {
         _queueSession.save();
+        _attempt('Saving the saved queue', _savedQueues.saveProgress());
         _attempt('Saving listening stats', _listeningTracker.save());
       },
     );
@@ -1130,6 +1139,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _listeningLog.dispose();
     _incomingLinks.dispose();
     _queueSession.dispose();
+    _savedQueues.dispose();
     _playHistory.dispose();
     _lyricsOffsets.dispose();
     _laterLinks.dispose();
@@ -1205,6 +1215,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     (child) => LikedSongsScope(notifier: _likedSongs, child: child),
     (child) => SavedSongsSyncScope(notifier: _savedSongsSync, child: child),
     (child) => SmartPlaylistsScope(notifier: _smartPlaylists, child: child),
+    (child) => SavedQueuesScope(notifier: _savedQueues, child: child),
     (child) => HomeLayoutScope(notifier: _homeLayout, child: child),
     (child) => ScheduledMusicScope(notifier: _scheduledMusic, child: child),
     (child) => NearbyMusicScope(notifier: _nearbyMusic, child: child),

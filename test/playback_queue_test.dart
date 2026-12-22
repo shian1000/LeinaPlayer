@@ -397,42 +397,6 @@ void main() {
     },
   );
 
-  test(
-    'the queue a new one replaces is kept, and comes back where it was',
-    () async {
-      await queue.start(
-        [_file('a'), _file('b'), _file('c')],
-        1,
-        playlistName: 'A',
-      );
-      await queue.add([_file('x')]);
-      backend.at(const Duration(seconds: 30));
-      await flush();
-      await queue.start([_file('p'), _file('q')], 0, playlistName: 'P');
-      expect(queue.replaced?.songCount, 4);
-      expect(queue.replaced?.name, 'A');
-
-      // Another song of the playlist playing: the queue kept before stays.
-      await queue.start([_file('p'), _file('q')], 1, playlistName: 'P');
-      expect(queue.replaced?.name, 'A');
-
-      // "Przywróć poprzednią kolejkę": back to b at 0:30, P kept in its place.
-      await queue.playReplaced();
-      expect(queue.current?.title, 'b');
-      expect(titles(queue.history), ['a']);
-      expect(titles(queue.upcoming), ['c', 'x']);
-      expect(backend.opened.last, '/music/b.mp3');
-      expect(backend.seeks.last, const Duration(seconds: 30));
-      expect(queue.replaced?.name, 'P');
-
-      // A single song isn't kept: what was kept before stays.
-      await queue.start([_file('z')], 0);
-      expect(queue.replaced?.name, 'A');
-      await queue.start([_file('y')], 0);
-      expect(queue.replaced?.name, 'A');
-    },
-  );
-
   test('a new queue replaces everything, the added songs too', () async {
     await queue.start([_file('a'), _file('b')], 0);
     await queue.add([_file('x')]);
@@ -1256,27 +1220,6 @@ void main() {
       expect(backend.opened, ['/music/a.mp3']);
     });
   });
-
-  testWidgets(
-    '"Kolejka": "Przywróć poprzednią kolejkę" brings the replaced one back',
-    (tester) async {
-      await tester.runAsync(() async {
-        await queue.start([_file('a'), _file('b')], 0, playlistName: 'A');
-        await queue.start([_file('p')], 0);
-      });
-      await showQueue(tester);
-      expect(find.text('a'), findsNothing);
-      await tester.tap(
-        find.byTooltip('Przywróć poprzednią kolejkę: A, 2 utwory'),
-      );
-      await tester.runAsync(flush);
-      await tester.pump();
-      expect(queue.current?.title, 'a');
-      expect(find.text('b'), findsOneWidget);
-      // "p" was one song: nothing to swap back to.
-      expect(find.byIcon(Icons.restore), findsNothing);
-    },
-  );
 
   testWidgets('in the app shell, adding shows a short note with "Otwórz"', (
     tester,

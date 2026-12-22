@@ -16,6 +16,7 @@ import '../data/youtube_library.dart';
 import '../l10n.dart';
 import '../playback/downloads.dart';
 import '../playback/playback_queue.dart';
+import '../playback/saved_queues.dart';
 import '../theme.dart';
 import '../widgets/collection_cover.dart';
 import '../widgets/common.dart';
@@ -29,6 +30,7 @@ import '../widgets/song_tile.dart';
 import 'create_sheet.dart';
 import 'mood_screen.dart';
 import 'playlist_screen.dart';
+import 'saved_queues_screen.dart';
 import 'saved_songs_screen.dart';
 import 'smart_playlist_screen.dart';
 import '../widgets/themed_icon.dart';
@@ -75,7 +77,7 @@ List<LibraryEntry> _libraryEntries(
 }
 
 /// Biblioteka: a search over it, its categories (Playlisty, Albumy, Nastroje, Foldery,
-/// Wykonawcy, Dynamiczne playlisty — each its own list, after Juxtopposed's Spotify
+/// Wykonawcy, Dynamiczne playlisty, Kolejki — each its own list, after Juxtopposed's Spotify
 /// redesign), then everything, in folders or not, ordered by "Sortuj wg", narrowed by filter
 /// chips that are remembered (in [LibraryFolders]). The search goes over everything regardless.
 class LibraryScreen extends StatefulWidget {
@@ -303,6 +305,7 @@ class _Categories extends StatelessWidget {
     final folders = LibraryFoldersScope.maybeOf(context)?.folders.length;
     final liked = LikedSongsScope.maybeOf(context);
     final smart = SmartPlaylistsScope.maybeOf(context);
+    final queues = SavedQueuesScope.maybeOf(context);
     void open(LibraryCategory category) => Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LibraryCategoryScreen(category: category),
@@ -358,6 +361,13 @@ class _Categories extends StatelessWidget {
             count: smart.playlists.length,
             onTap: () => SmartPlaylistsScreen.open(context),
           ),
+        if (queues != null)
+          _CategoryRow(
+            icon: Icons.bookmark_border,
+            label: l10n.savedQueuesTitle,
+            count: queues.saved.length,
+            onTap: () => SavedQueuesScreen.open(context),
+          ),
         const Divider(),
       ],
     );
@@ -403,7 +413,7 @@ class _CategoryRow extends StatelessWidget {
 }
 
 /// Biblioteka's playlists, moods and folders (also those inside folders) whose name holds
-/// every word typed, its dynamic playlists, then its songs ([LibrarySongs]).
+/// every word typed, its dynamic playlists and saved queues, then its songs ([LibrarySongs]).
 class _SearchResults extends StatelessWidget {
   const _SearchResults({
     required this.query,
@@ -443,6 +453,11 @@ class _SearchResults extends StatelessWidget {
               const <SmartPlaylist>[])
         if (matches(p.name)) p,
     ];
+    final queues = [
+      for (final q
+          in SavedQueuesScope.maybeOf(context)?.saved ?? const <SavedQueue>[])
+        if (matches(q.title)) q,
+    ];
     final songs = this.songs ?? const <SearchHit>[];
     Widget note(String text) => Padding(
       padding: const EdgeInsets.all(32),
@@ -452,7 +467,7 @@ class _SearchResults extends StatelessWidget {
         style: TextStyle(color: context.palette.textSecondary),
       ),
     );
-    if (found.isEmpty && smart.isEmpty && songs.isEmpty) {
+    if (found.isEmpty && smart.isEmpty && queues.isEmpty && songs.isEmpty) {
       if (missing > 0) return note(l10n.songSearchScreenTypeMoreDetails);
       if (this.songs == null) return const SizedBox.shrink();
       return Padding(
@@ -470,6 +485,7 @@ class _SearchResults extends StatelessWidget {
         children: [
           for (final entry in found) LibraryEntryTile(entry: entry),
           for (final p in smart) SmartPlaylistTile(playlist: p),
+          for (final q in queues) SavedQueueTile(kept: q),
           if (songs.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

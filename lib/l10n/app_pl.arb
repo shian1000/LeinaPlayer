@@ -3133,15 +3133,6 @@
   },
   "queueScreenShow": "Pokaż",
   "queueScreenTitle": "Kolejka",
-  "queueScreenRestorePrevious": "Przywróć poprzednią kolejkę: {details}",
-  "@queueScreenRestorePrevious": {
-    "description": "details: the old queue's name and song count, separated by a comma",
-    "placeholders": {
-      "details": {
-        "type": "String"
-      }
-    }
-  },
   "queueScreenMoodForAll": "Nastrój dla wszystkich utworów w kolejce",
   "queueScreenAllVisibleSongs": "Kolejka: wszystkie widoczne utwory",
   "queueScreenPrevious": "Poprzednie",
@@ -5404,5 +5395,106 @@
   "artistScreenNotOnSpotify": "Nie znaleziono tego wykonawcy na Spotify.",
   "@artistScreenNotOnSpotify": {"description": "Artist page (artist_screen.dart)."},
   "artistScreenOpenArtist": "Przejdź do wykonawcy",
-  "@artistScreenOpenArtist": {"description": "Artist page (artist_screen.dart)."}
+  "@artistScreenOpenArtist": {"description": "Artist page (artist_screen.dart)."},
+  "savedQueuesTitle": "Kolejki",
+  "savedQueuesSave": "Zapisz kolejkę",
+  "savedQueuesStop": "Przestań zapisywać kolejkę",
+  "savedQueuesSaved": "Zapisano kolejkę „{name}”. Zapamięta miejsce, w którym ją przerwiesz.",
+  "@savedQueuesSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueuesStopped": "Kolejka „{name}” zostaje zapisana w tym miejscu, a ta gra dalej bez zapisu",
+  "@savedQueuesStopped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueuesSaveFailed": "Nie udało się zapisać kolejki",
+  "savedQueuesNameHint": "Nazwa kolejki",
+  "savedQueuesUnnamed": "Kolejka z {day}",
+  "@savedQueuesUnnamed": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueuesSuggestedName": "{source}, {day}",
+  "@savedQueuesSuggestedName": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueuesSectionSaved": "Zapisane",
+  "savedQueuesSectionRecent": "Ostatnie",
+  "savedQueuesSavedEmpty": "Zapisz kolejkę zakładką na ekranie Kolejka albo pinezką przy jednej z ostatnich. Zapamięta utwory, ich kolejność i miejsce, w którym przerwiesz słuchanie.",
+  "savedQueuesRecentEmpty": "Tu trafiają kolejki, które zastąpiło coś innego (ostatnie {count}).",
+  "@savedQueuesRecentEmpty": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "savedQueuesProgress": "{at} z {count} • {song}, {position}",
+  "@savedQueuesProgress": {
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      },
+      "song": {
+        "type": "String"
+      },
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueuesPlaying": "Teraz • {at} z {count} • {song}",
+  "@savedQueuesPlaying": {
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      },
+      "song": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueuesEnded": "Wysłuchana • {tracks}",
+  "@savedQueuesEnded": {
+    "placeholders": {
+      "tracks": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueuesPin": "Zapisz na stałe",
+  "savedQueuesFromStart": "Odtwórz od początku",
+  "savedQueuesDelete": "Usuń kolejkę",
+  "savedQueuesDeleted": "Usunięto kolejkę „{name}”",
+  "@savedQueuesDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

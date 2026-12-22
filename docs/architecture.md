@@ -51,7 +51,7 @@ Playlists ([`agent-notes/playlists.md`](agent-notes/playlists.md)): `PlaylistLib
 search results. `local.db` schema versions live in `LocalLibrary._open` (v2 YouTube tables, v3
 playlists, v4 `play_history`, v5 cover lookups and cache, v6 `youtube_track_matches`, v7 `youtube_not_found`, v8 `spotify_track_id` in `playlist_tracks` and `play_history`, v9 `playlist_tracks.youtube_removed`, v10 `youtube_removed_videos`, v11 playlist sync columns,
 v12 moods, v13 phone-only moods, v14 picked covers, v15 YouTube copies, v16 excluded tracks,
-v17 `listens`).
+v17 `listens`, … v28 `recording_trims`, v29 `saved_queues`).
 
 Moods ([ADR 0008](decisions/0008-moods.md)): `MoodLibrary` (`moods.dart`, `MoodLibraryScope`)
 reads global moods from the downloaded `tag.db` and keeps the user's own in `local.db` (songs

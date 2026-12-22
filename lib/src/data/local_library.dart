@@ -181,7 +181,7 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
   final String? Function() _downloadFolder;
 
   /// `local.db`'s version; a backup from a newer one isn't restored (`user_backup.dart`).
-  static const schemaVersion = 28;
+  static const schemaVersion = 29;
 
   static const _foldersKey = 'local_music.folders';
   static const _lastScanKey = 'local_music.last_scan_ms';
@@ -296,6 +296,7 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
           await _createLyricsOffsetsTable(db);
           await _createSpectraTable(db);
           await _createRecordingTrimsTable(db);
+          await _createSavedQueuesTable(db);
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createYouTubeTables(db);
@@ -324,6 +325,7 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
           if (from < 26) await _createLyricsOffsetsTable(db);
           if (from < 27) await _createSpectraTable(db);
           if (from < 28) await _createRecordingTrimsTable(db);
+          if (from < 29) await _createSavedQueuesTable(db);
         },
       ),
     );
@@ -435,6 +437,21 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
         end_ms INTEGER,
         changed_at INTEGER NOT NULL,
         PRIMARY KEY (source, key)
+      )''');
+  }
+
+  /// Version 29: play queues kept (`saved_queues.dart`): `saved` 1 by the user, 0 the last ones
+  /// something else replaced. `queue` is gzipped JSON — a queue of all of music.db would be too
+  /// big for a row Android can read —, `summary` what a list shows without unpacking it.
+  static Future<void> _createSavedQueuesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE saved_queues (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name VARCHAR,
+        saved INTEGER NOT NULL,
+        summary VARCHAR NOT NULL,
+        queue BLOB NOT NULL,
+        updated_at INTEGER NOT NULL
       )''');
   }
 

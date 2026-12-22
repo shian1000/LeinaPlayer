@@ -39,8 +39,8 @@ music library on the server when its `files.db` knows one (source "Prywatny serw
 at the very end — / "Odtwórz jako następny" for songs, playlists, moods, albums and links
 saved "Na później", each entry remembering the playlist it was queued from, shuffle, the queue
 screen with reordering, swipe-to-remove and groups folded and moved whole, caching the next songs ahead; remembered across
-restarts, and so is the queue of several songs that playing something else replaced, brought
-back by Kolejka's "Przywróć poprzednią kolejkę"), crossfading into the next song (Ustawienia ›
+restarts; queues saved by the user, which keep their place like a bookmark, and the last 10
+that something else replaced come back from "Kolejki" — `saved_queues.dart`, phone only), crossfading into the next song (Ustawienia ›
 Odtwarzanie, 0–12 s), skipping what an upload adds before and after the music (full player's ⋮ ›
 "Ustaw początek i koniec", per recording, sent to MusicDatabase — only with the account's
 `edit_recording_trims` permission, owner's decision —, which gives them back in music.db's
@@ -354,7 +354,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
 - `lib/src/playback/` — `PlayerController` (`just_audio`, one song; two players only while
   crossfading), `PlaybackQueue` (what plays
   next), `TrackPlayer` (plays one song from the user's preferred source, no UI), `QueueSession`
-  (the queue and position saved across restarts), `Downloads` ("Pobierz": songs and playlists kept on the phone for good), `YouTubePlayback` (the user's ordered ways
+  (the queue and position saved across restarts), `SavedQueues` (queues the user saved and the last ones replaced), `Downloads` ("Pobierz": songs and playlists kept on the phone for good), `YouTubePlayback` (the user's ordered ways
   of playing a YouTube video) and `LoudnessMeasurer` (measures the loudness of recordings the phone has whole, and works out the analyser's bars, in the background) `ScheduledMusic` (Ja's scheduled start and stop, `scheduled_music.dart`), `NearbyMusic` (Ja's "Muzyka w pobliżu", `nearby_music.dart`), `InterruptedPlayers` (what a phone call paused and whether to play on after it) and `MoodRecorder` (Kolejka's "Nagraj nastrój": songs heard for a minute into a new mood) and `ListeningTracker` (the listened time of each play, from
   `PlayerController.positionChanges`, for the stats). Never pause between songs — see
   [`local-library.md`](docs/agent-notes/local-library.md) (Android 12+ freezes the app).
@@ -405,7 +405,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   each rebuild; a notifier's change such lists don't depend on is `notifyUncounted()`.
 - App-wide state is a `ChangeNotifier` created in `main.dart` and exposed through an
   `InheritedNotifier` scope (`RecommendationSettingsScope`, `ArtistChannelsScope`, `ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
-  `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SyncEverythingScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `HomeLayoutScope`,
+  `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SyncEverythingScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `SavedQueuesScope`, `HomeLayoutScope`,
   `AlbumCoversScope`, `CustomCoversScope`, `SpectraScope`,
   `PlayerScope`,
   `PlaybackQueueScope`, `MoodRecorderScope`, `ScheduledMusicScope`, `NearbyMusicScope`, `SourceSettingsScope`; plus

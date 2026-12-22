@@ -9,8 +9,6 @@ import '../data/hidden_songs.dart';
 import '../data/mood_filter.dart';
 import '../data/track_ref.dart';
 import '../data/youtube_video.dart';
-import '../data/discover_deck.dart';
-import '../l10n.dart';
 import 'player_controller.dart';
 import 'track_player.dart';
 
@@ -125,22 +123,21 @@ class QueueEntry {
   final int key;
 }
 
-/// A queue of more than one song that playing something else replaced, kept so "Przywróć
-/// poprzednią kolejkę" can bring it back with its order, shuffle and the song's position.
-class ReplacedQueue {
-  ReplacedQueue._(this._state, {required this.position, this.duration});
+/// A whole queue as it was at one moment, with where its song was: what [SavedQueues] keeps and
+/// [PlaybackQueue.bringBack] puts back.
+class StoredQueue {
+  StoredQueue._(this._state, {required this.position, this.duration});
 
-  factory ReplacedQueue.fromJson(
+  factory StoredQueue.fromJson(
     Map<String, Object?> json,
-    SearchHit Function(TrackRef) resolve,
-  ) {
-    final durationMs = json['duration_ms'] as int?;
-    return ReplacedQueue._(
-      PlaybackQueue._decode((json['queue'] as Map).cast(), resolve),
-      position: Duration(milliseconds: json['position_ms'] as int? ?? 0),
-      duration: durationMs == null ? null : Duration(milliseconds: durationMs),
-    );
-  }
+    SearchHit Function(TrackRef) resolve, {
+    Duration position = Duration.zero,
+    Duration? duration,
+  }) => StoredQueue._(
+    PlaybackQueue._decode(json, resolve),
+    position: position,
+    duration: duration,
+  );
 
   final _QueueState _state;
 
@@ -148,25 +145,46 @@ class ReplacedQueue {
   final Duration position;
   final Duration? duration;
 
+  /// The saved queue ([PlaybackQueue.savedId]) this is the state of.
+  int? get savedId => _state.savedId;
+
   int get songCount => _state.history.length + 1 + _state.upcoming.length;
 
-  /// The playlist / search the queue was filled from, for the button's tooltip.
-  String? get name {
-    final origin = _state.mainOrigin;
-    final query = origin?.searchQuery;
-    return switch (origin?.playlistName) {
-      final stored? => shownQueueName(stored),
-      null => query == null ? null : l10n.playbackQueueSearchName(query),
-    };
+  /// Which of its songs (from 1) is the current one.
+  int get at => _state.history.length + 1;
+
+  /// Played to its end: brought back, it starts from the beginning.
+  bool get ended => _state.ended;
+
+  /// Every song in order, without the rounds "Powtarzaj" queued again.
+  List<SearchHit> get songs => [for (final e in _songs) e.hit];
+
+  List<QueueEntry> get _songs {
+    final all = [..._state.history, _state.current, ..._state.upcoming];
+    final once = [
+      for (final e in all)
+        if (!e.repeated) e,
+    ];
+    return once.isEmpty ? all : once;
   }
 
-  SearchHit get current => _state.current.hit;
+  /// The same songs in the same order, with none of them played yet.
+  StoredQueue fromStart() {
+    final songs = _songs;
+    return StoredQueue._((
+      history: const [],
+      current: songs.first,
+      upcoming: songs.sublist(1),
+      mainOrigin: _state.mainOrigin,
+      shuffle: _state.shuffle,
+      repeat: _state.repeat,
+      savedId: _state.savedId,
+      ended: false,
+    ), position: Duration.zero);
+  }
 
-  Map<String, Object?> toJson() => {
-    'queue': PlaybackQueue._encode(_state),
-    'position_ms': position.inMilliseconds,
-    'duration_ms': duration?.inMilliseconds,
-  };
+  /// For [StoredQueue.fromJson]; the position is kept apart.
+  Map<String, Object?> toJson() => PlaybackQueue._encode(_state);
 }
 
 typedef _QueueState = ({
@@ -176,11 +194,17 @@ typedef _QueueState = ({
   QueueOrigin? mainOrigin,
   bool shuffle,
   QueueRepeat repeat,
+
+  /// [PlaybackQueue.savedId].
+  int? savedId,
+
+  /// Played to its end.
+  bool ended,
 });
 
 /// What's played, what's playing and what comes next. Tapping a song in a playlist / results
 /// replaces the whole queue with them (the "main" songs, the only ones shuffle mixes) — the
-/// queue it replaces is kept as [replaced]; songs and whole playlists added with "Odtwórz jako
+/// queue it replaces is handed to [onReplaced]; songs and whole playlists added with "Odtwórz jako
 /// następny" (right after the current song) or "Dodaj do kolejki" (at the very end) keep where
 /// they were queued from, for the player, the history and "Otwórz w YouTube".
 /// When a song ends the next one starts; "Poprzedni" restarts the song, or within its first
@@ -319,16 +343,28 @@ class PlaybackQueue extends ChangeNotifier {
 
   bool get hasNext => _upcoming.any(_shown);
 
-  ReplacedQueue? _replaced;
+  /// Told of each queue worth keeping that something else replaces ([SavedQueues]): one of more
+  /// than one song, or a saved one.
+  void Function(StoredQueue replaced)? onReplaced;
 
-  /// The last queue of more than one song that [start] replaced; `null` when there's none.
-  ReplacedQueue? get replaced => _replaced;
+  int? _savedId;
 
-  /// The queue before an app restart ([QueueSession]).
-  void restoreReplaced(ReplacedQueue? replaced) {
-    _replaced = replaced;
+  /// The saved queue ([SavedQueues]) this one is: it goes on remembering how far it got.
+  int? get savedId => _savedId;
+
+  /// Makes the queue the saved one [id] from now on; `null`: no longer a saved one.
+  void linkSaved(int? id) {
+    if (id == _savedId) return;
+    _savedId = id;
     notifyListeners();
   }
+
+  /// Another number each time the queue is replaced as a whole.
+  int get filling => _filling;
+  int _filling = 0;
+
+  /// The last song played to its end with nothing after it.
+  bool _ended = false;
 
   _QueueState? _state() {
     final current = _current;
@@ -340,21 +376,28 @@ class PlaybackQueue extends ChangeNotifier {
       mainOrigin: _mainOrigin,
       shuffle: _shuffle,
       repeat: _repeat,
+      savedId: _savedId,
+      ended: _ended && _upcoming.isEmpty,
     );
   }
 
-  /// The queue as it is now, as a [ReplacedQueue] — only when it has more than one song.
-  ReplacedQueue? _putAside() {
+  /// The queue as it is now, with where its song is; `null` when empty.
+  StoredQueue? stored() {
     final state = _state();
-    if (state == null || state.history.isEmpty && state.upcoming.isEmpty) {
-      return null;
-    }
     final player = _tracks.player;
-    return ReplacedQueue._(
-      state,
-      position: player.currentPosition,
-      duration: player.duration,
-    );
+    return state == null
+        ? null
+        : StoredQueue._(
+            state,
+            position: player.currentPosition,
+            duration: player.duration,
+          );
+  }
+
+  void _putAside() {
+    final queue = stored();
+    if (queue == null || (queue.songCount < 2 && queue.savedId == null)) return;
+    onReplaced?.call(queue);
   }
 
   /// Filled from the very place [origin] names, with nothing added by hand: tapping another
@@ -381,23 +424,24 @@ class PlaybackQueue extends ChangeNotifier {
     return named && [?_current, ..._upcoming].every(isMain);
   }
 
-  /// "Przywróć poprzednią kolejkę": [replaced] comes back, its song where it was, playing; the
-  /// queue it replaces is kept in its place, so pressing it again swaps back.
-  Future<PlayOutcome?> playReplaced({
+  /// [queue] comes back in place of this one, its song playing from where it was — one played
+  /// to its end from the beginning; it's the saved queue [savedId] from now on (`null`: none).
+  Future<PlayOutcome?> bringBack(
+    StoredQueue queue, {
+    int? savedId,
     void Function(String status)? onStatus,
   }) async {
-    final replaced = _replaced;
-    if (replaced == null) return null;
-    _replaced = _putAside();
+    if (savedId == null || savedId != _savedId) _putAside();
+    final back = queue.ended ? queue.fromStart() : queue;
     _generation++;
-    _apply(replaced._state);
+    _apply(back._state, savedId: savedId);
     PlayOutcome? outcome;
     final player = _tracks.player;
     await player.park(
-      shown(replaced._state.current),
+      shown(back._state.current),
       () async => outcome = await playCurrent(onStatus: onStatus),
-      position: replaced.position,
-      duration: replaced.duration,
+      position: back.position,
+      duration: back.duration,
     );
     await player.togglePlay();
     return outcome;
@@ -429,7 +473,10 @@ class PlaybackQueue extends ChangeNotifier {
       searchQuery: searchQuery,
       radioSeed: radioSeed,
     );
-    if (!_sameMain(origin)) _replaced = _putAside() ?? _replaced;
+    // A saved queue keeps its place even when its own playlist starts anew.
+    if (_savedId != null || !_sameMain(origin)) _putAside();
+    _savedId = null;
+    _filling++;
     _mainOrigin = origin;
     if (shuffle != null) _shuffle = shuffle;
     final all = [
@@ -929,10 +976,25 @@ class PlaybackQueue extends ChangeNotifier {
     _prefetchAhead();
   }
 
-  /// "Wyczyść kolejkę": drops every song added by hand.
-  void clearAdded() {
+  /// "Wyczyść kolejkę": drops every song added by hand; returns them with where they were, for
+  /// [reinsertCleared].
+  List<(QueueEntry, int)> clearAdded() {
+    final cleared = [
+      for (final (i, e) in _upcoming.indexed)
+        if (!isMain(e)) (e, i),
+    ];
     _upcoming.removeWhere((e) => !isMain(e));
     _repeatAtEnd();
+    notifyListeners();
+    _prefetchAhead();
+    return cleared;
+  }
+
+  /// Puts back what [clearAdded] dropped ("Cofnij").
+  void reinsertCleared(List<(QueueEntry, int)> cleared) {
+    for (final (entry, at) in cleared) {
+      _upcoming.insert(at.clamp(0, _upcoming.length), entry);
+    }
     notifyListeners();
     _prefetchAhead();
   }
@@ -1003,6 +1065,7 @@ class PlaybackQueue extends ChangeNotifier {
     // A user's pick (allowExternal) starts at once, even over a song already fading out.
     if (allowExternal) _tracks.player.cancelFade();
     _current = entry;
+    _ended = false;
     _repeatAtEnd();
     _extendRadioSoon();
     notifyListeners();
@@ -1042,6 +1105,7 @@ class PlaybackQueue extends ChangeNotifier {
       _cancelSleep();
       final entry = _moveNext();
       if (entry == null) {
+        _ended = true;
         notifyListeners();
         await _tracks.player.stopAtEnd();
         return;
@@ -1084,7 +1148,10 @@ class PlaybackQueue extends ChangeNotifier {
       debugPrint('Queue skips "${entry.hit.title}": ${outcome.message}');
     }
     // The end of the queue (or nothing left could play): only now does the player pause.
-    if (generation == _generation) await _tracks.player.stopAtEnd();
+    if (generation != _generation) return;
+    _ended = true;
+    notifyListeners();
+    await _tracks.player.stopAtEnd();
   }
 
   /// The songs [_cacheAhead] would cache, to tell whether a [filter] change changed them.
@@ -1188,6 +1255,8 @@ class PlaybackQueue extends ChangeNotifier {
       'upcoming': [for (final e in state.upcoming) json(e)],
       'shuffle': state.shuffle,
       'repeat': state.repeat.name,
+      'saved_id': ?state.savedId,
+      if (state.ended) 'ended': true,
       'origins': [for (final o in origins) o.toJson()],
     };
   }
@@ -1224,6 +1293,8 @@ class PlaybackQueue extends ChangeNotifier {
       repeat:
           QueueRepeat.values.asNameMap()[json['repeat'] as String?] ??
           QueueRepeat.off,
+      savedId: json['saved_id'] as int?,
+      ended: json['ended'] as bool? ?? false,
     );
   }
 
@@ -1233,10 +1304,14 @@ class PlaybackQueue extends ChangeNotifier {
     SearchHit Function(TrackRef) resolve,
   ) {
     _generation++;
-    _apply(_decode(json, resolve));
+    final state = _decode(json, resolve);
+    _apply(state, savedId: state.savedId);
   }
 
-  void _apply(_QueueState state) {
+  void _apply(_QueueState state, {int? savedId}) {
+    _savedId = savedId;
+    _filling++;
+    _ended = state.ended;
     _mainOrigin = state.mainOrigin;
     _history
       ..clear()
