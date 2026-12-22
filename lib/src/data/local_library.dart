@@ -1028,12 +1028,68 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
 
   /// The song MusicDatabase settled a request for the file as ([SongCatalog.findSettledRequest]:
   /// a file's names may be anything, "[1-01] Cave Story (Main Theme)"), else by its tags'
-  /// title and artist; a file without an artist isn't guessed at.
-  CatalogSong? _match(String title, String? artist) =>
+  /// title and artist; a file without an artist isn't guessed at. [orLater] as in
+  /// [SongCatalog.findByName].
+  CatalogSong? _match(String title, String? artist, {bool orLater = false}) =>
       _catalog.findSettledRequest(title: title, artist: artist) ??
       (artist == null
           ? null
-          : _catalog.findByName(title: title, artist: artist));
+          : _catalog.findByName(
+              title: title,
+              artist: artist,
+              orLater: orLater,
+            ));
+
+  /// The [SongCatalog.loadedDatabase] the pending files were last checked against.
+  String? _recheckedFor;
+
+  /// Links pending files to the songs a newly read music.db has gained: without it a requested
+  /// song showed twice in search, from music.db and as a file "not in MusicDatabase", until the
+  /// user scanned again. Called on every change of the catalog; does its work once per music.db,
+  /// with the names looked up in the background isolate.
+  Future<void> recheckPending() async {
+    final loaded = _catalog.loadedDatabase;
+    if (_catalog.status != CatalogStatus.ready ||
+        loaded == null ||
+        loaded == _recheckedFor) {
+      return;
+    }
+    _recheckedFor = loaded;
+    final db = await database();
+    final rows = await db.query(
+      'local_songs',
+      columns: ['id', 'title', 'artist'],
+      where: 'pending = 1',
+    );
+    if (rows.isEmpty) return;
+    CatalogSong? match(Map<String, Object?> row) => _match(
+      row['title']! as String,
+      row['artist'] as String?,
+      orLater: true,
+    );
+    rows.forEach(match);
+    await _catalog.namesLookedUp();
+    // Read again meanwhile: that change has its own check.
+    if (_catalog.loadedDatabase != loaded) return;
+    final now = _now().millisecondsSinceEpoch;
+    final batch = db.batch();
+    var linked = 0;
+    for (final row in rows) {
+      final song = match(row);
+      if (song == null) continue;
+      linked++;
+      batch.update(
+        'local_songs',
+        {'main_db_id': song.id, 'pending': 0, 'checked_at': now},
+        where: 'id = ?',
+        whereArgs: [row['id']],
+      );
+    }
+    if (linked == 0) return;
+    await batch.commit(noResult: true);
+    debugPrint('Linked $linked phone files to songs music.db has gained');
+    await _refreshCounts();
+  }
 
   Future<void> _recheckPending(Database db, int now) async {
     final rows = await db.query(

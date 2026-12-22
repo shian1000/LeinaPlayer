@@ -713,6 +713,13 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     );
     _attempt('Loading downloaded server files', _serverDownloads.load());
     _listen(_songCatalog, _forgetSettledMatches);
+    _listen(
+      _songCatalog,
+      () => _attempt(
+        'Checking phone files against the new music.db',
+        localLoaded.then((_) => _localLibrary.recheckPending()),
+      ),
+    );
     _listen(_songCatalog, _useUserYouTubeLinks);
     _listen(_outbox, _useUserYouTubeLinks);
     _attempt('Loading play history', _playHistory.load());

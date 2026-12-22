@@ -563,7 +563,8 @@ import, Wyświetlanie, Dane, Aplikacja.
       - "Ostatnie skanowanie" and "Skanuj teraz": finds audio files in the folders (recursively),
         adds new ones to the phone's `local.db` — artist/title from tags, else from the
         "Artist - Title" file name — and links each to MusicDatabase (`main_db_id`) or marks it
-        `pending`; drops files that are gone and re-checks earlier pending ones.
+        `pending`; drops files that are gone and re-checks earlier pending ones (also done by itself
+        after each new music.db).
       - "Utwory zapisane na urządzeniu: X" and "Nowe utwory spoza bazy danych: X" — the latter
         **→ list of pending files** (`PendingSongsScreen`).
     - Prywatny serwer **→ Prywatny serwer** (`private_server_screen.dart`, the same screen as

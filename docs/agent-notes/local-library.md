@@ -159,9 +159,12 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   Table `local_songs`: MusicDatabase's `songs` columns (artist as a name, no artists table), plus
   `file_path` (unique), `main_db_id`, `pending`, `added_at`, `checked_at`. The user said more
   columns will come; bump `version` and add `onUpgrade` when they do.
-- A scan drops rows whose files vanished and re-checks every pending row, so pending files flip
-  to matched after a newer `music.db` arrives. Without a downloaded `music.db` everything is
-  pending.
+- A scan drops rows whose files vanished and re-checks every pending row. Pending rows are also
+  re-checked, without a scan, whenever another `music.db` has been read
+  (`LocalLibrary.recheckPending`, called by `main.dart` on the catalog's changes; once per
+  `SongCatalog.loadedDatabase`, names looked up in the background isolate). Scans are only ever
+  started by hand, so before that a requested song MusicDatabase had added showed twice in
+  search. Without a downloaded `music.db` everything is pending.
 - Tags are read in `Isolate.run` (the parser is synchronous). All rows are kept in memory so
   search doesn't hit SQLite per keystroke.
 

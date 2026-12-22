@@ -269,6 +269,44 @@ void main() {
       expect(library.songCount, 1);
     });
 
+    test('a newly read music.db links pending files without a scan', () async {
+      await touch('Dawid Podsiadlo - Nowa.mp3');
+      await touch('Nieznany Zespół - Nowość.mp3');
+      await library.addFolder(music.path);
+      await library.scan();
+      expect(library.pendingCount, 2);
+      final scanned = library.lastScan!.millisecondsSinceEpoch;
+
+      final db = await databaseFactoryFfi.openDatabase(
+        (await sync.localFile('music.db')).path,
+      );
+      await db.rawInsert(
+        "INSERT INTO songs VALUES (6, 'Nowa', NULL, NULL, NULL, 1, NULL)",
+      );
+      await db.close();
+
+      library.dispose();
+      final updated = SongCatalog(sync);
+      addTearDown(updated.dispose);
+      library = newLibrary(updated);
+      await library.load();
+      await library.recheckPending();
+      expect(library.pendingCount, 2, reason: 'music.db is not read yet');
+
+      await updated.ensureLoaded();
+      await library.recheckPending();
+      expect(library.pendingCount, 1);
+      expect(library.filesOf(6), hasLength(1));
+      expect(library.lastScan!.millisecondsSinceEpoch, scanned);
+      final hit = searchEverywhere('nowa', updated, library).single;
+      expect(hit.inMainDatabase && hit.onPhone, isTrue);
+
+      var notified = 0;
+      library.addListener(() => notified++);
+      await library.recheckPending();
+      expect(notified, 0, reason: 'once per music.db');
+    });
+
     test('without a downloaded database every file is pending', () async {
       await (await sync.localFile('music.db')).delete();
       library.dispose();
