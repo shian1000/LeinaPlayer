@@ -356,7 +356,13 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   since a YouTube stream would need the network just to start the app; play goes through
   `PlaybackQueue.playCurrent`, and `PlayerController.play` seeks to the saved position between
   opening the song and starting it (seeking after the start once depended on `playing` and
-  silently restarted every restored song from 0:00).
+  silently restarted every restored song from 0:00). Play pressed outside the app (a headset, the
+  lock screen) takes the same way through `MediaSession.playRestored`: just_audio has nothing
+  loaded yet, so its own play gave no music and an empty notification (or, after `park`, would
+  play the song loaded before). While the song loads the session already says it plays
+  (`_starting`), as Android 12+ lets the service into the foreground only right after the
+  press. Not handled or tried: a press that itself starts the closed app, before
+  `QueueSession` has shown the saved song.
 - Caching ahead (`TrackPlayer.prefetch`) resolves a stream with the switched-on stream methods
   and downloads it with `YouTubeLibrary.download` (1 MB Range chunks, like the cache while
   streaming). The cache limit used everywhere is `SourceSettings.cacheKeep` (≥ N + 2), so songs
@@ -377,11 +383,14 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   `main()`; it pipes just_audio's events into the notification state and sends previous/next
   presses (`MediaSkip`) through `PlayerController.skips` to the queue. `JustAudioBackend.open`
   sets the notification's `MediaItem` (re-sent with the duration once known, for its seek bar,
-  and with the cover once found). audio_service 0.18 hands every `setMediaItem` to Android on a
-  new thread of its own, so a burst of items can land out of order — an earlier item without
-  the cover landing last left the Pixel's media player black for the whole song.
-  `MediaSession.show` therefore re-sends the last item alone 0.8 s after the burst; keep that
-  (or serialise the sends) when touching it. Covers are downscaled to 512 px
+  and with the cover once found). It is sent only when one of these changes, so our copy of
+  audio_service gives the last one to a service Android created again under the living app
+  (`third_party/audio_service/PATCHED.md`), or the notification has no title or cover until the
+  next song. The original package hands every `setMediaItem` to Android on a new thread, so a
+  burst could land out of order — an earlier item without the cover landing last left the
+  Pixel's media player black for the whole song. Our copy sends them through one thread;
+  `MediaSession.show` still re-sends the last item alone 0.8 s after the burst, needed again if
+  the copy is dropped. Covers are downscaled to 512 px
   (`artDownscaleWidth/Height` in `main.dart`), and `AlbumCovers._writeArt` keeps its last three
   files, since Android reads the file only a moment after getting its path.
   `MainActivity` extends `AudioServiceActivity`; the service/receiver/permissions are in

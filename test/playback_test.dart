@@ -45,8 +45,9 @@ class FakeBackend implements AudioBackend {
     _duration.add(const Duration(minutes: 4, seconds: 26));
   }
 
+  final parked = <String>[];
   @override
-  void showParked(NowPlaying track) {}
+  void showParked(NowPlaying track) => parked.add(track.source);
 
   @override
   Future<void> crossfadeTo(
@@ -105,6 +106,39 @@ void main() {
       await pumpEventQueue();
       expect(player.playing, isTrue);
     });
+
+    test(
+      'play pressed outside the app starts the song from last time, and only '
+      'while it is not loaded yet',
+      () async {
+        expect(player.playRestored(), isNull, reason: 'nothing to play');
+
+        player.showRestored(
+          _track,
+          position: const Duration(seconds: 42),
+          resume: () => player.play(_track),
+        );
+        final started = player.playRestored();
+        expect(started, isNotNull);
+        expect(backend.parked, [
+          _track.source,
+        ], reason: 'the notification names it before it has loaded');
+        await started;
+        await pumpEventQueue();
+        expect(backend.opened, [_track.source]);
+        expect(backend.lastSeek, const Duration(seconds: 42));
+        expect(player.playing, isTrue);
+
+        await player.togglePlay();
+        await pumpEventQueue();
+        expect(
+          player.playRestored(),
+          isNull,
+          reason: 'just_audio has it loaded',
+        );
+        expect(player.playing, isFalse);
+      },
+    );
 
     test('a finished song stops at its start', () async {
       await player.play(_track);

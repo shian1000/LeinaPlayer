@@ -380,7 +380,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
 - `third_party/audio_service/` — a patched copy of audio_service 0.18.19 (`dependency_overrides`
   in `pubspec.yaml`): without the patch the notification's and lock screen's buttons die for
   good once Android stops the service while the app's engine lives on (seen on the Pixel after
-  days). What and why: `third_party/audio_service/PATCHED.md`; keep it when upgrading the
+  days), and the notification loses the song's title and cover. What and why: `third_party/audio_service/PATCHED.md`; keep it when upgrading the
   package unless the new release fixes it.
 - `docs/` — documentation for humans and AI agents (see [`docs/index.md`](docs/index.md)).
 
@@ -639,7 +639,8 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   after a while (e.g. during a ~9 min build) — the user switches it back on, no new pairing.
   Notification / lock-screen controls are tested from adb: `cmd media_session dispatch
   pause|play|next` (Android 10 lacks it — `input keyevent KEYCODE_MEDIA_PAUSE`), then
-  `dumpsys media_session` for the state. A new activity on the engine music kept alive (the
+  `dumpsys media_session` for the state (on the Huawei `KEYCODE_MEDIA_PLAY` may pause a playing
+  song, so check the state after each press). A new activity on the engine music kept alive (the
   user swiped the app away, or Android dropped it) is reproduced by `am stack remove <taskId>`
   (`am stack list`) while a song plays, then opening the app again — the Dart routes survive,
   native per-activity state doesn't (Back's callback was lost that way — `MainActivity`). A scheduled start is tested with the app killed by

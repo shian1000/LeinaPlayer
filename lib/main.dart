@@ -674,7 +674,9 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _updateNotificationNames();
     _listen(_themeController, _updateNotificationNames);
     _listen(_songCatalog, _updateNotificationNames);
-    widget.mediaSession?.onLike = _likeFromNotification;
+    widget.mediaSession
+      ?..onLike = _likeFromNotification
+      ..playRestored = _player.playRestored;
     _listen(_playbackQueue, _updateNotificationLike);
     _listen(_likedSongs, _updateNotificationLike);
     _attempt('Loading the mood filter', _moodFilter.load());

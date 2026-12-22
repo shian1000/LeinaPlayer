@@ -211,6 +211,14 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
     playbackState.add(_state());
   }
 
+  /// Play pressed outside the app while the song from last time is only shown, not loaded:
+  /// starts it ([PlayerController.playRestored]), or returns `null` when there's none.
+  Future<void>? Function()? playRestored;
+
+  /// [playRestored] is at work: the session already says it plays, as Android lets the service
+  /// into the foreground only right after the button was pressed, not once the song has loaded.
+  bool _starting = false;
+
   /// The notification's heart was tapped.
   VoidCallback? onLike;
 
@@ -290,9 +298,10 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
       artUri: art,
     );
     mediaItem.add(item);
-    // audio_service hands each item to Android on a thread of its own, so the song's first
-    // items (no cover yet, then the duration) can land after the one with the cover and leave
-    // the notification black. Sent once more alone after the burst, it's the one that stays.
+    // The original audio_service hands each item to Android on a thread of its own, so the
+    // song's first items (no cover yet, then the duration) can land after the one with the
+    // cover and leave the notification black. Our copy sends them in order; sent once more
+    // alone after the burst, the last one stays even without the patch.
     _settle?.cancel();
     _settle = Timer(_settleAfter, () => mediaItem.add(item));
   }
@@ -303,7 +312,20 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
   bool _stopped = false;
 
   @override
-  Future<void> play() => _active.play();
+  Future<void> play() async {
+    // Pressed again while the song loads: it's on its way.
+    if (_starting) return;
+    final started = playRestored?.call();
+    if (started == null) return _active.play();
+    _starting = true;
+    playbackState.add(_state());
+    try {
+      await started;
+    } finally {
+      _starting = false;
+      playbackState.add(_state());
+    }
+  }
 
   @override
   Future<void> pause() {
@@ -337,11 +359,12 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
 
   PlaybackState _state() {
     final player = _active;
-    if (player.playing) _stopped = false;
+    final playing = player.playing || _starting;
+    if (playing) _stopped = false;
     return PlaybackState(
       controls: [
         MediaControl.skipToPrevious,
-        player.playing ? MediaControl.pause : MediaControl.play,
+        playing ? MediaControl.pause : MediaControl.play,
         MediaControl.skipToNext,
         if (_liked case final liked?)
           MediaControl.custom(
@@ -366,7 +389,7 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
         ProcessingState.ready: AudioProcessingState.ready,
         ProcessingState.completed: AudioProcessingState.completed,
       }[player.processingState]!,
-      playing: player.playing,
+      playing: playing,
       updatePosition: player.position,
       bufferedPosition: player.bufferedPosition,
       speed: player.speed,
@@ -947,6 +970,16 @@ class PlayerController extends ChangeNotifier {
     final backend = _backend;
     if (backend == null || _current == null) return;
     _playing ? await backend.pause() : await backend.play();
+  }
+
+  /// [togglePlay] for play pressed outside the app (a headset, the lock screen) while the song
+  /// is only [restored]; `null` when it isn't. The notification names the song at once, as
+  /// loading it may take a while.
+  Future<void>? playRestored() {
+    final track = _current;
+    if (!restored || track == null) return null;
+    _ensureBackend().showParked(track);
+    return togglePlay();
   }
 
   /// Seeks within the song's [trim]: before its start goes to its start, past its end to its end

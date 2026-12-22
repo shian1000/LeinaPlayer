@@ -345,6 +345,12 @@ public class AudioService extends MediaBrowserServiceCompat {
 
         flutterEngine = AudioServicePlugin.getFlutterEngine(this);
         System.out.println("flutterEngine warmed up");
+
+        // Leina Player patch: Dart sends the song only when it changes, so a service created
+        // while the engine lives on asks for the last one (see AudioHandlerInterface).
+        if (listener != null) {
+            listener.onServiceCreated();
+        }
     }
 
     @Override
@@ -1162,6 +1168,7 @@ public class AudioService extends MediaBrowserServiceCompat {
         void onPlayMediaItem(MediaMetadataCompat metadata);
         void onTaskRemoved();
         void onClose();
+        void onServiceCreated();
         void onDestroy();
     }
 }

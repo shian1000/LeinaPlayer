@@ -34,6 +34,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import io.flutter.embedding.android.FlutterActivity;
@@ -521,6 +522,10 @@ public class AudioServicePlugin implements FlutterPlugin, ActivityAware {
         private AudioTrack silenceAudioTrack;
         private final Handler handler = new Handler(Looper.getMainLooper());
         private List<MethodInvocation> methodInvocationQueue = new LinkedList<MethodInvocation>();
+        // Leina Player patch: the last song Dart sent, given again to a new AudioService. One
+        // thread for all of them, so an older song can't land after a newer one.
+        private final ExecutorService mediaItemExecutor = Executors.newSingleThreadExecutor();
+        private Map<?, ?> lastMediaItem;
 
         public AudioHandlerInterface(BinaryMessenger messenger) {
             this.messenger = messenger;
@@ -825,6 +830,19 @@ public class AudioServicePlugin implements FlutterPlugin, ActivityAware {
         }
 
         @Override
+        public void onServiceCreated() {
+            final Map<?, ?> rawMediaItem = lastMediaItem;
+            if (rawMediaItem == null) return;
+            mediaItemExecutor.execute(() -> {
+                try {
+                    AudioService.instance.setMetadata(createMediaMetadata(rawMediaItem));
+                } catch (Exception e) {
+                    Log.w("AudioService", "Giving the song to the new service failed", e);
+                }
+            });
+        }
+
+        @Override
         public void onDestroy() {
             disposeFlutterEngine();
             // Leina Player patch: the engine is kept while an activity is attached, and nothing
@@ -841,9 +859,10 @@ public class AudioServicePlugin implements FlutterPlugin, ActivityAware {
                 Map<?, ?> args = (Map<?, ?>)call.arguments;
                 switch (call.method) {
                 case "setMediaItem": {
-                    Executors.newSingleThreadExecutor().execute(() -> {
+                    final Map<?, ?> rawMediaItem = (Map<?, ?>)args.get("mediaItem");
+                    lastMediaItem = rawMediaItem;
+                    mediaItemExecutor.execute(() -> {
                         try {
-                            Map<?, ?> rawMediaItem = (Map<?, ?>)args.get("mediaItem");
                             MediaMetadataCompat mediaMetadata = createMediaMetadata(rawMediaItem);
                             AudioService.instance.setMetadata(mediaMetadata);
                             handler.post(() -> result.success(null));
