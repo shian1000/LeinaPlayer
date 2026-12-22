@@ -25,6 +25,7 @@ import '../widgets/song_tile.dart';
 import '../widgets/swipe_actions.dart';
 import 'app_shell.dart';
 import '../widgets/themed_icon.dart';
+import '../data/formats.dart';
 
 const _id = 'Na później';
 
@@ -212,9 +213,9 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
       icon: next ? Icons.playlist_play : Icons.queue_music,
       label: next
           ? (_isPlaylist(link)
-                ? l10n.laterLinksScreenPlayNextPlaylist
-                : l10n.laterLinksScreenPlayNext)
-          : l10n.laterLinksScreenAddToQueue,
+                ? l10n.commonPlayNextFeminine
+                : l10n.commonPlayNext)
+          : l10n.commonAddToQueue,
       onTriggered: () => _queue(link, next: next),
     );
   }
@@ -254,14 +255,12 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
         ),
         MenuSheetEntry(
           Icons.queue_music,
-          l10n.laterLinksScreenAddToQueue,
+          l10n.commonAddToQueue,
           onTap: () => _queue(link, next: false),
         ),
         MenuSheetEntry(
           Icons.playlist_play,
-          _isPlaylist(link)
-              ? l10n.laterLinksScreenPlayNextPlaylist
-              : l10n.laterLinksScreenPlayNext,
+          _isPlaylist(link) ? l10n.commonPlayNextFeminine : l10n.commonPlayNext,
           onTap: () => _queue(link, next: true),
         ),
         MenuSheetEntry(
@@ -285,7 +284,7 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
         ),
         MenuSheetEntry(
           Icons.link,
-          l10n.laterLinksScreenCopyLink,
+          l10n.commonCopyLink,
           onTap: () async {
             await Clipboard.setData(ClipboardData(text: link.url));
             messenger.showSnackBar(
@@ -380,12 +379,9 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
       entries: [
         MenuSheetEntry(
           Icons.edit_outlined,
-          l10n.laterLinksScreenRename,
+          l10n.commonRename,
           onTap: () async {
-            final name = await _askName(
-              l10n.laterLinksScreenRename,
-              person.name,
-            );
+            final name = await _askName(l10n.commonRename, person.name);
             if (name != null) await later.renamePerson(person, name);
           },
         ),
@@ -401,28 +397,15 @@ class _LaterLinksScreenState extends State<LaterLinksScreen> {
   Future<void> _confirmRemovePerson(LaterPerson person) async {
     final later = LaterLinksScope.of(context);
     final count = later.links.where((l) => l.personId == person.id).length;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.laterLinksScreenRemovePersonQuestion(person.name)),
-        content: Text(
-          count == 0
-              ? l10n.laterLinksScreenRemovePersonNoLinks
-              : l10n.laterLinksScreenRemovePersonWithLinks(count),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.commonDelete),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: l10n.laterLinksScreenRemovePersonQuestion(person.name),
+      text: count == 0
+          ? l10n.laterLinksScreenRemovePersonNoLinks
+          : l10n.laterLinksScreenRemovePersonWithLinks(count),
+      yes: l10n.commonDelete,
     );
-    if (confirmed ?? false) await later.removePerson(person);
+    if (confirmed) await later.removePerson(person);
   }
 }
 
@@ -577,8 +560,7 @@ String laterDateLabel(DateTime at, DateTime now) {
   if (days <= 0) return l10n.laterLinksScreenToday;
   if (days == 1) return l10n.laterLinksScreenYesterday;
   if (days < 7) return l10n.laterLinksScreenDaysAgo(days);
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(at.day)}.${two(at.month)}.${at.year}';
+  return dottedDay(at);
 }
 
 /// A link's song — or a playlist's / album's songs — into the queue, without opening it;

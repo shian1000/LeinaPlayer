@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'youtube_playlist.dart';
 import 'youtube_video.dart';
+import 'http_send.dart';
 
 /// The language a playlist is read in a second time, to find titles YouTube translated: the
 /// first reading is in NewPipe's default, English.
@@ -61,19 +61,11 @@ String? titleFromOEmbed(String body) {
 /// The video's own, untranslated title from YouTube's oEmbed endpoint (the video id only, no
 /// account), `null` when YouTube doesn't give one (a private or removed video).
 Future<String?> oEmbedTitle(String videoId) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-  try {
-    final request = await client.getUrl(
-      Uri.https('www.youtube.com', '/oembed', {
-        'url': 'https://www.youtube.com/watch?v=$videoId',
-        'format': 'json',
-      }),
-    );
-    final response = await request.close().timeout(const Duration(seconds: 15));
-    final body = await response.transform(utf8.decoder).join();
-    if (response.statusCode != HttpStatus.ok) return null;
-    return titleFromOEmbed(body);
-  } finally {
-    client.close(force: true);
-  }
+  final answer = await httpSend(
+    Uri.https('www.youtube.com', '/oembed', {
+      'url': 'https://www.youtube.com/watch?v=$videoId',
+      'format': 'json',
+    }),
+  );
+  return answer.ok ? titleFromOEmbed(answer.text) : null;
 }

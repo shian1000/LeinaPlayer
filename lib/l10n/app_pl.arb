@@ -113,7 +113,7 @@
       }
     }
   },
-  "aboutScreenBrowserFailed": "Nie udało się otworzyć przeglądarki.",
+  "commonBrowserFailed": "Nie udało się otworzyć przeglądarki.",
   "aboutScreenLinkCopied": "Skopiowano link do kodu źródłowego",
   "aboutScreenTitle": "Informacje i pomoc",
   "aboutScreenPrivateUse": "Tylko do użytku prywatnego",
@@ -142,7 +142,7 @@
   },
   "aboutScreenLicense": "Licencja",
   "aboutScreenSourceCode": "Kod źródłowy",
-  "aboutScreenCopyLink": "Kopiuj link",
+  "commonCopyLink": "Kopiuj link",
   "aboutScreenLibraryLicenses": "Licencje bibliotek",
   "aboutScreenAutoCheck": "Sprawdzaj aktualizacje automatycznie",
   "aboutScreenAutoCheckSubtitle": "Raz dziennie, w wydaniach aplikacji na GitHubie",
@@ -204,7 +204,7 @@
       }
     }
   },
-  "accountServerDiskMissing": "Dysk serwera MusicDatabase nie jest podłączony",
+  "commonServerDiskMissing": "Dysk serwera MusicDatabase nie jest podłączony",
   "accountLoginUnsupported": "Serwer MusicDatabase nie obsługuje jeszcze logowania",
   "accountHttpError": "Serwer odpowiedział: HTTP {status}",
   "@accountHttpError": {
@@ -214,7 +214,7 @@
       }
     }
   },
-  "accountNoConnection": "Brak połączenia z serwerem MusicDatabase",
+  "commonNoServerConnection": "Brak połączenia z serwerem MusicDatabase",
   "accountScreenEnterCredentials": "Wpisz nazwę użytkownika i hasło",
   "accountScreenKindPlaylists": "playlisty",
   "accountScreenKindMoods": "nastroje",
@@ -271,7 +271,7 @@
       }
     }
   },
-  "accountScreenNotNow": "Nie teraz",
+  "commonNotNow": "Nie teraz",
   "accountScreenTitle": "Konto",
   "accountScreenMusicDatabaseAccount": "Konto MusicDatabase",
   "accountScreenSignedIn": "Zalogowano",
@@ -301,14 +301,6 @@
   "appShellTabDiscover": "Odkrywaj",
   "@appShellTabDiscover": {
     "description": "Bottom tab: discover songs one at a time"
-  },
-  "appShellTabSearch": "Wyszukaj",
-  "@appShellTabSearch": {
-    "description": "Bottom tab: search"
-  },
-  "appShellTabLibrary": "Biblioteka",
-  "@appShellTabLibrary": {
-    "description": "Bottom tab: the user's library"
   },
   "appShellTabMe": "Ja",
   "@appShellTabMe": {
@@ -434,8 +426,8 @@
     }
   },
   "cacheContentsScreenRemove": "Usuń z pamięci podręcznej",
-  "cacheSettingsScreenClear": "Wyczyść",
-  "@cacheSettingsScreenClear": {
+  "commonClear": "Wyczyść",
+  "@commonClear": {
     "description": "Dialog button"
   },
   "cacheSettingsScreenSongLimitTitle": "Liczba utworów w pamięci podręcznej",
@@ -570,7 +562,6 @@
   "coverFilterScreenDarkGreen": "Ciemna zieleń",
   "coverFilterScreenLightGreen": "Jasna zieleń (Game Boy)",
   "coverFilterScreenPaper": "Papier",
-  "coverFilterScreenTitle": "Filtry do albumów",
   "coverFilterScreenNoTrack": "Włącz utwór, aby zobaczyć tu podgląd na jego okładce.",
   "coverFilterScreenStrength": "Intensywność",
   "coverFilterScreenDotColor": "Kolor punktów",
@@ -743,7 +734,7 @@
       }
     }
   },
-  "databaseSyncGitHubNoConnection": "brak połączenia",
+  "commonNoConnection": "brak połączenia",
   "databaseSyncGitHubNotResponding": "nie odpowiada",
   "databaseSyncGitHubInterrupted": "przerwane połączenie",
   "databaseSyncGitHubDownloadFailed": "nie udało się pobrać bazy ({error})",
@@ -776,7 +767,7 @@
   "discoverScreenArtist": "Artysta",
   "discoverScreenSaved": "Zapisane",
   "discoverScreenSaveForLater": "Na później",
-  "discoverScreenShare": "Udostępnij",
+  "commonShare": "Udostępnij",
   "discoverScreenMore": "Więcej",
   "discoverScreenFragment": "Fragment",
   "@discoverScreenFragment": {
@@ -906,7 +897,6 @@
   },
   "errorLogScreenClearTitle": "Wyczyścić dziennik błędów?",
   "errorLogScreenClearBody": "Wpisy znikną z telefonu. Nie da się ich potem dołączyć do raportu.",
-  "errorLogScreenClear": "Wyczyść",
   "errorLogScreenTitle": "Dziennik błędów",
   "errorLogScreenEmpty": "{count, plural, one{Brak błędów z ostatniego dnia} few{Brak błędów z ostatnich {count} dni} many{Brak błędów z ostatnich {count} dni} other{Brak błędów z ostatnich {count} dnia}}",
   "@errorLogScreenEmpty": {
@@ -1017,7 +1007,7 @@
   "firstRunScreenNo": "Nie, bez GitHuba",
   "folderSheetMoveToFolder": "Przenieś do folderu",
   "folderSheetNewFolder": "Nowy folder",
-  "folderSheetFolderName": "Nazwa folderu",
+  "commonFolderName": "Nazwa folderu",
   "folderSheetPhoneOnly": "Foldery są tylko na tym telefonie",
   "folderSheetMovedTo": "Przeniesiono do folderu „{folder}”",
   "@folderSheetMovedTo": {
@@ -1061,10 +1051,6 @@
   },
   "historySettingsScreenClearTitle": "Wyczyścić historię?",
   "historySettingsScreenClearBody": "Lista „Ostatnie” zostanie opróżniona. Playlisty, kolejka i pamięć podręczna zostają.",
-  "historySettingsScreenClearButton": "Wyczyść",
-  "@historySettingsScreenClearButton": {
-    "description": "Button that empties the play history"
-  },
   "homeScreenRecArtists": "Twoi najczęściej słuchani wykonawcy",
   "homeScreenRecAlbums": "Albumy, do których wracasz",
   "homeScreenRecNewest": "Nowe w bazie",
@@ -1109,10 +1095,9 @@
   "homeScreenReorderNote": "Przytrzymaj ≡ i przeciągnij, żeby zmienić kolejność. Przypięte są zawsze na górze.",
   "homeScreenRecommendation": "Rekomendacja",
   "homeScreenFromLibrary": "Z Biblioteki",
-  "itemSyncNoConnection": "Brak połączenia z serwerem MusicDatabase",
-  "itemSyncLoginRejected": "Serwer nie przyjął logowania — zaloguj się ponownie (Ustawienia › Konto)",
-  "itemSyncServerCantSave": "Serwer MusicDatabase nie może teraz zapisać {what} (dysk niepodłączony lub baza użytkownika jeszcze nieprzygotowana)",
-  "@itemSyncServerCantSave": {
+  "accountSyncLoginRejected": "Serwer nie przyjął logowania — zaloguj się ponownie (Ustawienia › Konto)",
+  "accountSyncServerCantSave": "Serwer MusicDatabase nie może teraz zapisać {what} (dysk niepodłączony lub baza użytkownika jeszcze nieprzygotowana)",
+  "@accountSyncServerCantSave": {
     "description": "The placeholder is the synced list, e.g. \"linków na później\" (Polish genitive)",
     "placeholders": {
       "what": {
@@ -1120,8 +1105,8 @@
       }
     }
   },
-  "itemSyncNotSupported": "Serwer MusicDatabase nie obsługuje jeszcze {what}",
-  "@itemSyncNotSupported": {
+  "accountSyncNotSupported": "Serwer MusicDatabase nie obsługuje jeszcze {what}",
+  "@accountSyncNotSupported": {
     "description": "The placeholder is the synced list, e.g. \"polubionych i zapisanych utworów\" (Polish genitive)",
     "placeholders": {
       "what": {
@@ -1129,8 +1114,8 @@
       }
     }
   },
-  "itemSyncRejected": "Serwer odrzucił zmianę (HTTP {status})",
-  "@itemSyncRejected": {
+  "accountSyncRejected": "Serwer odrzucił zmianę (HTTP {status})",
+  "@accountSyncRejected": {
     "placeholders": {
       "status": {
         "type": "int"
@@ -1160,12 +1145,12 @@
   },
   "laterLinksScreenNothingFromPerson": "Nic od tej osoby.",
   "laterLinksScreenRemove": "Usuń z „Na później”",
-  "laterLinksScreenPlayNextPlaylist": "Odtwórz jako następną",
-  "@laterLinksScreenPlayNextPlaylist": {
+  "commonPlayNextFeminine": "Odtwórz jako następną",
+  "@commonPlayNextFeminine": {
     "description": "Play next, for a playlist (feminine in Polish)"
   },
-  "laterLinksScreenPlayNext": "Odtwórz jako następny",
-  "laterLinksScreenAddToQueue": "Dodaj do kolejki",
+  "commonPlayNext": "Odtwórz jako następny",
+  "commonAddToQueue": "Dodaj do kolejki",
   "laterLinksScreenRemoved": "Usunięto z „Na później”: {title}",
   "@laterLinksScreenRemoved": {
     "placeholders": {
@@ -1193,7 +1178,6 @@
       }
     }
   },
-  "laterLinksScreenCopyLink": "Kopiuj link",
   "laterLinksScreenLinkCopied": "Skopiowano link.",
   "laterLinksScreenChecking": "Sprawdzam link…",
   "laterLinksScreenNoSongs": "W tym linku nie ma utworów do dodania.",
@@ -1209,7 +1193,7 @@
       }
     }
   },
-  "laterLinksScreenRename": "Zmień nazwę",
+  "commonRename": "Zmień nazwę",
   "laterLinksScreenRemovePerson": "Usuń osobę",
   "laterLinksScreenRemovePersonQuestion": "Usunąć „{name}”?",
   "@laterLinksScreenRemovePersonQuestion": {
@@ -1254,17 +1238,9 @@
   "@libraryFoldersCreatorYou": {
     "description": "\"You\" as the creator of a playlist or mood"
   },
-  "libraryFoldersNoConnection": "Brak połączenia z serwerem MusicDatabase",
-  "libraryFoldersLoginRejected": "Serwer nie przyjął logowania — zaloguj się ponownie (Ustawienia › Konto)",
-  "libraryFoldersServerUnavailable": "Serwer MusicDatabase nie może teraz zapisać folderów (dysk niepodłączony lub baza użytkownika jeszcze nieprzygotowana)",
-  "libraryFoldersNotSupported": "Serwer MusicDatabase nie obsługuje jeszcze folderów",
-  "libraryFoldersRejected": "Serwer odrzucił folder (HTTP {status})",
-  "@libraryFoldersRejected": {
-    "placeholders": {
-      "status": {
-        "type": "int"
-      }
-    }
+  "libraryFoldersProblemNoun": "folderów",
+  "@libraryFoldersProblemNoun": {
+    "description": "Genitive plural, put into 'Serwer MusicDatabase nie obsługuje jeszcze {what}'"
   },
   "libraryFoldersSortRecent": "Ostatnie",
   "@libraryFoldersSortRecent": {
@@ -1281,7 +1257,7 @@
   "@libraryScreenTitle": {
     "description": "The Library tab"
   },
-  "libraryScreenCloseSearch": "Zamknij wyszukiwanie",
+  "commonCloseSearch": "Zamknij wyszukiwanie",
   "libraryScreenSearchTooltip": "Wyszukaj w Bibliotece",
   "libraryScreenCreate": "Utwórz (+)",
   "libraryScreenSearchHint": "Szukaj w Bibliotece",
@@ -1318,7 +1294,7 @@
   "libraryScreenNoFolders": "Brak folderów. Utwórz folder przyciskiem + albo przytrzymaj playlistę lub nastrój.",
   "libraryScreenListView": "Widok listy",
   "libraryScreenGridView": "Widok siatki",
-  "libraryScreenSortBy": "Sortuj wg",
+  "commonSortBy": "Sortuj wg",
   "libraryScreenSortAsLibrary": "Jak w Bibliotece",
   "@libraryScreenSortAsLibrary": {
     "description": "A folder's sort order: the same as the Library's"
@@ -1357,8 +1333,6 @@
     }
   },
   "libraryScreenFolder": "Folder",
-  "libraryScreenRename": "Zmień nazwę",
-  "libraryScreenFolderName": "Nazwa folderu",
   "libraryScreenDeleteFolder": "Usuń folder",
   "libraryScreenDeleteFolderSubtitle": "Jego playlisty i nastroje wrócą do Biblioteki",
   "libraryScreenFolderGone": "Tego folderu już nie ma.",
@@ -1370,15 +1344,6 @@
   "libraryScreenNoPlaylistsNote": "Dodaj playlistę przyciskiem + u góry, np. importując ją z YouTube.",
   "libraryScreenPlaylistEmpty": "Ta playlista jest pusta.",
   "libraryScreenMoodEmpty": "Ten nastrój jest pusty.",
-  "libraryScreenAddToQueue": "Dodaj do kolejki",
-  "libraryScreenPlayNextFeminine": "Odtwórz jako następną",
-  "@libraryScreenPlayNextFeminine": {
-    "description": "For a playlist (feminine in Polish)"
-  },
-  "libraryScreenPlayNext": "Odtwórz jako następny",
-  "@libraryScreenPlayNext": {
-    "description": "For a mood or album (masculine in Polish)"
-  },
   "linkSettingsScreenTitle": "Otwieranie linków",
   "linkSettingsScreenIntro": "Po kliknięciu linku z YouTube albo Spotify {appName} pyta, czym go otworzyć: {appName}, aplikacją YouTube lub Spotify albo przeglądarką. Film lub utwór otwarty w {appName} można odtworzyć od razu, jako następny albo dodać na koniec kolejki; zapamiętany wybór {appName} odtwarza od razu.",
   "@linkSettingsScreenIntro": {
@@ -1483,17 +1448,9 @@
       }
     }
   },
-  "listeningLogNoConnection": "Brak połączenia z serwerem MusicDatabase",
-  "listeningLogUnauthorized": "Serwer nie przyjął logowania — zaloguj się ponownie (Ustawienia › Konto)",
-  "listeningLogServerUnavailable": "Serwer MusicDatabase nie może teraz zapisać statystyk (dysk niepodłączony lub baza użytkownika jeszcze nieprzygotowana)",
-  "listeningLogNotSupported": "Serwer MusicDatabase nie obsługuje jeszcze statystyk słuchania",
-  "listeningLogRejected": "Serwer odrzucił statystyki (HTTP {status})",
-  "@listeningLogRejected": {
-    "placeholders": {
-      "status": {
-        "type": "int"
-      }
-    }
+  "listeningLogProblemNoun": "statystyk słuchania",
+  "@listeningLogProblemNoun": {
+    "description": "Genitive plural, put into 'Serwer MusicDatabase nie obsługuje jeszcze {what}'"
   },
   "listeningStatsPeriod4Weeks": "4 tygodnie",
   "listeningStatsPeriod6Months": "6 miesięcy",
@@ -1515,7 +1472,7 @@
     },
     "description": "The 1990s: \"Lata 90.\""
   },
-  "listeningStatsUnknownArtist": "Nieznany wykonawca",
+  "commonUnknownArtist": "Nieznany wykonawca",
   "listeningStatsScreenTitle": "Statystyki słuchania",
   "listeningStatsScreenThisWeek": "Ten tydzień",
   "listeningStatsScreenSummaries": "Podsumowania",
@@ -1766,7 +1723,6 @@
     }
   },
   "listeningSummaryScreenShareFailed": "Nie udało się udostępnić podsumowania",
-  "listeningSummaryScreenShare": "Udostępnij",
   "listeningSummaryScreenDecade": "Dekada",
   "listeningSummaryScreenLanguage": "Język",
   "listeningSummaryScreenCountry": "Kraj wykonawców",
@@ -1790,28 +1746,12 @@
   },
   "listeningSummaryScreenTapToContinue": "Dotknij, aby przejść dalej",
   "listeningSummaryScreenListeningTime": "Czas słuchania",
-  "listeningSummaryScreenMinutes": "{count, plural, one{{count} minuta} few{{count} minuty} many{{count} minut} other{{count} minuty}}",
-  "@listeningSummaryScreenMinutes": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "listeningSummaryScreenPerDay": "średnio {time} dziennie",
   "@listeningSummaryScreenPerDay": {
     "description": "time e.g. 45 min",
     "placeholders": {
       "time": {
         "type": "String"
-      }
-    }
-  },
-  "listeningSummaryScreenPlays": "{count, plural, one{{count} odtworzenie} few{{count} odtworzenia} many{{count} odtworzeń} other{{count} odtworzenia}}",
-  "@listeningSummaryScreenPlays": {
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },
@@ -1853,7 +1793,6 @@
       }
     }
   },
-  "listeningSummaryScreenTimesOfDay": "Pory dnia",
   "listeningSummaryScreenDiscoveries": "{kind, select, year{Odkrycia roku} other{Odkrycia sezonu}}",
   "@listeningSummaryScreenDiscoveries": {
     "description": "kind is year (a year's summary) or season",
@@ -1992,7 +1931,6 @@
   },
   "localMusicScreenPendingTitle": "Nowe utwory spoza bazy",
   "localMusicScreenAllInDatabase": "Wszystkie utwory z telefonu są w bazie danych.",
-  "localMusicScreenUnknownArtist": "Nieznany wykonawca",
   "lyricsSourceFileTags": "MusicDatabase (tagi pliku)",
   "@lyricsSourceFileTags": {
     "description": "Where a song's lyrics came from: MusicDatabase read them from the music file's tags"
@@ -2107,10 +2045,7 @@
   },
   "moodScreenGone": "Tego nastroju już nie ma.",
   "moodScreenSearch": "Szukaj w nastroju",
-  "moodScreenCloseSearch": "Zamknij wyszukiwanie",
   "moodScreenMoodMenu": "Menu nastroju (⋮)",
-  "moodScreenGlobalMood": "Nastrój globalny",
-  "moodScreenOwnMood": "Twój nastrój",
   "moodScreenShuffle": "Odtwórz losowo",
   "moodScreenMissing": "Utworów, których nie ma w bazie danych na telefonie: {count} — pojawią się po pobraniu nowszej.",
   "@moodScreenMissing": {
@@ -2121,12 +2056,9 @@
     }
   },
   "moodScreenEmpty": "Brak utworów. Dodaj je z menu ⋮ utworu: „Dodaj do nastroju”.",
-  "moodScreenSongMenu": "Menu utworu (⋮)",
+  "commonSongMenu": "Menu utworu (⋮)",
   "moodScreenRemoveFromMood": "Usuń z tego nastroju",
-  "moodScreenAddToQueue": "Dodaj do kolejki",
-  "moodScreenPlayNext": "Odtwórz jako następny",
-  "moodScreenAddToPlaylist": "Dodaj do playlisty",
-  "moodScreenRename": "Zmień nazwę",
+  "commonAddToPlaylist": "Dodaj do playlisty",
   "moodScreenDelete": "Usuń nastrój",
   "moodScreenRemoved": "Usunięto z nastroju: „{title}”",
   "@moodScreenRemoved": {
@@ -2197,7 +2129,6 @@
     }
   },
   "moodSheetSearch": "Szukaj nastroju",
-  "moodSheetClearSearch": "Wyczyść",
   "moodSheetNoMatch": "Żaden nastrój nie pasuje do „{query}”.",
   "@moodSheetNoMatch": {
     "placeholders": {
@@ -2230,7 +2161,7 @@
       }
     }
   },
-  "moodSheetAreYouSure": "Czy na pewno?",
+  "commonAreYouSure": "Czy na pewno?",
   "moodsGlobalRename": "Nazwę nastroju globalnego zmienia MusicDatabase",
   "moodsEnterName": "Wpisz nazwę nastroju",
   "moodsNameExists": "Nastrój „{name}” już istnieje",
@@ -2241,8 +2172,10 @@
       }
     }
   },
-  "moodsNoConnection": "Brak połączenia z serwerem MusicDatabase",
-  "moodsLoginRejected": "Serwer nie przyjął logowania — zaloguj się ponownie (Ustawienia › Konto)",
+  "moodsProblemNoun": "nastrojów",
+  "@moodsProblemNoun": {
+    "description": "Genitive plural, put into 'Serwer MusicDatabase nie obsługuje jeszcze {what}'"
+  },
   "moodsServerCantTakeChanges": "Serwer MusicDatabase nie może teraz przyjąć zmian w nastrojach (dysk niepodłączony)",
   "moodsNoPermission": "Nie masz już uprawnień do zmieniania nastrojów globalnych",
   "moodsChangeRejected": "Serwer odrzucił zmianę nastroju (HTTP {status})",
@@ -2253,20 +2186,9 @@
       }
     }
   },
-  "moodsServerCantSave": "Serwer MusicDatabase nie może teraz zapisać nastrojów (dysk niepodłączony lub baza użytkownika jeszcze nieprzygotowana)",
-  "moodsNotSupported": "Serwer MusicDatabase nie obsługuje jeszcze nastrojów",
-  "moodsRejected": "Serwer odrzucił nastrój (HTTP {status})",
-  "@moodsRejected": {
-    "placeholders": {
-      "status": {
-        "type": "int"
-      }
-    }
-  },
   "nowPlayingPause": "Pauza",
-  "nowPlayingAddToPlaylist": "Dodaj do playlisty",
-  "nowPlayingUnlike": "Usuń z polubionych",
-  "nowPlayingLike": "Polub",
+  "commonUnlike": "Usuń z polubionych",
+  "commonLike": "Polub",
   "nowPlayingMood": "Nastrój",
   "nowPlayingSaved": "Zapisane",
   "nowPlayingSaveForLater": "Na później",
@@ -2298,10 +2220,9 @@
   "nowPlayingRepeatOff": "Powtarzaj: wył.",
   "nowPlayingRepeatAll": "Powtarzaj: wszystkie",
   "nowPlayingRepeatOne": "Powtarzaj: utwór",
-  "nowPlayingOpenInYouTube": "Otwórz w YouTube",
+  "commonOpenInYouTube": "Otwórz w YouTube",
   "nowPlayingMoodFilterOn": "Filtr nastrojów: wł.",
   "nowPlayingMoodFilterOff": "Filtr nastrojów: wył.",
-  "nowPlayingShare": "Udostępnij",
   "nowPlayingQueue": "Kolejka",
   "nowPlayingMenu": "Menu odtwarzacza (⋮)",
   "nowPlayingLyrics": "Tekst",
@@ -2364,7 +2285,6 @@
   "outboxNoServerAddress": "Nie ustawiono adresu serwera MusicDatabase",
   "outboxLoginRejected": "Serwer nie przyjął logowania — zaloguj się ponownie (Ustawienia › Konto)",
   "outboxInboxFull": "Skrzynka odbiorcza MusicDatabase jest pełna",
-  "outboxDiskNotConnected": "Dysk serwera MusicDatabase nie jest podłączony",
   "outboxOtherUser": "Zgłoszenia innego użytkownika ({count}) wyślą się po zalogowaniu na jego konto",
   "@outboxOtherUser": {
     "placeholders": {
@@ -2381,7 +2301,6 @@
       }
     }
   },
-  "outboxNoConnection": "Brak połączenia z serwerem MusicDatabase",
   "outboxContentsScreenTitle": "Czeka na wysłanie",
   "outboxContentsScreenReadFailed": "Nie udało się odczytać zgłoszeń.",
   "outboxContentsScreenAllSent": "Wszystkie zgłoszenia zostały wysłane.",
@@ -2409,7 +2328,6 @@
   },
   "outboxContentsScreenCorrections": "Poprawki informacji o utworach. Do czasu ich przyjęcia w MusicDatabase telefon pokazuje wartości z bazy danych.",
   "outboxContentsScreenSongRequests": "Utwory spoza bazy danych, o których dodanie telefon prosi MusicDatabase.",
-  "outboxContentsScreenUnknownArtist": "Nieznany wykonawca",
   "outboxContentsScreenNotMainArtist": "„{artist}” nie jest głównym wykonawcą utworu „{title}” — zostaje zmiana nazwy.",
   "@outboxContentsScreenNotMainArtist": {
     "placeholders": {
@@ -2585,7 +2503,6 @@
   "playbackSettingsScreenTitle": "Odtwarzanie",
   "playbackSettingsScreenSources": "Źródła",
   "playbackSettingsScreenAllSourcesOff": "Wszystkie źródła wyłączone",
-  "playbackSettingsScreenHiddenSongs": "Ukryte utwory",
   "playbackSettingsScreenHiddenNone": "Brak — „Ukryj utwór” w menu utworu",
   "playbackSettingsScreenHiddenCount": "{count} — kolejka, Odkrywaj i radio je pomijają",
   "@playbackSettingsScreenHiddenCount": {
@@ -2604,8 +2521,6 @@
   "playbackSettingsScreenCrossfadeNote": "Gdy utwór dobiega końca, następny z kolejki zaczyna się tyle sekund wcześniej: jeden cichnie, a drugi narasta.",
   "playbackSettingsScreenVolume": "Głośność",
   "playbackSettingsScreenSwipeRight": "Przeciągnięcie utworu w prawo",
-  "playbackSettingsScreenPlayNext": "Odtwórz jako następny",
-  "playbackSettingsScreenAddToQueue": "Dodaj do kolejki",
   "playbackSettingsScreenAddToQueueSubtitle": "Na sam koniec kolejki",
   "playbackSettingsScreenSwipeNote": "Utwór przeciągnięty w prawo na liście (wyniki, playlisty, nastroje, kolejka) zagra zaraz po obecnym albo trafi na koniec kolejki. W lewo: usuwa go z kolejki, playlisty lub nastroju.",
   "playbackSettingsScreenLeveling": "Wyrównywanie głośności",
@@ -2625,14 +2540,6 @@
   "playbackSourcesScreenTitle": "Źródła",
   "playbackSourcesScreenIntro": "Gdy utwór jest dostępny w kilku miejscach, odtwarzany jest z pierwszego włączonego na liście; z YouTube — pierwszym włączonym sposobem, który zadziała. Wyłączone źródła nie są używane. Przeciągnij, aby zmienić kolejność; dotknij źródła, aby otworzyć jego ustawienia.",
   "playbackSourcesScreenCachedSongs": "Zapisane utwory: Oszczędzanie danych i tryb offline › Pamięć podręczna.",
-  "playerControllerUnlike": "Usuń z polubionych",
-  "@playerControllerUnlike": {
-    "description": "Media notification button"
-  },
-  "playerControllerLike": "Polub",
-  "@playerControllerLike": {
-    "description": "Media notification button (like the song)"
-  },
   "playerControllerServerFailed": "Nie udało się odtworzyć utworu „{title}” z serwera",
   "@playerControllerServerFailed": {
     "placeholders": {
@@ -2674,10 +2581,9 @@
       }
     }
   },
-  "playlistAddScreenClear": "Wyczyść",
   "playlistAddScreenPrompt": "Wyszukaj utwory, które chcesz dodać.",
-  "playlistAddScreenNoResults": "Brak wyników dla „{query}”",
-  "@playlistAddScreenNoResults": {
+  "commonNoResultsFor": "Brak wyników dla „{query}”",
+  "@commonNoResultsFor": {
     "placeholders": {
       "query": {
         "type": "String"
@@ -2685,7 +2591,6 @@
     }
   },
   "playlistAddScreenOnPlaylist": "Jest na playliście",
-  "playlistAddScreenAddToPlaylist": "Dodaj do playlisty",
   "playlistEditScreenSaveFailed": "Nie udało się zapisać zmian.",
   "playlistEditScreenTitle": "Edytuj playlistę",
   "playlistEditScreenEmpty": "Playlista będzie pusta.",
@@ -2759,23 +2664,9 @@
   "@playlistImportImportButton": {
     "description": "Button"
   },
-  "playlistLibraryNoConnection": "Brak połączenia z serwerem MusicDatabase",
-  "playlistLibraryLoginRejected": "Serwer nie przyjął logowania — zaloguj się ponownie (Ustawienia › Konto)",
-  "playlistLibraryServerUnavailable": "Serwer MusicDatabase nie może teraz zapisać playlist (dysk niepodłączony lub baza użytkownika jeszcze nieprzygotowana)",
-  "playlistLibraryNotSupported": "Serwer MusicDatabase nie obsługuje jeszcze playlist",
-  "playlistLibraryRejected": "Serwer odrzucił playlistę (HTTP {status})",
-  "@playlistLibraryRejected": {
-    "placeholders": {
-      "status": {
-        "type": "int"
-      }
-    }
-  },
-  "playlistPickerAddToPlaylist": "Dodaj do playlisty",
-  "playlistPickerUnlike": "Usuń z polubionych",
-  "playlistPickerLike": "Polub",
-  "@playlistPickerLike": {
-    "description": "Menu entry: like the song"
+  "playlistLibraryProblemNoun": "playlist",
+  "@playlistLibraryProblemNoun": {
+    "description": "Genitive plural, put into 'Serwer MusicDatabase nie obsługuje jeszcze {what}'"
   },
   "playlistPickerNewPlaylist": "Nowa playlista",
   "playlistPickerCreated": "Utworzono playlistę „{name}”",
@@ -2837,15 +2728,13 @@
       }
     }
   },
-  "playlistPickerLikedSongs": "Polubione utwory",
   "playlistPickerLiked": "Dodano do polubionych",
   "playlistPickerUnliked": "Usunięto z polubionych",
-  "playlistPickerNameHint": "Nazwa playlisty",
+  "commonPlaylistName": "Nazwa playlisty",
   "playlistScreenSortOwn": "Własna kolejność",
   "playlistScreenSortRecent": "Ostatnio dodane",
   "playlistScreenSortTitle": "Tytuł",
   "playlistScreenSortArtist": "Wykonawca",
-  "playlistScreenSortBy": "Sortuj wg",
   "playlistScreenLoadFailed": "Nie udało się wczytać playlisty.",
   "playlistScreenUpdatedInLibrary": "Zaktualizowano „{name}” w Bibliotece.",
   "@playlistScreenUpdatedInLibrary": {
@@ -2890,31 +2779,12 @@
       }
     }
   },
-  "playlistScreenAddToQueue": "Dodaj do kolejki",
-  "playlistScreenPlayNext": "Odtwórz jako następną",
-  "@playlistScreenPlayNext": {
-    "description": "Play the playlist next (feminine in Polish)"
-  },
-  "playlistScreenShare": "Udostępnij",
   "playlistScreenShowMissing": "Wyświetl utwory, których nie ma w bazie danych",
   "playlistScreenRemoveFromLibrary": "Usuń z Biblioteki",
-  "playlistScreenRename": "Zmień nazwę",
   "playlistScreenAddToThis": "Dodaj do tej playlisty",
-  "playlistScreenEdit": "Edytuj playlistę",
   "playlistScreenAddToOther": "Dodaj do innej playlisty",
   "playlistScreenRemoveFromThis": "Usuń z tej playlisty",
-  "playlistScreenCloseSearch": "Zamknij wyszukiwanie",
   "playlistScreenSearch": "Szukaj w playliście",
-  "playlistScreenClear": "Wyczyść",
-  "playlistScreenNoResults": "Brak wyników dla „{query}”",
-  "@playlistScreenNoResults": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
-  "playlistScreenSongMenu": "Menu utworu (⋮)",
   "playlistScreenRemoved": "Usunięto z playlisty: „{title}”",
   "@playlistScreenRemoved": {
     "placeholders": {
@@ -2923,7 +2793,7 @@
       }
     }
   },
-  "playlistScreenBack": "Wstecz",
+  "commonBack": "Wstecz",
   "playlistScreenPlaylistMenu": "Menu playlisty (⋮)",
   "playlistScreenShuffle": "Odtwarzanie losowe",
   "playlistScreenPlay": "Odtwórz playlistę",
@@ -2936,14 +2806,6 @@
       "hours": {
         "type": "int"
       },
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "playlistScreenLengthMinutes": "{minutes} min",
-  "@playlistScreenLengthMinutes": {
-    "placeholders": {
       "minutes": {
         "type": "int"
       }
@@ -3179,9 +3041,7 @@
   },
   "problemReportScreenPreview": "Podgląd raportu",
   "problemsScreenTitle": "Problemy",
-  "problemsScreenReport": "Zgłoś problem",
   "problemsScreenReportHelp": "Raport z wersją, telefonem i ostatnimi błędami — wysyłasz go sam",
-  "problemsScreenErrorLog": "Dziennik błędów",
   "problemsScreenEmpty": "Pusty",
   "problemsScreenPerfLog": "Rejestrator wydajności",
   "problemsScreenPerfLogHelp": "Zapisuje przycięcia aplikacji (wolne klatki, zablokowany wątek, kolejkę bazy) z ostatnich {minutes} min i dołącza je do „Zgłoś problem”. Tylko na telefonie; wyłączenie kasuje zapis.",
@@ -3213,14 +3073,6 @@
   },
   "profileScreenNothingToShare": "Nie ma jeszcze czego udostępnić — statystyki zbierają się podczas słuchania.",
   "profileScreenNotLoggedIn": "Nie zalogowano",
-  "profileScreenPlaylists": "{count, plural, one{{count} playlista} few{{count} playlisty} many{{count} playlist} other{{count} playlisty}}",
-  "@profileScreenPlaylists": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "profileScreenOwnMoods": "{count, plural, one{{count} własny nastrój} few{{count} własne nastroje} many{{count} własnych nastrojów} other{{count} własnego nastroju}}",
   "@profileScreenOwnMoods": {
     "placeholders": {
@@ -3232,10 +3084,6 @@
   "profileScreenLogIn": "Zaloguj się do MusicDatabase",
   "profileScreenEditProfile": "Edytuj profil",
   "profileScreenShareProfile": "Udostępnij profil",
-  "profileScreenRecents": "Ostatnie",
-  "@profileScreenRecents": {
-    "description": "Recently played (history)"
-  },
   "profileScreenLater": "Na później",
   "@profileScreenLater": {
     "description": "Links saved to listen to later"
@@ -3260,9 +3108,6 @@
       }
     }
   },
-  "profileScreenListeningStats": "Statystyki słuchania",
-  "profileScreenScheduledMusic": "Zaplanowana muzyka",
-  "profileScreenSettings": "Ustawienia",
   "queueScreenNextInQueue": "Następne w kolejce",
   "queueScreenNextFromSearch": "Następne z: „{query}” w wyszukiwarce",
   "@queueScreenNextFromSearch": {
@@ -3274,7 +3119,6 @@
   },
   "queueScreenNext": "Następne",
   "queueScreenSaveAsPlaylist": "Zapisz kolejkę jako playlistę",
-  "queueScreenPlaylistName": "Nazwa playlisty",
   "queueScreenSaved": "Zapisano w Bibliotece: „{name}” ({tracks})",
   "@queueScreenSaved": {
     "description": "tracks is a count of songs, e.g. 5 utworów",
@@ -3301,7 +3145,6 @@
   "queueScreenMoodForAll": "Nastrój dla wszystkich utworów w kolejce",
   "queueScreenAllVisibleSongs": "Kolejka: wszystkie widoczne utwory",
   "queueScreenPrevious": "Poprzednie",
-  "queueScreenNowPlaying": "Teraz odtwarzane",
   "queueScreenNothingPlaying": "Nic nie jest odtwarzane",
   "queueScreenEndFiltered": "Po tym utworze nic więcej nie zagra: filtr nastrojów pomija resztę kolejki.",
   "queueScreenEnd": "Po tym utworze nic więcej nie zagra. Dodaj coś przez „Dodaj do kolejki” w menu utworu albo przeciągając utwór w prawo.",
@@ -3321,8 +3164,6 @@
   "queueScreenExpandGroup": "Rozwiń tę grupę",
   "queueScreenDragGroup": "Przeciągnij, aby przenieść całą grupę",
   "queueScreenClear": "Wyczyść kolejkę",
-  "queueScreenShuffleOn": "Losowo: wł.",
-  "queueScreenShuffleOff": "Losowo: wył.",
   "queueScreenRecordMood": "Nagraj nastrój",
   "queueScreenRecordingMood": "Nagrywanie nastroju",
   "queueScreenRecordedMoodName": "Nagrany nastrój {when}",
@@ -3363,7 +3204,6 @@
       }
     }
   },
-  "queueScreenPlayNext": "Odtwórz jako następny",
   "queueScreenMoveToEnd": "Przenieś na koniec kolejki",
   "queueScreenRemoveFromQueue": "Usuń z kolejki",
   "queueScreenDragToReorder": "Przeciągnij, aby zmienić kolejność",
@@ -3372,33 +3212,17 @@
   "queueScreenTickedMore": "Więcej",
   "recentsScreenToday": "Dzisiaj",
   "recentsScreenYesterday": "Wczoraj",
-  "recentsScreenCloseSearch": "Zamknij wyszukiwanie",
   "recentsScreenSearch": "Szukaj w ostatnich",
-  "recentsScreenClear": "Wyczyść",
-  "@recentsScreenClear": {
-    "description": "Clears the search field"
-  },
-  "recentsScreenNoResults": "Brak wyników dla „{query}”",
-  "@recentsScreenNoResults": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
   "recentsScreenTitle": "Ostatnie",
   "@recentsScreenTitle": {
     "description": "Title of the play history screen (\"Recents\")"
   },
-  "recentsScreenClearHistory": "Wyczyść historię",
   "recentsScreenEmpty": "Nic jeszcze nie odtworzono.",
   "savedSongsProblemNoun": "polubionych i zapisanych utworów",
   "@savedSongsProblemNoun": {
     "description": "Genitive plural noun inserted into sync error messages: \"…cannot save liked and saved songs now\""
   },
-  "savedSongsScreenMenu": "Menu (⋮)",
   "savedSongsScreenEmpty": "Nic tu jeszcze nie ma. Polub utwór w „Dodaj do playlisty” — przyciskiem ⊕ przy tytule w odtwarzaczu albo z menu ⋮ utworu.",
-  "savedSongsScreenSongMenu": "Menu utworu (⋮)",
   "savedSongsScreenRemoveFrom": "Usuń z „{name}”",
   "@savedSongsScreenRemoveFrom": {
     "placeholders": {
@@ -3531,7 +3355,6 @@
       }
     }
   },
-  "scheduledMusicScreenNotNow": "Nie teraz",
   "scheduledMusicScreenOpenSettings": "Otwórz ustawienia",
   "scheduledMusicScreenNotAllowed": "Android nie pozwolił tego zaplanować.",
   "scheduledMusicScreenNoNotifications": "Bez powiadomień telefon może nie uruchomić aplikacji sam.",
@@ -3643,7 +3466,6 @@
   "searchScreenDecadeSubtitle": "Dekada",
   "searchScreenLanguages": "Języki",
   "searchScreenLanguageSubtitle": "Język",
-  "searchScreenCountries": "Kraje wykonawców",
   "searchScreenCountrySubtitle": "Kraj wykonawcy",
   "searchScreenGenreSubtitle": "Gatunek",
   "searchScreenRecentlyAdded": "Ostatnio dodane",
@@ -3658,30 +3480,13 @@
   "searchScreenNoYouTubeLinkSubtitle": "Baza danych nie zna jeszcze filmu",
   "searchScreenPhoneOnly": "Tylko na telefonie",
   "searchScreenPhoneOnlySubtitle": "Pliki spoza bazy danych",
-  "searchScreenSongCount": "{count} utw.",
-  "@searchScreenSongCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsScreenAccount": "Konto",
   "settingsScreenAccountSubtitle": "Logowanie • Konto Google",
-  "settingsScreenKwMusicDatabaseAccount": "Konto MusicDatabase",
   "settingsScreenKwLogIn": "Zaloguj się",
   "settingsScreenKwLogOut": "Wyloguj",
-  "settingsScreenKwGoogleAccount": "Konto Google (playlisty na YouTube)",
-  "settingsScreenSync": "Synchronizacja",
   "settingsScreenSyncSubtitle": "Baza danych • Biblioteka użytkownika • Prośby do bazy danych • Raportowanie błędów",
-  "settingsScreenKwSyncEverything": "Synchronizuj wszystko",
-  "settingsScreenKwLastSync": "Ostatnia synchronizacja",
   "settingsScreenKwSyncSources": "Źródła synchronizacji",
   "settingsScreenKwSourceOrder": "Kolejność źródeł",
-  "settingsScreenKwLeinaServer": "Serwer Leina",
-  "settingsScreenPrivateServer": "Prywatny serwer",
   "settingsScreenKwPhone": "Telefon",
-  "settingsScreenKwPhoneData": "Dane na telefonie",
   "settingsScreenDatabase": "Baza danych",
   "settingsScreenDatabaseSubtitle": "GitHub • Prywatny serwer • Ostatnie pobranie • Pobierz teraz",
   "settingsScreenKwDownloadFromGitHub": "Pobieraj z GitHuba",
@@ -3690,101 +3495,49 @@
   "settingsScreenKwEmptyServerDatabase": "Pusta baza z serwera",
   "settingsScreenGitHubSubtitle": "Repozytorium z publiczną kopią bazy",
   "settingsScreenKwGitHubRepository": "Repozytorium GitHuba",
-  "settingsScreenKwPublicDatabaseCopy": "Publiczna kopia bazy",
   "settingsScreenPrivateServerSubtitle": "Adresy serwera • Wi-Fi sieci lokalnej • Certyfikat",
   "settingsScreenKwServer": "Serwer",
-  "settingsScreenKwMusicDatabaseServer": "Serwer MusicDatabase",
-  "settingsScreenKwRemoteAddress": "Adres serwera (połączenie zdalne)",
-  "settingsScreenKwLocalAddress": "Adres serwera (sieć lokalna)",
-  "settingsScreenKwServerCertificate": "Certyfikat serwera",
-  "settingsScreenKwUseCurrentConnection": "Użyj bieżącego połączenia",
   "settingsScreenUserLibrary": "Biblioteka użytkownika",
   "settingsScreenSyncSourcesSubtitle": "Serwer Leina • Prywatny serwer • Telefon",
-  "settingsScreenKwSyncAccount": "Synchronizuj konto",
-  "settingsScreenKwListeningStats": "Statystyki słuchania",
   "settingsScreenKwPlaylistSync": "Synchronizacja playlist",
   "settingsScreenKwMoodSync": "Synchronizacja nastrojów",
   "settingsScreenKwListeningStatsSync": "Synchronizacja statystyk słuchania",
   "settingsScreenRequests": "Prośby do bazy danych",
-  "settingsScreenOutbox": "Zgłoszenia poprawek",
   "settingsScreenOutboxSubtitle": "Wysyłanie automatyczne • Czeka na wysłanie",
-  "settingsScreenKwSendAutomatically": "Wysyłaj zgłoszenia poprawek automatycznie",
   "settingsScreenKwLastSend": "Ostatnie wysyłanie",
   "settingsScreenKwSendPackage": "Wyślij paczkę",
   "settingsScreenErrorReports": "Raportowanie błędów",
-  "settingsScreenProblems": "Problemy",
   "settingsScreenProblemsSubtitle": "Zgłoś problem • Dziennik błędów",
   "settingsScreenKwProblemReport": "Raport problemu",
   "settingsScreenKwErrors": "Błędy",
-  "settingsScreenKwPerfLog": "Rejestrator wydajności",
   "settingsScreenSectionListening": "Słuchanie",
-  "settingsScreenPlayback": "Odtwarzanie",
   "settingsScreenPlaybackSubtitle": "Źródła • Przenikanie • Wyrównywanie głośności • Korektor",
-  "settingsScreenKwHiddenSongs": "Ukryte utwory",
-  "settingsScreenKwTransitions": "Przejścia między utworami",
-  "settingsScreenKwCrossfade": "Przenikanie utworów",
-  "settingsScreenKwVolumeLeveling": "Wyrównywanie głośności",
   "settingsScreenKwVolumeNormalization": "Normalizacja głośności",
-  "settingsScreenKwMeasureLoudness": "Mierz głośność na telefonie",
-  "settingsScreenKwSwipeRight": "Przeciągnięcie utworu w prawo",
-  "settingsScreenPlaybackSources": "Źródła",
   "settingsScreenPlaybackSourcesSubtitle": "Telefon • Prywatny serwer • YouTube",
   "settingsScreenKwPlaybackOrder": "Kolejność odtwarzania",
   "settingsScreenKwEnableSource": "Włącz źródło",
-  "settingsScreenLocalMusic": "Muzyka na telefonie",
   "settingsScreenLocalMusicSubtitle": "Foldery z muzyką • Skanowanie",
-  "settingsScreenKwScanFolders": "Foldery do skanowania",
-  "settingsScreenKwNewSongsOutsideDatabase": "Nowe utwory spoza bazy",
-  "settingsScreenKwLastScan": "Ostatnie skanowanie",
-  "settingsScreenYouTubePlayback": "Sposoby odtwarzania YouTube",
   "settingsScreenYouTubePlaybackSubtitle": "NewPipeExtractor • youtube_explode • Aplikacja YouTube",
-  "settingsScreenKwOpenInYouTubeApp": "Otwórz w aplikacji YouTube",
-  "settingsScreenHistory": "Historia odtwarzania",
   "settingsScreenHistorySubtitle": "Przechowywanie • Wyczyść historię",
-  "settingsScreenKwKeepHistory": "Przechowuj historię",
   "settingsScreenSectionSearchImport": "Wyszukiwanie i import",
   "settingsScreenYouTubeSubtitle": "Szukanie utworów i playlist • Kod YouTube API",
-  "settingsScreenKwEnableYouTubeSearch": "Włącz szukanie w serwisie YouTube",
   "settingsScreenKwSearchYouTubePlaylists": "Wyszukuj playlisty na YouTube",
   "settingsScreenSpotifySubtitle": "Szukanie i importowanie playlist • Spotify API",
-  "settingsScreenKwPlaylistImport": "Importowanie playlist",
   "settingsScreenKwSearchSpotifyPlaylists": "Wyszukuj playlisty na Spotify",
   "settingsScreenSectionDisplay": "Wyświetlanie",
-  "settingsScreenAppearance": "Wygląd",
   "settingsScreenAppearanceSubtitle": "Motywy • Tryb ciemny • Transliteracja • Filtry do albumów",
-  "settingsScreenKwLightTheme": "Motyw jasny",
-  "settingsScreenKwDarkTheme": "Motyw ciemny",
   "settingsScreenKwSystemDarkMode": "Systemowe przełączanie trybu ciemnego",
-  "settingsScreenKwLatinNames": "Nazwy w alfabecie łacińskim",
-  "settingsScreenKwLyricsTransliteration": "Transliteracja tekstów piosenek",
-  "settingsScreenKwAlternativeTransliterations": "Alternatywne metody transliteracji",
-  "settingsScreenKwExcludedLanguages": "Języki wyłączone z transliteracji",
-  "settingsScreenKwCoverFilters": "Filtry do albumów",
-  "settingsScreenCoverSources": "Okładki albumów",
   "settingsScreenCoverSourcesSubtitle": "Plik na telefonie • iTunes • Deezer • YouTube",
   "settingsScreenKwCoverSources": "Źródła okładek",
   "settingsScreenSectionData": "Dane",
-  "settingsScreenDataSaver": "Oszczędzanie danych i tryb offline",
   "settingsScreenDataSaverSubtitle": "Tylko przez Wi-Fi • Teksty piosenek • Miejsce na pobrane • Pamięć podręczna",
-  "settingsScreenCache": "Pamięć podręczna",
   "settingsScreenCacheSubtitle": "Pobrane • Kolejka • Utwory z YouTube • Okładki",
-  "settingsScreenKwDownloadedSongs": "Pobrane utwory",
   "settingsScreenKwDeleteAllDownloads": "Usuń wszystkie pobrane",
   "settingsScreenKwQueueCacheCount": "Ile następnych utworów z kolejki zapisywać",
-  "settingsScreenKwCoverCacheSize": "Rozmiar pamięci podręcznej okładek",
-  "settingsScreenKwClearCovers": "Wyczyść okładki",
   "settingsScreenKwClearYouTubeSongs": "Wyczyść utwory z YouTube",
-  "settingsScreenKwClearEverything": "Wyczyść wszystko",
-  "settingsScreenKwYouTubeMatches": "Dopasowania z YouTube",
-  "settingsScreenKwForgetMatchedVideos": "Zapomnij filmy dopasowane przez telefon",
-  "settingsScreenKwForgetNotFound": "Zapomnij „nie znaleziono na YouTube”",
-  "settingsScreenKwCoversOnlyOnWifi": "Pobieraj okładki tylko przez Wi-Fi",
-  "settingsScreenKwDownloadLyrics": "Pobieraj teksty piosenek",
   "settingsScreenKwDownloadLocation": "Miejsce na pobrane utwory",
   "settingsScreenKwDownloadFolder": "Folder na pobraną muzykę",
-  "settingsScreenKwDownloadAsMp3": "Pobieraj jako MP3",
   "settingsScreenKwSdCard": "Karta SD",
-  "settingsScreenBackup": "Kopia zapasowa",
   "settingsScreenBackupSubtitle": "Zapisz dane do pliku • Przywróć z pliku",
   "settingsScreenKwMakeBackup": "Zrób kopię zapasową",
   "settingsScreenKwRestoreFromFile": "Przywróć z pliku",
@@ -3792,30 +3545,15 @@
   "settingsScreenKwDataImport": "Import danych",
   "settingsScreenKwNewPhone": "Nowy telefon",
   "settingsScreenSectionApp": "Aplikacja",
-  "settingsScreenLinks": "Otwieranie linków",
   "settingsScreenLinksSubtitle": "YouTube • Spotify • Pytaj, czym otworzyć",
   "settingsScreenKwYouTubeLinks": "Linki YouTube",
   "settingsScreenKwSpotifyLinks": "Linki Spotify",
-  "settingsScreenKwOpenLinksIn": "Otwieraj linki w {appName}",
-  "@settingsScreenKwOpenLinksIn": {
-    "placeholders": {
-      "appName": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsScreenPrivacy": "Prywatność i połączenia",
   "settingsScreenPrivacySubtitle": "Z czym i po co łączy się aplikacja • Jak to wyłączyć",
   "settingsScreenKwPrivacy": "Prywatność",
   "settingsScreenKwInternetConnections": "Połączenia z internetem",
   "settingsScreenKwWhoSeesMyData": "Kto widzi moje dane",
-  "settingsScreenAbout": "Informacje i pomoc",
   "settingsScreenAboutSubtitle": "Wersja • Użytek prywatny • Licencja • Kod źródłowy",
   "settingsScreenKwAppVersion": "Wersja aplikacji",
-  "settingsScreenKwUpdates": "Aktualizacje",
-  "settingsScreenKwCheckUpdatesAutomatically": "Sprawdzaj aktualizacje automatycznie",
-  "settingsScreenKwLibraryLicenses": "Licencje bibliotek",
-  "settingsScreenKwPrivateUseOnly": "Tylko do użytku prywatnego",
   "settingsScreenTitle": "Ustawienia",
   "settingsScreenSearchHint": "Wyszukaj ustawienie",
   "settingsScreenSearchPath": "Ustawienia › {section}",
@@ -3835,11 +3573,9 @@
     }
   },
   "shareSheetNoLink": "Ta playlista nie ma jeszcze linku — najpierw utwórz ją na YouTube.",
-  "shareSheetCopyLink": "Kopiuj link",
   "shareSheetLinkCopied": "Skopiowano link",
   "shareSheetFinishOnYouTube": "Dokończ na YouTube",
   "shareSheetMakeOnYouTube": "Utwórz na YouTube",
-  "shareSheetOpenInYouTube": "Otwórz w YouTube",
   "shareSheetOpenInSpotify": "Otwórz w Spotify",
   "shareSheetOpenFailed": "Nie udało się otworzyć linku.",
   "shareSheetMore": "Więcej",
@@ -3856,14 +3592,6 @@
   "sleepTimerSheetLeftSongEnd": "koniec utworu",
   "@sleepTimerSheetLeftSongEnd": {
     "description": "What's left of the sleep timer when it stops at the current song's end; shown after 'Wyłącznik czasowy: ' / 'Muzyka zatrzyma się za: '"
-  },
-  "sleepTimerSheetMinutes": "{minutes} min",
-  "@sleepTimerSheetMinutes": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
   },
   "sleepTimerSheetHours": "{hours} godz.",
   "@sleepTimerSheetHours": {
@@ -3895,7 +3623,6 @@
   },
   "sleepTimerSheetTurnOff": "Wyłącz wyłącznik czasowy",
   "sleepTimerSheetSongEnd": "Koniec utworu",
-  "smartPlaylistScreenTitle": "Dynamiczne playlisty",
   "smartPlaylistScreenNew": "Nowa",
   "@smartPlaylistScreenNew": {
     "description": "Button creating a new dynamic playlist (feminine)"
@@ -3918,24 +3645,10 @@
   "smartPlaylistScreenValue": "Wartość",
   "smartPlaylistScreenValueHint": "np. Kino, 1987, polski",
   "smartPlaylistScreenName": "Nazwa",
-  "smartPlaylistScreenNameHint": "Nazwa playlisty",
   "smartPlaylistScreenCreate": "Utwórz",
   "smartPlaylistScreenGone": "Tej playlisty już nie ma.",
-  "smartPlaylistScreenMenu": "Menu playlisty (⋮)",
   "smartPlaylistScreenDelete": "Usuń dynamiczną playlistę",
   "smartPlaylistScreenDeleteSubtitle": "Utwory zostają",
-  "smartPlaylistScreenRuleAndCount": "{rule} • {count} utw.",
-  "@smartPlaylistScreenRuleAndCount": {
-    "placeholders": {
-      "rule": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "smartPlaylistScreenShuffle": "Losowo",
   "smartPlaylistScreenNoMatch": "Żaden utwór nie pasuje teraz do „{rule}”.",
   "@smartPlaylistScreenNoMatch": {
     "placeholders": {
@@ -4038,7 +3751,6 @@
   "songInfoCorrectionQueued": "Poprawka trafi do MusicDatabase (Zgłoszenia dla MusicDatabase).",
   "songInfoNotSpellingFix": "To nie wygląda na poprawkę pisowni.",
   "songInfoNotSpellingFixOtherArtist": "To nie wygląda na poprawkę pisowni. Czy ten utwór ma innego wykonawcę?",
-  "songInfoOnlyThisSong": "Tak, tylko ten utwór",
   "songInfoOnlyThisSongNote": "„{name}” będzie wykonawcą tylko tego utworu.",
   "@songInfoOnlyThisSongNote": {
     "placeholders": {
@@ -4265,9 +3977,6 @@
     "description": "Button: play shuffled"
   },
   "songSearchScreenSearchFailed": "Wyszukiwanie się nie udało.",
-  "songSearchScreenBack": "Wstecz",
-  "songSearchScreenHint": "Czego chcesz posłuchać?",
-  "songSearchScreenClear": "Wyczyść",
   "songSearchScreenSearchEverywhere": "Szukaj w całej bazie",
   "songSearchScreenQueueResults": "Utwórz kolejkę z wyników",
   "songSearchScreenLoadingDatabase": "Wczytywanie bazy danych…",
@@ -4298,14 +4007,6 @@
     }
   },
   "songSearchScreenTypeMoreDetails": "Wyszukiwanie zaczyna się od 3 znaków. Naciśnij Enter, żeby szukać od razu.",
-  "songSearchScreenNoResultsFor": "Brak wyników dla „{query}”",
-  "@songSearchScreenNoResultsFor": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
   "songSearchScreenNoSongsAnywhere": "Brak utworów dla „{query}” w bazie i na telefonie",
   "@songSearchScreenNoSongsAnywhere": {
     "placeholders": {
@@ -4386,15 +4087,6 @@
       }
     }
   },
-  "songSearchScreenSongsShort": "{count} utw.",
-  "@songSearchScreenSongsShort": {
-    "description": "Abbreviated song count",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "songSearchScreenVariousArtists": "Różni wykonawcy",
   "songSearchScreenPlaylist": "Playlista",
   "songSearchScreenDatabaseSettings": "Ustawienia bazy danych",
@@ -4416,12 +4108,6 @@
   "songTileFullAlbum": "Cały album",
   "@songTileFullAlbum": {
     "description": "Marks a song row that is a whole album in one recording"
-  },
-  "songTileAddToQueue": "Dodaj do kolejki",
-  "songTilePlayNext": "Odtwórz jako następny",
-  "songTilePlayNextFeminine": "Odtwórz jako następną",
-  "@songTilePlayNextFeminine": {
-    "description": "Play next, for a playlist (feminine in Polish)"
   },
   "songTileFilterOneTurnedOff": "Utwór dodany do kolejki jest poza filtrami nastroju: wyłączam filtr",
   "songTileFilterOneSkipped": "Utwór dodany do kolejki jest poza filtrami nastroju: będzie pominięty",
@@ -4454,9 +4140,7 @@
   "songTileGoToAlbum": "Przejdź do albumu",
   "songTileGoToArtists": "Przejdź do wykonawców",
   "songTileGoToRadio": "Przejdź do radia utworu",
-  "songTileShare": "Udostępnij",
   "songTileShowInfo": "Wyświetl informacje o utworze",
-  "songTileSongMenu": "Menu utworu (⋮)",
   "songTileArtist": "Wykonawca",
   "songTileUnhide": "Przestań ukrywać",
   "songTileHide": "Ukryj utwór",
@@ -4469,7 +4153,6 @@
     }
   },
   "songTileDownloading": "Pobieram…",
-  "songTileRemoveDownload": "Usuń z pobranych",
   "songTileDownload": "Pobierz utwór",
   "songTileDownloaded": "Pobrano „{title}” — zagra też bez internetu.",
   "@songTileDownloaded": {
@@ -4530,7 +4213,6 @@
       }
     }
   },
-  "spotifyPlaylistErrorNoConnection": "brak połączenia",
   "spotifyPlaylistErrorGeneric": "błąd",
   "spotifyPlaylistHttpResponse": "odpowiedź HTTP {status}",
   "@spotifyPlaylistHttpResponse": {
@@ -4578,10 +4260,7 @@
   },
   "spotifySourceScreenHideSecret": "Ukryj",
   "spotifySourceScreenShowSecret": "Pokaż",
-  "syncSettingsScreenDatabase": "Baza danych",
-  "syncSettingsScreenLibrary": "Biblioteka użytkownika",
   "syncSettingsScreenRequests": "Prośby do bazy danych",
-  "syncSettingsScreenErrorReports": "Raportowanie błędów",
   "syncSettingsScreenLeinaServer": "Serwer Leina",
   "syncSettingsScreenPrivateServer": "Prywatny serwer",
   "commonWorkInProgress": "Work in progress :)",
@@ -4753,7 +4432,6 @@
   "themeBrowserScreenDownloadFailed": "Nie udało się pobrać motywu.",
   "themeBrowserScreenDownload": "Pobierz",
   "themeBrowserScreenUpdate": "Aktualizuj",
-  "themeBrowserScreenTitle": "Pobierz motyw",
   "themeBrowserScreenNoThemes": "Brak motywów do pobrania.",
   "themeBrowserScreenDark": "Ciemny",
   "@themeBrowserScreenDark": {
@@ -4844,7 +4522,6 @@
   "@updateDialogDownload": {
     "description": "Button: download the new version"
   },
-  "updateDialogBrowserFailed": "Nie udało się otworzyć przeglądarki.",
   "userBackupNotBackup": "To nie jest plik kopii zapasowej {appName}.",
   "@userBackupNotBackup": {
     "placeholders": {
@@ -5010,7 +4687,6 @@
       }
     }
   },
-  "youtubeExportDialogOpen": "Otwórz w YouTube",
   "youtubePlaybackOpeningApp": "Otwieram aplikację YouTube…",
   "youtubePlaybackOpeningAppAgeRestricted": "Film ma ograniczenie wiekowe i nie znalazłem innego wgrania — otwieram aplikację YouTube, która odtworzy go po zalogowaniu…",
   "youtubePlaybackAppFailed": "aplikacja YouTube: nie udało się otworzyć",
@@ -5035,8 +4711,6 @@
       }
     }
   },
-  "youtubePlaybackScreenCache": "Pamięć podręczna",
-  "youtubePlaybackScreenYouTubeApp": "Aplikacja YouTube",
   "youtubePlaybackScreenCacheNote": "Utwory odtworzone wcześniej grają z telefonu, także bez internetu (ustawienia: Oszczędzanie danych › Pamięć podręczna)",
   "youtubePlaybackScreenNewPipeNote": "Dźwięk prosto z YouTube, na telefonie",
   "youtubePlaybackScreenAndroidOnly": "Dostępne tylko na Androidzie",
@@ -5048,10 +4722,6 @@
   "youtubePlaybackScreenAgeRestrictedStandInNote": "Gdy YouTube nie pozwala odtworzyć filmu bez logowania, szukam innego wgrania tego utworu (np. audio z kanału „Topic”) i gram je zamiast niego. Wyłączone: taki film otwiera się w aplikacji YouTube, a znalezione zastępstwa są zapominane.",
   "youtubePlaybackScreenIntro": "Utwór z YouTube gra pierwszym włączonym sposobem od góry; kolejne są używane tylko wtedy, gdy poprzedni zawiedzie. Przeciągnij, aby zmienić kolejność.",
   "youtubeSearchNoMethod": "Nie wybrano sposobu wyszukiwania w Ustawienia › YouTube.",
-  "youtubeSearchNotYetAvailable": "jeszcze niedostępne",
-  "@youtubeSearchNotYetAvailable": {
-    "description": "A search method's state, after its name: \"yt-dlp przez serwer: jeszcze niedostępne\""
-  },
   "youtubeSearchApiCannot": "nie umie tego wyszukać",
   "@youtubeSearchApiCannot": {
     "description": "Why the YouTube Data API was passed over: it can't search channels or read a channel's tabs (a reason inside youtubeSearchFailed)."
@@ -5079,23 +4749,11 @@
     }
   },
   "youtubeSearchMethodYtDlpServer": "yt-dlp przez serwer",
-  "youtubeSearchNoConnection": "brak połączenia",
-  "@youtubeSearchNoConnection": {
-    "description": "Why a method failed, after its name"
-  },
   "youtubeSearchError": "błąd",
   "@youtubeSearchError": {
     "description": "Why a method failed, after its name"
   },
   "youtubeSearchApiRejected": "odrzucony kod API albo wyczerpany limit",
-  "youtubeSearchHttpStatus": "odpowiedź HTTP {status}",
-  "@youtubeSearchHttpStatus": {
-    "placeholders": {
-      "status": {
-        "type": "int"
-      }
-    }
-  },
   "youtubeSearchNoVideos": "brak filmów",
   "youtubeSearchPlaylistNoMethod": "Włącz NewPipeExtractor albo youtube_explode w Ustawienia › YouTube, żeby importować playlisty.",
   "youtubeSearchPlaylistFailed": "Nie udało się odczytać playlisty ({errors}). Sprawdź, czy jest publiczna lub niepubliczna (nie prywatna) i czy nie jest pusta.",
@@ -5109,7 +4767,6 @@
   "youtubeSourceScreenApiKey": "Kod YouTube API",
   "youtubeSourceScreenApiKeyHint": "Klucz YouTube Data API",
   "youtubeSourceScreenNewPipeNote": "Wyszukiwanie z telefonu, ta sama biblioteka co odtwarzanie",
-  "youtubeSourceScreenAndroidOnly": "Dostępne tylko na Androidzie",
   "youtubeSourceScreenExplodeNote": "Wyszukiwanie z telefonu (pakiet Dart)",
   "youtubeSourceScreenServerNote": "Jeszcze niedostępne — serwer bazy danych nie obsługuje wyszukiwania",
   "youtubeSourceScreenApiNeedsKey": "Wymaga kodu YouTube API",
@@ -5122,7 +4779,6 @@
   "youtubeSourceScreenPlaylistSearchOn": "Przyciskiem wyszukiwania w internecie, tymi samymi sposobami co utwory",
   "youtubeSourceScreenPlaylistSearchOff": "Wyłączone w filtrach wyszukiwania („Wyszukuj playlisty”)",
   "songNamesYouTubeVideo": "Film z YouTube",
-  "songNamesUnknownArtist": "Nieznany wykonawca",
   "mainPlaybackChannel": "Odtwarzanie",
   "@mainPlaybackChannel": {
     "description": "Android notification channel of the media notification"
@@ -5138,7 +4794,6 @@
     }
   },
   "songListFileDamaged": "Nie udało się odczytać pliku – może jest uszkodzony.",
-  "createSheetNewMood": "Nowy nastrój",
   "createSheetFromFile": "Dodaj z pliku",
   "createSheetFromFileHelp": "Lista utworów w pliku .txt, Excelu albo Wordzie",
   "outboxContentsScreenLyricsOffsets": "Przesunięcia tekstów piosenek ustawione dla nagrań, które MusicDatabase zna.",
@@ -5168,7 +4823,6 @@
   "songListImportAlbum": "Album",
   "songListImportNone": "(brak)",
   "songListImportMatching": "Szukam utworów w bazie danych…",
-  "songListImportPlaylistName": "Nazwa playlisty",
   "songListImportMoodName": "Nazwa nastroju",
   "songListImportInDatabase": "W bazie: {count}",
   "@songListImportInDatabase": {
@@ -5214,7 +4868,6 @@
   "songListImportEditHint": "Dotknij pozycji, aby ją poprawić; przesuń w lewo albo ✕, aby ją usunąć.",
   "songListImportRemove": "Usuń z listy",
   "songListImportStatusInDatabase": "W bazie danych",
-  "songListImportStatusOutside": "Spoza bazy danych",
   "songListImportStatusNoArtist": "Bez wykonawcy – nie trafi do nastroju",
   "songListImportStatusAlbum": "Album · {count, plural, one{{count} utwór w bazie} few{{count} utwory w bazie} many{{count} utworów w bazie} other{{count} utworu w bazie}}",
   "@songListImportStatusAlbum": {
@@ -5308,7 +4961,6 @@
       }
     }
   },
-  "profileScreenNearbyMusic": "Muzyka w pobliżu",
   "nearbyMusicScreenTitle": "Muzyka w pobliżu",
   "nearbyMusicScreenOn": "Włącz",
   "nearbyMusicScreenOff": "Wyłączone",
@@ -5503,7 +5155,6 @@
   "themeSuggestionsFilterStrength": "{filter}, intensywność {percent}%",
   "@themeSuggestionsFilterStrength": {"placeholders": {"filter": {"type": "String"}, "percent": {"type": "int"}}},
   "themeSuggestionsPanelStart": "Panel pod okładką – zaczynaj od",
-  "profileScreenFriends": "Znajomi",
   "profileScreenFriendsEmpty": "Utwory, które polecili Ci znajomi",
   "profileScreenFriendsSummary": "Osób: {people} • poleceń: {count}",
   "@profileScreenFriendsSummary": {"placeholders": {"people": {"type": "int"}, "count": {"type": "int"}}},
@@ -5557,14 +5208,10 @@
   "trimSheetLater": "0,5 s później",
   "trimSheetHere": "Tutaj",
   "trimSheetHear": "Odsłuchaj",
-  "trimSheetClear": "Wyczyść",
   "trimSheetClearAll": "Wyczyść oba",
-  "trimSheetCancel": "Anuluj",
-  "trimSheetSave": "Zapisz",
   "trimSheetEndBeforeStart": "Koniec musi być po początku.",
   "playbackSettingsScreenUseTrims": "Pomijaj wstawki przed i po utworze",
   "playbackSettingsScreenUseTrimsNote": "Gdy dla nagrania ustawiono początek i koniec muzyki (⋮ w odtwarzaczu › Ustaw początek i koniec), gra tylko ta część.",
-  "settingsScreenKwSkipAddedParts": "Pomijaj wstawki przed i po utworze",
   "trimSheetPoint": "{label}: {value}",
   "@trimSheetPoint": {
     "description": "\"Początek: 0:12\" in the trim sheet",
@@ -5575,9 +5222,7 @@
   },
   "recommendationSettingsTitle": "Radio i Odkrywaj",
   "recommendationSettingsSubtitle": "Wagi radia utworu • Radio bez końca • Dla Ciebie",
-  "settingsScreenKwEndlessRadio": "Radio bez końca",
   "settingsScreenKwSimilarSongs": "Podobne utwory",
-  "settingsScreenKwRecommendations": "Rekomendacje",
   "settingsScreenKwForYou": "Dla Ciebie",
   "recommendationSettingsSectionRadio": "Radio utworu",
   "recommendationSettingsEndless": "Radio bez końca",
@@ -5685,7 +5330,6 @@
     }
   },
   "recommendationSettingsReset": "Przywróć domyślne",
-  "recommendationSettingsResetTitle": "Czy na pewno?",
   "recommendationSettingsResetRadio": "Wszystkie ustawienia radia wrócą do domyślnych, a radio bez końca zostanie wyłączone.",
   "recommendationSettingsResetDiscover": "Wszystkie ustawienia Odkrywaj wrócą do domyślnych.",
   "recommendationSettingsResetConfirm": "Przywróć",

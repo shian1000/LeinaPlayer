@@ -25,7 +25,7 @@ class ProblemsScreen extends StatelessWidget {
         children: [
           ListTile(
             leading: const ThemedIcon(Icons.bug_report_outlined),
-            title: Text(l10n.problemsScreenReport),
+            title: Text(l10n.problemReportScreenTitle),
             subtitle: Text(l10n.problemsScreenReportHelp),
             trailing: const ThemedIcon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
@@ -38,7 +38,7 @@ class ProblemsScreen extends StatelessWidget {
             listenable: ErrorLog.instance,
             builder: (context, _) => ListTile(
               leading: const ThemedIcon(Icons.receipt_long_outlined),
-              title: Text(l10n.problemsScreenErrorLog),
+              title: Text(l10n.errorLogScreenTitle),
               subtitle: Text(
                 ErrorLog.instance.entries.isEmpty
                     ? l10n.problemsScreenEmpty

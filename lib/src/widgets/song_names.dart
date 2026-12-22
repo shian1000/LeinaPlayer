@@ -43,7 +43,7 @@ const _youTubeVideoTitle = 'Film z YouTube';
 /// shown in the app's language.
 String _placeholderShown(String value) => switch (value) {
   _youTubeVideoTitle => l10n.songNamesYouTubeVideo,
-  SongRequest.unknownArtist => l10n.songNamesUnknownArtist,
+  SongRequest.unknownArtist => l10n.commonUnknownArtist,
   _ => value,
 };
 

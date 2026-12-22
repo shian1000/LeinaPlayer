@@ -604,3 +604,66 @@ class CopyableName extends StatelessWidget {
     child: child,
   );
 }
+
+/// A question with two answers: whether [yes] was picked ([no] — "Anuluj" by default — and a
+/// dialog closed otherwise are not).
+Future<bool> confirmDialog(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required String yes,
+  String? no,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(text),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(no ?? l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(yes),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+/// One of a few things to pick on a settings screen: the picked one has the accent and a tick.
+class ChoiceTile extends StatelessWidget {
+  const ChoiceTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return ListTile(
+      leading: ThemedIcon(icon, color: selected ? palette.accent : null),
+      title: Text(label),
+      subtitle: ScrollingText(
+        subtitle,
+        style: TextStyle(color: palette.textSecondary),
+      ),
+      trailing: selected
+          ? ThemedIcon(Icons.check, color: palette.accent)
+          : null,
+      onTap: onTap,
+    );
+  }
+}

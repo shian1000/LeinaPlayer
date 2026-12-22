@@ -22,7 +22,7 @@ String? sleepTimerLeft(PlaybackQueue queue) {
   final left = at.difference(DateTime.now());
   // Rounded up: "0 min" while it still plays would read as already off.
   final minutes = (left.inSeconds / 60).ceil().clamp(1, 24 * 60);
-  return l10n.sleepTimerSheetMinutes(minutes);
+  return l10n.listeningChartsMinutes(minutes);
 }
 
 /// "Wyłącznik czasowy" in a song's menu, with what's left when it's on; `null` without a queue.
@@ -45,7 +45,7 @@ Future<void> showSleepTimerSheet(BuildContext context) {
   final left = sleepTimerLeft(queue);
   String label(Duration time) => time.inHours >= 1
       ? l10n.sleepTimerSheetHours(time.inHours)
-      : l10n.sleepTimerSheetMinutes(time.inMinutes);
+      : l10n.listeningChartsMinutes(time.inMinutes);
   return showMenuSheet(
     context,
     idPrefix: 'Wyłącznik czasowy',

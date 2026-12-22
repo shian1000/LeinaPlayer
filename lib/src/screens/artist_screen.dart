@@ -7,7 +7,6 @@ import '../data/account.dart';
 import '../data/artist_online.dart';
 import '../data/artist_page.dart';
 import '../data/combined_search.dart';
-import '../data/hidden_songs.dart';
 import '../data/listening_log.dart';
 import '../data/listening_stats.dart';
 import '../data/local_library.dart';
@@ -32,8 +31,8 @@ import '../widgets/song_tile.dart';
 import '../widgets/themed_icon.dart';
 import '../data/album_covers.dart';
 import 'listening_stats_screen.dart';
-import 'song_list_screen.dart';
 import 'song_search_screen.dart';
+import 'radio_list_screen.dart';
 
 /// The artist page (`docs/ideas/artist-page.md`): the artist's songs from music.db and the
 /// phone — the ones the user played most, its albums, all of them, the ones it's a guest on —,
@@ -845,7 +844,7 @@ class _AlbumRow extends StatelessWidget {
                   ScrollingText(
                     [
                       if (album.year case final year?) '$year',
-                      l10n.songSearchScreenSongsShort(album.songs.length),
+                      l10n.libraryScreenArtistSongs(album.songs.length),
                     ].join(' • '),
                     style: TextStyle(
                       fontSize: AppFontSize.small,
@@ -862,11 +861,9 @@ class _AlbumRow extends StatelessWidget {
   }
 }
 
-/// "Radio wykonawcy": songs like [artist]'s ([RadioSources.artistRadio], worked out in a
-/// background isolate) — its own songs up to the radio's limit per artist, the rest like them.
-/// Worked out again when music.db, the radio's settings, the playlists or the moods change, as
-/// [SongRadioScreen] is.
-class ArtistRadioScreen extends StatefulWidget {
+/// "Radio wykonawcy": songs like [artist]'s ([RadioSources.artistRadio]) — its own songs up to
+/// the radio's limit per artist, the rest like them.
+class ArtistRadioScreen extends StatelessWidget {
   const ArtistRadioScreen({
     super.key,
     required this.artist,
@@ -877,75 +874,11 @@ class ArtistRadioScreen extends StatefulWidget {
   final String shownName;
 
   @override
-  State<ArtistRadioScreen> createState() => _ArtistRadioScreenState();
-}
-
-class _ArtistRadioScreenState extends State<ArtistRadioScreen> {
-  List<CatalogSong>? _songs;
-  Object? _version;
-  int _run = 0;
-  Timer? _again;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final sources = RadioSources.of(context);
-    final version = sources.version;
-    if (version == _version) return;
-    final first = _version == null;
-    _version = version;
-    _again?.cancel();
-    if (first) {
-      _compute(sources);
-    } else {
-      _again = Timer(
-        const Duration(seconds: 1),
-        () => _compute(RadioSources.of(context)),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _again?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _compute(RadioSources sources) async {
-    final run = ++_run;
-    try {
-      final songs = await sources.artistRadio(widget.artist.name);
-      if (mounted && run == _run) setState(() => _songs = songs);
-    } catch (e) {
-      debugPrint('Working out the artist radio failed: $e');
-      if (mounted && run == _run) setState(() => _songs = const []);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final songs = _songs;
-    return SongListScreen(
-      title: l10n.artistScreenRadioTitle(widget.shownName),
-      subtitle: l10n.artistScreenRadio,
-      loading: songs == null,
-      radioSeed: songs?.firstOrNull?.id,
-      songs: (context) {
-        final library = LocalLibraryScope.of(context);
-        final youTube = YouTubeLibraryScope.of(context);
-        final hidden = HiddenSongsScope.maybeOf(context);
-        return [
-          for (final song in songs ?? const <CatalogSong>[])
-            if (withPhoneYouTube(
-                  SearchHit.main(song, library.filesOf(song.id)),
-                  youTube,
-                )
-                case final hit when !(hidden?.contains(hit) ?? false))
-              hit,
-        ];
-      },
-    );
-  }
+  Widget build(BuildContext context) => RadioListScreen(
+    title: l10n.artistScreenRadioTitle(shownName),
+    subtitle: l10n.artistScreenRadio,
+    compute: (sources) => sources.artistRadio(artist.name),
+  );
 }
 
 /// Opens the artist page of [artist] (a name as a song credits it; music.db's artist [id] when

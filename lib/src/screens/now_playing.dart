@@ -389,7 +389,7 @@ class _AddToPlaylistButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final hit = this.hit;
     return IconButton(
-      tooltip: l10n.nowPlayingAddToPlaylist,
+      tooltip: l10n.commonAddToPlaylist,
       visualDensity: compact ? VisualDensity.compact : null,
       icon: ThemedIcon(Icons.add_circle_outline, size: size),
       onPressed: () {
@@ -429,7 +429,7 @@ class _LikeButton extends StatelessWidget {
     }
     final liked = likedSongs.contains(hit);
     return IconButton(
-      tooltip: liked ? l10n.nowPlayingUnlike : l10n.nowPlayingLike,
+      tooltip: liked ? l10n.commonUnlike : l10n.commonLike,
       visualDensity: compact ? VisualDensity.compact : null,
       icon: ThemedIcon(
         liked ? Icons.favorite : Icons.favorite_border,
@@ -1063,7 +1063,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             IconButton(
-                              tooltip: l10n.nowPlayingOpenInYouTube,
+                              tooltip: l10n.commonOpenInYouTube,
                               icon: ThemedIcon(Icons.smart_display_outlined),
                               onPressed:
                                   youTubeUri == null && musicVideoUri == null
@@ -1090,7 +1090,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   : () => showMoodFilterSheet(context),
                             ),
                             IconButton(
-                              tooltip: l10n.nowPlayingShare,
+                              tooltip: l10n.commonShare,
                               icon: ThemedIcon(Icons.share_outlined),
                               onPressed: queue.current == null
                                   ? null

@@ -4,6 +4,7 @@ import '../data/error_log.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/themed_icon.dart';
+import '../widgets/common.dart';
 
 /// "Problemy › Dziennik błędów" (Synchronizacja › Raportowanie błędów › Telefon): what went wrong lately (newest first), kept only on
 /// the phone ([ErrorLog]), with "Wyczyść".
@@ -14,24 +15,13 @@ class ErrorLogScreen extends StatelessWidget {
   final ErrorLog? log;
 
   Future<void> _clear(BuildContext context, ErrorLog log) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.errorLogScreenClearTitle),
-        content: Text(l10n.errorLogScreenClearBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.errorLogScreenClear),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: l10n.errorLogScreenClearTitle,
+      text: l10n.errorLogScreenClearBody,
+      yes: l10n.commonClear,
     );
-    if (confirmed ?? false) await log.clear();
+    if (confirmed) await log.clear();
   }
 
   @override
@@ -49,7 +39,7 @@ class ErrorLogScreen extends StatelessWidget {
             actions: [
               if (entries.isNotEmpty)
                 IconButton(
-                  tooltip: l10n.errorLogScreenClear,
+                  tooltip: l10n.commonClear,
                   icon: const ThemedIcon(Icons.delete_outline),
                   onPressed: () => _clear(context, log),
                 ),

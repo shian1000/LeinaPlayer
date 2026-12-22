@@ -232,7 +232,7 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
         backgroundColor: palette.surface,
         titleSpacing: 0,
         leading: IconButton(
-          tooltip: l10n.songSearchScreenBack,
+          tooltip: l10n.commonBack,
           icon: const ThemedIcon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -246,7 +246,7 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
             fontSize: AppFontSize.listTitle,
           ),
           decoration: InputDecoration(
-            hintText: l10n.songSearchScreenHint,
+            hintText: l10n.searchScreenPrompt,
             hintStyle: TextStyle(color: palette.textSecondary),
             border: InputBorder.none,
           ),
@@ -269,7 +269,7 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
           const SearchFieldsButton(),
           if (_query.text.isNotEmpty)
             IconButton(
-              tooltip: l10n.songSearchScreenClear,
+              tooltip: l10n.commonClear,
               icon: const ThemedIcon(Icons.close),
               onPressed: () {
                 _query.clear();
@@ -577,7 +577,7 @@ class _Results extends StatelessWidget {
         onlineSection == null) {
       return _Message(
         icon: Icons.search_off,
-        title: l10n.songSearchScreenNoResultsFor(shownQuery),
+        title: l10n.commonNoResultsFor(shownQuery),
       );
     }
     final header = Padding(
@@ -898,7 +898,7 @@ class FoundPlaylistRow extends StatelessWidget {
                       ?playlist.owner,
                       ?(count == null
                           ? null
-                          : l10n.songSearchScreenSongsShort(count)),
+                          : l10n.libraryScreenArtistSongs(count)),
                     ].join(' • '),
                     style: TextStyle(
                       fontSize: AppFontSize.small,
@@ -968,7 +968,7 @@ class _AlbumRow extends StatelessWidget {
                     artists.length == 1
                         ? artists.first
                         : l10n.songSearchScreenVariousArtists,
-                    l10n.songSearchScreenSongsShort(count),
+                    l10n.libraryScreenArtistSongs(count),
                   ])
                     ScrollingText(
                       line,

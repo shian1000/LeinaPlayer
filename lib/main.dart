@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'src/app_name.dart';
+import 'src/data/account_sync.dart';
 import 'src/data/album_covers.dart';
 import 'src/data/app_updates.dart';
 import 'src/data/combined_search.dart';
@@ -75,17 +76,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // From the very start, so start-up failures can be reported too ("Zgłoś problem").
   ErrorLog.captureApp();
-  unawaited(
-    ErrorLog.instance.load().catchError(
-      (Object e) => debugPrint('Reading the error log failed: $e'),
-    ),
-  );
+  unawaited(_attempt('Reading the error log', ErrorLog.instance.load()));
   // As early as the error log: a cold start's stalls are what it is mostly for.
-  unawaited(
-    PerfLog.instance.load().catchError(
-      (Object e) => debugPrint('Starting the performance log failed: $e'),
-    ),
-  );
+  unawaited(_attempt('Starting the performance log', PerfLog.instance.load()));
   // Media notification, lock-screen and headset controls; while music plays, the foreground
   // service behind them keeps Android from killing the app.
   MediaSession? mediaSession;
@@ -124,26 +117,14 @@ Future<void> main() async {
     debugPrint('Restoring a backup failed: $e');
   }
   // Before anything talks to MusicDatabase's server, which shows its own certificate.
-  try {
-    await ServerTrust.instance.load();
-  } catch (e) {
-    debugPrint('Reading the server certificate failed: $e');
-  }
+  await _attempt('Reading the server certificate', ServerTrust.instance.load());
   // Loaded before the first frame so the app doesn't flash the default theme on start.
   final themeController = ThemeController();
   LicenseRegistry.addLicense(themeController.licenses);
-  try {
-    await themeController.load();
-  } catch (e) {
-    debugPrint('Loading appearance settings failed: $e');
-  }
+  await _attempt('Loading appearance settings', themeController.load());
   // Before the first frame, which shows them.
   final startupCovers = StartupCovers();
-  try {
-    await startupCovers.load();
-  } catch (e) {
-    debugPrint('Reading the start-up covers failed: $e');
-  }
+  await _attempt('Reading the start-up covers', startupCovers.load());
   runApp(
     MusicDatabaseApp(
       themeController: themeController,
@@ -152,6 +133,15 @@ Future<void> main() async {
       startupCovers: startupCovers,
     ),
   );
+}
+
+/// Waits for [work]; a failure is only noted in the error log.
+Future<void> _attempt(String what, Future<void> work) async {
+  try {
+    await work;
+  } catch (e) {
+    debugPrint('$what failed: $e');
+  }
 }
 
 class MusicDatabaseApp extends StatefulWidget {
@@ -268,11 +258,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     final key = track.recording;
     if (key == null || key == _durationSaved) return;
     _durationSaved = key;
-    _recordings
-        .saveDuration(key, duration)
-        .catchError(
-          (Object e) => debugPrint('Saving a recording\'s length failed: $e'),
-        );
+    _attempt(
+      'Saving a recording\'s length',
+      _recordings.saveDuration(key, duration),
+    );
   }
 
   /// The cover filter and its colour: the notification's cover is made again when they change.
@@ -368,7 +357,6 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     userName: () => _account.userName,
     authToken: () => _account.token,
   )..onUnauthorized = _account.tokenRejected;
-  Timer? _outboxSendSoon;
   late final _youTubeSearch = widget.youTubeSearch ?? YouTubeSearch();
   late final _youTubeAudio = widget.youTubeAudio ?? YouTubeAudio();
   late final _youTubePlaylists = widget.youTubePlaylists ?? YouTubePlaylists();
@@ -417,7 +405,6 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     authToken: () => _account.token,
     covers: _customCovers,
   )..onUnauthorized = _account.tokenRejected;
-  Timer? _playlistSyncSoon;
   late final _moodLibrary =
       MoodLibrary(
           _localLibrary.database,
@@ -430,7 +417,6 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
         )
         ..onUnauthorized = _account.tokenRejected
         ..onPermissionRevoked = _account.permissionRevoked;
-  Timer? _moodSyncSoon;
 
   /// The user whose playlists Biblioteka shows; another one logging in shows theirs.
   String? _playlistsUser;
@@ -483,9 +469,6 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _shownTrim = trim;
     _player.trimsChanged();
   }
-
-  Widget _withTrims(Widget child) =>
-      RecordingTrimsScope(notifier: _recordingTrims, child: child);
 
   void _lyricsOffsetsPlaying() =>
       _lyricsOffsets.playing(_player.current?.recording);
@@ -549,12 +532,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     authToken: () => _account.token,
   )..onUnauthorized = _account.tokenRejected;
   late Future<void> _laterLinksLoaded;
-  Timer? _laterLinkSyncSoon;
   late final _libraryFolders = LibraryFolders(
     userName: () => _account.userName,
     authToken: () => _account.token,
   )..onUnauthorized = _account.tokenRejected;
-  Timer? _folderSyncSoon;
   late final _savedSongs = SavedSongs(userName: () => _account.userName);
   late final _likedSongs = LikedSongs(userName: () => _account.userName);
   late final _savedSongsSync = SavedSongsSync(
@@ -564,7 +545,6 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     currentSongId: (id) => _songCatalog.current(id)?.id ?? id,
   )..onUnauthorized = _account.tokenRejected;
   late Future<void> _savedSongsLoaded;
-  Timer? _savedSongSyncSoon;
   final _hiddenSongs = HiddenSongs();
   final _recommendationSettings = RecommendationSettings();
   late final _radioSources = RadioSources(
@@ -621,6 +601,59 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
 
   final _perfRoutes = PerfRouteObserver();
 
+  final _listening = <(Listenable, VoidCallback)>[];
+
+  /// Has [onChange] called for changes of [source] until [dispose].
+  void _listen(Listenable source, VoidCallback onChange) {
+    source.addListener(onChange);
+    _listening.add((source, onChange));
+  }
+
+  /// The account's data going to MusicDatabase and coming from it; changes that can't go now
+  /// wait for the next start, return to the app or change.
+  late final _playlistSync = _syncOf('Playlists', _playlistLibrary);
+
+  /// Also sends changes to global moods, after asking what the user may do now: a permission
+  /// granted or revoked in MusicDatabase shows without logging in again.
+  late final _moodSync = _syncOf(
+    'Moods',
+    _moodLibrary,
+    before: _account.refreshPermissions,
+  );
+  late final _folderSync = _syncOf('Folders', _libraryFolders);
+  late final _listenSync = _syncOf('Listens', _listeningLog);
+
+  /// Once the phone's are read: a sync before would have them overwritten by the reading.
+  late final _savedSongSync = _syncOf(
+    'SavedSongs',
+    _savedSongsSync,
+    before: (_) => _savedSongsLoaded,
+  );
+  late final _laterLinkSync = _syncOf(
+    'LaterLinks',
+    _laterLinks,
+    before: (_) => _laterLinksLoaded,
+  );
+
+  /// Hands the outbox to MusicDatabase's inbox. A minute's wait lets the video found instead of
+  /// a dead link join the same request.
+  late final _outboxSync = _SyncJob('Outbox', () async {
+    // Switched off, the requests wait for a package ("Wyślij paczkę…") instead of reporting
+    // that no server answered.
+    if (!_databaseSync.usesServer(SyncFeature.requests)) return;
+    await _outbox.send(await _databaseSync.serverAddresses());
+  }, wait: const Duration(minutes: 1));
+
+  _SyncJob _syncOf(
+    String name,
+    AccountSync data, {
+    Future<void> Function(List<Uri> servers)? before,
+  }) => _SyncJob(name, () async {
+    final servers = await _databaseSync.serverAddressesFor(SyncFeature.library);
+    await before?.call(servers);
+    await data.sync(servers);
+  });
+
   @override
   void initState() {
     super.initState();
@@ -635,133 +668,88 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
           : PerfLog.instance.tabScreen?.call() ?? _perfRoutes.top ?? '?');
     _startDatabaseSync();
     _updateCoverLook();
-    _themeController.addListener(_updateCoverLook);
+    _listen(_themeController, _updateCoverLook);
     _updateChooserLook();
-    _themeController.addListener(_updateChooserLook);
+    _listen(_themeController, _updateChooserLook);
     _updateNotificationNames();
-    _themeController.addListener(_updateNotificationNames);
-    _songCatalog.addListener(_updateNotificationNames);
+    _listen(_themeController, _updateNotificationNames);
+    _listen(_songCatalog, _updateNotificationNames);
     widget.mediaSession?.onLike = _likeFromNotification;
-    _playbackQueue.addListener(_updateNotificationLike);
-    _likedSongs.addListener(_updateNotificationLike);
-    _moodFilter.load().catchError(
-      (Object e) => debugPrint('Loading the mood filter failed: $e'),
-    );
-    _sourceSettings.load().catchError(
-      (Object e) => debugPrint('Loading music source settings failed: $e'),
-    );
-    _sourceSettings.addListener(_updateCrossfade);
-    _sourceSettings.addListener(_updateLeveling);
+    _listen(_playbackQueue, _updateNotificationLike);
+    _listen(_likedSongs, _updateNotificationLike);
+    _attempt('Loading the mood filter', _moodFilter.load());
+    _attempt('Loading music source settings', _sourceSettings.load());
+    _listen(_sourceSettings, _updateCrossfade);
+    _listen(_sourceSettings, _updateLeveling);
     _player.trimOf = _trimOf;
     _recordingTrims.load();
     for (final source in [_recordingTrims, _sourceSettings, _songCatalog]) {
-      source.addListener(_updateTrim);
+      _listen(source, _updateTrim);
     }
     _spectra.onWanted = _measurer.prefer;
-    _spectra.load().catchError(
-      (Object e) => debugPrint('Loading the spectrum cache failed: $e'),
-    );
+    _attempt('Loading the spectrum cache', _spectra.load());
     _updateAnalyser();
-    _themeController.addListener(_updateAnalyser);
+    _listen(_themeController, _updateAnalyser);
     for (final source in _measuredSources) {
-      source.addListener(_measurer.schedule);
+      _listen(source, _measurer.schedule);
     }
-    _player.addListener(_rememberDuration);
-    _player.addListener(_lyricsOffsetsPlaying);
-    final localLoaded = _localLibrary.load().catchError(
-      (Object e) => debugPrint('Loading local library failed: $e'),
+    _listen(_player, _rememberDuration);
+    _listen(_player, _lyricsOffsetsPlaying);
+    final localLoaded = _attempt('Loading local library', _localLibrary.load());
+    final youTubeLoaded = _youTubeLoaded = _attempt(
+      'Loading YouTube library',
+      _youTubeLibrary.load(),
     );
-    final youTubeLoaded = _youTubeLoaded = _youTubeLibrary.load().catchError(
-      (Object e) => debugPrint('Loading YouTube library failed: $e'),
-    );
-    _serverDownloads.load().catchError(
-      (Object e) => debugPrint('Loading downloaded server files failed: $e'),
-    );
-    _songCatalog.addListener(_forgetSettledMatches);
-    _songCatalog.addListener(_useUserYouTubeLinks);
-    _outbox.addListener(_useUserYouTubeLinks);
-    _playHistory.load().catchError(
-      (Object e) => debugPrint('Loading play history failed: $e'),
-    );
+    _attempt('Loading downloaded server files', _serverDownloads.load());
+    _listen(_songCatalog, _forgetSettledMatches);
+    _listen(_songCatalog, _useUserYouTubeLinks);
+    _listen(_outbox, _useUserYouTubeLinks);
+    _attempt('Loading play history', _playHistory.load());
     _laterLinksLoaded = _laterLinks.load();
-    _youTubeAccount.load().catchError(
-      (Object e) => debugPrint('Loading the YouTube account failed: $e'),
-    );
-    _libraryFolders.load().catchError(
-      (Object e) => debugPrint('Loading Biblioteka folders failed: $e'),
-    );
+    _attempt('Loading the YouTube account', _youTubeAccount.load());
+    _attempt('Loading Biblioteka folders', _libraryFolders.load());
     _savedSongsLoaded = Future.wait([
-      _savedSongs.load().catchError(
-        (Object e) => debugPrint('Loading saved songs failed: $e'),
-      ),
-      _likedSongs.load().catchError(
-        (Object e) => debugPrint('Loading liked songs failed: $e'),
-      ),
+      _attempt('Loading saved songs', _savedSongs.load()),
+      _attempt('Loading liked songs', _likedSongs.load()),
     ]);
-    _moodRecorder.load().catchError(
-      (Object e) => debugPrint('Loading the mood recording failed: $e'),
-    );
-    _scheduledMusic.load().catchError(
-      (Object e) => debugPrint('Loading the scheduled music failed: $e'),
-    );
-    _nearbyMusic.load().catchError(
-      (Object e) => debugPrint('Loading the nearby music failed: $e'),
-    );
-    _hiddenSongs.load().catchError(
-      (Object e) => debugPrint('Loading hidden songs failed: $e'),
-    );
-    _recommendationSettings.load().catchError(
-      (Object e) =>
-          debugPrint('Loading the radio and Odkrywaj settings failed: $e'),
+    _attempt('Loading the mood recording', _moodRecorder.load());
+    _attempt('Loading the scheduled music', _scheduledMusic.load());
+    _attempt('Loading the nearby music', _nearbyMusic.load());
+    _attempt('Loading hidden songs', _hiddenSongs.load());
+    _attempt(
+      'Loading the radio and Odkrywaj settings',
+      _recommendationSettings.load(),
     );
     _playbackQueue.extendRadio = _extendRadio;
-    _playlistBookmarks.load().catchError(
-      (Object e) => debugPrint('Loading playlist bookmarks failed: $e'),
+    _attempt('Loading playlist bookmarks', _playlistBookmarks.load());
+    _attempt('Loading the search history', _searchHistory.load());
+    _attempt('Loading the artists\' channels', _artistChannels.load());
+    _attempt(
+      'Checking for an update',
+      _appUpdates.load().then((_) => _appUpdates.checkIfDue()),
     );
-    _searchHistory.load().catchError(
-      (Object e) => debugPrint('Loading the search history failed: $e'),
-    );
-    _artistChannels.load().catchError(
-      (Object e) => debugPrint('Loading the artists\' channels failed: $e'),
-    );
-    _appUpdates
-        .load()
-        .then((_) => _appUpdates.checkIfDue())
-        .catchError(
-          (Object e) => debugPrint('Checking for an update failed: $e'),
-        );
-    _smartPlaylists.load().catchError(
-      (Object e) => debugPrint('Loading dynamic playlists failed: $e'),
-    );
-    _homeLayout.load().catchError(
-      (Object e) => debugPrint('Loading the Home layout failed: $e'),
-    );
-    _userBackup.load().catchError(
-      (Object e) => debugPrint('Loading backup dates failed: $e'),
-    );
-    _coversLoaded = _customCovers.load().catchError(
-      (Object e) => debugPrint('Loading custom covers failed: $e'),
-    );
+    _attempt('Loading dynamic playlists', _smartPlaylists.load());
+    _attempt('Loading the Home layout', _homeLayout.load());
+    _attempt('Loading backup dates', _userBackup.load());
+    _coversLoaded = _attempt('Loading custom covers', _customCovers.load());
     _historySub = _playbackQueue.played.listen((play) {
-      _playHistory
-          .record(
-            TrackRef.of(play.hit),
-            playlistId: play.playlistId,
-            playlistName: play.playlistName,
-          )
-          .catchError(
-            (Object e) => debugPrint('Recording play history failed: $e'),
-          );
+      _attempt(
+        'Recording play history',
+        _playHistory.record(
+          TrackRef.of(play.hit),
+          playlistId: play.playlistId,
+          playlistName: play.playlistName,
+        ),
+      );
       if ((play.playlistId, play.index) case (final id?, final index?)) {
-        _playlistBookmarks
-            .record(id, index, play.hit)
-            .catchError(
-              (Object e) => debugPrint('Saving playlist bookmark failed: $e'),
-            );
+        _attempt(
+          'Saving playlist bookmark',
+          _playlistBookmarks.record(id, index, play.hit),
+        );
       }
     });
     _listeningTracker;
-    _listeningLog.onManyUnsent = _syncListens;
+    _listeningLog.onManyUnsent = _listenSync.now;
     _queueSession.showSaved();
     _restoreSession(localLoaded, youTubeLoaded);
     // Once the saved queue is back (AppShell listens by then): a song queued from the link that
@@ -770,34 +758,17 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _sessionRestored.future.then((_) {
       if (mounted) _incomingLinks.start();
     });
-    // A few seconds' wait lets several changes in a row go to MusicDatabase together.
-    _playlistLibrary.onChanged = () {
-      _playlistSyncSoon?.cancel();
-      _moodSyncSoon?.cancel();
-      _playlistSyncSoon = Timer(const Duration(seconds: 3), _syncPlaylists);
-    };
+    _playlistLibrary.onChanged = _playlistSync.soon;
     _songCatalog.setMoodNames(_moodLibrary.moodNamesOf);
     _songCatalog.setMoodTracks(_moodLibrary.tracksForSearch);
     _moodLibrary.onMoodNamesChanged = _songCatalog.moodsChanged;
-    _moodLibrary.onChanged = () {
-      _moodSyncSoon?.cancel();
-      _moodSyncSoon = Timer(const Duration(seconds: 3), _syncMoods);
-    };
-    _libraryFolders.onChanged = () {
-      _folderSyncSoon?.cancel();
-      _folderSyncSoon = Timer(const Duration(seconds: 3), _syncFolders);
-    };
-    _savedSongsSync.onChanged = () {
-      _savedSongSyncSoon?.cancel();
-      _savedSongSyncSoon = Timer(const Duration(seconds: 3), _syncSavedSongs);
-    };
-    _laterLinks.onChanged = () {
-      _laterLinkSyncSoon?.cancel();
-      _laterLinkSyncSoon = Timer(const Duration(seconds: 3), _syncLaterLinks);
-    };
-    _playlistLibrary.addListener(_updateFolderItems);
-    _moodLibrary.addListener(_updateFolderItems);
-    _account.addListener(_accountChanged);
+    _moodLibrary.onChanged = _moodSync.soon;
+    _libraryFolders.onChanged = _folderSync.soon;
+    _savedSongsSync.onChanged = _savedSongSync.soon;
+    _laterLinks.onChanged = _laterLinkSync.soon;
+    _listen(_playlistLibrary, _updateFolderItems);
+    _listen(_moodLibrary, _updateFolderItems);
+    _listen(_account, _accountChanged);
     // Android often keeps the app alive for days, so "once a day on start" also has to cover
     // coming back to an app that was only in the background.
     _lifecycle = AppLifecycleListener(
@@ -811,16 +782,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       },
       onHide: () {
         _queueSession.save();
-        _listeningTracker.save().catchError(
-          (Object e) => debugPrint('Saving listening stats failed: $e'),
-        );
+        _attempt('Saving listening stats', _listeningTracker.save());
       },
     );
-    // A minute's wait lets the video found instead of a dead link join the same request.
-    _outbox.onReported = () {
-      _outboxSendSoon?.cancel();
-      _outboxSendSoon = Timer(const Duration(minutes: 1), _sendOutbox);
-    };
+    _outbox.onReported = _outboxSync.soon;
   }
 
   Future<void>? _resumeSyncs;
@@ -829,19 +794,15 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     // The link sheet may have saved one meanwhile.
     unawaited(_laterLinks.load());
     unawaited(_downloads.resume());
-    unawaited(
-      _appUpdates.checkIfDue().catchError(
-        (Object e) => debugPrint('Checking for an update failed: $e'),
-      ),
-    );
+    unawaited(_attempt('Checking for an update', _appUpdates.checkIfDue()));
     await _databaseSync.syncIfDue();
-    await _sendOutbox();
-    await _syncPlaylists();
-    await _syncMoods();
-    await _syncFolders();
-    await _syncListens();
-    await _syncSavedSongs();
-    await _syncLaterLinks();
+    await _outboxSync.now();
+    await _playlistSync.now();
+    await _moodSync.now();
+    await _folderSync.now();
+    await _listenSync.now();
+    await _savedSongSync.now();
+    await _laterLinkSync.now();
   }
 
   /// Once a newly downloaded `music.db` is loaded, the phone's own YouTube findings for songs it
@@ -945,7 +906,6 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     });
   }
 
-  /// "Zaplanowane uruchomienie muzyki": whether [source] started playing.
   /// Ja › Muzyka w pobliżu's song: music.db's when it has it, else kept by Shazam's names, to
   /// be found on YouTube when played.
   SearchHit _hitOfRecognized(RecognizedSong song) {
@@ -976,6 +936,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     return NearbyAdd.added;
   }
 
+  /// "Zaplanowane uruchomienie muzyki": whether [source] started playing.
   Future<bool> _playScheduled(ScheduledSource source) async {
     switch (source) {
       case ScheduledSong(:final song):
@@ -1054,17 +1015,13 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     // Song search's texts, in an isolate — after the queue's frame: handing it every song's
     // names still costs the main isolate a moment.
     unawaited(_songCatalog.prepareSearch());
-    await _scheduledMusic.start().catchError(
-      (Object e) => debugPrint('Starting the scheduled music failed: $e'),
-    );
+    await _attempt('Starting the scheduled music', _scheduledMusic.start());
     // Downloads Android stopped last time.
     unawaited(_downloads.resume());
   }
 
   Future<void> _startDatabaseSync() async {
-    await _account.load().catchError(
-      (Object e) => debugPrint('Loading the account failed: $e'),
-    );
+    await _attempt('Loading the account', _account.load());
     _accountChanged();
     try {
       await _databaseSync.load();
@@ -1072,10 +1029,8 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     } catch (e) {
       debugPrint('Database sync on start failed: $e');
     }
-    await _outbox.load().catchError(
-      (Object e) => debugPrint('Reading the outbox failed: $e'),
-    );
-    await _sendOutbox();
+    await _attempt('Reading the outbox', _outbox.load());
+    await _outboxSync.now();
   }
 
   /// Logging in or out changes which playlists Biblioteka shows; a login also fetches the
@@ -1090,99 +1045,40 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     final restored = _sessionRestored.future;
     // Read once the queue is back, with the catalog then loaded: reading them before it took
     // a slow phone as long as reading them again for the catalog, holding the queue up.
-    final playlists = restored
-        .then((_) => _playlistLibrary.load())
-        .then((_) => _syncPlaylists())
-        .catchError((Object e) => debugPrint('Loading playlists failed: $e'));
-    final moods = _moodLibrary
-        .load()
-        .then((_) => restored)
-        .then((_) => _syncMoods())
-        .catchError((Object e) => debugPrint('Loading moods failed: $e'));
+    final playlists = _attempt(
+      'Loading playlists',
+      restored
+          .then((_) => _playlistLibrary.load())
+          .then((_) => _playlistSync.now()),
+    );
+    final moods = _attempt(
+      'Loading moods',
+      _moodLibrary.load().then((_) => restored).then((_) => _moodSync.now()),
+    );
     // Folders after both: their items have to be on the phone first.
     Future.wait([playlists, moods]).then((_) async {
       if (first) await _pruneCovers();
-      await _syncFolders();
+      await _folderSync.now();
     });
     _savedSongs.accountChanged();
     _likedSongs.accountChanged();
     _laterLinks.accountChanged();
     restored.then((_) {
-      _syncListens();
-      _syncSavedSongs();
-      _syncLaterLinks();
+      _listenSync.now();
+      _savedSongSync.now();
+      _laterLinkSync.now();
     });
   }
 
   /// Lets folders name their playlists and moods for MusicDatabase.
   void _updateFolderItems() {
-    _libraryFolders
-        .updateItems(
-          playlists: _playlistLibrary.playlists,
-          moods: [..._moodLibrary.userMoods, ..._moodLibrary.globalMoods],
-        )
-        .catchError(
-          (Object e) => debugPrint('Updating folder items failed: $e'),
-        );
-  }
-
-  /// Exchanges the account's Biblioteka folders with MusicDatabase.
-  Future<void> _syncFolders() =>
-      PerfLog.spanAsync('sync Folders', _syncFoldersNow);
-
-  Future<void> _syncFoldersNow() async {
-    try {
-      await _libraryFolders.sync(
-        await _databaseSync.serverAddressesFor(SyncFeature.library),
-      );
-    } catch (e) {
-      debugPrint('Syncing folders failed: $e');
-    }
-  }
-
-  /// Exchanges the account's liked songs and songs saved "Na później" with MusicDatabase, once
-  /// the phone's are read (a sync before would have them overwritten by the reading).
-  Future<void> _syncSavedSongs() =>
-      PerfLog.spanAsync('sync SavedSongs', _syncSavedSongsNow);
-
-  Future<void> _syncSavedSongsNow() async {
-    try {
-      await _savedSongsLoaded;
-      await _savedSongsSync.sync(
-        await _databaseSync.serverAddressesFor(SyncFeature.library),
-      );
-    } catch (e) {
-      debugPrint('Syncing saved songs failed: $e');
-    }
-  }
-
-  /// Exchanges the account's links saved "Na później" with MusicDatabase.
-  Future<void> _syncLaterLinks() =>
-      PerfLog.spanAsync('sync LaterLinks', _syncLaterLinksNow);
-
-  Future<void> _syncLaterLinksNow() async {
-    try {
-      await _laterLinksLoaded;
-      await _laterLinks.sync(
-        await _databaseSync.serverAddressesFor(SyncFeature.library),
-      );
-    } catch (e) {
-      debugPrint('Syncing links saved for later failed: $e');
-    }
-  }
-
-  /// Exchanges the account's plays (the listening stats) with MusicDatabase.
-  Future<void> _syncListens() =>
-      PerfLog.spanAsync('sync Listens', _syncListensNow);
-
-  Future<void> _syncListensNow() async {
-    try {
-      await _listeningLog.sync(
-        await _databaseSync.serverAddressesFor(SyncFeature.library),
-      );
-    } catch (e) {
-      debugPrint('Syncing listening stats failed: $e');
-    }
+    _attempt(
+      'Updating folder items',
+      _libraryFolders.updateItems(
+        playlists: _playlistLibrary.playlists,
+        moods: [..._moodLibrary.userMoods, ..._moodLibrary.globalMoods],
+      ),
+    );
   }
 
   /// Deletes the cover pictures no playlist or mood refers to any more (replaced, removed or
@@ -1201,51 +1097,6 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
 
   bool _playlistsLoaded = false;
 
-  /// Exchanges the account's playlists with MusicDatabase, over the same addresses as the
-  /// download; changes that can't go now wait for the next start, return to the app or change.
-  Future<void> _syncPlaylists() =>
-      PerfLog.spanAsync('sync Playlists', _syncPlaylistsNow);
-
-  Future<void> _syncPlaylistsNow() async {
-    try {
-      await _playlistLibrary.sync(
-        await _databaseSync.serverAddressesFor(SyncFeature.library),
-      );
-    } catch (e) {
-      debugPrint('Syncing playlists failed: $e');
-    }
-  }
-
-  /// Exchanges the account's moods with MusicDatabase (and sends changes to global moods),
-  /// after asking what the user may do now: a permission granted or revoked in MusicDatabase
-  /// shows without logging in again.
-  Future<void> _syncMoods() => PerfLog.spanAsync('sync Moods', _syncMoodsNow);
-
-  Future<void> _syncMoodsNow() async {
-    try {
-      final servers = await _databaseSync.serverAddressesFor(
-        SyncFeature.library,
-      );
-      await _account.refreshPermissions(servers);
-      await _moodLibrary.sync(servers);
-    } catch (e) {
-      debugPrint('Syncing moods failed: $e');
-    }
-  }
-
-  /// Hands the outbox to MusicDatabase's inbox, over the same addresses as the download;
-  /// whatever can't go now waits for the next start, return to the app or new report.
-  Future<void> _sendOutbox() async {
-    // Switched off, the requests wait for a package ("Wyślij paczkę…") instead of reporting
-    // that no server answered.
-    if (!_databaseSync.usesServer(SyncFeature.requests)) return;
-    try {
-      await _outbox.send(await _databaseSync.serverAddresses());
-    } catch (e) {
-      debugPrint('Sending the outbox failed: $e');
-    }
-  }
-
   @override
   void dispose() {
     PerfLog.instance
@@ -1253,24 +1104,19 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       ..catalogSize = null
       ..pingDatabase = null
       ..screen = null;
-    _themeController.removeListener(_updateCoverLook);
-    _themeController.removeListener(_updateChooserLook);
-    _themeController.removeListener(_updateNotificationNames);
-    _songCatalog.removeListener(_updateNotificationNames);
-    _playbackQueue.removeListener(_updateNotificationLike);
-    _likedSongs.removeListener(_updateNotificationLike);
-    _songCatalog.removeListener(_forgetSettledMatches);
-    _songCatalog.removeListener(_useUserYouTubeLinks);
-    _outbox.removeListener(_useUserYouTubeLinks);
-    _outboxSendSoon?.cancel();
-    _playlistSyncSoon?.cancel();
-    _moodSyncSoon?.cancel();
-    _folderSyncSoon?.cancel();
-    _savedSongSyncSoon?.cancel();
-    _laterLinkSyncSoon?.cancel();
-    _playlistLibrary.removeListener(_updateFolderItems);
-    _moodLibrary.removeListener(_updateFolderItems);
-    _account.removeListener(_accountChanged);
+    for (final (source, onChange) in _listening) {
+      source.removeListener(onChange);
+    }
+    for (final sync in [
+      _outboxSync,
+      _playlistSync,
+      _moodSync,
+      _folderSync,
+      _savedSongSync,
+      _laterLinkSync,
+    ]) {
+      sync.cancel();
+    }
     _coverLook.dispose();
     _lifecycle.dispose();
     _historySub.cancel();
@@ -1298,21 +1144,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _homeLayout.dispose();
     _playbackQueue.dispose();
     _downloads.dispose();
-    for (final source in _measuredSources) {
-      source.removeListener(_measurer.schedule);
-    }
     _measurer.dispose();
-    _themeController.removeListener(_updateAnalyser);
     _spectra.dispose();
-    _player.removeListener(_rememberDuration);
-    _player.removeListener(_lyricsOffsetsPlaying);
     _serverDownloads.dispose();
     _moodFilter.dispose();
-    _sourceSettings.removeListener(_updateCrossfade);
-    _sourceSettings.removeListener(_updateLeveling);
-    for (final source in [_recordingTrims, _sourceSettings, _songCatalog]) {
-      source.removeListener(_updateTrim);
-    }
     _recordingTrims.dispose();
     _leveling?.dispose();
     _player.dispose();
@@ -1330,166 +1165,116 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return RecommendationSettingsScope(
+  /// What makes the app's state reachable from any screen, one around the other.
+  late final _scopes = <Widget Function(Widget child)>[
+    (child) => RecommendationSettingsScope(
       notifier: _recommendationSettings,
-      child: SearchHistoryScope(
-        notifier: _searchHistory,
-        child: ArtistChannelsScope(
-          notifier: _artistChannels,
-          child: UserBackupScope(
-            notifier: _userBackup,
-            child: AppUpdatesScope(
-              notifier: _appUpdates,
-              child: HiddenSongsScope(
-                notifier: _hiddenSongs,
-                child: PlaylistBookmarksScope(
-                  notifier: _playlistBookmarks,
-                  child: DownloadsScope(
-                    notifier: _downloads,
-                    child: YouTubeAccountScope(
-                      notifier: _youTubeAccount,
-                      child: CustomCoversScope(
-                        notifier: _customCovers,
-                        child: DatabaseSyncScope(
-                          notifier: _databaseSync,
-                          child: AccountScope(
-                            notifier: _account,
-                            child: OutboxScope(
-                              notifier: _outbox,
-                              child: SongCatalogScope(
-                                notifier: _songCatalog,
-                                child: LocalLibraryScope(
-                                  notifier: _localLibrary,
-                                  child: YouTubeLibraryScope(
-                                    notifier: _youTubeLibrary,
-                                    child: PlaylistLibraryScope(
-                                      notifier: _playlistLibrary,
-                                      child: MoodLibraryScope(
-                                        notifier: _moodLibrary,
-                                        child: MoodFilterScope(
-                                          notifier: _moodFilter,
-                                          child: LyricsOffsetsScope(
-                                            notifier: _lyricsOffsets,
-                                            child: PlayHistoryScope(
-                                              notifier: _playHistory,
-                                              child: ListeningLogScope(
-                                                notifier: _listeningLog,
-                                                child: LaterLinksScope(
-                                                  notifier: _laterLinks,
-                                                  child: LibraryFoldersScope(
-                                                    notifier: _libraryFolders,
-                                                    child: SavedSongsScope(
-                                                      notifier: _savedSongs,
-                                                      child: LikedSongsScope(
-                                                        notifier: _likedSongs,
-                                                        child: SavedSongsSyncScope(
-                                                          notifier:
-                                                              _savedSongsSync,
-                                                          child: SmartPlaylistsScope(
-                                                            notifier:
-                                                                _smartPlaylists,
-                                                            child: HomeLayoutScope(
-                                                              notifier:
-                                                                  _homeLayout,
-                                                              child: ScheduledMusicScope(
-                                                                notifier:
-                                                                    _scheduledMusic,
-                                                                child: NearbyMusicScope(
-                                                                  notifier:
-                                                                      _nearbyMusic,
-                                                                  child: PlayerScope(
-                                                                    notifier:
-                                                                        _player,
-                                                                    child: PlaybackQueueScope(
-                                                                      notifier:
-                                                                          _playbackQueue,
-                                                                      child: SourceSettingsScope(
-                                                                        notifier:
-                                                                            _sourceSettings,
-                                                                        child: AlbumCoversScope(
-                                                                          notifier:
-                                                                              _albumCovers,
-                                                                          child: SpectraScope(
-                                                                            notifier:
-                                                                                _spectra,
-                                                                            child: _withTrims(
-                                                                              YouTubeScope(
-                                                                                search: _youTubeSearch,
-                                                                                audio: _youTubeAudio,
-                                                                                playlists: _youTubePlaylists,
-                                                                                child: ThemeScope(
-                                                                                  notifier: _themeController,
-                                                                                  child: ListenableBuilder(
-                                                                                    listenable: _themeController,
-                                                                                    builder: (context, _) => MoodRecorderScope(
-                                                                                      notifier: _moodRecorder,
-                                                                                      child: MaterialApp(
-                                                                                        title: appName,
-                                                                                        navigatorObservers: [_perfRoutes],
-                                                                                        debugShowCheckedModeBanner: false,
-                                                                                        theme: buildAppTheme(_themeController.light),
-                                                                                        darkTheme: buildAppTheme(_themeController.dark),
-                                                                                        themeMode: _themeController.themeMode,
-                                                                                        locale: _themeController.locale,
-                                                                                        supportedLocales: AppLocalizations.supportedLocales,
-                                                                                        localizationsDelegates: AppLocalizations.localizationsDelegates,
-                                                                                        localeListResolutionCallback: (locales, _) => resolveSystemLocale(locales),
-                                                                                        // Tab screens have no AppBar to set the status-bar icon colour, so
-                                                                                        // match it to the active theme here (dark icons on light themes and
-                                                                                        // vice versa).
-                                                                                        builder: (context, child) {
-                                                                                          syncAppLocale(context);
-                                                                                          return AnnotatedRegion<SystemUiOverlayStyle>(
-                                                                                            value: Theme.of(context).brightness == Brightness.light
-                                                                                                ? SystemUiOverlayStyle.dark
-                                                                                                : SystemUiOverlayStyle.light,
-                                                                                            child: child!,
-                                                                                          );
-                                                                                        },
-                                                                                        home: AppShell(links: _incomingLinks.links),
-                                                                                      ),
-                                                                                    ),
-                                                                                  ),
-                                                                                ),
-                                                                              ),
-                                                                            ),
-                                                                          ),
-                                                                        ),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+      child: child,
+    ),
+    (child) => SearchHistoryScope(notifier: _searchHistory, child: child),
+    (child) => ArtistChannelsScope(notifier: _artistChannels, child: child),
+    (child) => UserBackupScope(notifier: _userBackup, child: child),
+    (child) => AppUpdatesScope(notifier: _appUpdates, child: child),
+    (child) => HiddenSongsScope(notifier: _hiddenSongs, child: child),
+    (child) =>
+        PlaylistBookmarksScope(notifier: _playlistBookmarks, child: child),
+    (child) => DownloadsScope(notifier: _downloads, child: child),
+    (child) => YouTubeAccountScope(notifier: _youTubeAccount, child: child),
+    (child) => CustomCoversScope(notifier: _customCovers, child: child),
+    (child) => DatabaseSyncScope(notifier: _databaseSync, child: child),
+    (child) => AccountScope(notifier: _account, child: child),
+    (child) => OutboxScope(notifier: _outbox, child: child),
+    (child) => SongCatalogScope(notifier: _songCatalog, child: child),
+    (child) => LocalLibraryScope(notifier: _localLibrary, child: child),
+    (child) => YouTubeLibraryScope(notifier: _youTubeLibrary, child: child),
+    (child) => PlaylistLibraryScope(notifier: _playlistLibrary, child: child),
+    (child) => MoodLibraryScope(notifier: _moodLibrary, child: child),
+    (child) => MoodFilterScope(notifier: _moodFilter, child: child),
+    (child) => LyricsOffsetsScope(notifier: _lyricsOffsets, child: child),
+    (child) => PlayHistoryScope(notifier: _playHistory, child: child),
+    (child) => ListeningLogScope(notifier: _listeningLog, child: child),
+    (child) => LaterLinksScope(notifier: _laterLinks, child: child),
+    (child) => LibraryFoldersScope(notifier: _libraryFolders, child: child),
+    (child) => SavedSongsScope(notifier: _savedSongs, child: child),
+    (child) => LikedSongsScope(notifier: _likedSongs, child: child),
+    (child) => SavedSongsSyncScope(notifier: _savedSongsSync, child: child),
+    (child) => SmartPlaylistsScope(notifier: _smartPlaylists, child: child),
+    (child) => HomeLayoutScope(notifier: _homeLayout, child: child),
+    (child) => ScheduledMusicScope(notifier: _scheduledMusic, child: child),
+    (child) => NearbyMusicScope(notifier: _nearbyMusic, child: child),
+    (child) => PlayerScope(notifier: _player, child: child),
+    (child) => PlaybackQueueScope(notifier: _playbackQueue, child: child),
+    (child) => SourceSettingsScope(notifier: _sourceSettings, child: child),
+    (child) => AlbumCoversScope(notifier: _albumCovers, child: child),
+    (child) => SpectraScope(notifier: _spectra, child: child),
+    (child) => RecordingTrimsScope(notifier: _recordingTrims, child: child),
+    (child) => YouTubeScope(
+      search: _youTubeSearch,
+      audio: _youTubeAudio,
+      playlists: _youTubePlaylists,
+      child: child,
+    ),
+    (child) => ThemeScope(notifier: _themeController, child: child),
+    (child) => MoodRecorderScope(notifier: _moodRecorder, child: child),
+  ];
+
+  @override
+  Widget build(BuildContext context) => _scopes.reversed.fold(
+    ListenableBuilder(
+      listenable: _themeController,
+      builder: (context, _) => MaterialApp(
+        title: appName,
+        navigatorObservers: [_perfRoutes],
+        debugShowCheckedModeBanner: false,
+        theme: buildAppTheme(_themeController.light),
+        darkTheme: buildAppTheme(_themeController.dark),
+        themeMode: _themeController.themeMode,
+        locale: _themeController.locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localeListResolutionCallback: (locales, _) =>
+            resolveSystemLocale(locales),
+        // Tab screens have no AppBar to set the status-bar icon colour, so
+        // match it to the active theme here (dark icons on light themes and
+        // vice versa).
+        builder: (context, child) {
+          syncAppLocale(context);
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: Theme.of(context).brightness == Brightness.light
+                ? SystemUiOverlayStyle.dark
+                : SystemUiOverlayStyle.light,
+            child: child!,
+          );
+        },
+        home: AppShell(links: _incomingLinks.links),
       ),
-    );
+    ),
+    (child, scope) => scope(child),
+  );
+}
+
+/// One kind of data's exchange with MusicDatabase, run at once ([now]) or a while after the
+/// last change ([soon]), so several changes in a row go together.
+class _SyncJob {
+  _SyncJob(this.name, this._run, {this.wait = const Duration(seconds: 3)});
+
+  final String name;
+  final Future<void> Function() _run;
+  final Duration wait;
+  Timer? _waiting;
+
+  Future<void> now() => PerfLog.spanAsync('sync $name', () async {
+    try {
+      await _run();
+    } catch (e) {
+      debugPrint('Syncing $name failed: $e');
+    }
+  });
+
+  void soon() {
+    cancel();
+    _waiting = Timer(wait, now);
   }
+
+  void cancel() => _waiting?.cancel();
 }

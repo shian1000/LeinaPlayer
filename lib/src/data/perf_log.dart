@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'error_log.dart';
+import 'formats.dart';
 
 /// One line of the [PerfLog]: [kind] is a letter — `F` a slow frame, `B` the main isolate
 /// blocked, `Q` local.db's queue slow, `S` a named step ([PerfLog.span]), `W` a 10 s summary,
@@ -21,9 +22,8 @@ class PerfRecord {
   String get line => '${_stamp(at)} $kind $text';
 
   static String _stamp(DateTime at) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${at.year}-${two(at.month)}-${two(at.day)} '
-        '${two(at.hour)}:${two(at.minute)}:${two(at.second)}.'
+    return '${isoDay(at)} '
+        '${clockTime(at)}:${twoDigits(at.second)}.'
         '${at.millisecond.toString().padLeft(3, '0')}';
   }
 

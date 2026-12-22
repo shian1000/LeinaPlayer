@@ -63,7 +63,7 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
           if (HiddenSongsScope.maybeOf(context) case final hidden?)
             ListTile(
               leading: const ThemedIcon(Icons.block),
-              title: Text(l10n.playbackSettingsScreenHiddenSongs),
+              title: Text(l10n.hiddenSongsScreenTitle),
               subtitle: Text(
                 hidden.songs.isEmpty
                     ? l10n.playbackSettingsScreenHiddenNone
@@ -155,12 +155,12 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 RadioListTile<bool>(
                   value: true,
                   secondary: const ThemedIcon(Icons.playlist_play),
-                  title: Text(l10n.playbackSettingsScreenPlayNext),
+                  title: Text(l10n.commonPlayNext),
                 ),
                 RadioListTile<bool>(
                   value: false,
                   secondary: const ThemedIcon(Icons.queue_music),
-                  title: Text(l10n.playbackSettingsScreenAddToQueue),
+                  title: Text(l10n.commonAddToQueue),
                   subtitle: Text(l10n.playbackSettingsScreenAddToQueueSubtitle),
                 ),
               ],

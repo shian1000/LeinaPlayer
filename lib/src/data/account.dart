@@ -137,7 +137,7 @@ class Account extends ChangeNotifier {
                   300;
               return l10n.accountTooManyAttempts((seconds / 60).ceil());
             case HttpStatus.serviceUnavailable:
-              return l10n.accountServerDiskMissing;
+              return l10n.commonServerDiskMissing;
             case HttpStatus.notFound:
               problem = l10n.accountLoginUnsupported;
             default:
@@ -145,7 +145,7 @@ class Account extends ChangeNotifier {
           }
         } catch (e) {
           debugPrint('Login on $server failed: $e');
-          problem = l10n.accountNoConnection;
+          problem = l10n.commonNoServerConnection;
         }
       }
       return problem;

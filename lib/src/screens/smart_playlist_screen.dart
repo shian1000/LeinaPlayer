@@ -7,15 +7,12 @@ import '../data/song_catalog.dart';
 import '../data/youtube_library.dart';
 import '../playback/playback_queue.dart';
 import '../theme.dart';
-import '../widgets/common.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/playlist_picker.dart';
 import '../widgets/scrolling_text.dart';
-import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/themed_icon.dart';
-
-const _id = 'Dynamiczna playlista';
+import 'song_list_screen.dart';
 
 /// Biblioteka › Dynamiczne playlisty: the phone's [SmartPlaylist]s and "Nowa dynamiczna
 /// playlista".
@@ -31,7 +28,7 @@ class SmartPlaylistsScreen extends StatelessWidget {
     final palette = context.palette;
     final playlists = SmartPlaylistsScope.maybeOf(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.smartPlaylistScreenTitle)),
+      appBar: AppBar(title: Text(l10n.libraryScreenSmartPlaylists)),
       floatingActionButton: playlists == null
           ? null
           : FloatingActionButton.extended(
@@ -155,9 +152,7 @@ class _NewSmartPlaylistDialogState extends State<_NewSmartPlaylistDialog> {
             controller: _name,
             decoration: InputDecoration(
               labelText: l10n.smartPlaylistScreenName,
-              hintText: value.isEmpty
-                  ? l10n.smartPlaylistScreenNameHint
-                  : value,
+              hintText: value.isEmpty ? l10n.commonPlaylistName : value,
             ),
           ),
         ],
@@ -203,125 +198,35 @@ class SmartPlaylistScreen extends StatelessWidget {
         ),
       );
     }
-    final hits = playlist.songs(
-      SongCatalogScope.of(context),
-      LocalLibraryScope.of(context),
-      YouTubeLibraryScope.of(context),
-    );
-    void play({required bool shuffled}) {
-      final queue = PlaybackQueueScope.of(context);
-      runQueueAction(
-        context,
-        (onStatus) => shuffled
-            ? queue.startShuffled(
-                hits,
-                playlistName: playlist.name,
-                onStatus: onStatus,
-              )
-            : queue.start(
-                hits,
-                0,
-                playlistName: playlist.name,
-                onStatus: onStatus,
-              ),
-      );
-    }
-
-    return Scaffold(
-      appBar: AppBar(
-        title: CopyableName(
-          text: playlist.name,
-          child: ScrollingText(playlist.name),
-        ),
-        actions: [
-          IconButton(
-            tooltip: l10n.smartPlaylistScreenMenu,
-            icon: const ThemedIcon(Icons.more_vert),
-            onPressed: () => showMenuSheet(
-              context,
-              idPrefix: '$_id › Menu (⋮)',
-              entries: [
-                if (hits.isNotEmpty) ...[
-                  ...queueAllEntries(
-                    context,
-                    hits,
-                    origin: QueueOrigin(playlistName: playlist.name),
-                    feminine: true,
-                  ),
-                  ?playlistMenuEntry(context, hits),
-                ],
-                MenuSheetEntry(
-                  Icons.delete_outline,
-                  l10n.smartPlaylistScreenDelete,
-                  subtitle: l10n.smartPlaylistScreenDeleteSubtitle,
-                  onTap: () {
-                    SmartPlaylistsScope.maybeOf(context)?.delete(playlist.id);
-                    Navigator.of(context).pop();
-                  },
-                ),
-              ],
-            ),
+    return SongListScreen(
+      title: playlist.name,
+      subtitle: playlist.rule,
+      emptyNote: l10n.smartPlaylistScreenNoMatch(playlist.rule),
+      songs: (context) => playlist.songs(
+        SongCatalogScope.of(context),
+        LocalLibraryScope.of(context),
+        YouTubeLibraryScope.of(context),
+      ),
+      menu: (context, hits) => [
+        if (hits.isNotEmpty) ...[
+          ...queueAllEntries(
+            context,
+            hits,
+            origin: QueueOrigin(playlistName: playlist.name),
+            feminine: true,
           ),
+          ?playlistMenuEntry(context, hits),
         ],
-      ),
-      body: SongSelectionArea(
-        all: () => {for (final hit in hits) SongSelection.keyOf(hit): hit},
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
-                l10n.smartPlaylistScreenRuleAndCount(
-                  playlist.rule,
-                  hits.length,
-                ),
-                style: TextStyle(color: palette.textSecondary),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: [
-                  FilledButton.icon(
-                    icon: const ThemedIcon(Icons.play_arrow),
-                    label: Text(l10n.commonPlay),
-                    onPressed: hits.isEmpty
-                        ? null
-                        : () => play(shuffled: false),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    icon: const ThemedIcon(Icons.shuffle),
-                    label: Text(l10n.smartPlaylistScreenShuffle),
-                    onPressed: hits.isEmpty ? null : () => play(shuffled: true),
-                  ),
-                ],
-              ),
-            ),
-            if (hits.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  l10n.smartPlaylistScreenNoMatch(playlist.rule),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: palette.textSecondary),
-                ),
-              ),
-            for (final (i, hit) in hits.indexed)
-              SongTile(
-                hit: hit,
-                queue: hits,
-                queueIndex: i,
-                playlistName: playlist.name,
-                trailing: SongMenuButton(
-                  hit: hit,
-                  idPrefix: '$_id › Utwór › Menu (⋮)',
-                ),
-              ),
-          ],
+        MenuSheetEntry(
+          Icons.delete_outline,
+          l10n.smartPlaylistScreenDelete,
+          subtitle: l10n.smartPlaylistScreenDeleteSubtitle,
+          onTap: () {
+            SmartPlaylistsScope.maybeOf(context)?.delete(playlist.id);
+            Navigator.of(context).pop();
+          },
         ),
-      ),
+      ],
     );
   }
 }

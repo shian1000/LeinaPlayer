@@ -17,6 +17,7 @@ import '../theme.dart';
 import '../widgets/feature_info.dart';
 import 'feature_infos.dart';
 import '../widgets/themed_icon.dart';
+import '../data/formats.dart';
 
 /// One part of the account that syncs with MusicDatabase.
 typedef _SyncPart = ({
@@ -103,7 +104,6 @@ class AccountSyncTile extends StatelessWidget {
     if (parts.isEmpty) return const SizedBox.shrink();
 
     final error = Theme.of(context).colorScheme.error;
-    String two(int n) => n.toString().padLeft(2, '0');
     final syncing = parts.any((p) => p.syncing);
     final failed = [
       for (final p in parts)
@@ -124,7 +124,7 @@ class AccountSyncTile extends StatelessWidget {
     } else {
       // The oldest one: everything has synced at least since then.
       final at = done.first;
-      subtitle = l10n.syncTilesAllSynced('${two(at.hour)}:${two(at.minute)}');
+      subtitle = l10n.syncTilesAllSynced(clockTime(at));
     }
 
     return ListTile(
@@ -222,7 +222,6 @@ class SyncEverythingTileState extends State<SyncEverythingTile> {
     final error = Theme.of(context).colorScheme.error;
     final failed = _failed;
     final at = _finishedAt;
-    String two(int n) => n.toString().padLeft(2, '0');
     final sync = DatabaseSyncScope.of(context);
     final parts = [
       if ((AccountScope.maybeOf(context)?.loggedIn ?? false) &&
@@ -249,7 +248,7 @@ class SyncEverythingTileState extends State<SyncEverythingTile> {
     } else if (failed != null && failed.isNotEmpty) {
       subtitle = l10n.syncTilesEverythingFailed(failed.join(', '));
     } else if (failed != null && at != null) {
-      subtitle = l10n.syncTilesSyncedAt('${two(at.hour)}:${two(at.minute)}');
+      subtitle = l10n.syncTilesSyncedAt(clockTime(at));
     } else {
       subtitle = '${covers[0].toUpperCase()}${covers.substring(1)}';
     }

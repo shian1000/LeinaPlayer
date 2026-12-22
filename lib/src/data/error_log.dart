@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'formats.dart';
+
 /// One line of the [ErrorLog].
 class ErrorLogEntry {
   const ErrorLogEntry(this.at, this.message);
@@ -12,9 +14,8 @@ class ErrorLogEntry {
   final String message;
 
   String get line {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${at.year}-${two(at.month)}-${two(at.day)} '
-        '${two(at.hour)}:${two(at.minute)}:${two(at.second)} '
+    return '${isoDay(at)} '
+        '${clockTime(at)}:${twoDigits(at.second)} '
         '${message.replaceAll('\n', '\n    ')}';
   }
 }

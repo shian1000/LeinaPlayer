@@ -267,7 +267,7 @@ class IdentifiedListen {
     final known = listen.songId == null ? null : song?.call(listen.songId!);
     final title = known?.title ?? listen.title;
     final artist =
-        known?.artistLabel ?? listen.artist ?? l10n.listeningStatsUnknownArtist;
+        known?.artistLabel ?? listen.artist ?? l10n.commonUnknownArtist;
     final names = artistNamesOf(artist);
     final latinNames = artistNamesOf(known?.artistLatin ?? '');
     return IdentifiedListen._(

@@ -6,6 +6,7 @@ import 'player_navigation.dart';
 import '../data/album_link.dart';
 import '../data/saved_songs.dart';
 import '../data/combined_search.dart';
+import '../data/kept_hits.dart';
 import '../data/local_library.dart';
 import '../data/hidden_songs.dart';
 import '../data/mood_filter.dart';
@@ -150,12 +151,12 @@ List<MenuSheetEntry> queueAllEntries(
   if (hits.isNotEmpty) ...[
     MenuSheetEntry(
       Icons.queue_music,
-      l10n.songTileAddToQueue,
+      l10n.commonAddToQueue,
       onTap: () => queueSongs(context, hits, next: false, origin: origin),
     ),
     MenuSheetEntry(
       Icons.playlist_play,
-      feminine ? l10n.songTilePlayNextFeminine : l10n.songTilePlayNext,
+      feminine ? l10n.commonPlayNextFeminine : l10n.commonPlayNext,
       onTap: () => queueSongs(context, hits, next: true, origin: origin),
     ),
   ],
@@ -167,7 +168,7 @@ SwipeAction queueSwipe(BuildContext context, SearchHit hit) {
   final next = SourceSettingsScope.maybeOf(context)?.swipePlaysNext ?? true;
   return SwipeAction(
     icon: next ? Icons.playlist_play : Icons.queue_music,
-    label: next ? l10n.songTilePlayNext : l10n.songTileAddToQueue,
+    label: next ? l10n.commonPlayNext : l10n.commonAddToQueue,
     onTriggered: () =>
         next ? playNextInQueue(context, hit) : addToQueue(context, hit),
   );
@@ -618,12 +619,12 @@ Future<void> showSongMenu(
     entries: [
       MenuSheetEntry(
         Icons.queue_music,
-        l10n.songTileAddToQueue,
+        l10n.commonAddToQueue,
         onTap: () => addToQueue(context, hit),
       ),
       MenuSheetEntry(
         Icons.playlist_play,
-        l10n.songTilePlayNext,
+        l10n.commonPlayNext,
         onTap: () => playNextInQueue(context, hit),
       ),
       ?moodMenuEntry(context, hit),
@@ -668,7 +669,7 @@ Future<void> showSongMenu(
         ),
       MenuSheetEntry(
         Icons.share_outlined,
-        l10n.songTileShare,
+        l10n.commonShare,
         onTap: () => showSongShareSheet(context, hit, idPrefix: idPrefix),
       ),
       MenuSheetEntry(
@@ -691,7 +692,7 @@ class SongMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: l10n.songTileSongMenu,
+    tooltip: l10n.commonSongMenu,
     icon: const ThemedIcon(Icons.more_vert),
     onPressed: () => showSongMenu(context, hit, idPrefix: idPrefix),
   );
@@ -769,7 +770,7 @@ MenuSheetEntry? downloadEntry(BuildContext context, SearchHit hit) {
   if (downloads.isDownloaded(hit)) {
     return MenuSheetEntry(
       Icons.download_done,
-      l10n.songTileRemoveDownload,
+      l10n.downloadedSongsScreenRemove,
       onTap: () => downloads.remove([hit]),
     );
   }
@@ -823,29 +824,31 @@ Route<void> albumSongsRoute(String album, {int? id}) => MaterialPageRoute<void>(
 /// The songs [openAlbumSongs] lists, split by [albumsById] as the search's album tiles are: a
 /// full album recording first.
 List<SearchHit> albumSongs(BuildContext context, String album, {int? id}) {
-  final named = [
-    for (final hit in searchEverywhere(
-      album,
-      SongCatalogScope.of(context),
-      LocalLibraryScope.of(context),
-      youTube: YouTubeLibraryScope.of(context),
-      fields: const {SearchField.album},
-    ))
-      if (hit.album == album) hit,
-  ];
-  // A link's album may have been renamed in this phone's music.db since.
-  if (named.isEmpty && id != null) {
-    final current = albumTitleIn(
-      SongCatalogScope.of(context),
-      AlbumLink(id: id, title: album),
-    );
-    if (current != album) return albumSongs(context, current, id: id);
-  }
-  final hits = albumsById(named)[id] ?? named;
-  return [
-    ...hits.where((hit) => hit.isFullAlbum),
-    ...hits.where((hit) => !hit.isFullAlbum),
-  ];
+  final catalog = SongCatalogScope.of(context);
+  final library = LocalLibraryScope.of(context);
+  final youTube = YouTubeLibraryScope.of(context);
+  return keptHits(('album', album, id), catalog, library, youTube, () {
+    List<SearchHit> named(String album) => [
+      for (final hit in searchEverywhere(
+        album,
+        catalog,
+        library,
+        youTube: youTube,
+        fields: const {SearchField.album},
+      ))
+        if (hit.album == album) hit,
+    ];
+    var found = named(album);
+    // A link's album may have been renamed in this phone's music.db since.
+    if (found.isEmpty && id != null) {
+      found = named(albumTitleIn(catalog, AlbumLink(id: id, title: album)));
+    }
+    final hits = albumsById(found)[id] ?? found;
+    return [
+      ...hits.where((hit) => hit.isFullAlbum),
+      ...hits.where((hit) => !hit.isFullAlbum),
+    ];
+  });
 }
 
 /// The menu of a list of songs shown as a card (an album, an artist): into the queue as a whole.
@@ -868,6 +871,6 @@ Future<void> showSongsMenu(
   entries: [
     ...queueAllEntries(context, hits, origin: QueueOrigin(playlistName: title)),
     if (onShare != null)
-      MenuSheetEntry(Icons.share_outlined, l10n.songTileShare, onTap: onShare),
+      MenuSheetEntry(Icons.share_outlined, l10n.commonShare, onTap: onShare),
   ],
 );

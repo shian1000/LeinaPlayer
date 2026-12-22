@@ -9,6 +9,7 @@ import 'combined_search.dart';
 import 'language_codes.dart';
 import 'server_trust.dart';
 import 'track_ref.dart';
+import 'http_send.dart';
 
 /// One line of time-synced lyrics.
 typedef LyricLine = ({Duration at, String text});
@@ -253,38 +254,18 @@ class LyricsFinder {
 }
 
 /// `null` for 404 (LRCLIB's "not found").
-Future<Object?> _httpGetJson(Uri uri) => _getJsonWith(
-  HttpClient()
-    ..connectionTimeout = const Duration(seconds: 10)
-    ..userAgent = 'LeinaPlayer (private music app)',
-  uri,
-  const Duration(seconds: 15),
-);
+Future<Object?> _httpGetJson(Uri uri) async =>
+    _jsonOf(await httpSend(uri, userAgent: 'LeinaPlayer (private music app)'));
 
 /// `null` for 404 (no lyrics in MusicDatabase); short timeouts, as LRCLIB is still to be asked.
-Future<Object?> _serverGetJson(Uri uri) => _getJsonWith(
-  ServerTrust.instance.client()..connectionTimeout = const Duration(seconds: 3),
-  uri,
-  const Duration(seconds: 8),
+Future<Object?> _serverGetJson(Uri uri) async => _jsonOf(
+  await httpSend(
+    uri,
+    client: ServerTrust.instance.client(),
+    connectTimeout: const Duration(seconds: 3),
+    timeout: const Duration(seconds: 8),
+  ),
 );
 
-Future<Object?> _getJsonWith(
-  HttpClient client,
-  Uri uri,
-  Duration timeout,
-) async {
-  try {
-    final response = await (await client.getUrl(uri)).close().timeout(timeout);
-    if (response.statusCode == HttpStatus.notFound) {
-      await response.drain<void>();
-      return null;
-    }
-    if (response.statusCode != HttpStatus.ok) {
-      await response.drain<void>();
-      throw HttpException('HTTP ${response.statusCode}', uri: uri);
-    }
-    return jsonDecode(await response.transform(utf8.decoder).join());
-  } finally {
-    client.close(force: true);
-  }
-}
+Object? _jsonOf(HttpAnswer answer) =>
+    answer.status == HttpStatus.notFound ? null : answer.orThrow().json;

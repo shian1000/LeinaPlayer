@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n.dart';
 import 'network_errors.dart';
+import 'http_send.dart';
 
 /// The GitHub repository whose releases carry this app's APK, `<owner>/<repo>`, set at build
 /// time from the git-ignored `tool/release.env` (`tool/build_release_apk.sh`). Empty in a build
@@ -274,31 +275,15 @@ class AppUpdates extends ChangeNotifier {
 
   /// GitHub's newest release, or `null` when the repository has none yet (404).
   Future<Map<String, Object?>?> _fetchLatest() async {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final request = await client
-          .getUrl(_apiBase.resolve('repos/$repo/releases/latest'))
-          .timeout(const Duration(seconds: 15));
-      request.headers
-        ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
-        ..set(HttpHeaders.userAgentHeader, 'LeinaPlayer');
-      final response = await request.close().timeout(
-        const Duration(seconds: 15),
-      );
-      final body = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode == HttpStatus.notFound) return null;
-      if (response.statusCode != HttpStatus.ok) {
-        // Not an HttpException: that one reads as "no connection" (isNetworkError).
-        throw _GitHubRefused(response.statusCode);
-      }
-      return (jsonDecode(body) as Map).cast<String, Object?>();
-    } finally {
-      client.close(force: true);
-    }
+    final answer = await httpSend(
+      _apiBase.resolve('repos/$repo/releases/latest'),
+      userAgent: 'LeinaPlayer',
+      headers: {HttpHeaders.acceptHeader: 'application/vnd.github+json'},
+    );
+    if (answer.status == HttpStatus.notFound) return null;
+    // Not an HttpException: that one reads as "no connection" (isNetworkError).
+    if (!answer.ok) throw _GitHubRefused(answer.status);
+    return (answer.json! as Map).cast<String, Object?>();
   }
 }
 

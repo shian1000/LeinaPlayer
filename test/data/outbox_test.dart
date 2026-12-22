@@ -220,6 +220,28 @@ void main() {
     ]);
   });
 
+  test('sent requests are read once, not again for every report', () async {
+    await newOutbox().reportDeadYouTubeLink(chromatic, '49JVQEOkNmY');
+    final outbox = newOutbox();
+    final sent = await Directory('${root.path}/outbox/sent').create();
+    final first = (await outbox.pending()).single;
+    final moved = await first.rename(
+      '${sent.path}/${first.path.split('/').last}',
+    );
+    expect(await outbox.reportDeadYouTubeLink(chromatic, '49JVQEOkNmY'), false);
+
+    await moved.delete();
+    expect(await outbox.reportDeadYouTubeLink(chromatic, '49JVQEOkNmY'), false);
+    expect(
+      await outbox.reportDeadYouTubeLink(losingSleep, 'ad5ukUkNjgw'),
+      true,
+    );
+    expect(
+      await outbox.reportDeadYouTubeLink(losingSleep, 'ad5ukUkNjgw'),
+      false,
+    );
+  });
+
   test(
     'logging in starts a new request: an unsigned one takes no more',
     () async {

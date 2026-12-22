@@ -79,7 +79,7 @@ class _CoverFilterScreenState extends State<CoverFilterScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: palette.surface,
-        title: Text(l10n.coverFilterScreenTitle),
+        title: Text(l10n.appearanceCoverFilters),
       ),
       body: ListView(
         padding: const EdgeInsets.only(top: 16, bottom: 24),

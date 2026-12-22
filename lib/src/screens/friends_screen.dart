@@ -216,9 +216,7 @@ class _FriendScreenState extends State<FriendScreen> {
               key: ValueKey(item.id),
               right: SwipeAction(
                 icon: swipeNext ? Icons.playlist_play : Icons.queue_music,
-                label: swipeNext
-                    ? l10n.laterLinksScreenPlayNext
-                    : l10n.laterLinksScreenAddToQueue,
+                label: swipeNext ? l10n.commonPlayNext : l10n.commonAddToQueue,
                 onTriggered: () => _queue(item, next: swipeNext),
               ),
               left: removeSwipe(
@@ -285,12 +283,12 @@ class _FriendScreenState extends State<FriendScreen> {
         ),
         MenuSheetEntry(
           Icons.queue_music,
-          l10n.laterLinksScreenAddToQueue,
+          l10n.commonAddToQueue,
           onTap: () => _queue(item, next: false),
         ),
         MenuSheetEntry(
           Icons.playlist_play,
-          l10n.laterLinksScreenPlayNext,
+          l10n.commonPlayNext,
           onTap: () => _queue(item, next: true),
         ),
         MenuSheetEntry(
@@ -300,7 +298,7 @@ class _FriendScreenState extends State<FriendScreen> {
         ),
         MenuSheetEntry(
           Icons.link,
-          l10n.laterLinksScreenCopyLink,
+          l10n.commonCopyLink,
           onTap: () async {
             await Clipboard.setData(ClipboardData(text: item.url));
             messenger.showSnackBar(
@@ -333,12 +331,12 @@ Future<void> showPersonMenu(BuildContext context, LaterPerson person) {
     entries: [
       MenuSheetEntry(
         Icons.edit_outlined,
-        l10n.laterLinksScreenRename,
+        l10n.commonRename,
         onTap: () async {
           final name = await showDialog<String>(
             context: context,
             builder: (_) => TextInputDialog(
-              title: l10n.laterLinksScreenRename,
+              title: l10n.commonRename,
               hint: l10n.laterLinksScreenNameHint,
               initial: person.name,
             ),
@@ -353,26 +351,13 @@ Future<void> showPersonMenu(BuildContext context, LaterPerson person) {
         Icons.delete_outline,
         l10n.laterLinksScreenRemovePerson,
         onTap: () async {
-          final confirmed = await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: Text(
-                l10n.laterLinksScreenRemovePersonQuestion(person.name),
-              ),
-              content: Text(l10n.friendsScreenRemovePersonWarning),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(l10n.commonCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: Text(l10n.commonDelete),
-                ),
-              ],
-            ),
+          final confirmed = await confirmDialog(
+            context,
+            title: l10n.laterLinksScreenRemovePersonQuestion(person.name),
+            text: l10n.friendsScreenRemovePersonWarning,
+            yes: l10n.commonDelete,
           );
-          if (confirmed ?? false) await later.removePerson(person);
+          if (confirmed) await later.removePerson(person);
         },
       ),
     ],

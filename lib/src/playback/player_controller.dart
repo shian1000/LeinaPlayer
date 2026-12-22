@@ -16,6 +16,7 @@ import '../data/version_names.dart';
 import '../l10n.dart';
 import 'interrupted_players.dart';
 import 'server_audio_source.dart';
+import '../data/combined_search.dart';
 
 /// What's loaded in the player.
 class NowPlaying {
@@ -36,6 +37,26 @@ class NowPlaying {
     this.coverOf,
     this.version,
   }) : _givenCover = cover;
+
+  /// [hit] played from [source], under the names music.db or the phone has it by.
+  NowPlaying.of(
+    SearchHit hit, {
+    required this.source,
+    CoverRequest? cover,
+    this.searchQuery,
+    this.playlistName,
+    this.youtubeVideoId,
+    this.serverFileId,
+    this.streamQuality,
+  }) : title = hit.title,
+       artist = hit.artistLabel,
+       titleLatin = hit.titleLatin,
+       artistLatin = hit.artistLatin,
+       language = hit.mainSong?.language,
+       coverOf = hit.coverOf,
+       version = hit.version,
+       coverSeed = hit.coverSeed,
+       _givenCover = cover ?? CoverRequest.of(hit);
 
   final String title;
   final String artist;
@@ -327,9 +348,7 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
             androidIcon: liked
                 ? 'drawable/ic_favorite'
                 : 'drawable/ic_favorite_border',
-            label: liked
-                ? l10n.playerControllerUnlike
-                : l10n.playerControllerLike,
+            label: liked ? l10n.commonUnlike : l10n.commonLike,
             name: _likeAction,
           ),
       ],

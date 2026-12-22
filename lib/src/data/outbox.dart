@@ -18,6 +18,7 @@ import 'song_requests.dart';
 import 'text_normalizer.dart';
 import 'youtube_video.dart';
 import 'server_trust.dart';
+import 'formats.dart';
 
 /// Requests for MusicDatabase, waiting on the phone until it can hand them over
 /// ([ADR 0005](../../../docs/decisions/0005-outbox-for-musicdatabase.md)). Each request is a small
@@ -154,29 +155,12 @@ class Outbox extends ChangeNotifier {
   }
 
   /// The dead links reported in the requests waiting to be sent, in the order they were found.
-  Future<List<DeadLinkReport>> waitingReports() => _inTurn(() async {
-    final factory = factoryOverride ?? databaseFactory;
-    final reports = <DeadLinkReport>[];
-    for (final file in await pending()) {
-      final db = await factory.openDatabase(
-        file.path,
-        options: OpenDatabaseOptions(readOnly: true),
-      );
-      try {
-        if (!await _hasTable(db, _deadLinks)) continue;
-        for (final row in await db.query(_deadLinks)) {
-          reports.add(DeadLinkReport._fromRow(row));
-        }
-      } finally {
-        await db.close();
-      }
-    }
-    // Parsed: across a change of summer time the offsets differ.
-    DateTime when(DeadLinkReport r) =>
-        DateTime.tryParse(r.detectedAt) ?? DateTime(0);
-    reports.sort((a, b) => when(a).compareTo(when(b)));
-    return reports;
-  });
+  Future<List<DeadLinkReport>> waitingReports() => _inTurn(
+    () async => _oldestFirst(
+      await _waitingRows(_deadLinks, DeadLinkReport._fromRow),
+      (r) => r.detectedAt,
+    ),
+  );
 
   /// YouTube no longer plays music.db's link [deadVideoId] of [song]. Reported once: a link
   /// already in a request (waiting or sent) isn't added again. Returns whether it was added now.
@@ -189,8 +173,7 @@ class Outbox extends ChangeNotifier {
           'dead_video_id': deadVideoId,
           'detected_at': _timestamp(_now()),
         }, conflictAlgorithm: ConflictAlgorithm.ignore),
-        unless: () =>
-            _reported(_deadLinks, 'dead_video_id', song.id, deadVideoId),
+        once: (song.id, deadVideoId),
       );
 
   /// The phone found [video] for [song], which music.db has no link for — a suggestion for
@@ -208,7 +191,7 @@ class Outbox extends ChangeNotifier {
           'video_channel': video.channel.isEmpty ? null : video.channel,
           'found_at': _timestamp(_now()),
         }, conflictAlgorithm: ConflictAlgorithm.ignore),
-        unless: () => _reported(_foundLinks, 'video_id', song.id, video.id),
+        once: (song.id, video.id),
         table: _foundLinks,
       );
 
@@ -216,11 +199,8 @@ class Outbox extends ChangeNotifier {
   /// it. Asked once: a song already in any request (waiting, sent or refused) by the same
   /// artist and title, or the same YouTube video, isn't added again. Returns whether it was
   /// added now.
-  Future<bool> requestSong(SongRequest song) => _write(
-    (db) => _insertSongRequest(db, song),
-    unless: () => _songRequested(song),
-    table: _songRequests,
-  );
+  Future<bool> requestSong(SongRequest song) async =>
+      (await requestSongs([song])).single;
 
   /// [requestSong] for many songs at once ("Poproś MusicDatabase o dodanie"): the request files
   /// are read once for the whole batch, not once per song — 99 tracks took ~2.5 minutes that
@@ -228,66 +208,37 @@ class Outbox extends ChangeNotifier {
   /// as asked already. Returns, for each of [songs] in order, whether it was added now.
   Future<List<bool>> requestSongs(List<SongRequest> songs) => _inTurn(() async {
     if (songs.isEmpty) return const <bool>[];
-    final asked = await _askedSongs();
+    final asked = {...await _reported(_songRequests)};
     final added = <bool>[];
     for (final song in songs) {
-      added.add(!asked.has(song));
-      asked.add(song);
+      added.add(!_isAsked(song, asked));
+      asked.addAll(_songKeys(song));
     }
     if (!added.contains(true)) return added;
-    final db = await _openRequest(_songRequests);
-    try {
-      await db.transaction((txn) async {
-        for (final (i, song) in songs.indexed) {
-          if (added[i]) await _insertSongRequest(txn, song);
-        }
-      });
-    } finally {
-      await db.close();
-    }
-    _waiting = (await pending()).length;
-    notifyListeners();
-    onReported?.call();
+    await _change(_songRequests, (db) async {
+      for (final (i, song) in songs.indexed) {
+        if (!added[i]) continue;
+        await db.insert(_songRequests, {
+          'title': song.title,
+          'artist': song.artist,
+          'album': song.album,
+          'year': song.year,
+          'duration_s': song.duration?.inSeconds,
+          'youtube_video_id': song.youtubeVideoId,
+          'spotify_track_id': song.spotifyTrackId,
+          'source': song.source.code,
+          'requested_at': _timestamp(_now()),
+        });
+      }
+    });
     return added;
   });
 
-  Future<void> _insertSongRequest(DatabaseExecutor db, SongRequest song) =>
-      db.insert(_songRequests, {
-        'title': song.title,
-        'artist': song.artist,
-        'album': song.album,
-        'year': song.year,
-        'duration_s': song.duration?.inSeconds,
-        'youtube_video_id': song.youtubeVideoId,
-        'spotify_track_id': song.spotifyTrackId,
-        'source': song.source.code,
-        'requested_at': _timestamp(_now()),
-      });
-
   /// The songs asked to be added in the requests waiting to be sent, in the order they were
   /// asked for.
-  Future<List<SongRequest>> waitingSongRequests() => _inTurn(() async {
-    final factory = factoryOverride ?? databaseFactory;
-    final requests = <SongRequest>[];
-    for (final file in await pending()) {
-      final db = await factory.openDatabase(
-        file.path,
-        options: OpenDatabaseOptions(readOnly: true),
-      );
-      try {
-        if (!await _hasTable(db, _songRequests)) continue;
-        for (final row in await db.query(
-          _songRequests,
-          orderBy: 'requested_at',
-        )) {
-          requests.add(_songRequestOf(row));
-        }
-      } finally {
-        await db.close();
-      }
-    }
-    return requests;
-  });
+  Future<List<SongRequest>> waitingSongRequests() => _inTurn(
+    () => _waitingRows(_songRequests, _songRequestOf, orderBy: 'requested_at'),
+  );
 
   /// Asks MusicDatabase to find each of [albums] whole. Asked once: an album already in any
   /// request (waiting, sent or refused) with the same artist and name isn't added again, nor
@@ -295,34 +246,23 @@ class Outbox extends ChangeNotifier {
   Future<List<bool>> requestAlbums(List<AlbumRequest> albums) =>
       _inTurn(() async {
         if (albums.isEmpty) return const <bool>[];
-        final asked = {
-          for (final row in await _rowsOfAll(_albumRequests))
-            _albumRequestOf(row).key,
-        };
+        final asked = {...await _reported(_albumRequests)};
         final added = [for (final album in albums) asked.add(album.key)];
         if (!added.contains(true)) return added;
-        final db = await _openRequest(_albumRequests);
-        try {
-          await db.transaction((txn) async {
-            for (final (i, album) in albums.indexed) {
-              if (!added[i]) continue;
-              await txn.insert(_albumRequests, {
-                'artist': album.artist,
-                'album': album.album,
-                'year': album.year,
-                'spotify_album_id': album.spotifyAlbumId,
-                'youtube_playlist_id': album.youtubePlaylistId,
-                'source': album.source,
-                'requested_at': _timestamp(_now()),
-              });
-            }
-          });
-        } finally {
-          await db.close();
-        }
-        _waiting = (await pending()).length;
-        notifyListeners();
-        onReported?.call();
+        await _change(_albumRequests, (db) async {
+          for (final (i, album) in albums.indexed) {
+            if (!added[i]) continue;
+            await db.insert(_albumRequests, {
+              'artist': album.artist,
+              'album': album.album,
+              'year': album.year,
+              'spotify_album_id': album.spotifyAlbumId,
+              'youtube_playlist_id': album.youtubePlaylistId,
+              'source': album.source,
+              'requested_at': _timestamp(_now()),
+            });
+          }
+        });
         return added;
       });
 
@@ -365,105 +305,54 @@ class Outbox extends ChangeNotifier {
   /// The recording trims in the requests waiting to be sent, in the order they were set.
   Future<List<RecordingTrimReport>> waitingRecordingTrims() =>
       _inTurn(() async {
-        final factory = factoryOverride ?? databaseFactory;
-        final reports = <RecordingTrimReport>[];
         Duration? ms(Object? value) =>
             value is int ? Duration(milliseconds: value) : null;
-        for (final file in await pending()) {
-          final db = await factory.openDatabase(
-            file.path,
-            options: OpenDatabaseOptions(readOnly: true),
-          );
-          try {
-            if (!await _hasTable(db, _recordingTrims)) continue;
-            for (final row in await db.query(_recordingTrims)) {
-              reports.add(
-                RecordingTrimReport(
-                  songId: row['song_id'] as int?,
-                  title: row['title']! as String,
-                  artist: row['artist'] as String?,
-                  recording: (
-                    RecordingSource.values.byName(
-                      row['recording_kind']! as String,
-                    ),
-                    row['recording_id']! as String,
-                  ),
-                  trim: RecordingTrim(
-                    start: ms(row['start_ms']),
-                    end: ms(row['end_ms']),
-                  ),
-                  duration: ms(row['duration_ms']),
-                  setAt: DateTime.parse(row['set_at']! as String),
-                ),
-              );
-            }
-          } finally {
-            await db.close();
-          }
-        }
-        reports.sort((a, b) => a.setAt.compareTo(b.setAt));
-        return reports;
+        final reports = await _waitingRows(
+          _recordingTrims,
+          (row) => RecordingTrimReport(
+            songId: row['song_id'] as int?,
+            title: row['title']! as String,
+            artist: row['artist'] as String?,
+            recording: _recordingOf(row),
+            trim: RecordingTrim(
+              start: ms(row['start_ms']),
+              end: ms(row['end_ms']),
+            ),
+            duration: ms(row['duration_ms']),
+            setAt: DateTime.parse(row['set_at']! as String),
+          ),
+        );
+        return reports..sort((a, b) => a.setAt.compareTo(b.setAt));
       });
 
   /// The lyrics shifts in the requests waiting to be sent, in the order they were set.
   Future<List<LyricsOffsetReport>> waitingLyricsOffsets() => _inTurn(() async {
-    final factory = factoryOverride ?? databaseFactory;
-    final reports = <LyricsOffsetReport>[];
-    for (final file in await pending()) {
-      final db = await factory.openDatabase(
-        file.path,
-        options: OpenDatabaseOptions(readOnly: true),
-      );
-      try {
-        if (!await _hasTable(db, _lyricsOffsets)) continue;
-        for (final row in await db.query(_lyricsOffsets)) {
-          reports.add(
-            LyricsOffsetReport(
-              songId: row['song_id'] as int?,
-              title: row['title']! as String,
-              artist: row['artist'] as String?,
-              recording: (
-                RecordingSource.values.byName(row['recording_kind']! as String),
-                row['recording_id']! as String,
-              ),
-              offset: Duration(milliseconds: row['offset_ms']! as int),
-              syncedHash: row['synced_hash']! as String,
-              lrclibId: row['lrclib_id'] as int?,
-              setAt: DateTime.parse(row['set_at']! as String),
-            ),
-          );
-        }
-      } finally {
-        await db.close();
-      }
-    }
-    reports.sort((a, b) => a.setAt.compareTo(b.setAt));
-    return reports;
+    final reports = await _waitingRows(
+      _lyricsOffsets,
+      (row) => LyricsOffsetReport(
+        songId: row['song_id'] as int?,
+        title: row['title']! as String,
+        artist: row['artist'] as String?,
+        recording: _recordingOf(row),
+        offset: Duration(milliseconds: row['offset_ms']! as int),
+        syncedHash: row['synced_hash']! as String,
+        lrclibId: row['lrclib_id'] as int?,
+        setAt: DateTime.parse(row['set_at']! as String),
+      ),
+    );
+    return reports..sort((a, b) => a.setAt.compareTo(b.setAt));
   });
 
+  static RecordingKey _recordingOf(Map<String, Object?> row) => (
+    RecordingSource.values.byName(row['recording_kind']! as String),
+    row['recording_id']! as String,
+  );
+
   /// The albums asked for in the requests waiting to be sent, in the order they were asked for.
-  Future<List<AlbumRequest>> waitingAlbumRequests() => _inTurn(() async {
-    final factory = factoryOverride ?? databaseFactory;
-    final requests = <AlbumRequest>[];
-    for (final file in await pending()) {
-      final db = await factory.openDatabase(
-        file.path,
-        options: OpenDatabaseOptions(readOnly: true),
-      );
-      try {
-        if (!await _hasTable(db, _albumRequests)) continue;
-        for (final row in await db.query(
-          _albumRequests,
-          orderBy: 'requested_at',
-        )) {
-          requests.add(_albumRequestOf(row));
-        }
-      } finally {
-        await db.close();
-      }
-    }
-    return requests;
-  });
+  Future<List<AlbumRequest>> waitingAlbumRequests() => _inTurn(
+    () =>
+        _waitingRows(_albumRequests, _albumRequestOf, orderBy: 'requested_at'),
+  );
 
   static AlbumRequest _albumRequestOf(Map<String, Object?> row) => AlbumRequest(
     artist: row['artist']! as String,
@@ -474,25 +363,82 @@ class Outbox extends ChangeNotifier {
     source: row['source']! as String,
   );
 
-  /// Every row of [table] in every request file, waiting, sent or refused.
-  Future<List<Map<String, Object?>>> _rowsOfAll(String table) async {
-    final dir = await directory();
-    final factory = factoryOverride ?? databaseFactory;
-    final rows = <Map<String, Object?>>[];
-    for (final folder in _numbered(dir)) {
+  /// Every row of [table] in the requests waiting to be sent, as [of] reads it.
+  Future<List<T>> _waitingRows<T>(
+    String table,
+    T Function(Map<String, Object?> row) of, {
+    String? orderBy,
+  }) async => [
+    for (final file in await pending())
+      for (final row in await _rowsIn(file, table, orderBy: orderBy)) of(row),
+  ];
+
+  /// [table]'s rows in the request [file]; none when it holds another kind of report.
+  Future<List<Map<String, Object?>>> _rowsIn(
+    File file,
+    String table, {
+    String? orderBy,
+  }) async {
+    final db = await (factoryOverride ?? databaseFactory).openDatabase(
+      file.path,
+    );
+    try {
+      return await _hasTable(db, table)
+          ? await db.query(table, orderBy: orderBy)
+          : const [];
+    } finally {
+      await db.close();
+    }
+  }
+
+  /// [reports] by the ISO 8601 time [at] gives, parsed: across a change of summer time the
+  /// offsets differ.
+  static List<T> _oldestFirst<T>(
+    List<T> reports,
+    String Function(T report) at,
+  ) {
+    DateTime when(T r) => DateTime.tryParse(at(r)) ?? DateTime(0);
+    return reports..sort((a, b) => when(a).compareTo(when(b)));
+  }
+
+  /// What was reported once and isn't to be again, by table: a link's song and video, a song's
+  /// or album's keys. Read from every request file (waiting, sent, refused) the first time and
+  /// kept up by [_change] — the files only ever grow in number, and opening them all for each
+  /// report took seconds.
+  final _reportedKeys = <String, Set<Object>>{};
+
+  Future<Set<Object>> _reported(String table) async {
+    if (_reportedKeys[table] case final known?) return known;
+    final keys = <Object>{};
+    for (final folder in _numbered(await directory())) {
       if (!await folder.exists()) continue;
       await for (final f in folder.list()) {
-        if (!_requestName.hasMatch(_baseName(f.path))) continue;
-        final db = await factory.openDatabase(f.path);
-        try {
-          if (await _hasTable(db, table)) rows.addAll(await db.query(table));
-        } finally {
-          await db.close();
+        if (f is! File || !_requestName.hasMatch(_baseName(f.path))) continue;
+        for (final row in await _rowsIn(f, table)) {
+          keys.addAll(_keysOf(table, row));
         }
       }
     }
-    return rows;
+    return _reportedKeys[table] = keys;
   }
+
+  static Iterable<Object> _keysOf(String table, Map<String, Object?> row) =>
+      switch (table) {
+        _deadLinks => [(row['song_id'], row['dead_video_id'])],
+        _foundLinks => [(row['song_id'], row['video_id'])],
+        _songRequests => _songKeys(_songRequestOf(row)),
+        _albumRequests => [_albumRequestOf(row).key],
+        _ => const [],
+      };
+
+  /// A song is known by its names and by its video.
+  static Iterable<Object> _songKeys(SongRequest song) => [
+    song.key,
+    if (song.youtubeVideoId case final video?) (video: video),
+  ];
+
+  static bool _isAsked(SongRequest song, Set<Object> asked) =>
+      _songKeys(song).any(asked.contains);
 
   static SongRequest _songRequestOf(Map<String, Object?> row) => SongRequest(
     title: row['title']! as String,
@@ -515,62 +461,18 @@ class Outbox extends ChangeNotifier {
   /// o dodanie" is shown only while it isn't.
   Future<bool> allSongsRequested(Iterable<SongRequest> songs) =>
       _inTurn(() async {
-        final asked = await _askedSongs();
-        return songs.every(asked.has);
+        final asked = await _reported(_songRequests);
+        return songs.every((song) => _isAsked(song, asked));
       });
-
-  Future<bool> _songRequested(SongRequest song) async =>
-      (await _askedSongs()).has(song);
-
-  Future<_AskedSongs> _askedSongs() async {
-    final dir = await directory();
-    final factory = factoryOverride ?? databaseFactory;
-    final keys = <String>{};
-    final videos = <String>{};
-    for (final folder in _numbered(dir)) {
-      if (!await folder.exists()) continue;
-      await for (final f in folder.list()) {
-        if (!_requestName.hasMatch(_baseName(f.path))) continue;
-        final db = await factory.openDatabase(f.path);
-        try {
-          if (!await _hasTable(db, _songRequests)) continue;
-          for (final row in await db.query(_songRequests)) {
-            final asked = _songRequestOf(row);
-            keys.add(asked.key);
-            if (asked.youtubeVideoId case final video?) videos.add(video);
-          }
-        } finally {
-          await db.close();
-        }
-      }
-    }
-    return _AskedSongs(keys, videos);
-  }
 
   /// The links found for songs without one in the requests waiting to be sent, in the order
   /// they were found.
-  Future<List<FoundLinkReport>> waitingFoundLinks() => _inTurn(() async {
-    final factory = factoryOverride ?? databaseFactory;
-    final reports = <FoundLinkReport>[];
-    for (final file in await pending()) {
-      final db = await factory.openDatabase(
-        file.path,
-        options: OpenDatabaseOptions(readOnly: true),
-      );
-      try {
-        if (!await _hasTable(db, _foundLinks)) continue;
-        for (final row in await db.query(_foundLinks)) {
-          reports.add(FoundLinkReport._fromRow(row));
-        }
-      } finally {
-        await db.close();
-      }
-    }
-    DateTime when(FoundLinkReport r) =>
-        DateTime.tryParse(r.foundAt) ?? DateTime(0);
-    reports.sort((a, b) => when(a).compareTo(when(b)));
-    return reports;
-  });
+  Future<List<FoundLinkReport>> waitingFoundLinks() => _inTurn(
+    () async => _oldestFirst(
+      await _waitingRows(_foundLinks, FoundLinkReport._fromRow),
+      (r) => r.foundAt,
+    ),
+  );
 
   /// The phone found [video] to play instead of [song]'s dead link [deadVideoId] — a suggestion
   /// for MusicDatabase, not a decision.
@@ -622,14 +524,10 @@ class Outbox extends ChangeNotifier {
 
   /// The corrections in the requests waiting to be sent, in the order they were made.
   List<FieldCorrection> get waitingCorrections {
-    final waiting = [
+    return _oldestFirst([
       for (final c in _known.values)
         if (!c.sent) c,
-    ];
-    DateTime when(FieldCorrection c) =>
-        DateTime.tryParse(c.correctedAt) ?? DateTime(0);
-    waiting.sort((a, b) => when(a).compareTo(when(b)));
-    return waiting;
+    ], (c) => c.correctedAt);
   }
 
   /// The user corrected [column] of music.db's [table] row [rowId], which the downloaded
@@ -715,7 +613,6 @@ class Outbox extends ChangeNotifier {
 
   Future<void> _loadCorrections() async {
     final dir = await directory();
-    final factory = factoryOverride ?? databaseFactory;
     final files = <(File, bool)>[
       for (final (folder, sent) in [
         (Directory('${dir.path}/sent'), true),
@@ -730,20 +627,13 @@ class Outbox extends ChangeNotifier {
     final known =
         <({String table, int rowId, String column}), FieldCorrection>{};
     for (final (file, sent) in files) {
-      final db = await factory.openDatabase(
-        file.path,
-        options: OpenDatabaseOptions(readOnly: true, singleInstance: false),
-      );
       try {
-        if (!await _hasTable(db, _corrections)) continue;
-        for (final row in await db.query(_corrections)) {
+        for (final row in await _rowsIn(file, _corrections)) {
           final c = FieldCorrection._fromRow(row, sent: sent);
           known[(table: c.table, rowId: c.rowId, column: c.column)] = c;
         }
       } catch (e) {
         debugPrint('Outbox: reading corrections from ${file.path} failed: $e');
-      } finally {
-        await db.close();
       }
     }
     _known = known;
@@ -759,56 +649,37 @@ class Outbox extends ChangeNotifier {
     Directory('${dir.path}/rejected'),
   ];
 
-  Future<bool> _reported(
+  /// Makes [change] in turn; with [once], only when [table] has no such key reported yet
+  /// ([_reported]). Returns whether it was made.
+  Future<bool> _write(
+    Future<void> Function(DatabaseExecutor db) change, {
+    Object? once,
+    String table = _deadLinks,
+  }) => _inTurn(() async {
+    if (once != null && (await _reported(table)).contains(once)) return false;
+    await _change(table, change);
+    return true;
+  });
+
+  /// Writes [change] into the waiting request that takes [table]'s reports, all of it or none.
+  Future<void> _change(
     String table,
-    String videoColumn,
-    int songId,
-    String videoId,
+    Future<void> Function(DatabaseExecutor db) change,
   ) async {
-    final dir = await directory();
-    final factory = factoryOverride ?? databaseFactory;
-    for (final folder in _numbered(dir)) {
-      if (!await folder.exists()) continue;
-      await for (final f in folder.list()) {
-        if (!_requestName.hasMatch(_baseName(f.path))) continue;
-        final db = await factory.openDatabase(f.path);
-        try {
-          if (!await _hasTable(db, table)) continue;
-          final rows = await db.query(
-            table,
-            where: 'song_id = ? AND $videoColumn = ?',
-            whereArgs: [songId, videoId],
-            limit: 1,
-          );
-          if (rows.isNotEmpty) return true;
-        } finally {
-          await db.close();
+    final db = await _openRequest(table);
+    try {
+      await db.transaction(change);
+      if (_reportedKeys[table] case final known?) {
+        for (final row in await db.query(table)) {
+          known.addAll(_keysOf(table, row));
         }
       }
+    } finally {
+      await db.close();
     }
-    return false;
-  }
-
-  /// [unless] is checked in turn with the writes, before any request file is opened. Returns
-  /// whether [change] was made.
-  Future<bool> _write(
-    Future<void> Function(Database db) change, {
-    Future<bool> Function()? unless,
-    String table = _deadLinks,
-  }) {
-    return _inTurn(() async {
-      if (unless != null && await unless()) return false;
-      final db = await _openRequest(table);
-      try {
-        await change(db);
-      } finally {
-        await db.close();
-      }
-      _waiting = (await pending()).length;
-      notifyListeners();
-      onReported?.call();
-      return true;
-    });
+    _waiting = (await pending()).length;
+    notifyListeners();
+    onReported?.call();
   }
 
   Future<T> _inTurn<T>(Future<T> Function() work) {
@@ -910,7 +781,7 @@ class Outbox extends ChangeNotifier {
                 return OutboxSendResult(
                   sent: sent,
                   refused: refused,
-                  problem: l10n.outboxDiskNotConnected,
+                  problem: l10n.commonServerDiskMissing,
                   serverRefused: true,
                 );
               default:
@@ -926,7 +797,7 @@ class Outbox extends ChangeNotifier {
           debugPrint('Outbox: sending to $server failed: $e');
           problem = e is HttpException
               ? l10n.outboxServerAnswered(e.message)
-              : l10n.outboxNoConnection;
+              : l10n.commonNoServerConnection;
         }
       }
     } finally {
@@ -1153,7 +1024,7 @@ class Outbox extends ChangeNotifier {
     final now = _now();
     final zip = File(
       '${packages.path}/zgloszenia-${sender ?? 'leina-player'}-'
-      '${_datePart(now)}_${_timePart(now)}.zip',
+      '${isoDay(now)}_${_timePart(now)}.zip',
     );
     await zip.writeAsBytes(ZipEncoder().encodeBytes(archive));
     return zip;
@@ -1210,7 +1081,7 @@ class Outbox extends ChangeNotifier {
     final number = await _nextNumber(dir);
     final name = [
       ?user,
-      _datePart(created),
+      isoDay(created),
       _timePart(created),
       number.toString().padLeft(3, '0'),
     ].join('_');
@@ -1380,38 +1251,16 @@ class Outbox extends ChangeNotifier {
     return safe.length > 40 ? safe.substring(0, 40) : safe;
   }
 
-  static String _two(int n) => n.toString().padLeft(2, '0');
-
-  static String _datePart(DateTime t) =>
-      '${t.year.toString().padLeft(4, '0')}-${_two(t.month)}-${_two(t.day)}';
-
   static String _timePart(DateTime t) =>
-      '${_two(t.hour)}-${_two(t.minute)}-${_two(t.second)}';
+      '${twoDigits(t.hour)}-${twoDigits(t.minute)}-${twoDigits(t.second)}';
 
   /// Local time with its UTC offset, e.g. `2026-10-12T23:44:05+02:00`.
   static String _timestamp(DateTime t) {
     final offset = t.timeZoneOffset;
     final sign = offset.isNegative ? '-' : '+';
     final minutes = offset.inMinutes.abs();
-    return '${_datePart(t)}T${_two(t.hour)}:${_two(t.minute)}:${_two(t.second)}'
-        '$sign${_two(minutes ~/ 60)}:${_two(minutes % 60)}';
-  }
-}
-
-/// The songs asked for in the outbox's request files, by [SongRequest.key] and by video.
-class _AskedSongs {
-  const _AskedSongs(this.keys, this.videos);
-
-  final Set<String> keys;
-  final Set<String> videos;
-
-  bool has(SongRequest song) =>
-      keys.contains(song.key) ||
-      (song.youtubeVideoId != null && videos.contains(song.youtubeVideoId));
-
-  void add(SongRequest song) {
-    keys.add(song.key);
-    if (song.youtubeVideoId case final video?) videos.add(video);
+    return '${isoDay(t)}T${twoDigits(t.hour)}:${twoDigits(t.minute)}:${twoDigits(t.second)}'
+        '$sign${twoDigits(minutes ~/ 60)}:${twoDigits(minutes % 60)}';
   }
 }
 

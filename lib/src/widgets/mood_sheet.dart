@@ -362,7 +362,7 @@ class _MoodPickerBodyState extends State<_MoodPickerBody> {
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: l10n.moodSheetClearSearch,
+                        tooltip: l10n.commonClear,
                         icon: const ThemedIcon(Icons.close),
                         onPressed: () => setState(_search.clear),
                       ),
@@ -420,22 +420,11 @@ Future<void> _confirmForAll(
   final question = add
       ? l10n.moodSheetConfirmAdd(l10n.songsCount(changed), mood.name)
       : l10n.moodSheetConfirmRemove(l10n.songsCount(changed), mood.name);
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(l10n.moodSheetAreYouSure),
-      content: Text(question),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(l10n.commonCancel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(add ? l10n.commonAdd : l10n.commonDelete),
-        ),
-      ],
-    ),
+  final confirmed = await confirmDialog(
+    context,
+    title: l10n.commonAreYouSure,
+    text: question,
+    yes: add ? l10n.commonAdd : l10n.commonDelete,
   );
-  if (confirmed ?? false) await moods.setHits(mood, hits, add);
+  if (confirmed) await moods.setHits(mood, hits, add);
 }

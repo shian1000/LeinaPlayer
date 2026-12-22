@@ -806,7 +806,7 @@ class DatabaseSync extends ChangeNotifier {
 
   static String _describeGitHub(Object e) => switch (e) {
     _SyncFailure(:final message) => message,
-    SocketException() => l10n.databaseSyncGitHubNoConnection,
+    SocketException() => l10n.commonNoConnection,
     TimeoutException() => l10n.databaseSyncGitHubNotResponding,
     HttpException() => l10n.databaseSyncGitHubInterrupted,
     _ => l10n.databaseSyncGitHubDownloadFailed(e.toString()),

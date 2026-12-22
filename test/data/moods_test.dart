@@ -319,7 +319,7 @@ void main() {
         'GET /users/tester/global-mood-covers',
       ]);
 
-      await moods.setSong(moods.userMoods.single, 2, false);
+      await moods.setSongs(moods.userMoods.single, [2], false);
       await syncNow();
       expect(server.moods.values.single['song_ids'], [1]);
     },
@@ -372,14 +372,14 @@ void main() {
   test('changes to global moods need the permission and stay until tag.db has them', () async {
     final gym = moods.globalMoods.single;
     permitted = false;
-    await moods.setSong(gym, 3, true);
+    await moods.setSongs(gym, [3], true);
     expect(moods.globalMoods.single.songIds, {1, 2});
 
     permitted = true;
-    await moods.setSong(gym, 3, true);
-    await moods.setSong(gym, 1, false);
+    await moods.setSongs(gym, [3], true);
+    await moods.setSongs(gym, [1], false);
     // Changed back before it went: nothing to send for song 1.
-    await moods.setSong(moods.globalMoods.single, 1, true);
+    await moods.setSongs(moods.globalMoods.single, [1], true);
     expect(moods.globalMoods.single.songIds, {1, 2, 3});
 
     await syncNow();
@@ -419,7 +419,7 @@ void main() {
 
   test('a revoked permission drops the change', () async {
     server.permitted = false;
-    await moods.setSong(moods.globalMoods.single, 4, true);
+    await moods.setSongs(moods.globalMoods.single, [4], true);
     await syncNow();
 
     expect(revoked, ['edit_global_moods']);

@@ -141,7 +141,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                         leading: const ThemedIcon(Icons.playlist_add),
                         title: ScrollingText(song.title),
                         subtitle: ScrollingText(
-                          song.artist ?? l10n.outboxContentsScreenUnknownArtist,
+                          song.artist ?? l10n.commonUnknownArtist,
                         ),
                       ),
                   ],
@@ -161,7 +161,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                         leading: const ThemedIcon(Icons.lyrics_outlined),
                         title: ScrollingText(offset.title),
                         subtitle: ScrollingText(
-                          '${offset.artist ?? l10n.outboxContentsScreenUnknownArtist}'
+                          '${offset.artist ?? l10n.commonUnknownArtist}'
                           ' · ${lyricsOffsetLabel(offset.offset)}',
                         ),
                       ),
@@ -173,7 +173,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                         leading: const ThemedIcon(Icons.content_cut),
                         title: ScrollingText(trim.title),
                         subtitle: ScrollingText(
-                          '${trim.artist ?? l10n.outboxContentsScreenUnknownArtist}'
+                          '${trim.artist ?? l10n.commonUnknownArtist}'
                           ' · ${recordingTrimLabel(trim.trim)}',
                         ),
                       ),

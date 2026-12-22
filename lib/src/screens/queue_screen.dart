@@ -95,7 +95,7 @@ class QueueScreen extends StatefulWidget {
       context: context,
       builder: (_) => TextInputDialog(
         title: l10n.queueScreenSaveAsPlaylist,
-        hint: l10n.queueScreenPlaylistName,
+        hint: l10n.commonPlaylistName,
         initial: '',
       ),
     ))?.trim();
@@ -300,7 +300,7 @@ class _QueueScreenState extends State<QueueScreen> {
     final items = <Object>[
       if (previous.isNotEmpty) (heading: l10n.queueScreenPrevious),
       ...previous,
-      (heading: l10n.queueScreenNowPlaying),
+      (heading: l10n.nowPlayingNowPlaying),
       ?queue.currentEntry,
       if (current == null) (note: l10n.queueScreenNothingPlaying),
       if (upcoming.isEmpty && filtering)
@@ -594,8 +594,8 @@ class _QueueScreenState extends State<QueueScreen> {
                             ),
                             label: Text(
                               queue.shuffle
-                                  ? l10n.queueScreenShuffleOn
-                                  : l10n.queueScreenShuffleOff,
+                                  ? l10n.nowPlayingShuffleOn
+                                  : l10n.nowPlayingShuffleOff,
                               style: TextStyle(
                                 color: queue.shuffle
                                     ? palette.accent
@@ -885,7 +885,7 @@ class _UpcomingRow extends StatelessWidget {
     return SwipeActions(
       right: SwipeAction(
         icon: next ? Icons.playlist_play : Icons.queue_music,
-        label: next ? l10n.queueScreenPlayNext : l10n.queueScreenMoveToEnd,
+        label: next ? l10n.commonPlayNext : l10n.queueScreenMoveToEnd,
         onTriggered: () => queue.move(entry, next ? 0 : queue.upcoming.length),
       ),
       left: removeSwipe(

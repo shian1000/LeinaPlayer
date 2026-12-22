@@ -11,8 +11,7 @@ import '../widgets/common.dart';
 import 'cache_contents_screen.dart';
 import 'downloaded_songs_screen.dart';
 import '../widgets/themed_icon.dart';
-
-String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
+import '../data/formats.dart';
 
 /// Everything the phone keeps to play and show without the internet: YouTube audio, the queue's
 /// next songs (downloaded into that audio cache), songs kept with "Pobierz", album covers and
@@ -38,24 +37,12 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
   static const _spectrumLimits = [50, 100, 200, 500, 1000];
 
   Future<bool> _confirm(String title, String text, {String? action}) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(title),
-          content: Text(text),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.commonCancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(action ?? l10n.cacheSettingsScreenClear),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+      await confirmDialog(
+        context,
+        title: title,
+        text: text,
+        yes: action ?? l10n.commonClear,
+      );
 
   void _done(String message) {
     if (!mounted) return;
@@ -262,7 +249,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: Text(
-              l10n.cacheSettingsScreenTotal(_mb(cacheBytesOf(context))),
+              l10n.cacheSettingsScreenTotal(megabytes(cacheBytesOf(context))),
               style: hint,
             ),
           ),
@@ -274,7 +261,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
               subtitle: Text(
                 l10n.cacheSettingsScreenSongsAndSize(
                   l10n.songsCount(downloads.count),
-                  _mb(downloads.bytes),
+                  megabytes(downloads.bytes),
                 ),
               ),
               trailing: const ThemedIcon(Icons.chevron_right),
@@ -314,7 +301,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
             subtitle: Text(
               l10n.cacheSettingsScreenSongsAndSize(
                 l10n.songsCount(library.cachedCount),
-                _mb(library.cachedBytes),
+                megabytes(library.cachedBytes),
               ),
             ),
             trailing: const ThemedIcon(Icons.chevron_right),
@@ -391,7 +378,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
               title: Text(l10n.cacheSettingsScreenClearCovers),
               subtitle: Text(
                 l10n.cacheSettingsScreenCoversUsed(
-                  _mb(covers.cachedBytes),
+                  megabytes(covers.cachedBytes),
                   covers.cachedCount,
                 ),
               ),
@@ -413,7 +400,7 @@ class _CacheSettingsScreenState extends State<CacheSettingsScreen> {
               subtitle: Text(
                 l10n.cacheSettingsScreenSongsAndSize(
                   l10n.songsCount(spectra.count),
-                  _mb(spectra.bytes),
+                  megabytes(spectra.bytes),
                 ),
               ),
               onTap: () => _clearSpectra(spectra),

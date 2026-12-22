@@ -293,14 +293,11 @@ class _TrimSheetState extends State<_TrimSheet> {
                     child: Text(l10n.trimSheetClearAll),
                   ),
                   const Spacer(),
-                  TextButton(
-                    onPressed: _close,
-                    child: Text(l10n.trimSheetCancel),
-                  ),
+                  TextButton(onPressed: _close, child: Text(l10n.commonCancel)),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _valid ? _save : null,
-                    child: Text(l10n.trimSheetSave),
+                    child: Text(l10n.commonSave),
                   ),
                 ],
               ),
@@ -420,7 +417,7 @@ class _TrimSheetState extends State<_TrimSheet> {
                 onPressed: hear,
               ),
               IconButton(
-                tooltip: l10n.trimSheetClear,
+                tooltip: l10n.commonClear,
                 icon: const ThemedIcon(Icons.close),
                 onPressed: cleared ? null : () => set(null),
               ),

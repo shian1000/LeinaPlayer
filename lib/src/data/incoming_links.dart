@@ -96,8 +96,6 @@ class IncomingLink {
   /// start the service.
   final bool replyAtOnce;
 
-  bool get inBackground => reply != null;
-
   static IncomingLink? _of(Object? raw, {Completer<String?>? reply}) {
     if (raw is String) return IncomingLink(raw, reply: reply);
     if (raw is! Map) return null;

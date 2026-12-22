@@ -184,7 +184,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             actions: [
               IconButton(
                 tooltip: _searching
-                    ? l10n.libraryScreenCloseSearch
+                    ? l10n.commonCloseSearch
                     : l10n.libraryScreenSearchTooltip,
                 icon: ThemedIcon(
                   _searching ? Icons.close : Icons.search,
@@ -737,7 +737,7 @@ class _SortButton extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Center(
           child: Text(
-            l10n.libraryScreenSortBy,
+            l10n.commonSortBy,
             style: const TextStyle(
               fontSize: AppFontSize.listTitle,
               fontWeight: FontWeight.bold,
@@ -911,13 +911,13 @@ Future<void> showFolderMenu(
     entries: [
       MenuSheetEntry(
         Icons.edit_outlined,
-        l10n.libraryScreenRename,
+        l10n.commonRename,
         onTap: () async {
           final name = await showDialog<String>(
             context: context,
             builder: (_) => TextInputDialog(
-              title: l10n.libraryScreenFolderName,
-              hint: l10n.libraryScreenFolderName,
+              title: l10n.commonFolderName,
+              hint: l10n.commonFolderName,
               initial: folder.name,
             ),
           );
@@ -1164,14 +1164,12 @@ Future<void> showLibraryEntryMenu(
     entries: [
       MenuSheetEntry(
         Icons.queue_music,
-        l10n.libraryScreenAddToQueue,
+        l10n.commonAddToQueue,
         onTap: () => queue(false),
       ),
       MenuSheetEntry(
         Icons.playlist_play,
-        feminine
-            ? l10n.libraryScreenPlayNextFeminine
-            : l10n.libraryScreenPlayNext,
+        feminine ? l10n.commonPlayNextFeminine : l10n.commonPlayNext,
         onTap: () => queue(true),
       ),
       ?moveToFolderEntry(context, entry.key),

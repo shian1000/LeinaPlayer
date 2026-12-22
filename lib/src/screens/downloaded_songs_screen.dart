@@ -14,6 +14,7 @@ import '../widgets/song_names.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/themed_icon.dart';
+import '../data/formats.dart';
 
 /// "Pamięć podręczna › Pobrane utwory": the songs kept with "Pobierz", by title. Tapping one plays
 /// it and then the rest of the list; ⊖ or dragging it left takes it out of the downloads. A server
@@ -57,11 +58,15 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
     final catalog = SongCatalogScope.of(context);
     final local = LocalLibraryScope.of(context);
     final youTube = YouTubeLibraryScope.of(context);
-    final byFile = <int, CatalogSong>{
-      if (downloads.serverEntries.isNotEmpty)
-        for (final song in catalog.songs)
-          if (song.serverFile case final file?) file.id: song,
-    };
+    final byFile = downloads.serverEntries.isEmpty
+        ? const <int, CatalogSong>{}
+        : catalog.derived(
+            #songsByServerFile,
+            (songs) => {
+              for (final song in songs)
+                if (song.serverFile case final file?) file.id: song,
+            },
+          );
 
     final songs = <_DownloadedSong>[];
     final orphans = <ServerDownload>[];
@@ -97,7 +102,6 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
           compareNames(a.hit.shownTitle(context), b.hit.shownTitle(context)),
     );
     final hits = [for (final song in songs) song.hit];
-    String mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
     Widget removeButton(VoidCallback onPressed) => IconButton(
       tooltip: l10n.downloadedSongsScreenRemove,
@@ -124,7 +128,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                     ? l10n.downloadedSongsScreenEmpty
                     : l10n.downloadedSongsScreenSummary(
                         downloads.count,
-                        mb(downloads.bytes),
+                        megabytes(downloads.bytes),
                       ),
                 style: TextStyle(
                   color: palette.textSecondary,
@@ -139,7 +143,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                 queue: hits,
                 queueIndex: i,
                 subtitle:
-                    '${song.hit.shownArtist(context)} • ${mb(song.sizeBytes)} MB',
+                    '${song.hit.shownArtist(context)} • ${megabytes(song.sizeBytes)} MB',
                 trailing: removeButton(song.remove),
                 onSwipeRemove: song.remove,
                 swipeRemoveLabel: l10n.downloadedSongsScreenRemove,
@@ -151,7 +155,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                 title: ScrollingText(download.file.uri.pathSegments.last),
                 subtitle: Text(
                   l10n.downloadedSongsScreenNotInDatabase(
-                    mb(download.sizeBytes),
+                    megabytes(download.sizeBytes),
                   ),
                 ),
                 trailing: removeButton(

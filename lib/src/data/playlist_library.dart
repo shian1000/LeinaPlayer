@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'combined_search.dart';
@@ -16,6 +14,7 @@ import 'youtube_library.dart';
 import 'youtube_playlist.dart';
 import 'youtube_video.dart';
 import '../l10n.dart';
+import 'account_sync.dart';
 import 'perf_log.dart';
 import 'playlist_affinity.dart';
 
@@ -227,18 +226,19 @@ typedef _KeptTrack = ({PlaylistTrack track, bool videoRemoved});
 /// exchanges them with MusicDatabase ([ADR 0007](../../../docs/decisions/0007-playlist-sync.md)).
 /// Only the logged-in account's playlists and the phone-only ones are shown; another account's
 /// stay in `local.db`, hidden until it logs in again.
-class PlaylistLibrary extends ChangeNotifier {
+class PlaylistLibrary extends AccountSync {
   PlaylistLibrary(
     this._database,
     this._catalog,
     this._youTube, {
-    DateTime Function()? now,
-    String? Function()? userName,
-    String? Function()? authToken,
+    super.now,
+    super.userName,
+    super.authToken,
     this.covers,
-  }) : _now = now ?? DateTime.now,
-       _userName = userName ?? (() => null),
-       _authToken = authToken ?? (() => null) {
+  }) : super(
+         collection: 'playlists',
+         problemNoun: () => l10n.playlistLibraryProblemNoun,
+       ) {
     _catalog.addListener(_catalogChanged);
   }
 
@@ -248,26 +248,15 @@ class PlaylistLibrary extends ChangeNotifier {
   /// Where cover pictures are kept, sent from and downloaded to; `null` in tests without them.
   final CustomCovers? covers;
   final YouTubeLibrary _youTube;
-  final DateTime Function() _now;
-
-  /// The logged-in MusicDatabase user ([Account]); `null` while logged out.
-  final String? Function() _userName;
-  final String? Function() _authToken;
-
-  /// A playlist was changed here, e.g. to send it to MusicDatabase soon.
-  VoidCallback? onChanged;
-
-  /// The server didn't accept [_authToken] (HTTP 401): the user has to log in again.
-  VoidCallback? onUnauthorized;
 
   List<PlaylistSummary> _playlists = const [];
 
   /// Most recently updated first.
   List<PlaylistSummary> get playlists => _playlists;
 
-  /// Rows of the account logged in now, or phone-only ones ([_userName] `null`: only those).
+  /// Rows of the account logged in now, or phone-only ones ([userName] `null`: only those).
   ({String where, List<Object?> args}) _scope([String prefix = '']) {
-    final user = _userName();
+    final user = userName();
     return user == null
         ? (where: '${prefix}account IS NULL', args: const [])
         : (
@@ -301,8 +290,11 @@ class PlaylistLibrary extends ChangeNotifier {
   @override
   void dispose() {
     _catalog.removeListener(_catalogChanged);
+    _disposed = true;
     super.dispose();
   }
+
+  bool _disposed = false;
 
   /// The first [load] has finished (also when it failed): no [playlists] means none now.
   bool get loaded => _loaded;
@@ -314,7 +306,7 @@ class PlaylistLibrary extends ChangeNotifier {
     try {
       await _load();
     } finally {
-      if (!_loaded) {
+      if (!_loaded && !_disposed) {
         _loaded = true;
         notifyListeners();
       }
@@ -402,6 +394,7 @@ class PlaylistLibrary extends ChangeNotifier {
     ];
     _holding = holding;
     _songVideos = videos;
+    if (_disposed) return;
     notifyListeners();
     if (linked) onChanged?.call();
   }
@@ -592,7 +585,7 @@ class PlaylistLibrary extends ChangeNotifier {
       'playlists',
       {
         'name': trimmed,
-        'updated_at': _now().millisecondsSinceEpoch,
+        'updated_at': clock().millisecondsSinceEpoch,
         'dirty': 1,
       },
       where: 'id = ?',
@@ -609,7 +602,7 @@ class PlaylistLibrary extends ChangeNotifier {
       'playlists',
       {
         'cover_sha256': hash,
-        'updated_at': _now().millisecondsSinceEpoch,
+        'updated_at': clock().millisecondsSinceEpoch,
         'dirty': 1,
       },
       where: 'id = ?',
@@ -785,7 +778,7 @@ class PlaylistLibrary extends ChangeNotifier {
   /// phone is kept by its title and artist ([playlistHit] finds its file again).
   Future<PlaylistSummary> create(String name, List<SearchHit> songs) async {
     final db = await _database();
-    final now = _now().millisecondsSinceEpoch;
+    final now = clock().millisecondsSinceEpoch;
     late int playlistId;
     await db.transaction((txn) async {
       playlistId = await txn.insert('playlists', {
@@ -793,7 +786,7 @@ class PlaylistLibrary extends ChangeNotifier {
         'created_at': now,
         'updated_at': now,
         'uid': newPlaylistUid(),
-        'account': _userName(),
+        'account': userName(),
         'dirty': 1,
       });
       await _insertSongs(txn, playlistId, 0, songs);
@@ -830,7 +823,7 @@ class PlaylistLibrary extends ChangeNotifier {
       );
       await txn.update(
         'playlists',
-        {'updated_at': _now().millisecondsSinceEpoch, 'dirty': 1},
+        {'updated_at': clock().millisecondsSinceEpoch, 'dirty': 1},
         where: 'id = ?',
         whereArgs: [playlistId],
       );
@@ -914,7 +907,7 @@ class PlaylistLibrary extends ChangeNotifier {
     await txn.update(
       'playlists',
       {
-        'updated_at': _now().millisecondsSinceEpoch,
+        'updated_at': clock().millisecondsSinceEpoch,
         'dirty': 1,
         if (key != null && excluded.add(key))
           'excluded_tracks': jsonEncode([...excluded]),
@@ -962,7 +955,7 @@ class PlaylistLibrary extends ChangeNotifier {
       );
       await txn.update(
         'playlists',
-        {'updated_at': _now().millisecondsSinceEpoch, 'dirty': 1},
+        {'updated_at': clock().millisecondsSinceEpoch, 'dirty': 1},
         where: 'id = ?',
         whereArgs: [playlistId],
       );
@@ -1034,7 +1027,7 @@ class PlaylistLibrary extends ChangeNotifier {
     int removedVideos = 0,
   }) async {
     final db = await _database();
-    final now = _now().millisecondsSinceEpoch;
+    final now = clock().millisecondsSinceEpoch;
     final scope = _scope();
     late int playlistId;
     late List<Object> saved;
@@ -1095,7 +1088,7 @@ class PlaylistLibrary extends ChangeNotifier {
           'created_at': now,
           'updated_at': now,
           'uid': newPlaylistUid(),
-          'account': _userName(),
+          'account': userName(),
           'dirty': 1,
         });
       } else {
@@ -1254,7 +1247,7 @@ class PlaylistLibrary extends ChangeNotifier {
         'UPDATE playlists SET deleted_at = ?, dirty = 0, cover_sha256 = NULL, '
         'excluded_tracks = NULL '
         'WHERE id = ? AND account IS NOT NULL',
-        [_now().millisecondsSinceEpoch, playlistId],
+        [clock().millisecondsSinceEpoch, playlistId],
       );
       await txn.delete(
         'playlists',
@@ -1277,7 +1270,7 @@ class PlaylistLibrary extends ChangeNotifier {
 
   /// The phone-only playlists become the logged-in account's, sent to MusicDatabase by [sync].
   Future<void> addPhoneOnlyToAccount() async {
-    final user = _userName();
+    final user = userName();
     if (user == null) return;
     await (await _database()).rawUpdate(
       'UPDATE playlists SET account = ?, dirty = 1, revision = 0 '
@@ -1288,210 +1281,33 @@ class PlaylistLibrary extends ChangeNotifier {
     onChanged?.call();
   }
 
-  bool _syncing = false;
-  bool _syncAgain = false;
-  PlaylistSyncResult? _lastSync;
+  late final _synced = SyncedTable(
+    _database,
+    table: 'playlists',
+    collection: collection,
+    field: 'playlists',
+    covers: covers,
+    childTables: const ['playlist_tracks'],
+    childColumn: 'playlist_id',
+    toJson: _toJson,
+    store: _applyRemote,
+    onWrite: () => _syncChanged = true,
+  );
 
-  bool get syncing => _syncing;
-
-  /// How the last [sync] went; `null` before the first one.
-  PlaylistSyncResult? get lastSync => _lastSync;
-
-  static String _revisionKey(String user) => 'playlists.sync_revision.$user';
-
-  /// Exchanges the logged-in account's playlists with MusicDatabase on the first of [servers]
-  /// that answers: first what changed there since the last time (a playlist changed here too
-  /// waits — sending it settles which version stays), then the deletions and changes made
-  /// here. MusicDatabase keeps whichever change is newer and answers with the stored playlist,
-  /// which replaces the phone's. Nothing happens while logged out.
-  Future<void> sync(List<Uri> servers) async {
-    if (_syncing) {
-      _syncAgain = true;
-      return;
-    }
-    final user = _userName();
-    final token = _authToken();
-    if (user == null || token == null || servers.isEmpty) return;
-    _syncing = true;
-    _syncChanged = false;
-    notifyListeners();
-    try {
-      do {
-        _syncAgain = false;
-        _lastSync = PlaylistSyncResult(
-          at: _now(),
-          problem: await _syncWith(servers, user, token),
-        );
-      } while (_syncAgain && _userName() == user && _authToken() == token);
-    } finally {
-      _syncing = false;
-      // Reading every playlist's tracks again takes a slow phone a second; most syncs (every
-      // start) change nothing here.
-      _syncChanged ? await load() : notifyListeners();
-    }
-  }
-
-  /// Whether this [sync] wrote anything into the phone's playlists.
+  /// Whether the [sync] going on wrote anything into the phone's playlists.
   bool _syncChanged = false;
 
-  Future<String?> _syncWith(
-    List<Uri> servers,
-    String user,
-    String token,
-  ) async {
-    String? problem;
-    for (final server in servers) {
-      final client = PlaylistSyncClient(server, user, token);
-      try {
-        return await _syncOn(client, user);
-      } on _SyncStopped catch (e) {
-        return e.problem;
-      } catch (e) {
-        debugPrint('Playlist sync on $server failed: $e');
-        problem = l10n.playlistLibraryNoConnection;
-      } finally {
-        client.close();
-      }
-    }
-    return problem;
-  }
+  @override
+  Future<String?> syncOn(PlaylistSyncClient client, String user) =>
+      exchange(client, _synced, user);
 
-  Future<String?> _syncOn(PlaylistSyncClient client, String user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final since = prefs.getInt(_revisionKey(user)) ?? 0;
-    var answer = await client.changedSince(since);
-    _check(answer);
-    var changes = answer.body! as Map<String, Object?>;
-    // The counter went back (the account's data was restored or made again): fetch it all.
-    if ((changes['revision']! as int) < since) {
-      answer = await client.changedSince(0);
-      _check(answer);
-      changes = answer.body! as Map<String, Object?>;
-    }
-    final db = await _database();
-    await db.transaction((txn) async {
-      for (final playlist in changes['playlists']! as List) {
-        final remote = playlist as Map<String, Object?>;
-        final local = await txn.query(
-          'playlists',
-          columns: ['dirty', 'deleted_at'],
-          where: 'uid = ?',
-          whereArgs: [remote['uid']],
-        );
-        if (local.isNotEmpty &&
-            (local.first['dirty'] == 1 || local.first['deleted_at'] != null)) {
-          continue;
-        }
-        _syncChanged = true;
-        await _applyRemote(txn, remote, user);
-      }
-    });
-    await prefs.setInt(_revisionKey(user), changes['revision']! as int);
-
-    String? problem;
-    for (final row in await db.query(
-      'playlists',
-      where: 'account = ? AND deleted_at IS NOT NULL',
-      whereArgs: [user],
-    )) {
-      final deletedAt = row['deleted_at']! as int;
-      final answer = await client.delete(
-        row['uid']! as String,
-        row['revision']! as int,
-        deletedAt,
-      );
-      problem ??= _check(answer, keepGoing: true);
-      if (answer.body is! Map) continue;
-      await db.transaction((txn) async {
-        // Brought back here while the answer was on its way: that's sent next time.
-        final still = await txn.query(
-          'playlists',
-          columns: ['id'],
-          where: 'id = ? AND deleted_at = ?',
-          whereArgs: [row['id'], deletedAt],
-        );
-        if (still.isEmpty) return;
-        _syncChanged = true;
-        final remote = answer.body! as Map<String, Object?>;
-        if (remote['deleted'] == true) {
-          await txn.delete(
-            'playlists',
-            where: 'id = ?',
-            whereArgs: [row['id']],
-          );
-        } else {
-          await _applyRemote(txn, remote, user, intoId: row['id']! as int);
-        }
-      });
-    }
-    for (final row in await db.query(
-      'playlists',
-      where: 'account = ? AND dirty = 1 AND deleted_at IS NULL',
-      whereArgs: [user],
-    )) {
-      final id = row['id']! as int;
-      final answer = await putWithCover(
-        client,
-        covers,
-        row['uid']! as String,
-        await _toJson(db, row),
-      );
-      problem ??= _check(answer, keepGoing: true);
-      if (answer.body is! Map) continue;
-      final remote = answer.body! as Map<String, Object?>;
-      await db.transaction((txn) async {
-        final now = await txn.query(
-          'playlists',
-          columns: ['updated_at', 'deleted_at'],
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-        if (now.isEmpty) return;
-        _syncChanged = true;
-        // Changed again here while this was being sent: the answer's revision is the base the
-        // newer change goes with next time; its tracks would undo that change.
-        if (now.first['updated_at'] != row['updated_at'] ||
-            now.first['deleted_at'] != null) {
-          await txn.update(
-            'playlists',
-            {'revision': remote['revision'], 'uid': remote['uid']},
-            where: 'id = ?',
-            whereArgs: [id],
-          );
-          return;
-        }
-        await _applyRemote(txn, remote, user, intoId: id);
-      });
-    }
-    await fetchCovers(client, covers, [
-      for (final row in await db.query(
-        'playlists',
-        columns: ['cover_sha256'],
-        where: 'account = ? AND cover_sha256 IS NOT NULL',
-        whereArgs: [user],
-      ))
-        row['cover_sha256']! as String,
-    ]);
-    return problem;
-  }
-
-  /// Throws [_SyncStopped] for answers that end this sync (logged out, the server's drive
-  /// missing) and returns the problem of one playlist's answer otherwise; `null` when it went.
-  String? _check(SyncAnswer answer, {bool keepGoing = false}) {
-    switch (answer.status) {
-      case HttpStatus.ok || HttpStatus.conflict when answer.body is Map:
-        return null;
-      case HttpStatus.unauthorized:
-        onUnauthorized?.call();
-        throw _SyncStopped(l10n.playlistLibraryLoginRejected);
-      case HttpStatus.serviceUnavailable:
-        throw _SyncStopped(l10n.playlistLibraryServerUnavailable);
-      case HttpStatus.notFound when !keepGoing:
-        throw _SyncStopped(l10n.playlistLibraryNotSupported);
-    }
-    final problem = l10n.playlistLibraryRejected(answer.status);
-    if (keepGoing) return problem;
-    throw _SyncStopped(problem);
+  @override
+  Future<void> finishSync() async {
+    // Reading every playlist's tracks again takes a slow phone a second; most syncs (every
+    // start) change nothing here.
+    final changed = _syncChanged;
+    _syncChanged = false;
+    changed ? await load() : notifyListeners();
   }
 
   /// [row] as MusicDatabase's PUT body: the whole playlist and the revision it's based on.
@@ -1524,26 +1340,15 @@ class PlaylistLibrary extends ChangeNotifier {
     ],
   };
 
-  /// Stores MusicDatabase's [remote] playlist as [user]'s: in place of the row [intoId] (the
-  /// one just sent — MusicDatabase may have given it another playlist's uid), else of the row
-  /// with its uid, else as a new one. Local ids stay, as the queue and history refer to them.
+  /// [SyncedTable.store]. Local ids stay, as the queue and history refer to them.
   Future<void> _applyRemote(
     Transaction txn,
     Map<String, Object?> remote,
-    String user, {
+    String user,
     int? intoId,
-  }) async {
+  ) async {
     final uid = remote['uid']! as String;
-    final sameUid = [
-      for (final row in await txn.query(
-        'playlists',
-        columns: ['id'],
-        where: 'uid = ?',
-        whereArgs: [uid],
-      ))
-        row['id']! as int,
-    ];
-    final id = intoId ?? sameUid.firstOrNull;
+    final id = intoId ?? await _synced.idOf(txn, uid);
     // A server from before added tracks doesn't keep the mark: the phone's own tracks keep
     // theirs, found by what they are.
     final addedHere = <String, int>{};
@@ -1557,13 +1362,10 @@ class PlaylistLibrary extends ChangeNotifier {
         addedHere[key] = (addedHere[key] ?? 0) + 1;
       }
     }
-    for (final other in sameUid.where((other) => other != id)) {
-      await txn.delete(
-        'playlist_tracks',
-        where: 'playlist_id = ?',
-        whereArgs: [other],
-      );
-      await txn.delete('playlists', where: 'id = ?', whereArgs: [other]);
+    await _synced.dropOthers(txn, uid, id);
+    if (remote['deleted'] == true) {
+      if (id != null) await _synced.drop(txn, id);
+      return;
     }
     if (id != null) {
       await txn.delete(
@@ -1571,12 +1373,6 @@ class PlaylistLibrary extends ChangeNotifier {
         where: 'playlist_id = ?',
         whereArgs: [id],
       );
-    }
-    if (remote['deleted'] == true) {
-      if (id != null) {
-        await txn.delete('playlists', where: 'id = ?', whereArgs: [id]);
-      }
-      return;
     }
     final values = {
       'uid': uid,
@@ -1641,13 +1437,6 @@ class PlaylistLibrary extends ChangeNotifier {
     row['youtube_video_id'],
     row['spotify_track_id'],
   ].join('\u0000');
-}
-
-/// An answer that ends a [PlaylistLibrary.sync] early, with why (Polish, for display).
-class _SyncStopped implements Exception {
-  const _SyncStopped(this.problem);
-
-  final String problem;
 }
 
 /// Makes the [PlaylistLibrary] reachable from any screen.

@@ -11,6 +11,7 @@ import 'song_catalog.dart';
 import 'text_normalizer.dart';
 import 'youtube_matcher.dart';
 import 'youtube_video.dart';
+import 'kept_hits.dart';
 
 /// One cached audio file.
 class YouTubeCacheEntry {
@@ -54,7 +55,7 @@ class YouTubeCacheEntry {
 /// A file gets into the cache by [download], started next to playback: YouTube throttles one
 /// long request to about playback speed, but answers 1 MB `Range` requests at full speed, so the
 /// file is complete within seconds instead of only at the end of the song.
-class YouTubeLibrary extends ChangeNotifier {
+class YouTubeLibrary extends ChangeNotifier with ChangeCount {
   YouTubeLibrary(
     this._database, {
     Future<Directory> Function()? storageRoot,
@@ -462,7 +463,7 @@ class YouTubeLibrary extends ChangeNotifier {
       }
     }
     _cache = entries;
-    notifyListeners();
+    notifyUncounted();
   }
 
   Future<void> saveMatch(int mainDbId, YouTubeVideo video) async {

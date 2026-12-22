@@ -179,7 +179,7 @@ class _ListeningSummaryScreenState extends State<ListeningSummaryScreen> {
                   child: FilledButton.icon(
                     onPressed: _sharing ? null : _share,
                     icon: const ThemedIcon(Icons.share),
-                    label: Text(l10n.listeningSummaryScreenShare),
+                    label: Text(l10n.commonShare),
                   ),
                 ),
               ),
@@ -240,7 +240,7 @@ class _ListeningSummaryScreenState extends State<ListeningSummaryScreen> {
         seed: '${period.title} minutes',
         children: [
           _Label(l10n.listeningSummaryScreenListeningTime),
-          _Big(l10n.listeningSummaryScreenMinutes(minutes)),
+          _Big(l10n.listeningStatsScreenMinutes(minutes)),
           const SizedBox(height: 12),
           Text(
             [
@@ -248,7 +248,7 @@ class _ListeningSummaryScreenState extends State<ListeningSummaryScreen> {
               l10n.listeningSummaryScreenPerDay(
                 minutesLabel(stats.listened ~/ spanDays),
               ),
-              l10n.listeningSummaryScreenPlays(stats.plays),
+              l10n.listeningStatsScreenPlays(stats.plays),
             ].join('\n'),
             textAlign: TextAlign.center,
           ),
@@ -359,7 +359,7 @@ class _ListeningSummaryScreenState extends State<ListeningSummaryScreen> {
       _Card(
         seed: '${period.title} hours',
         children: [
-          _Label(l10n.listeningSummaryScreenTimesOfDay),
+          _Label(l10n.listeningStatsScreenTimesOfDay),
           const SizedBox(height: 16),
           HourChart(hours: stats.hours),
         ],

@@ -4,6 +4,7 @@ import '../data/play_history.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/themed_icon.dart';
+import '../widgets/common.dart';
 
 /// "Ustawienia › Historia odtwarzania": how long "Ostatnie" keeps plays, and clearing it.
 class HistorySettingsScreen extends StatelessWidget {
@@ -79,22 +80,11 @@ String keepDaysLabel(int days) => switch (days) {
 /// Asks, then empties "Ostatnie".
 Future<void> confirmClearHistory(BuildContext context) async {
   final history = PlayHistoryScope.of(context);
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(l10n.historySettingsScreenClearTitle),
-      content: Text(l10n.historySettingsScreenClearBody),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(l10n.commonCancel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(l10n.historySettingsScreenClearButton),
-        ),
-      ],
-    ),
+  final confirmed = await confirmDialog(
+    context,
+    title: l10n.historySettingsScreenClearTitle,
+    text: l10n.historySettingsScreenClearBody,
+    yes: l10n.commonClear,
   );
-  if (confirmed ?? false) await history.clear();
+  if (confirmed) await history.clear();
 }

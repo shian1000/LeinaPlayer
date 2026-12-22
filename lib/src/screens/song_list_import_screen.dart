@@ -456,7 +456,7 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
                         decoration: InputDecoration(
                           labelText: _mood
                               ? l10n.songListImportMoodName
-                              : l10n.songListImportPlaylistName,
+                              : l10n.commonPlaylistName,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -623,10 +623,7 @@ class _ItemTile extends StatelessWidget {
         Icons.block,
         l10n.songListImportStatusNoArtist,
       ),
-      ListedStatus.outside => (
-        Icons.help_outline,
-        l10n.songListImportStatusOutside,
-      ),
+      ListedStatus.outside => (Icons.help_outline, l10n.songTileNotInDatabase),
       ListedStatus.album => (
         Icons.album,
         l10n.songListImportStatusAlbum(item.hits.length),

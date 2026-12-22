@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'song_catalog.dart';
 import 'song_list_import.dart';
+import 'http_send.dart';
 
 /// A few seconds heard by the microphone, as the Shazam signature Android made of them
 /// (`ShazamSignature.kt`, `NearbyMusic.kt`) — the recording itself never leaves the phone.
@@ -148,28 +149,18 @@ class ShazamRecognizer {
 }
 
 Future<Object?> _httpPost(Uri uri, String body, String userAgent) async {
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 10)
-    ..userAgent = userAgent;
-  try {
-    final request = await client.postUrl(uri);
-    request.headers
-      ..contentType = ContentType.json
-      ..set('Content-Language', 'en_US');
-    request.write(body);
-    final response = await request.close().timeout(const Duration(seconds: 20));
-    if (response.statusCode == 429) {
-      await response.drain<void>();
-      throw const ShazamRateLimited();
-    }
-    if (response.statusCode != HttpStatus.ok) {
-      await response.drain<void>();
-      throw HttpException('HTTP ${response.statusCode}', uri: uri);
-    }
-    return jsonDecode(await response.transform(utf8.decoder).join());
-  } finally {
-    client.close(force: true);
-  }
+  final answer = await httpSend(
+    uri,
+    body: body,
+    userAgent: userAgent,
+    headers: {
+      HttpHeaders.contentTypeHeader: '${ContentType.json}',
+      'Content-Language': 'en_US',
+    },
+    timeout: const Duration(seconds: 20),
+  );
+  if (answer.status == 429) throw const ShazamRateLimited();
+  return answer.orThrow().json;
 }
 
 /// The music.db song Shazam heard, found by its names as a song list's line is

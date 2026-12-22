@@ -12,9 +12,7 @@ import '../widgets/song_tile.dart';
 import 'playlist_screen.dart';
 import 'scheduled_music_screen.dart';
 import '../widgets/themed_icon.dart';
-
-String _clock(DateTime at) =>
-    '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+import '../data/formats.dart';
 
 String _everyLabel(Duration interval) =>
     l10n.nearbyMusicScreenEvery(interval.inMinutes);
@@ -150,7 +148,7 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
       NearbyOutcome.failed => l10n.nearbyMusicScreenLastFailed,
       NearbyOutcome.rateLimited => l10n.nearbyMusicScreenLastRateLimited,
     };
-    return '$summary\n${l10n.nearbyMusicScreenLast(_clock(at), what)}';
+    return '$summary\n${l10n.nearbyMusicScreenLast(clockTime(at), what)}';
   }
 
   String _permissionLabel(PermissionStatus? status) => switch (status) {
@@ -191,28 +189,6 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
         }
         await _readPermissions();
       },
-    );
-  }
-
-  Widget _option({
-    required IconData icon,
-    required String label,
-    required String subtitle,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final palette = context.palette;
-    return ListTile(
-      leading: ThemedIcon(icon, color: selected ? palette.accent : null),
-      title: Text(label),
-      subtitle: ScrollingText(
-        subtitle,
-        style: TextStyle(color: palette.textSecondary),
-      ),
-      trailing: selected
-          ? ThemedIcon(Icons.check, color: palette.accent)
-          : null,
-      onTap: onTap,
     );
   }
 
@@ -264,14 +240,14 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
             ),
 
           SectionTitle(l10n.nearbyMusicScreenSaveTo),
-          _option(
+          ChoiceTile(
             icon: Icons.playlist_add,
             label: l10n.nearbyMusicScreenNewPlaylist,
             subtitle: l10n.nearbyMusicScreenNewPlaylistSubtitle,
             selected: !nearby.toPickedPlaylist,
             onTap: nearby.saveToNewPlaylists,
           ),
-          _option(
+          ChoiceTile(
             icon: Icons.queue_music,
             label: l10n.nearbyMusicScreenPickedPlaylist,
             subtitle:
@@ -323,7 +299,7 @@ class _NearbyMusicScreenState extends State<NearbyMusicScreen> {
                 hit: heard.hit,
                 subtitle: [
                   heard.hit.shownArtist(context),
-                  _clock(heard.at),
+                  clockTime(heard.at),
                   if (!heard.added) l10n.nearbyMusicScreenAlreadyThere,
                 ].join(' • '),
               ),

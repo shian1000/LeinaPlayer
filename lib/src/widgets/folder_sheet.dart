@@ -27,7 +27,7 @@ Future<LibraryFolder?> createFolder(BuildContext context) async {
     context: context,
     builder: (_) => TextInputDialog(
       title: l10n.folderSheetNewFolder,
-      hint: l10n.folderSheetFolderName,
+      hint: l10n.commonFolderName,
       initial: '',
     ),
   );

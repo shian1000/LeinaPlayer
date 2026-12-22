@@ -12,6 +12,7 @@ import 'recordings.dart';
 import 'playlist_sync.dart';
 import 'song_catalog.dart';
 import 'text_normalizer.dart';
+import 'kept_hits.dart';
 
 /// Audio file extensions picked up by a scan.
 const audioExtensions = [
@@ -164,7 +165,7 @@ class ScanResult {
 /// Music files kept on the phone: the folders to scan ("Ustawienia › Odtwarzanie ›
 /// Źródła › Telefon") and the phone's own `local.db` describing every file found, linked to
 /// MusicDatabase (`main_db_id`) or marked `pending` when the song isn't there yet.
-class LocalLibrary extends ChangeNotifier {
+class LocalLibrary extends ChangeNotifier with ChangeCount {
   LocalLibrary(
     this._catalog, {
     Future<Directory> Function()? storageRoot,
@@ -230,7 +231,7 @@ class LocalLibrary extends ChangeNotifier {
 
   Future<void> _saveFolders(List<String> folders) async {
     _folders = List.unmodifiable(folders);
-    notifyListeners();
+    notifyUncounted();
     await (await SharedPreferences.getInstance()).setStringList(
       _foldersKey,
       _folders,
@@ -932,7 +933,7 @@ class LocalLibrary extends ChangeNotifier {
       );
     }
     _scanning = true;
-    notifyListeners();
+    notifyUncounted();
     try {
       await _catalog.ensureLoaded();
       final matching = _catalog.status == CatalogStatus.ready;
@@ -1004,7 +1005,7 @@ class LocalLibrary extends ChangeNotifier {
       );
     } finally {
       _scanning = false;
-      notifyListeners();
+      notifyUncounted();
     }
   }
 

@@ -15,6 +15,7 @@ import '../widgets/song_names.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/swipe_actions.dart';
 import '../widgets/themed_icon.dart';
+import '../widgets/common.dart';
 
 List<String> get _dayNames => [
   l10n.scheduledMusicScreenMon,
@@ -214,25 +215,13 @@ Future<void> _askToAllowStartingApp(
   BuildContext context,
   ScheduledMusic scheduled,
 ) async {
-  final open =
-      await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.scheduledMusicScreenAllowTitle),
-          content: Text(l10n.scheduledMusicScreenAllowBody(appName)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.scheduledMusicScreenNotNow),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.scheduledMusicScreenOpenSettings),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+  final open = await confirmDialog(
+    context,
+    title: l10n.scheduledMusicScreenAllowTitle,
+    text: l10n.scheduledMusicScreenAllowBody(appName),
+    yes: l10n.scheduledMusicScreenOpenSettings,
+    no: l10n.commonNotNow,
+  );
   if (open) await _openStartAppSettings(scheduled);
 }
 
@@ -563,28 +552,6 @@ class _ScheduledStartScreenState extends State<ScheduledStartScreen> {
     );
   }
 
-  Widget _option({
-    required IconData icon,
-    required String label,
-    required String subtitle,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final palette = context.palette;
-    return ListTile(
-      leading: ThemedIcon(icon, color: selected ? palette.accent : null),
-      title: Text(label),
-      subtitle: ScrollingText(
-        subtitle,
-        style: TextStyle(color: palette.textSecondary),
-      ),
-      trailing: selected
-          ? ThemedIcon(Icons.check, color: palette.accent)
-          : null,
-      onTap: onTap,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheduled = ScheduledMusicScope.of(context);
@@ -632,7 +599,7 @@ class _ScheduledStartScreenState extends State<ScheduledStartScreen> {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
-          _option(
+          ChoiceTile(
             icon: Icons.music_note_outlined,
             label: l10n.scheduledMusicScreenSong,
             subtitle: source is ScheduledSong
@@ -641,7 +608,7 @@ class _ScheduledStartScreenState extends State<ScheduledStartScreen> {
             selected: source is ScheduledSong,
             onTap: () => _pickSong(scheduled),
           ),
-          _option(
+          ChoiceTile(
             icon: Icons.queue_music,
             label: l10n.scheduledMusicScreenPlaylist,
             subtitle: source is ScheduledPlaylist
@@ -650,7 +617,7 @@ class _ScheduledStartScreenState extends State<ScheduledStartScreen> {
             selected: source is ScheduledPlaylist,
             onTap: () => _pickPlaylist(scheduled),
           ),
-          _option(
+          ChoiceTile(
             icon: Icons.replay,
             label: l10n.scheduledMusicScreenLastQueue,
             subtitle: l10n.scheduledMusicScreenLastQueueSubtitle,

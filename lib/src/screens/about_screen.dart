@@ -11,6 +11,7 @@ import '../widgets/update_dialog.dart';
 import 'cache_settings_screen.dart';
 import '../l10n.dart';
 import '../widgets/themed_icon.dart';
+import '../data/formats.dart';
 
 /// "Ustawienia › Informacje i pomoc": the app's version and the terms it may be shared under.
 /// Mostly a reminder for the owner — the app is for private use only and must never go to an
@@ -32,9 +33,7 @@ class AboutScreen extends StatelessWidget {
       mode: LaunchMode.externalApplication,
     );
     if (!opened) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.aboutScreenBrowserFailed)),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(l10n.commonBrowserFailed)));
     }
   }
 
@@ -101,7 +100,7 @@ class AboutScreen extends StatelessWidget {
             title: Text(l10n.aboutScreenSourceCode),
             subtitle: Text(sourceUrl.toString()),
             trailing: IconButton(
-              tooltip: l10n.aboutScreenCopyLink,
+              tooltip: l10n.commonCopyLink,
               icon: const ThemedIcon(Icons.copy),
               onPressed: () => _copySource(context),
             ),
@@ -139,7 +138,6 @@ Widget updateCheckTile(BuildContext context, AppUpdates updates) {
   final palette = context.palette;
   final release = updates.available;
   final last = updates.lastCheck;
-  String two(int n) => n.toString().padLeft(2, '0');
   final subtitle = updates.checking
       ? l10n.aboutScreenChecking
       : release != null
@@ -149,7 +147,7 @@ Widget updateCheckTile(BuildContext context, AppUpdates updates) {
                 ? l10n.aboutScreenNeverChecked
                 : l10n.aboutScreenUpToDate(
                     dayMonthLabel(last),
-                    '${two(last.hour)}:${two(last.minute)}',
+                    clockTime(last),
                   ));
   return ListTile(
     leading: ThemedIcon(

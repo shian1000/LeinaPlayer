@@ -219,7 +219,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         padding: const EdgeInsets.only(bottom: 8),
         child: Center(
           child: Text(
-            l10n.playlistScreenSortBy,
+            l10n.commonSortBy,
             style: const TextStyle(
               fontSize: AppFontSize.listTitle,
               fontWeight: FontWeight.bold,
@@ -574,31 +574,18 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     final library = PlaylistLibraryScope.of(context);
     final folders = LibraryFoldersScope.maybeOf(context);
     final navigator = Navigator.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.playlistScreenDeleteTitle),
-        content: Text(
-          _playlist.account == null
-              ? l10n.playlistScreenDeleteLocal(_playlist.name)
-              : l10n.playlistScreenDeleteSynced(
-                  _playlist.name,
-                  '${_playlist.account}',
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.commonDelete),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: l10n.playlistScreenDeleteTitle,
+      text: _playlist.account == null
+          ? l10n.playlistScreenDeleteLocal(_playlist.name)
+          : l10n.playlistScreenDeleteSynced(
+              _playlist.name,
+              '${_playlist.account}',
+            ),
+      yes: l10n.commonDelete,
     );
-    if (!(confirmed ?? false)) return;
+    if (!confirmed) return;
     await library.delete(_playlist.id);
     // A local id may be given to a new playlist later.
     await folders?.move(LibraryFolders.playlistKey(_playlist.id), null);
@@ -630,12 +617,12 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     return [
       MenuSheetEntry(
         Icons.queue_music,
-        l10n.playlistScreenAddToQueue,
+        l10n.commonAddToQueue,
         onTap: () => queueSongs(context, hits, next: false, origin: origin()),
       ),
       MenuSheetEntry(
         Icons.playlist_play,
-        l10n.playlistScreenPlayNext,
+        l10n.commonPlayNextFeminine,
         onTap: () => queueSongs(context, hits, next: true, origin: origin()),
       ),
     ];
@@ -655,7 +642,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           ? [
               MenuSheetEntry(
                 Icons.share_outlined,
-                l10n.playlistScreenShare,
+                l10n.commonShare,
                 onTap: () => _share(hits),
               ),
               ..._queueEntries(hits),
@@ -676,7 +663,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           : [
               MenuSheetEntry(
                 Icons.share_outlined,
-                l10n.playlistScreenShare,
+                l10n.commonShare,
                 onTap: () => _share(hits),
               ),
               ..._queueEntries(hits),
@@ -688,7 +675,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               ),
               MenuSheetEntry(
                 Icons.drive_file_rename_outline,
-                l10n.playlistScreenRename,
+                l10n.commonRename,
                 onTap: _rename,
               ),
               MenuSheetEntry(
@@ -699,7 +686,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               if (_editable)
                 MenuSheetEntry(
                   Icons.edit_outlined,
-                  l10n.playlistScreenEdit,
+                  l10n.playlistEditScreenTitle,
                   onTap: _openEdit,
                 ),
               ...customCoverEntries(
@@ -758,7 +745,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   PreferredSizeWidget _searchBar(AppPalette palette, Color tint) => AppBar(
     backgroundColor: Color.lerp(tint, palette.background, 0.4),
     leading: IconButton(
-      tooltip: l10n.playlistScreenCloseSearch,
+      tooltip: l10n.commonCloseSearch,
       icon: const ThemedIcon(Icons.arrow_back),
       onPressed: () => Navigator.of(context).pop(),
     ),
@@ -778,7 +765,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         SearchEverywhereButton(query: _query.text),
       if (_query.text.isNotEmpty)
         IconButton(
-          tooltip: l10n.playlistScreenClear,
+          tooltip: l10n.commonClear,
           icon: const ThemedIcon(Icons.close),
           onPressed: () => setState(_query.clear),
         ),
@@ -807,7 +794,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            l10n.playlistScreenNoResults(_query.text.trim()),
+            l10n.commonNoResultsFor(_query.text.trim()),
             textAlign: TextAlign.center,
             style: TextStyle(color: palette.textSecondary),
           ),
@@ -847,7 +834,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     // Like the reference app's playlists: just the artist.
     subtitle: hit.shownArtist(context),
     trailing: IconButton(
-      tooltip: l10n.playlistScreenSongMenu,
+      tooltip: l10n.commonSongMenu,
       icon: ThemedIcon(Icons.more_vert, color: context.palette.textSecondary),
       onPressed: () => _showTrackMenu(hit, i),
     ),
@@ -896,7 +883,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                     )
                   : null,
               leading: IconButton(
-                tooltip: l10n.playlistScreenBack,
+                tooltip: l10n.commonBack,
                 icon: const ThemedIcon(Icons.arrow_back),
                 onPressed: () => Navigator.of(context).pop(),
               ),
@@ -1013,7 +1000,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                             if (!_preview && tracks != null)
                               _DownloadButton(hits: hits, name: _playlist.name),
                             IconButton(
-                              tooltip: l10n.playlistScreenShare,
+                              tooltip: l10n.commonShare,
                               icon: const ThemedIcon(
                                 Icons.share_outlined,
                                 size: 28,
@@ -1177,7 +1164,7 @@ String playlistLengthLabel(PlaylistSummary playlist) {
   final d = playlist.duration;
   final length = d.inHours > 0
       ? l10n.playlistScreenLengthHours(d.inHours, d.inMinutes % 60)
-      : l10n.playlistScreenLengthMinutes(d.inMinutes);
+      : l10n.listeningChartsMinutes(d.inMinutes);
   return playlist.unknownLengths > 0
       ? l10n.playlistScreenLengthAtLeast(length)
       : length;
@@ -1214,24 +1201,13 @@ class _DownloadButton extends StatelessWidget {
   }
 
   Future<void> _remove(BuildContext context, Downloads downloads) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.playlistScreenRemoveDownloadsTitle),
-        content: Text(l10n.playlistScreenRemoveDownloadsText(name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.commonDelete),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: l10n.playlistScreenRemoveDownloadsTitle,
+      text: l10n.playlistScreenRemoveDownloadsText(name),
+      yes: l10n.commonDelete,
     );
-    if (confirmed ?? false) await downloads.remove(hits);
+    if (confirmed) await downloads.remove(hits);
   }
 
   @override

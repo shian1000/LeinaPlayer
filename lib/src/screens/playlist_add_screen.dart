@@ -122,7 +122,7 @@ class _PlaylistAddScreenState extends State<PlaylistAddScreen> {
         actions: [
           if (_query.text.isNotEmpty)
             IconButton(
-              tooltip: l10n.playlistAddScreenClear,
+              tooltip: l10n.commonClear,
               icon: const ThemedIcon(Icons.close),
               onPressed: () => setState(_query.clear),
             ),
@@ -131,10 +131,7 @@ class _PlaylistAddScreenState extends State<PlaylistAddScreen> {
       body: _query.text.trim().isEmpty
           ? _Note(l10n.playlistAddScreenPrompt, palette: palette)
           : hits.isEmpty
-          ? _Note(
-              l10n.playlistAddScreenNoResults(_query.text.trim()),
-              palette: palette,
-            )
+          ? _Note(l10n.commonNoResultsFor(_query.text.trim()), palette: palette)
           : ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.only(bottom: 24),
@@ -152,7 +149,7 @@ class _PlaylistAddScreenState extends State<PlaylistAddScreen> {
                             onPressed: () => _add(hit),
                           )
                         : IconButton(
-                            tooltip: l10n.playlistAddScreenAddToPlaylist,
+                            tooltip: l10n.commonAddToPlaylist,
                             icon: const ThemedIcon(Icons.add_circle_outline),
                             onPressed: () => _add(hit),
                           ),

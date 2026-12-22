@@ -94,33 +94,20 @@ class _AccountScreenState extends State<AccountScreen> {
             kinds.sublist(0, kinds.length - 1).join(', '),
             kinds.last,
           );
-    final add = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.accountScreenAddToAccountTitle(what)),
-        content: Text(
-          [
-            if (playlistCount > 0)
-              l10n.accountScreenPhoneOnlyPlaylists(playlistCount),
-            if (moodCount > 0) l10n.accountScreenPhoneOnlyMoods(moodCount),
-            if (folderCount > 0)
-              l10n.accountScreenPhoneOnlyFolders(folderCount),
-            l10n.accountScreenAddToAccountText(user),
-          ].join(' '),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.accountScreenNotNow),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.commonAdd),
-          ),
-        ],
-      ),
+    final add = await confirmDialog(
+      context,
+      title: l10n.accountScreenAddToAccountTitle(what),
+      text: [
+        if (playlistCount > 0)
+          l10n.accountScreenPhoneOnlyPlaylists(playlistCount),
+        if (moodCount > 0) l10n.accountScreenPhoneOnlyMoods(moodCount),
+        if (folderCount > 0) l10n.accountScreenPhoneOnlyFolders(folderCount),
+        l10n.accountScreenAddToAccountText(user),
+      ].join(' '),
+      yes: l10n.commonAdd,
+      no: l10n.commonNotNow,
     );
-    if (!(add ?? false)) return;
+    if (!add) return;
     await playlists?.addPhoneOnlyToAccount();
     await moods?.addPhoneOnlyToAccount();
     await folders?.addPhoneOnlyToAccount();
@@ -270,24 +257,13 @@ class LogOutButton extends StatelessWidget {
   Future<void> _confirm(BuildContext context) async {
     final account = AccountScope.of(context);
     final sync = DatabaseSyncScope.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.accountScreenSignOutTitle),
-        content: Text(l10n.accountScreenSignOutText(account.userName ?? '')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.accountScreenSignOut),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: l10n.accountScreenSignOutTitle,
+      text: l10n.accountScreenSignOutText(account.userName ?? ''),
+      yes: l10n.accountScreenSignOut,
     );
-    if (ok != true) return;
+    if (!ok) return;
     await account.logOut(await sync.serverAddresses());
   }
 }

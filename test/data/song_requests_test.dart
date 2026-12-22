@@ -271,8 +271,8 @@ void main() {
     final added = await outbox.requestSongs(batch);
 
     expect(added, [...List.filled(20, true), false, false, false]);
-    // The one waiting file read for what was asked, then opened once to write.
-    expect(counting.opened, hasLength(2));
+    // Opened only to write: what was asked before is already known.
+    expect(counting.opened, hasLength(1));
     expect(reported, 1);
     expect(outbox.waiting, 1);
     final [file] = await outbox.pending();
@@ -285,7 +285,7 @@ void main() {
 
     counting.opened.clear();
     expect(await outbox.requestSongs(batch), List.filled(23, false));
-    expect(counting.opened, hasLength(1), reason: 'nothing new: read only');
+    expect(counting.opened, isEmpty, reason: 'nothing new');
     expect(reported, 1);
     expect(await outbox.requestSongs(const []), isEmpty);
   });

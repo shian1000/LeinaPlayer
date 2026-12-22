@@ -55,7 +55,7 @@ guessed — measure again before moving things.
   `normalizeForSearch` is one pass with a per-character class memo rather than four Unicode
   regexes (~6× faster; verified identical on every name of the 2026-12 music.db).
 - **music.db, files.db and tag.db are read with the `sqlite3` package (FFI) in background
-  isolates**, not through sqflite (`SongCatalog._readInBackground`, `MoodLibrary._readTagDb`):
+  isolates**, not through sqflite (`_CatalogReader._readInBackground`, `MoodLibrary._readTagDb`):
   no platform channel, other cores, the main isolate free (it stayed under ~30 ms late through
   the catalog's read), and sqflite's queue left to local.db. music.db is opened once for all its
   tables (one `sqlite_master` query tells which exist); files.db is read in an isolate of its own

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -19,6 +18,7 @@ import 'song_catalog.dart';
 import 'source_settings.dart';
 import 'startup_covers.dart';
 import 'text_normalizer.dart';
+import 'http_send.dart';
 
 /// The song whose cover is wanted: what identifies its album, plus what the per-song sources
 /// (the phone file, the YouTube video) need.
@@ -1007,39 +1007,12 @@ Set<String> _artistParts(String name) => {
 String _withoutReleaseType(String name) =>
     name.replaceFirst(RegExp(r' - (Single|EP)$'), '');
 
-Future<Object?> _httpGetJson(Uri uri) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-  try {
-    final response = await (await client.getUrl(uri))
-        .close()
-        .timeout(const Duration(seconds: 15));
-    if (response.statusCode != HttpStatus.ok) {
-      throw HttpException('HTTP ${response.statusCode}', uri: uri);
-    }
-    return jsonDecode(await response.transform(utf8.decoder).join());
-  } finally {
-    client.close(force: true);
-  }
-}
+Future<Object?> _httpGetJson(Uri uri) async =>
+    (await httpSend(uri)).orThrow().json;
 
 Future<Uint8List?> _httpGetBytes(Uri uri) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-  try {
-    final response = await (await client.getUrl(uri))
-        .close()
-        .timeout(const Duration(seconds: 15));
-    if (response.statusCode == HttpStatus.notFound) return null;
-    if (response.statusCode != HttpStatus.ok) {
-      throw HttpException('HTTP ${response.statusCode}', uri: uri);
-    }
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in response.timeout(const Duration(seconds: 15))) {
-      builder.add(chunk);
-    }
-    return builder.takeBytes();
-  } finally {
-    client.close(force: true);
-  }
+  final answer = await httpSend(uri);
+  return answer.status == HttpStatus.notFound ? null : answer.orThrow().bytes;
 }
 
 /// The file's front cover (else its largest picture); parsed off the UI thread — some files

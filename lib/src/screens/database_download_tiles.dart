@@ -4,6 +4,7 @@ import '../data/database_sync.dart';
 import '../theme.dart';
 import '../l10n.dart';
 import '../widgets/themed_icon.dart';
+import '../data/formats.dart';
 
 /// "Ostatnie pobranie", the last error, "Serwer udostępnia pustą bazę" and "Pobierz teraz" —
 /// at the end of Synchronizacja › Baza danych.
@@ -106,9 +107,7 @@ class DatabaseDownloadTiles extends StatelessWidget {
 }
 
 String _describeLastSync(DateTime d, DatabaseSource? source) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  final when =
-      '${two(d.day)}.${two(d.month)}.${d.year}, ${two(d.hour)}:${two(d.minute)}';
+  final when = '${dottedDay(d)}, ${clockTime(d)}';
   return switch (source) {
     DatabaseSource.local => l10n.databaseDownloadTilesWhenLocal(when),
     DatabaseSource.remote => l10n.databaseDownloadTilesWhenRemote(when),

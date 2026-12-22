@@ -14,27 +14,47 @@ import '../widgets/song_tile.dart';
 import '../widgets/themed_icon.dart';
 
 /// A plain list of songs picked by something other than a playlist (a decade, a language, a
-/// country in Wyszukaj's "Przeglądaj"): "Odtwórz", "Losowo" and the song rows.
+/// country in Wyszukaj's "Przeglądaj", an album, a radio, a dynamic playlist, the liked songs):
+/// "Odtwórz", "Losowo" and the song rows.
 class SongListScreen extends StatelessWidget {
   const SongListScreen({
     super.key,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.songs,
     this.onShare,
+    this.menu,
+    this.canShuffle = true,
+    this.onRemove,
+    this.removeLabel,
     this.emptyNote,
     this.loading = false,
     this.radioSeed,
   });
 
   final String title;
-  final String subtitle;
+
+  /// Shown with the number of songs; `null`: neither is.
+  final String? subtitle;
 
   /// Read when the screen builds, so it follows a new music.db.
   final List<SearchHit> Function(BuildContext context) songs;
 
   /// "Udostępnij" in the ⋮ menu (an album), with the songs shown.
   final void Function(BuildContext context, List<SearchHit> hits)? onShare;
+
+  /// The ⋮ menu's entries for the songs shown, instead of the usual ones; none: no menu.
+  final List<MenuSheetEntry> Function(
+    BuildContext context,
+    List<SearchHit> hits,
+  )?
+  menu;
+
+  final bool canShuffle;
+
+  /// Takes a song dragged left out of the list; [removeLabel] says from where.
+  final void Function(SearchHit hit)? onRemove;
+  final String? removeLabel;
 
   /// Shown instead of the rows when there are no songs.
   final String? emptyNote;
@@ -88,39 +108,48 @@ class SongListScreen extends StatelessWidget {
       );
     }
 
+    final playlistMenu = menu?.call(context, hits);
+    final menuEntries =
+        playlistMenu ??
+        [
+          if (hits.isNotEmpty) ...[
+            ...queueAllEntries(
+              context,
+              hits,
+              origin: QueueOrigin(playlistName: title),
+            ),
+            if (onShare case final onShare?)
+              MenuSheetEntry(
+                Icons.share_outlined,
+                l10n.commonShare,
+                onTap: () => onShare(context, hits),
+              ),
+          ],
+        ];
+
     return Scaffold(
       appBar: AppBar(
         title: CopyableName(text: title, child: ScrollingText(title)),
         actions: [
-          if (hits.isNotEmpty)
+          if (menuEntries.isNotEmpty)
             IconButton(
               tooltip: l10n.songListScreenMenu,
               icon: const ThemedIcon(Icons.more_vert),
               onPressed: () => showMenuSheet(
                 context,
                 idPrefix: '$title › Menu (⋮)',
-                header: MenuSheetHeader(
-                  cover: SongCover(
-                    cover: CoverRequest.of(hits.first),
-                    size: 56,
-                  ),
-                  title: title,
-                  copyText: title,
-                  subtitle: subtitle,
-                ),
-                entries: [
-                  ...queueAllEntries(
-                    context,
-                    hits,
-                    origin: QueueOrigin(playlistName: title),
-                  ),
-                  if (onShare case final onShare?)
-                    MenuSheetEntry(
-                      Icons.share_outlined,
-                      l10n.songTileShare,
-                      onTap: () => onShare(context, hits),
-                    ),
-                ],
+                header: playlistMenu != null
+                    ? null
+                    : MenuSheetHeader(
+                        cover: SongCover(
+                          cover: CoverRequest.of(hits.first),
+                          size: 56,
+                        ),
+                        title: title,
+                        copyText: title,
+                        subtitle: subtitle ?? '',
+                      ),
+                entries: menuEntries,
               ),
             ),
         ],
@@ -130,13 +159,14 @@ class SongListScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
-                l10n.songListScreenSubtitle(subtitle, hits.length),
-                style: TextStyle(color: palette.textSecondary),
+            if (subtitle case final subtitle?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  l10n.songListScreenSubtitle(subtitle, hits.length),
+                  style: TextStyle(color: palette.textSecondary),
+                ),
               ),
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
@@ -148,12 +178,16 @@ class SongListScreen extends StatelessWidget {
                         ? null
                         : () => play(shuffled: false),
                   ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    icon: const ThemedIcon(Icons.shuffle),
-                    label: Text(l10n.songListScreenShuffle),
-                    onPressed: hits.isEmpty ? null : () => play(shuffled: true),
-                  ),
+                  if (canShuffle) ...[
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      icon: const ThemedIcon(Icons.shuffle),
+                      label: Text(l10n.songListScreenShuffle),
+                      onPressed: hits.isEmpty
+                          ? null
+                          : () => play(shuffled: true),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -164,9 +198,10 @@ class SongListScreen extends StatelessWidget {
               ),
             if (hits.isEmpty && emptyNote != null && !loading)
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(32),
                 child: Text(
                   emptyNote!,
+                  textAlign: TextAlign.center,
                   style: TextStyle(color: palette.textSecondary),
                 ),
               ),
@@ -181,6 +216,8 @@ class SongListScreen extends StatelessWidget {
                   hit: hit,
                   idPrefix: '$title › Utwór › Menu (⋮)',
                 ),
+                onSwipeRemove: onRemove == null ? null : () => onRemove!(hit),
+                swipeRemoveLabel: removeLabel,
               ),
           ],
         ),

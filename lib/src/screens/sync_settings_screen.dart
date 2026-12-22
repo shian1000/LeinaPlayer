@@ -20,10 +20,10 @@ import '../widgets/themed_icon.dart';
 
 /// The name of each synced function, as Synchronizacja lists it.
 String syncFeatureName(SyncFeature feature) => switch (feature) {
-  SyncFeature.database => l10n.syncSettingsScreenDatabase,
-  SyncFeature.library => l10n.syncSettingsScreenLibrary,
+  SyncFeature.database => l10n.settingsScreenDatabase,
+  SyncFeature.library => l10n.settingsScreenUserLibrary,
   SyncFeature.requests => l10n.syncSettingsScreenRequests,
-  SyncFeature.errorReports => l10n.syncSettingsScreenErrorReports,
+  SyncFeature.errorReports => l10n.settingsScreenErrorReports,
 };
 
 String _sourceName(SyncSource source) => switch (source) {

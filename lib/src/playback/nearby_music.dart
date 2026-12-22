@@ -9,6 +9,7 @@ import '../data/combined_search.dart';
 import '../data/song_recognition.dart';
 import '../data/song_requests.dart';
 import '../l10n.dart';
+import '../data/formats.dart';
 
 /// Android's side (`NearbyMusic.kt`); a fake in tests.
 abstract class NearbyMusicPlatform {
@@ -173,10 +174,9 @@ class NearbyMusic extends ChangeNotifier {
   Duration _interval = defaultInterval;
   Duration get interval => _interval;
 
-  /// Saves into [pickedPlaylistId] rather than a new playlist each time.
+  /// Saves into a playlist the user picked rather than a new playlist each time.
   bool get toPickedPlaylist => _pickedId != null;
   int? _pickedId;
-  int? get pickedPlaylistId => _pickedId;
   String? _pickedName;
   String? get pickedPlaylistName => _pickedName;
 
@@ -340,9 +340,8 @@ class NearbyMusic extends ChangeNotifier {
     final at = _now();
     final created = await createPlaylist(
       l10n.nearbyMusicPlaylistName(
-        '${at.day}.${at.month.toString().padLeft(2, '0')}.${at.year}',
-        '${at.hour.toString().padLeft(2, '0')}:'
-            '${at.minute.toString().padLeft(2, '0')}',
+        '${at.day}.${twoDigits(at.month)}.${at.year}',
+        clockTime(at),
       ),
       hit,
     );

@@ -1,6 +1,7 @@
 # Phone library, search and playback
 
-Covers `lib/src/data/local_library.dart`, `song_catalog.dart`, `combined_search.dart`,
+Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
+`song_catalog_reading.dart`, `song_catalog_matching.dart`), `combined_search.dart`,
 `text_normalizer.dart` and `lib/src/playback/`.
 
 ## Matching phone files to MusicDatabase

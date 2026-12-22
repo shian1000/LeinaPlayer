@@ -101,7 +101,7 @@ class ProfileScreen extends StatelessWidget {
                         loggedIn
                             ? [
                                 if (playlists != null)
-                                  l10n.profileScreenPlaylists(playlists),
+                                  l10n.libraryScreenPlaylistCount(playlists),
                                 if (moods != null)
                                   l10n.profileScreenOwnMoods(moods),
                               ].join(' • ')
@@ -127,7 +127,7 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 8),
           _Row(
             icon: Icons.history,
-            label: l10n.profileScreenRecents,
+            label: l10n.recentsScreenTitle,
             onTap: () => push(const RecentsScreen()),
           ),
           _Row(
@@ -142,7 +142,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           _Row(
             icon: Icons.people_outline,
-            label: l10n.profileScreenFriends,
+            label: l10n.friendsScreenTitle,
             subtitle: friendCount == 0
                 ? l10n.profileScreenFriendsEmpty
                 : l10n.profileScreenFriendsSummary(
@@ -153,7 +153,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           _Row(
             icon: Icons.show_chart,
-            label: l10n.profileScreenListeningStats,
+            label: l10n.listeningStatsScreenTitle,
             onTap: () => push(const ListeningStatsScreen()),
             onLongPress: () =>
                 showFeatureInfo(context, FeatureInfos.listeningStats),
@@ -161,20 +161,20 @@ class ProfileScreen extends StatelessWidget {
           if (scheduled != null)
             _Row(
               icon: Icons.alarm,
-              label: l10n.profileScreenScheduledMusic,
+              label: l10n.scheduledMusicScreenTitle,
               subtitle: scheduledSummary(scheduled),
               onTap: () => push(const ScheduledMusicScreen()),
             ),
           if (nearby != null)
             _Row(
               icon: Icons.hearing,
-              label: l10n.profileScreenNearbyMusic,
+              label: l10n.nearbyMusicScreenTitle,
               subtitle: nearbyMusicSummary(nearby),
               onTap: () => push(const NearbyMusicScreen()),
             ),
           _Row(
             icon: Icons.settings_outlined,
-            label: l10n.profileScreenSettings,
+            label: l10n.settingsScreenTitle,
             onTap: () => push(const SettingsScreen()),
           ),
         ],

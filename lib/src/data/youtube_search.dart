@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -17,6 +16,7 @@ import 'youtube_channel.dart';
 import 'youtube_playlist.dart';
 import 'youtube_titles.dart';
 import 'youtube_video.dart';
+import 'http_send.dart';
 
 export 'youtube_channel.dart';
 export 'youtube_video.dart';
@@ -203,7 +203,7 @@ class YouTubeSearch {
           case YouTubeMethod.ytDlpServer:
             // Needs a search endpoint on MusicDatabase's server, which doesn't exist yet.
             errors.add(
-              '${_methodName(method)}: ${l10n.youtubeSearchNotYetAvailable}',
+              '${_methodName(method)}: ${l10n.youtubeAudioNotYetAvailable}',
             );
             // Not available isn't "offline": leave that to the methods that tried.
             continue;
@@ -303,10 +303,10 @@ class YouTubeSearch {
   };
 
   static String _describe(Object e) => switch (e) {
-    SocketException() || HttpException() => l10n.youtubeSearchNoConnection,
+    SocketException() || HttpException() => l10n.commonNoConnection,
     YouTubeSearchException(:final message) => message,
     // youtube_explode wraps network errors in package:http's ClientException.
-    _ when '$e'.contains('SocketException') => l10n.youtubeSearchNoConnection,
+    _ when '$e'.contains('SocketException') => l10n.commonNoConnection,
     _ => l10n.youtubeSearchError,
   };
 
@@ -473,27 +473,17 @@ class YouTubeSearch {
       'q': query,
       'key': apiKey,
     });
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final request = await client.getUrl(uri);
-      final response = await request.close().timeout(
-        const Duration(seconds: 15),
+    final answer = await httpSend(uri);
+    if (!answer.ok) {
+      throw YouTubeSearchException(
+        answer.status == HttpStatus.forbidden ||
+                answer.status == HttpStatus.badRequest
+            ? l10n.youtubeSearchApiRejected
+            : l10n.spotifyPlaylistHttpResponse(answer.status),
       );
-      final body = await response.transform(utf8.decoder).join();
-      if (response.statusCode != HttpStatus.ok) {
-        throw YouTubeSearchException(
-          response.statusCode == HttpStatus.forbidden ||
-                  response.statusCode == HttpStatus.badRequest
-              ? l10n.youtubeSearchApiRejected
-              : l10n.youtubeSearchHttpStatus(response.statusCode),
-        );
-      }
-      final items = (jsonDecode(body) as Map<String, Object?>)['items'];
-      return (items as List?) ?? const [];
-    } finally {
-      client.close(force: true);
     }
+    final items = (answer.json! as Map<String, Object?>)['items'];
+    return (items as List?) ?? const [];
   }
 
   /// The Data API returns titles HTML-escaped ("Rock &amp; Roll", "Don&#39;t").

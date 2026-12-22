@@ -7,12 +7,9 @@ import '../data/track_ref.dart';
 import '../data/youtube_library.dart';
 import '../l10n.dart';
 import '../playback/playback_queue.dart';
-import '../theme.dart';
-import '../widgets/menu_sheet.dart';
 import '../widgets/playlist_picker.dart';
-import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
-import '../widgets/themed_icon.dart';
+import 'song_list_screen.dart';
 
 /// Biblioteka › Polubione utwory ([LikedSongs]): the songs, newest first. Songs saved "Na
 /// później" are shown only by Home's row of that name, so Biblioteka has no list of them to
@@ -27,94 +24,31 @@ class SavedSongsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final StoredSongList? saved = LikedSongsScope.maybeOf(context);
-    final id = likedSongsLabel;
-    final catalog = SongCatalogScope.of(context);
-    final library = LocalLibraryScope.of(context);
-    final youTube = YouTubeLibraryScope.of(context);
-    final hits = [
-      for (final ref in saved?.songs ?? const <TrackRef>[])
-        resolveTrack(ref, catalog, library, youTube),
-    ];
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(id),
-        actions: [
-          if (hits.isNotEmpty)
-            IconButton(
-              tooltip: l10n.savedSongsScreenMenu,
-              icon: const ThemedIcon(Icons.more_vert),
-              onPressed: () => showMenuSheet(
-                context,
-                idPrefix: '$id › Menu (⋮)',
-                entries: queueAllEntries(
-                  context,
-                  hits,
-                  origin: QueueOrigin(playlistName: id),
-                ),
-              ),
-            ),
-        ],
-      ),
-      body: SongSelectionArea(
-        all: () => {for (final hit in hits) SongSelection.keyOf(hit): hit},
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            if (hits.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  l10n.savedSongsScreenEmpty,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: palette.textSecondary),
-                ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    icon: const ThemedIcon(Icons.play_arrow),
-                    label: Text(l10n.commonPlay),
-                    onPressed: () {
-                      final queue = PlaybackQueueScope.of(context);
-                      runQueueAction(
-                        context,
-                        (onStatus) => queue.start(
-                          hits,
-                          0,
-                          playlistName: id,
-                          onStatus: onStatus,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            for (final (i, hit) in hits.indexed)
-              SongTile(
-                hit: hit,
-                queue: hits,
-                queueIndex: i,
-                playlistName: id,
-                trailing: IconButton(
-                  tooltip: l10n.savedSongsScreenSongMenu,
-                  icon: const ThemedIcon(Icons.more_vert),
-                  onPressed: () => showSongMenu(
-                    context,
-                    hit,
-                    idPrefix: '$id › Utwór › Menu (⋮)',
-                  ),
-                ),
-                onSwipeRemove: saved == null ? null : () => saved.toggle(hit),
-                swipeRemoveLabel: l10n.savedSongsScreenRemoveFrom(id),
-              ),
-          ],
-        ),
-      ),
+    final label = likedSongsLabel;
+    return SongListScreen(
+      title: label,
+      canShuffle: false,
+      emptyNote: l10n.savedSongsScreenEmpty,
+      songs: (context) {
+        final catalog = SongCatalogScope.of(context);
+        final library = LocalLibraryScope.of(context);
+        final youTube = YouTubeLibraryScope.of(context);
+        return [
+          for (final ref in saved?.songs ?? const <TrackRef>[])
+            resolveTrack(ref, catalog, library, youTube),
+        ];
+      },
+      menu: (context, hits) => [
+        if (hits.isNotEmpty)
+          ...queueAllEntries(
+            context,
+            hits,
+            origin: QueueOrigin(playlistName: label),
+          ),
+      ],
+      onRemove: saved?.toggle,
+      removeLabel: l10n.savedSongsScreenRemoveFrom(label),
     );
   }
 }

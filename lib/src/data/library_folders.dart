@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -10,6 +9,7 @@ import 'playlist_library.dart';
 import 'playlist_sync.dart';
 import 'text_normalizer.dart';
 import '../l10n.dart';
+import 'account_sync.dart';
 
 /// How Biblioteka is ordered ("Sortuj wg").
 enum LibrarySort {
@@ -263,14 +263,15 @@ class MoodEntry extends LibraryEntry {
 /// and each folder's own), the filter chip and "Ostatnie" stay on each phone (user's decision).
 ///
 /// An item is in at most one folder; folders don't nest.
-class LibraryFolders extends ChangeNotifier {
-  LibraryFolders({
-    DateTime Function()? now,
-    String? Function()? userName,
-    String? Function()? authToken,
-  }) : _now = now ?? DateTime.now,
-       _userName = userName ?? (() => null),
-       _authToken = authToken ?? (() => null);
+class LibraryFolders extends AccountSync with SyncedItems {
+  LibraryFolders({super.now, super.userName, super.authToken})
+    : super(
+        collection: 'folders',
+        problemNoun: () => l10n.libraryFoldersProblemNoun,
+      );
+
+  @override
+  String get field => 'folders';
 
   static const _foldersKey = 'library.folders';
   static const _sortKey = 'library.sort';
@@ -279,18 +280,6 @@ class LibraryFolders extends ChangeNotifier {
   // Not 'library.filter': older builds left a String there, and reading it as a list throws.
   static const _filtersKey = 'library.filters';
   static const _openedKey = 'library.opened';
-
-  final DateTime Function() _now;
-
-  /// The logged-in MusicDatabase user ([Account]); `null` while logged out.
-  final String? Function() _userName;
-  final String? Function() _authToken;
-
-  /// A folder was changed here, e.g. to send it to MusicDatabase soon.
-  VoidCallback? onChanged;
-
-  /// The server didn't accept [_authToken] (HTTP 401): the user has to log in again.
-  VoidCallback? onUnauthorized;
 
   /// Every account's folders and the deletions not sent yet.
   List<LibraryFolder> _all = const [];
@@ -314,7 +303,7 @@ class LibraryFolders extends ChangeNotifier {
   ];
 
   bool _visible(LibraryFolder f) =>
-      f.deletedAt == null && (f.account == null || f.account == _userName());
+      f.deletedAt == null && (f.account == null || f.account == userName());
 
   LibrarySort get sort => _sort;
 
@@ -412,7 +401,7 @@ class LibraryFolders extends ChangeNotifier {
 
   /// [key] (a playlist, mood or folder) was opened now.
   Future<void> opened(String key) async {
-    _opened = {..._opened, key: _now().millisecondsSinceEpoch};
+    _opened = {..._opened, key: clock().millisecondsSinceEpoch};
     notifyListeners();
     await (await SharedPreferences.getInstance()).setString(
       _openedKey,
@@ -433,12 +422,12 @@ class LibraryFolders extends ChangeNotifier {
       folders.where((f) => f.items.contains(itemKey)).firstOrNull;
 
   Future<LibraryFolder> create(String name) async {
-    final now = _now();
+    final now = clock();
     final folder = LibraryFolder(
       id: newPlaylistUid(),
       name: name.trim(),
       createdAt: now,
-      account: _userName(),
+      account: userName(),
       dirty: true,
     );
     _all = [..._all, folder];
@@ -461,7 +450,7 @@ class LibraryFolders extends ChangeNotifier {
             items: const [],
             refs: const {},
             pending: const [],
-            deletedAt: _now(),
+            deletedAt: clock(),
             dirty: false,
           ),
     ];
@@ -485,7 +474,7 @@ class LibraryFolders extends ChangeNotifier {
   /// Applies [change] to the folders shown; the ones it changed get a new `updated_at` and
   /// wait to be sent.
   Future<void> _update(LibraryFolder Function(LibraryFolder) change) async {
-    final now = _now();
+    final now = clock();
     final before = _all;
     _all = [
       for (final f in _all) _visible(f) ? _touched(f, change(f), now) : f,
@@ -576,7 +565,7 @@ class LibraryFolders extends ChangeNotifier {
 
   /// The phone-only folders become the logged-in account's, sent to MusicDatabase by [sync].
   Future<void> addPhoneOnlyToAccount() async {
-    final user = _userName();
+    final user = userName();
     if (user == null) return;
     _all = [
       for (final f in _all)
@@ -587,139 +576,68 @@ class LibraryFolders extends ChangeNotifier {
     await _changed();
   }
 
-  bool _syncing = false;
-  bool _syncAgain = false;
-  PlaylistSyncResult? _lastSync;
+  /// Best after the playlists and moods, so the folders' items are on the phone.
+  @override
+  Future<String?> syncOn(PlaylistSyncClient client, String user) =>
+      exchange(client, this, user);
 
-  bool get syncing => _syncing;
-
-  /// How the last [sync] went; `null` before the first one.
-  PlaylistSyncResult? get lastSync => _lastSync;
-
-  static String _revisionKey(String user) => 'folders.sync_revision.$user';
-
-  /// Exchanges the logged-in account's folders with MusicDatabase on the first of [servers]
-  /// that answers, like `PlaylistLibrary.sync`: what changed there first (a folder changed here
-  /// too waits — sending it settles which version stays), then deletions and changes made
-  /// here. Best after the playlists and moods, so the folders' items are on the phone.
-  Future<void> sync(List<Uri> servers) async {
-    if (_syncing) {
-      _syncAgain = true;
-      return;
-    }
-    final user = _userName();
-    final token = _authToken();
-    if (user == null || token == null || servers.isEmpty) return;
-    _syncing = true;
+  @override
+  Future<void> finishSync() async {
     notifyListeners();
-    try {
-      do {
-        _syncAgain = false;
-        _lastSync = PlaylistSyncResult(
-          at: _now(),
-          problem: await _syncWith(servers, user, token),
-        );
-      } while (_syncAgain && _userName() == user && _authToken() == token);
-    } finally {
-      _syncing = false;
-      notifyListeners();
-      await _saveFolders();
-    }
+    await _saveFolders();
   }
 
-  Future<String?> _syncWith(
-    List<Uri> servers,
+  @override
+  Future<void> takeChanges(
+    List<Map<String, Object?>> remotes,
     String user,
-    String token,
   ) async {
-    String? problem;
-    for (final server in servers) {
-      final client = PlaylistSyncClient(
-        server,
-        user,
-        token,
-        collection: 'folders',
-      );
-      try {
-        return await _syncOn(client, user);
-      } on _SyncStopped catch (e) {
-        return e.problem;
-      } catch (e) {
-        debugPrint('Folder sync on $server failed: $e');
-        problem = l10n.libraryFoldersNoConnection;
-      } finally {
-        client.close();
-      }
-    }
-    return problem;
-  }
-
-  Future<String?> _syncOn(PlaylistSyncClient client, String user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final since = prefs.getInt(_revisionKey(user)) ?? 0;
-    var answer = await client.changedSince(since);
-    _check(answer);
-    var changes = answer.body! as Map<String, Object?>;
-    // The counter went back (the account's data was restored or made again): fetch it all.
-    if ((changes['revision']! as int) < since) {
-      answer = await client.changedSince(0);
-      _check(answer);
-      changes = answer.body! as Map<String, Object?>;
-    }
-    for (final folder in changes['folders']! as List) {
-      final remote = folder as Map<String, Object?>;
+    for (final remote in remotes) {
       final local = _all.where((f) => f.id == remote['uid']).firstOrNull;
       if (local != null && (local.dirty || local.deletedAt != null)) continue;
       _applyRemote(remote, user);
     }
     await _saveFolders();
     notifyListeners();
-    await prefs.setInt(_revisionKey(user), changes['revision']! as int);
+  }
 
-    String? problem;
-    for (final folder in [
-      for (final f in _all)
-        if (f.account == user && f.deletedAt != null) f,
-    ]) {
-      final answer = await client.delete(
-        folder.id,
-        folder.revision,
-        folder.deletedAt!.millisecondsSinceEpoch,
-      );
-      problem ??= _check(answer, keepGoing: true);
-      if (answer.body is! Map) continue;
-      final remote = answer.body! as Map<String, Object?>;
-      if (remote['deleted'] == true) {
-        _all = [
-          for (final f in _all)
-            if (f.id != folder.id || f.account != user) f,
-        ];
-      } else {
-        _applyRemote(remote, user);
-      }
-    }
-    for (final folder in [
-      for (final f in _all)
-        if (f.account == user && f.dirty && f.deletedAt == null) f,
-    ]) {
-      final answer = await client.put(folder.id, _toJson(folder));
-      problem ??= _check(answer, keepGoing: true);
-      if (answer.body is! Map) continue;
-      final remote = answer.body! as Map<String, Object?>;
+  @override
+  List<OutgoingItem> deletionsToSend(String user) => [
+    for (final f in _all)
+      if (f.account == user)
+        if (f.deletedAt case final deletedAt?)
+          OutgoingItem.deleted(
+            f.id,
+            f.revision,
+            deletedAt.millisecondsSinceEpoch,
+          ),
+  ];
+
+  @override
+  List<OutgoingItem> changesToSend(String user) => [
+    for (final f in _all)
+      if (f.account == user && f.dirty && f.deletedAt == null)
+        OutgoingItem.changed(_toJson(f), local: f),
+  ];
+
+  @override
+  Future<void> takeAnswer(
+    Map<String, Object?> remote,
+    String user,
+    OutgoingItem sent,
+  ) async {
+    if (sent.local case final LibraryFolder folder) {
       final now = _all.where((f) => f.id == folder.id).firstOrNull;
-      if (now == null) continue;
-      // Changed again here while this was being sent: the answer's revision is the base the
-      // newer change goes with next time; its items would undo that change.
+      if (now == null) return;
       if (remote['deleted'] != true &&
           (now.updatedAt != folder.updatedAt ||
               now.deletedAt != null ||
               !listEquals(now.items, folder.items))) {
         _replace(folder.id, now.copyWith(revision: remote['revision']! as int));
-        continue;
+        return;
       }
-      _applyRemote(remote, user);
     }
-    return problem;
+    _applyRemote(remote, user);
   }
 
   void _replace(String id, LibraryFolder? folder) => _all = [
@@ -797,25 +715,6 @@ class LibraryFolders extends ChangeNotifier {
     };
   }
 
-  /// Throws [_SyncStopped] for answers that end this sync and returns the problem of one
-  /// folder's answer otherwise; `null` when it went.
-  String? _check(SyncAnswer answer, {bool keepGoing = false}) {
-    switch (answer.status) {
-      case HttpStatus.ok || HttpStatus.conflict when answer.body is Map:
-        return null;
-      case HttpStatus.unauthorized:
-        onUnauthorized?.call();
-        throw _SyncStopped(l10n.libraryFoldersLoginRejected);
-      case HttpStatus.serviceUnavailable:
-        throw _SyncStopped(l10n.libraryFoldersServerUnavailable);
-      case HttpStatus.notFound when !keepGoing:
-        throw _SyncStopped(l10n.libraryFoldersNotSupported);
-    }
-    final problem = l10n.libraryFoldersRejected(answer.status);
-    if (keepGoing) return problem;
-    throw _SyncStopped(problem);
-  }
-
   /// Biblioteka's rows: [playlists] and [moods] not in a folder, plus the folders with what's in
   /// them of these. A folder with none of them is left out unless [keepEmptyFolders] (a filter
   /// passes [playlists] or [moods] only, and shows just the folders holding those). Sorted by
@@ -890,13 +789,6 @@ class LibraryFolders extends ChangeNotifier {
     ].nonNulls;
     return times.isEmpty ? null : times.reduce((a, b) => a.isAfter(b) ? a : b);
   }
-}
-
-/// An answer that ends a [LibraryFolders.sync] early, with why (Polish, for display).
-class _SyncStopped implements Exception {
-  const _SyncStopped(this.problem);
-
-  final String problem;
 }
 
 class LibraryFoldersScope extends InheritedNotifier<LibraryFolders> {

@@ -71,25 +71,12 @@ class BackupScreen extends StatelessWidget {
       return;
     }
     if (!context.mounted) return;
-    final sure =
-        await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: Text(l10n.backupScreenRestoreTitle),
-            content: Text(l10n.backupScreenRestoreBody(_when(info.createdAt))),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(l10n.commonCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(l10n.backupScreenRestore),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final sure = await confirmDialog(
+      context,
+      title: l10n.backupScreenRestoreTitle,
+      text: l10n.backupScreenRestoreBody(_when(info.createdAt)),
+      yes: l10n.backupScreenRestore,
+    );
     if (!sure) return;
     try {
       await backup.stage(bytes);

@@ -9,15 +9,6 @@ import '../widgets/feature_info.dart';
 import 'feature_infos.dart';
 import '../widgets/themed_icon.dart';
 
-/// Short name of a playback method for lists ("1. Pamięć podręczna, 2. NewPipe, ...").
-String shortPlaybackLabel(YouTubePlaybackMethod m) => switch (m) {
-  YouTubePlaybackMethod.cache => l10n.youtubePlaybackScreenCache,
-  YouTubePlaybackMethod.newPipe => 'NewPipe',
-  YouTubePlaybackMethod.explode => 'youtube_explode',
-  YouTubePlaybackMethod.ytDlpServer => 'yt-dlp',
-  YouTubePlaybackMethod.youtubeApp => l10n.youtubePlaybackScreenYouTubeApp,
-};
-
 /// "Ustawienia › Odtwarzanie › Źródła › YouTube": which ways of playing a YouTube
 /// video are used, and in what order (drag to reorder). The first switched-on one that works
 /// plays the video.

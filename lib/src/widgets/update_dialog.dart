@@ -76,8 +76,6 @@ Future<void> showUpdateDialog(
     mode: LaunchMode.externalApplication,
   );
   if (!opened) {
-    messenger?.showSnackBar(
-      SnackBar(content: Text(l10n.updateDialogBrowserFailed)),
-    );
+    messenger?.showSnackBar(SnackBar(content: Text(l10n.commonBrowserFailed)));
   }
 }

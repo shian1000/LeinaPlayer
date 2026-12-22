@@ -11,6 +11,7 @@ import 'package:sqflite/sqflite.dart';
 import '../app_name.dart';
 import '../l10n.dart';
 import 'local_library.dart';
+import 'formats.dart';
 
 /// "Kopia zapasowa" (sharing checklist 4.1): everything the user made on the phone in one `.zip`
 /// they keep themselves (sent through the share sheet: Drive, e-mail, a computer) and restore
@@ -361,8 +362,7 @@ class UserBackup extends ChangeNotifier {
   }
 
   static String _stamp(DateTime t) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${t.year}-${two(t.month)}-${two(t.day)}_${two(t.hour)}${two(t.minute)}';
+    return '${isoDay(t)}_${twoDigits(t.hour)}${twoDigits(t.minute)}';
   }
 }
 

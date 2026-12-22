@@ -543,7 +543,7 @@ class LaterLinks extends ItemSync {
   };
 
   DateTime _now() =>
-      DateTime.fromMillisecondsSinceEpoch(now().millisecondsSinceEpoch);
+      DateTime.fromMillisecondsSinceEpoch(clock().millisecondsSinceEpoch);
 
   Future<void> _change(LaterLink link, Map<String, Object?> fields) async {
     await _store.updateLink(link.id, {
@@ -847,37 +847,10 @@ Future<LinkDescription?> describeLink(
   }
 }
 
-/// The songs a saved link stands for, for "Dodaj do kolejki" / "Odtwórz jako następny": the
+/// The songs a link stands for, for "Dodaj do kolejki" / "Odtwórz jako następny": the
 /// song of a video or track, or every track of a playlist or album (read the way a preview of
 /// it is, nothing saved to Biblioteka). [name] / [youTubeListId]: the playlist's, for the queue.
 /// Throws [YouTubeSearchException] / [SpotifyException] when it can't be read.
-Future<
-  ({List<SearchHit> hits, String? name, String? youTubeListId, bool album})
->
-songsForLaterLink(
-  LaterLink link, {
-  required SongCatalog catalog,
-  required LocalLibrary library,
-  required YouTubeLibrary youTube,
-  required PlaylistLibrary playlists,
-  required YouTubeSearch search,
-  required YouTubePlaylists youTubePlaylists,
-  required SpotifyPlaylists spotify,
-  required SourceSettings settings,
-}) => songsForLink(
-  link.url,
-  link.service,
-  catalog: catalog,
-  library: library,
-  youTube: youTube,
-  playlists: playlists,
-  search: search,
-  youTubePlaylists: youTubePlaylists,
-  spotify: spotify,
-  settings: settings,
-);
-
-/// [songsForLaterLink] for any link.
 Future<
   ({List<SearchHit> hits, String? name, String? youTubeListId, bool album})
 >

@@ -103,7 +103,7 @@ class _MoodScreenState extends State<MoodScreen> {
           IconButton(
             tooltip: _query == null
                 ? l10n.moodScreenSearch
-                : l10n.moodScreenCloseSearch,
+                : l10n.commonCloseSearch,
             icon: ThemedIcon(_query == null ? Icons.search : Icons.close),
             onPressed: () =>
                 setState(() => _query = _query == null ? '' : null),
@@ -143,7 +143,7 @@ class _MoodScreenState extends State<MoodScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${mood.global ? l10n.moodScreenGlobalMood : l10n.moodScreenOwnMood} • '
+                          '${mood.global ? l10n.homeScreenGlobalMood : l10n.homeScreenOwnMood} • '
                           '${l10n.songsCount(hits.length)}',
                           style: TextStyle(color: palette.textSecondary),
                         ),
@@ -206,7 +206,7 @@ class _MoodScreenState extends State<MoodScreen> {
                 playlistName: mood.name,
                 moodKey: mood.key,
                 trailing: IconButton(
-                  tooltip: l10n.moodScreenSongMenu,
+                  tooltip: l10n.commonSongMenu,
                   icon: const ThemedIcon(Icons.more_vert),
                   onPressed: () => _showSongMenu(context, mood, hit, editable),
                 ),
@@ -232,27 +232,23 @@ class _MoodScreenState extends State<MoodScreen> {
         title: mood.name,
         copyText: mood.name,
         subtitle: mood.global
-            ? l10n.moodScreenGlobalMood
-            : l10n.moodScreenOwnMood,
+            ? l10n.homeScreenGlobalMood
+            : l10n.homeScreenOwnMood,
       ),
       entries: [
         if (hits.isNotEmpty) ...[
           MenuSheetEntry(
             Icons.queue_music,
-            l10n.moodScreenAddToQueue,
+            l10n.commonAddToQueue,
             onTap: () => queueSongs(context, hits, next: false, origin: origin),
           ),
           MenuSheetEntry(
             Icons.playlist_play,
-            l10n.moodScreenPlayNext,
+            l10n.commonPlayNext,
             onTap: () => queueSongs(context, hits, next: true, origin: origin),
           ),
           ?moodForAllEntry(context, hits, title: mood.name),
-          ?playlistMenuEntry(
-            context,
-            hits,
-            label: l10n.moodScreenAddToPlaylist,
-          ),
+          ?playlistMenuEntry(context, hits, label: l10n.commonAddToPlaylist),
         ],
         ?moveToFolderEntry(context, mood.key),
         ...customCoverEntries(
@@ -273,7 +269,7 @@ class _MoodScreenState extends State<MoodScreen> {
           ),
           MenuSheetEntry(
             Icons.edit_outlined,
-            l10n.moodScreenRename,
+            l10n.commonRename,
             onTap: () => _rename(context, mood),
           ),
           MenuSheetEntry(
@@ -345,28 +341,15 @@ class _MoodScreenState extends State<MoodScreen> {
     final moods = MoodLibraryScope.of(context);
     final folders = LibraryFoldersScope.maybeOf(context);
     final navigator = Navigator.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.moodScreenDeleteTitle),
-        content: Text(
-          mood.phoneOnly
-              ? l10n.moodScreenDeletePhoneOnly(mood.name)
-              : l10n.moodScreenDeleteSynced(mood.name),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.commonDelete),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: l10n.moodScreenDeleteTitle,
+      text: mood.phoneOnly
+          ? l10n.moodScreenDeletePhoneOnly(mood.name)
+          : l10n.moodScreenDeleteSynced(mood.name),
+      yes: l10n.commonDelete,
     );
-    if (!(confirmed ?? false)) return;
+    if (!confirmed) return;
     await moods.delete(mood);
     await folders?.move(mood.key, null);
     navigator.pop();

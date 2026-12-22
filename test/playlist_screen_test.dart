@@ -95,6 +95,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// [testWidgets] that ends only once the playlists' loading in the background has: names
+  /// looked up in an isolate load them again, and [tearDown] closes and deletes their database.
+  void testLibrary(String description, WidgetTesterCallback body) =>
+      testWidgets(description, (tester) async {
+        await body(tester);
+        var done = false;
+        unawaited(
+          catalog
+              .namesLookedUp()
+              .then((_) => playlists.load())
+              .then((_) => done = true),
+        );
+        await pumpUntil(tester, () => done);
+      });
+
   /// Waits until the outbox has done what was asked of it so far — the request button's check
   /// whether every track was asked for among it ([Outbox.allSongsRequested] runs in turn).
   Future<void> outboxChecked(WidgetTester tester) async {
@@ -240,7 +255,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Biblioteka\'s search finds the songs of its playlists, '
+  testLibrary('Biblioteka\'s search finds the songs of its playlists, '
       'from 3 characters or Enter', (tester) async {
     await pumpLibrary(tester);
     await tester.tap(find.byTooltip('Utwórz (+)'));
@@ -285,7 +300,7 @@ void main() {
     await settle(tester, until: find.text('Utwór'));
   });
 
-  testWidgets('import a YouTube playlist and open it from Biblioteka', (
+  testLibrary('import a YouTube playlist and open it from Biblioteka', (
     tester,
   ) async {
     await pumpLibrary(tester);
@@ -448,7 +463,7 @@ void main() {
     );
   }
 
-  testWidgets('a track saved before music.db had its song is in the database '
+  testLibrary('a track saved before music.db had its song is in the database '
       'by its title and artist', (tester) async {
     await pumpLibrary(
       tester,
@@ -464,7 +479,8 @@ void main() {
       },
     );
     await tester.tap(find.text('Do auta'));
-    await settle(tester, until: find.text('Pusty'));
+    // The track after it is below the screen, so not built.
+    await settle(tester, until: find.text('Utwór'));
     expect(find.byTooltip('Spoza bazy danych'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Menu playlisty (⋮)'));
@@ -516,7 +532,8 @@ void main() {
 
   Future<void> openMissingTracks(WidgetTester tester, Finder until) async {
     await tester.tap(find.text('Do auta'));
-    await settle(tester, until: find.text('Odrzucony'));
+    // The track after it is below the screen, so not built.
+    await settle(tester, until: find.text('Utwór'));
     await tester.tap(find.byTooltip('Menu playlisty (⋮)'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -531,7 +548,7 @@ void main() {
     await settle(tester, until: until);
   }
 
-  testWidgets('a track MusicDatabase rejected is left out of the tracks not in '
+  testLibrary('a track MusicDatabase rejected is left out of the tracks not in '
       'the database, behind a line that shows it', (tester) async {
     await pumpLibrary(
       tester,
@@ -573,7 +590,7 @@ void main() {
     expect(requests.map((r) => r.title), ['Utwór']);
   });
 
-  testWidgets('when every track not in the database was rejected, the rest '
+  testLibrary('when every track not in the database was rejected, the rest '
       'are in the database and nothing is left to ask for', (tester) async {
     await pumpLibrary(
       tester,
@@ -600,7 +617,7 @@ void main() {
     expect(find.text('Odrzucony'), findsOneWidget);
   });
 
-  testWidgets('"Poproś MusicDatabase o dodanie" is shown while a track not '
+  testLibrary('"Poproś MusicDatabase o dodanie" is shown while a track not '
       'rejected is still to be asked for, and counts the ones asked '
       'before', (tester) async {
     await pumpLibrary(
@@ -632,7 +649,7 @@ void main() {
     expect(find.text('Poproś MusicDatabase o dodanie'), findsNothing);
   });
 
-  testWidgets('with every track not rejected asked for already, no button', (
+  testLibrary('with every track not rejected asked for already, no button', (
     tester,
   ) async {
     await pumpLibrary(
@@ -655,7 +672,7 @@ void main() {
     expect(find.text('Poproś MusicDatabase o dodanie'), findsNothing);
   });
 
-  testWidgets(
+  testLibrary(
     'holding a track ticks it; Back unticks; the ticked tracks go to a new '
     'playlist',
     (tester) async {
@@ -706,7 +723,7 @@ void main() {
     },
   );
 
-  testWidgets('a playlist made on the phone: Sortuj, Edytuj and Dodaj', (
+  testLibrary('a playlist made on the phone: Sortuj, Edytuj and Dodaj', (
     tester,
   ) async {
     // Every track on screen at once, under the playlist's header.
@@ -796,7 +813,7 @@ void main() {
     expect(shown(), ['California Dreaming', 'Małomiasteczkowy', 'Pusty']);
   });
 
-  testWidgets('Polubione utwory lists liked songs; a song is unliked from '
+  testLibrary('Polubione utwory lists liked songs; a song is unliked from '
       '⋮ › Dodaj do playlisty', (tester) async {
     await pumpLibrary(
       tester,
@@ -826,7 +843,7 @@ void main() {
     expect(find.text('Lubiany'), findsNothing);
   });
 
-  testWidgets('⋮ › Dodaj do playlisty marks the playlists already holding the '
+  testLibrary('⋮ › Dodaj do playlisty marks the playlists already holding the '
       'song', (tester) async {
     await pumpLibrary(
       tester,
@@ -872,7 +889,7 @@ void main() {
     expect(playlists.byId(held.id)!.trackCount, 0);
   });
 
-  testWidgets('Dodaj do playlisty shows the playlists of a Biblioteka folder '
+  testLibrary('Dodaj do playlisty shows the playlists of a Biblioteka folder '
       'under it', (tester) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
@@ -939,9 +956,13 @@ void main() {
     );
   });
 
-  testWidgets('a song taken out through its menu leaves the open playlist', (
+  testLibrary('a song taken out through its menu leaves the open playlist', (
     tester,
   ) async {
+    // The menu's playlists are below a phone-sized test screen.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpLibrary(
       tester,
       before: () => playlists.create('Moja', [
@@ -969,10 +990,11 @@ void main() {
     await settle(tester, until: find.text('Usunięto z playlisty „Moja”'));
 
     await pumpUntil(tester, () => find.text('Pierwszy').evaluate().isEmpty);
+    expect(find.text('Pierwszy'), findsNothing);
     expect(find.text('Drugi'), findsOneWidget);
   });
 
-  testWidgets('taking a song out leaves the list where it was, not at the '
+  testLibrary('taking a song out leaves the list where it was, not at the '
       'bookmark', (tester) async {
     final songs = [
       for (var i = 0; i < 60; i++)
@@ -1009,7 +1031,7 @@ void main() {
     expect(tester.getTopLeft(anchor).dy, before);
   });
 
-  testWidgets('an imported playlist can be sorted and added to, not edited', (
+  testLibrary('an imported playlist can be sorted and added to, not edited', (
     tester,
   ) async {
     await pumpLibrary(tester, before: importDoAuta);
@@ -1023,7 +1045,7 @@ void main() {
     expect(find.text('Ostatnio dodane'), findsNothing);
   });
 
-  testWidgets('the song last played from a playlist has a bookmark, found '
+  testLibrary('the song last played from a playlist has a bookmark, found '
       'again when it has moved', (tester) async {
     await pumpLibrary(tester, before: importDoAuta);
     final bookmark = find.byTooltip('Ostatnio odtwarzany z tej playlisty');
@@ -1056,7 +1078,7 @@ void main() {
     expect(bookmark, findsOneWidget);
   });
 
-  testWidgets('⋮ › Zmień nazwę renames the playlist', (tester) async {
+  testLibrary('⋮ › Zmień nazwę renames the playlist', (tester) async {
     await pumpLibrary(tester, before: importDoAuta);
     await tester.tap(find.text('Do auta'));
     await settle(tester, until: find.text('Utwór'));
@@ -1074,7 +1096,7 @@ void main() {
     expect(playlists.playlists.single.name, 'W trasę');
   });
 
-  testWidgets('Biblioteka highlights the playlist the playing song was queued '
+  testLibrary('Biblioteka highlights the playlist the playing song was queued '
       'from', (tester) async {
     await pumpLibrary(tester, before: importDoAuta);
     final title = find.descendant(
@@ -1106,7 +1128,7 @@ void main() {
     expect(find.byType(PlayingBars), findsOneWidget);
   });
 
-  testWidgets(
+  testLibrary(
     'Biblioteka: filter chips narrow the list together and are remembered; the '
     'search ignores them',
     (tester) async {
@@ -1166,7 +1188,7 @@ void main() {
     },
   );
 
-  testWidgets('Biblioteka: a playlist moved into a new folder shows only inside it; sorting '
+  testLibrary('Biblioteka: a playlist moved into a new folder shows only inside it; sorting '
       'is remembered', (tester) async {
     await pumpLibrary(tester, before: importDoAuta);
 
@@ -1229,7 +1251,7 @@ void main() {
     expect(reloaded.sort, LibrarySort.alphabetical);
   });
 
-  testWidgets(
+  testLibrary(
     'a playlist made on the phone is shared after making it on YouTube',
     (tester) async {
       await pumpLibrary(
@@ -1283,7 +1305,7 @@ void main() {
     },
   );
 
-  testWidgets(
+  testLibrary(
     'a playlist from a song list file: the reading confirmed, songs and an '
     'album from music.db, an album it lacks asked for, a line not read left out',
     (tester) async {

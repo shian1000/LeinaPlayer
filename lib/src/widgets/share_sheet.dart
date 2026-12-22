@@ -152,7 +152,7 @@ Future<void> showLinkShareSheet(
     options: [
       ShareOption(
         icon: Icons.link,
-        label: l10n.shareSheetCopyLink,
+        label: l10n.commonCopyLink,
         onTap: link == null
             ? null
             : () async {
@@ -177,7 +177,7 @@ Future<void> showLinkShareSheet(
               ? Icons.smart_display_outlined
               : Icons.graphic_eq,
           label: target == ShareTarget.youtube
-              ? l10n.shareSheetOpenInYouTube
+              ? l10n.commonOpenInYouTube
               : l10n.shareSheetOpenInSpotify,
           onTap: () async {
             final opened = target == ShareTarget.youtube
@@ -289,7 +289,7 @@ Future<void> showAlbumShareSheet(
     options: [
       ShareOption(
         icon: Icons.link,
-        label: l10n.shareSheetCopyLink,
+        label: l10n.commonCopyLink,
         onTap: link == null
             ? null
             : () async {

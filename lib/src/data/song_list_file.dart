@@ -15,10 +15,7 @@ class SongListFileException implements Exception {
   String toString() => message;
 }
 
-/// The extensions "Dodaj z pliku" reads.
-const songListFileExtensions = ['txt', 'csv', 'tsv', 'xlsx', 'docx'];
-
-/// The rows of a song list file ([songListFileExtensions]), each as its cells: a text file's
+/// The rows of a song list file (.txt, .csv, .tsv, .xlsx, .docx), each as its cells: a text file's
 /// lines split at tabs, a CSV's fields, an Excel file's first sheet with a gap's cell left
 /// empty, a Word document's paragraphs (a tab splits cells, a line break starts a row) and table
 /// rows. Throws [SongListFileException] for anything else, and for the old `.doc` / `.xls`.

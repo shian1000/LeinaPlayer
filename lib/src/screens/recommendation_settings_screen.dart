@@ -223,24 +223,13 @@ class _RecommendationSettingsScreenState
   );
 
   Future<void> _reset(String question, Future<void> Function() reset) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.recommendationSettingsResetTitle),
-        content: Text(question),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.recommendationSettingsResetConfirm),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: l10n.commonAreYouSure,
+      text: question,
+      yes: l10n.recommendationSettingsResetConfirm,
     );
-    if (sure == true) await reset();
+    if (sure) await reset();
   }
 
   Widget _resetTile(String question, Future<void> Function() reset) => ListTile(

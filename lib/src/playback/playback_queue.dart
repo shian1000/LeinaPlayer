@@ -13,7 +13,6 @@ import '../data/discover_deck.dart';
 import '../l10n.dart';
 import 'player_controller.dart';
 import 'track_player.dart';
-import '../data/album_covers.dart';
 
 /// A song that started playing from the queue, for the history and the listening stats;
 /// [playlistId] / [playlistName] are set when it played as part of a playlist, [moodKey] as part
@@ -1136,18 +1135,10 @@ class PlaybackQueue extends ChangeNotifier {
   /// want of a connection).
   NowPlaying shown(QueueEntry entry) {
     final hit = entry.hit;
-    return NowPlaying(
-      title: hit.title,
-      artist: hit.artistLabel,
-      titleLatin: hit.titleLatin,
-      artistLatin: hit.artistLatin,
-      language: hit.mainSong?.language,
-      coverOf: hit.coverOf,
-      version: hit.version,
+    return NowPlaying.of(
+      hit,
       source: hit.onPhone ? hit.phoneFiles.first.filePath : '',
       youtubeVideoId: hit.onPhone ? null : hit.youtubeVideoId,
-      coverSeed: hit.coverSeed,
-      cover: CoverRequest.of(hit),
       playlistName: entry.origin?.playlistName,
       searchQuery: entry.origin?.searchQuery,
     );

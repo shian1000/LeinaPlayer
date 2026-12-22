@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'combined_search.dart';
+import 'kept_hits.dart';
 import 'local_library.dart';
 import 'song_catalog.dart';
 import 'youtube_library.dart';
@@ -48,12 +49,18 @@ class SmartPlaylist {
     SongCatalog catalog,
     LocalLibrary library,
     YouTubeLibrary youTube,
-  ) => searchEverywhere(
-    value,
+  ) => keptHits(
+    ('smart playlist', field, value),
     catalog,
     library,
-    youTube: youTube,
-    fields: {field},
+    youTube,
+    () => searchEverywhere(
+      value,
+      catalog,
+      library,
+      youTube: youTube,
+      fields: {field},
+    ),
   );
 }
 

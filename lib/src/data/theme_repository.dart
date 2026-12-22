@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -7,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../app_icons.dart';
 import '../theme.dart';
 import '../theme_suggestions.dart';
+import 'http_send.dart';
 
 /// The newest file format this version understands; anything newer is left out of the browser.
 const supportedThemeFormat = 1;
@@ -227,25 +227,12 @@ class ThemeRepository {
   final Uri _base;
   final Future<Uint8List> Function(Uri url, int limit) _download;
 
-  static Future<Uint8List> _get(Uri url, int limit) async {
-    final client = HttpClient()..connectionTimeout = _timeout;
-    try {
-      final response = await (await client.getUrl(url)).close();
-      if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('HTTP ${response.statusCode}', uri: url);
-      }
-      final bytes = BytesBuilder(copy: false);
-      await for (final chunk in response.timeout(_timeout)) {
-        bytes.add(chunk);
-        if (bytes.length > limit) {
-          throw HttpException('File too large', uri: url);
-        }
-      }
-      return bytes.takeBytes();
-    } finally {
-      client.close(force: true);
-    }
-  }
+  static Future<Uint8List> _get(Uri url, int limit) async => (await httpSend(
+    url,
+    connectTimeout: _timeout,
+    timeout: _timeout,
+    limit: limit,
+  )).orThrow().bytes;
 
   /// A listing this version can't read is left out, so one bad entry doesn't hide the rest.
   Future<List<ThemeListing>> fetchIndex() async {

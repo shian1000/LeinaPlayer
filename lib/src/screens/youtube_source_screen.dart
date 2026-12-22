@@ -41,7 +41,7 @@ class YouTubeSourceScreen extends StatelessWidget {
       YouTubeMethod.newPipe =>
         newPipeSearch
             ? l10n.youtubeSourceScreenNewPipeNote
-            : l10n.youtubeSourceScreenAndroidOnly,
+            : l10n.youtubePlaybackScreenAndroidOnly,
       YouTubeMethod.explode => l10n.youtubeSourceScreenExplodeNote,
       YouTubeMethod.ytDlpServer => l10n.youtubeSourceScreenServerNote,
       YouTubeMethod.api =>

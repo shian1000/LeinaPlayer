@@ -56,9 +56,9 @@ List<_TabSpec> get _tabs => [
     Icons.auto_awesome_outlined,
     Icons.auto_awesome,
   ),
-  _TabSpec(l10n.appShellTabSearch, Icons.search, Icons.search),
+  _TabSpec(l10n.searchScreenTitle, Icons.search, Icons.search),
   _TabSpec(
-    l10n.appShellTabLibrary,
+    l10n.libraryScreenTitle,
     Icons.library_music_outlined,
     Icons.library_music,
   ),

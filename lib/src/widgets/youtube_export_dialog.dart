@@ -251,7 +251,7 @@ class _YouTubeExportDialogState extends State<_YouTubeExportDialog> {
             Navigator.of(context).pop();
             openInYouTube(youTubePlaylistUri(result.playlistId));
           },
-          child: Text(l10n.youtubeExportDialogOpen),
+          child: Text(l10n.commonOpenInYouTube),
         ),
       ],
     );

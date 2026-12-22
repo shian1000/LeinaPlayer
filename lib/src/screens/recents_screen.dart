@@ -103,7 +103,7 @@ class _RecentsScreenState extends State<RecentsScreen> {
   PreferredSizeWidget _searchBar(AppPalette palette) => AppBar(
     backgroundColor: palette.background,
     leading: IconButton(
-      tooltip: l10n.recentsScreenCloseSearch,
+      tooltip: l10n.commonCloseSearch,
       icon: const ThemedIcon(Icons.arrow_back),
       onPressed: () => Navigator.of(context).pop(),
     ),
@@ -123,7 +123,7 @@ class _RecentsScreenState extends State<RecentsScreen> {
         SearchEverywhereButton(query: _query.text),
       if (_query.text.isNotEmpty)
         IconButton(
-          tooltip: l10n.recentsScreenClear,
+          tooltip: l10n.commonClear,
           icon: const ThemedIcon(Icons.close),
           onPressed: () => setState(_query.clear),
         ),
@@ -157,7 +157,7 @@ class _RecentsScreenState extends State<RecentsScreen> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            l10n.recentsScreenNoResults(_query.text.trim()),
+            l10n.commonNoResultsFor(_query.text.trim()),
             textAlign: TextAlign.center,
             style: TextStyle(color: context.palette.textSecondary),
           ),
@@ -208,7 +208,7 @@ class _RecentsScreenState extends State<RecentsScreen> {
                   onPressed: days.isEmpty ? null : _startSearch,
                 ),
                 IconButton(
-                  tooltip: l10n.recentsScreenClearHistory,
+                  tooltip: l10n.historySettingsScreenClear,
                   icon: const ThemedIcon(Icons.delete_outline),
                   onPressed: days.isEmpty
                       ? null

@@ -10,6 +10,7 @@ import '../data/album_covers.dart';
 import '../widgets/scrolling_text.dart';
 import '../widgets/song_cover.dart';
 import '../widgets/themed_icon.dart';
+import '../data/formats.dart';
 
 /// "Ustawienia › Odtwarzanie › Źródła › Telefon" — folders on the phone that hold music, the
 /// scan that records their files in the phone's `local.db`, and the files not yet in
@@ -242,7 +243,7 @@ class _PendingSongsScreenState extends State<PendingSongsScreen> {
                 title: ScrollingText(song.title),
                 subtitle: ScrollingText(
                   [
-                    song.artist ?? l10n.localMusicScreenUnknownArtist,
+                    song.artist ?? l10n.commonUnknownArtist,
                     song.fileName,
                   ].join(' • '),
                   maxLines: 2,
@@ -257,6 +258,5 @@ class _PendingSongsScreenState extends State<PendingSongsScreen> {
 }
 
 String _formatDate(DateTime d) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(d.day)}.${two(d.month)}.${d.year}, ${two(d.hour)}:${two(d.minute)}';
+  return '${dottedDay(d)}, ${clockTime(d)}';
 }

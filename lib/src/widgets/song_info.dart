@@ -24,6 +24,7 @@ import 'common.dart';
 import 'song_tile.dart';
 import 'themed_icon.dart';
 import '../screens/artist_screen.dart';
+import '../data/formats.dart';
 
 /// "Wyświetl informacje o utworze" from a song's menu: the same [SongInfoCard] as under the
 /// full player, in a sheet that can be dragged up to the whole screen.
@@ -686,7 +687,7 @@ class _SongInfoCardState extends State<SongInfoCard> {
       children: [
         if (asOtherArtist != null)
           _ChoiceOption(
-            l10n.songInfoOnlyThisSong,
+            l10n.outboxContentsScreenOnlyThisSong,
             l10n.songInfoOnlyThisSongNote(typed),
             onPressed: () => Navigator.of(context).pop(false),
           ),
@@ -835,13 +836,8 @@ class _SongInfoCardState extends State<SongInfoCard> {
     if (later == null || catalog == null) return null;
     final from = later.recommendersOf(hit, catalog.current);
     if (from.isEmpty) return null;
-    String two(int n) => n.toString().padLeft(2, '0');
     return _Section(l10n.songInfoSectionRecommendedBy, [
-      for (final f in from)
-        _Field(
-          f.person.name,
-          '${two(f.at.day)}.${two(f.at.month)}.${f.at.year}',
-        ),
+      for (final f in from) _Field(f.person.name, dottedDay(f.at)),
     ]);
   }
 

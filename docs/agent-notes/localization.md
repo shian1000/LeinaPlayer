@@ -43,6 +43,9 @@ Something built once and kept (a `static final` list of labels, a text in a fiel
   `commonSave`, `commonDelete`, `commonUndo`, `commonRetry`, `commonAdd`, `commonPlay`,
   `commonOk`, `commonClose`, `commonWorkInProgress` — "Work in progress :)", English on purpose,
   shown by `showWorkInProgress`); use them only where the word means the same everywhere.
+- Look for the text in `app_pl.arb` before adding a key. One meaning is one key: a setting's name
+  is also its word in Ustawienia's search and its screen's title. Same word, other meaning or
+  grammar ("Album" as a kind, a field, a heading) stays separate.
 - Placeholders are `{name}`, declared in `@key` with a `type` (`String`, `int`, `double`).
   Numbers are pasted as they are (`$count`), no locale formatting.
 - Counts are ICU plurals with the number inside, never a word picked in code by the number:

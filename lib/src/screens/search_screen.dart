@@ -7,6 +7,7 @@ import '../data/combined_search.dart';
 import '../data/language_codes.dart';
 import '../data/listening_log.dart';
 import '../data/listening_stats.dart';
+import '../data/kept_hits.dart';
 import '../data/local_library.dart';
 import '../data/moods.dart';
 import '../data/song_catalog.dart';
@@ -227,6 +228,7 @@ List<Widget> _browseGroups(BuildContext context) {
               subtitle: l10n.searchScreenDecadeSubtitle,
               songs: (context) => hitsWhere(
                 context,
+                ('decade', decade),
                 (song) => song.year != null && song.year! ~/ 10 * 10 == decade,
                 fullAlbums: false,
               ),
@@ -245,6 +247,7 @@ List<Widget> _browseGroups(BuildContext context) {
               subtitle: l10n.searchScreenLanguageSubtitle,
               songs: (context) => hitsWhere(
                 context,
+                ('language', language),
                 (song) => song.language == language,
                 fullAlbums: false,
               ),
@@ -252,7 +255,7 @@ List<Widget> _browseGroups(BuildContext context) {
           ),
       ]),
     if (countries.isNotEmpty)
-      group(l10n.searchScreenCountries, [
+      group(l10n.listeningStatsScreenCountries, [
         for (final MapEntry(key: country, value: count) in biggest(countries))
           _CategoryTile(
             name: country,
@@ -263,6 +266,7 @@ List<Widget> _browseGroups(BuildContext context) {
               subtitle: l10n.searchScreenCountrySubtitle,
               songs: (context) => hitsWhere(
                 context,
+                ('country', country),
                 (song) => song.countries.contains(country),
                 fullAlbums: false,
               ),
@@ -273,23 +277,28 @@ List<Widget> _browseGroups(BuildContext context) {
 }
 
 /// music.db's songs passing [test], as rows, by title; without full albums
-/// ([CatalogSong.isFullAlbum]) unless [fullAlbums].
+/// ([CatalogSong.isFullAlbum]) unless [fullAlbums]. Kept under [key] ([keptHits]).
 List<SearchHit> hitsWhere(
   BuildContext context,
+  Object key,
   bool Function(CatalogSong song) test, {
   bool fullAlbums = true,
 }) {
   final catalog = SongCatalogScope.of(context);
   final library = LocalLibraryScope.of(context);
   final youTube = YouTubeLibraryScope.of(context);
-  return [
-    for (final song in catalog.songs)
-      if ((fullAlbums || !song.isFullAlbum) && test(song))
-        withPhoneYouTube(
-          SearchHit.main(song, library.filesOf(song.id)),
-          youTube,
-        ),
-  ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  return keptHits(('songs where', key), catalog, library, youTube, () {
+    final hits = [
+      for (final song in catalog.songs)
+        if ((fullAlbums || !song.isFullAlbum) && test(song))
+          withPhoneYouTube(
+            SearchHit.main(song, library.filesOf(song.id)),
+            youTube,
+          ),
+    ];
+    final titles = {for (final hit in hits) hit: hit.title.toLowerCase()};
+    return hits..sort((a, b) => titles[a]!.compareTo(titles[b]!));
+  });
 }
 
 /// "Odkryj coś nowego": up to six of music.db's genres (`songs.genre`), another draw each day.
@@ -319,6 +328,7 @@ Future<void> openGenreSongs(BuildContext context, String genre) =>
       subtitle: l10n.searchScreenGenreSubtitle,
       songs: (context) => hitsWhere(
         context,
+        ('genre', genre),
         (song) => song.genres.contains(genre),
         fullAlbums: false,
       ),
@@ -338,8 +348,10 @@ List<Widget> _otherCategories(BuildContext context) {
           final library = LocalLibraryScope.of(context);
           final youTube = YouTubeLibraryScope.of(context);
           // MusicDatabase numbers songs as they're added.
-          final newest = [...SongCatalogScope.of(context).songs]
-            ..sort((a, b) => b.id.compareTo(a.id));
+          final newest = SongCatalogScope.of(context).derived(
+            #newestFirst,
+            (songs) => [...songs]..sort((a, b) => b.id.compareTo(a.id)),
+          );
           return [
             for (final song in newest.take(_newestCount))
               withPhoneYouTube(
@@ -357,7 +369,8 @@ List<Widget> _otherCategories(BuildContext context) {
           context,
           title: l10n.searchScreenFullAlbums,
           subtitle: l10n.searchScreenFullAlbumsSubtitle,
-          songs: (context) => hitsWhere(context, (song) => song.isFullAlbum),
+          songs: (context) =>
+              hitsWhere(context, #fullAlbums, (song) => song.isFullAlbum),
         ),
       ),
     _CategoryTile(
@@ -371,8 +384,11 @@ List<Widget> _otherCategories(BuildContext context) {
           context,
           title: l10n.searchScreenNoMood,
           subtitle: l10n.searchScreenNoMoodSubtitle,
-          songs: (context) =>
-              hitsWhere(context, (song) => moods.moodKeysOf(song.id).isEmpty),
+          songs: (context) => hitsWhere(
+            context,
+            #noMood,
+            (song) => moods.moodKeysOf(song.id).isEmpty,
+          ),
         ),
       ),
     _CategoryTile(
@@ -381,8 +397,11 @@ List<Widget> _otherCategories(BuildContext context) {
         context,
         title: l10n.searchScreenNoYouTubeLink,
         subtitle: l10n.searchScreenNoYouTubeLinkSubtitle,
-        songs: (context) =>
-            hitsWhere(context, (song) => song.youTube == YouTubeLink.unknown),
+        songs: (context) => hitsWhere(
+          context,
+          #noYouTubeLink,
+          (song) => song.youTube == YouTubeLink.unknown,
+        ),
       ),
     ),
     _CategoryTile(
@@ -513,7 +532,7 @@ class _CategoryTile extends StatelessWidget {
                   ),
                   if (count != null)
                     Text(
-                      l10n.searchScreenSongCount(count!),
+                      l10n.libraryScreenArtistSongs(count!),
                       style: const TextStyle(fontSize: AppFontSize.small),
                     ),
                 ],

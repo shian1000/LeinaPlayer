@@ -31,7 +31,7 @@ Future<void> showCreateSheet(BuildContext context, {required String idPrefix}) {
           submenu: () => [
             MenuSheetEntry(
               Icons.add,
-              l10n.createSheetNewMood,
+              l10n.moodSheetNewMood,
               onTap: () => createMood(context),
             ),
             MenuSheetEntry(

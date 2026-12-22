@@ -503,7 +503,7 @@ class _DiscoverCard extends StatelessWidget {
                           ),
                         _SideButton(
                           icon: Icons.share_outlined,
-                          label: l10n.discoverScreenShare,
+                          label: l10n.commonShare,
                           onTap: () =>
                               showSongShareSheet(context, hit, idPrefix: _id),
                         ),

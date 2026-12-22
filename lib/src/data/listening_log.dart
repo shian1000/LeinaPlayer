@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -6,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../l10n.dart';
+import 'account_sync.dart';
 import 'playlist_sync.dart';
 
 /// Where a listened song played from.
@@ -136,15 +136,12 @@ class Listen {
 /// [ADR 0012](../../../docs/decisions/0012-listening-stats.md)): plays are only ever added or
 /// listened to longer, so the longer time wins and nothing conflicts. Plays made while nobody
 /// is logged in go to the next account that logs in.
-class ListeningLog extends ChangeNotifier {
-  ListeningLog(
-    this._database, {
-    String? Function()? userName,
-    String? Function()? authToken,
-    DateTime Function()? now,
-  }) : _userName = userName ?? (() => null),
-       _authToken = authToken ?? (() => null),
-       _now = now ?? DateTime.now;
+class ListeningLog extends AccountSync {
+  ListeningLog(this._database, {super.userName, super.authToken, super.now})
+    : super(
+        collection: 'listens',
+        problemNoun: () => l10n.listeningLogProblemNoun,
+      );
 
   /// The listened time of the current play is written after this much more of it (and when it
   /// ends, or the app goes to the background), so a killed app loses little.
@@ -157,12 +154,6 @@ class ListeningLog extends ChangeNotifier {
   static const unsentForSync = 20;
 
   final Future<Database> Function() _database;
-  final String? Function() _userName;
-  final String? Function() _authToken;
-  final DateTime Function() _now;
-
-  /// MusicDatabase no longer accepts the login.
-  VoidCallback? onUnauthorized;
 
   /// Enough plays wait to go to MusicDatabase.
   VoidCallback? onManyUnsent;
@@ -202,8 +193,8 @@ class ListeningLog extends ChangeNotifier {
     final ended = finish();
     final listen = _current = Listen(
       uid: newPlaylistUid(),
-      account: _userName(),
-      startedAt: _now(),
+      account: userName(),
+      startedAt: clock(),
       title: title,
       artist: artist,
       album: album,
@@ -302,71 +293,10 @@ class ListeningLog extends ChangeNotifier {
     ];
   }
 
-  bool _syncing = false;
-  bool _syncAgain = false;
-  PlaylistSyncResult? _lastSync;
-
-  bool get syncing => _syncing;
-
-  /// How the last [sync] went; `null` before the first one.
-  PlaylistSyncResult? get lastSync => _lastSync;
-
-  static String _revisionKey(String user) => 'listens.sync_revision.$user';
-
-  /// Exchanges plays with the logged-in account on the first of [servers] that answers: the
-  /// ones other phones sent first, then this phone's new ones and longer listened times.
-  Future<void> sync(List<Uri> servers) async {
-    if (_syncing) {
-      _syncAgain = true;
-      return;
-    }
-    final user = _userName();
-    final token = _authToken();
-    if (user == null || token == null || servers.isEmpty) return;
-    _syncing = true;
-    notifyListeners();
-    try {
-      do {
-        _syncAgain = false;
-        _lastSync = PlaylistSyncResult(
-          at: _now(),
-          problem: await _syncWith(servers, user, token),
-        );
-      } while (_syncAgain && _userName() == user && _authToken() == token);
-    } finally {
-      _syncing = false;
-      notifyListeners();
-    }
-  }
-
-  Future<String?> _syncWith(
-    List<Uri> servers,
-    String user,
-    String token,
-  ) async {
-    String? problem;
-    for (final server in servers) {
-      final client = PlaylistSyncClient(
-        server,
-        user,
-        token,
-        collection: 'listens',
-      );
-      try {
-        return await _syncOn(client, user);
-      } on _SyncStopped catch (e) {
-        return e.problem;
-      } catch (e) {
-        debugPrint('Listening stats sync on $server failed: $e');
-        problem = l10n.listeningLogNoConnection;
-      } finally {
-        client.close();
-      }
-    }
-    return problem;
-  }
-
-  Future<String?> _syncOn(PlaylistSyncClient client, String user) async {
+  /// The plays other phones sent come first, then this phone's new ones and longer listened
+  /// times go, in batches.
+  @override
+  Future<String?> syncOn(PlaylistSyncClient client, String user) async {
     await _writes;
     final db = await _database();
     await db.update('listens', {'account': user}, where: 'account IS NULL');
@@ -375,13 +305,14 @@ class ListeningLog extends ChangeNotifier {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final known = prefs.getInt(_revisionKey(user)) ?? 0;
+    final revisionKey = 'listens.sync_revision.$user';
+    final known = prefs.getInt(revisionKey) ?? 0;
     var since = known;
     var restarted = false;
     while (true) {
-      final changes = _check(
-        await client.changedSince(since, limit: batchSize),
-      );
+      final answer = await client.changedSince(since, limit: batchSize);
+      checkAnswer(answer);
+      final changes = answer.body! as Map<String, Object?>;
       final revision = changes['revision']! as int;
       // The counter went back (the account's data was restored or made again): fetch it all.
       if (!restarted && since == known && revision < known) {
@@ -391,7 +322,7 @@ class ListeningLog extends ChangeNotifier {
       }
       await _store(db, changes['listens']! as List, user);
       since = revision;
-      await prefs.setInt(_revisionKey(user), since);
+      await prefs.setInt(revisionKey, since);
       if (changes['more'] != true) break;
     }
     notifyListeners();
@@ -413,7 +344,7 @@ class ListeningLog extends ChangeNotifier {
           else
             Listen.fromRow(row),
       ];
-      _check(
+      checkAnswer(
         await client.post({
           'listens': [for (final l in listens) l.toWire()],
         }),
@@ -463,30 +394,6 @@ class ListeningLog extends ChangeNotifier {
       }
     }
   }
-
-  /// The answer's JSON, or throws [_SyncStopped] with why the sync can't go on.
-  Map<String, Object?> _check(SyncAnswer answer) {
-    final body = answer.body;
-    switch (answer.status) {
-      case HttpStatus.ok when body is Map<String, Object?>:
-        return body;
-      case HttpStatus.unauthorized:
-        onUnauthorized?.call();
-        throw _SyncStopped(l10n.listeningLogUnauthorized);
-      case HttpStatus.serviceUnavailable:
-        throw _SyncStopped(l10n.listeningLogServerUnavailable);
-      case HttpStatus.notFound:
-        throw _SyncStopped(l10n.listeningLogNotSupported);
-    }
-    throw _SyncStopped(l10n.listeningLogRejected(answer.status));
-  }
-}
-
-/// An answer that ends a [ListeningLog.sync] early, with why (Polish, for display).
-class _SyncStopped implements Exception {
-  const _SyncStopped(this.problem);
-
-  final String problem;
 }
 
 /// Makes the [ListeningLog] reachable from any screen.

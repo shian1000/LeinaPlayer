@@ -8,6 +8,7 @@ import '../app_name.dart';
 import 'app_updates.dart';
 import 'error_log.dart';
 import 'perf_log.dart';
+import 'formats.dart';
 
 /// Which phone a report comes from; `null` fields when Android doesn't say (or not Android).
 typedef DeviceInfo = ({String? manufacturer, String? model, String? android});
@@ -47,11 +48,10 @@ String problemReport({
   String commit = const String.fromEnvironment('GIT_COMMIT'),
 }) {
   final universal = isUniversalApk(package.buildNumber);
-  String two(int n) => n.toString().padLeft(2, '0');
   final lines = [
     'Raport problemu — $appName',
-    'Utworzony: ${at.year}-${two(at.month)}-${two(at.day)} '
-        '${two(at.hour)}:${two(at.minute)}',
+    'Utworzony: ${isoDay(at)} '
+        '${clockTime(at)}',
     '',
     'Wersja: ${package.version}, kompilacja ${buildNumberOf(package.buildNumber)}'
         '${commit.isEmpty ? '' : ', $commit'}'
@@ -79,11 +79,10 @@ String problemReport({
 
 /// [report] as a `.txt` in the app's temporary folder, for "Udostępnij".
 Future<File> saveProblemReport(String report, DateTime at) async {
-  String two(int n) => n.toString().padLeft(2, '0');
   final dir = await getTemporaryDirectory();
   final file = File(
-    '${dir.path}/leina-player-raport-${at.year}-${two(at.month)}-${two(at.day)}_'
-    '${two(at.hour)}-${two(at.minute)}.txt',
+    '${dir.path}/leina-player-raport-${isoDay(at)}_'
+    '${twoDigits(at.hour)}-${twoDigits(at.minute)}.txt',
   );
   await file.writeAsString(report, flush: true);
   return file;

@@ -122,7 +122,7 @@ class _ThemeBrowserScreenState extends State<ThemeBrowserScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: palette.surface,
-        title: Text(l10n.themeBrowserScreenTitle),
+        title: Text(l10n.appearanceDownloadTheme),
       ),
       body: switch ((listings, _error)) {
         (_, final String error) => Center(

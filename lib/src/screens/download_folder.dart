@@ -11,6 +11,7 @@ import '../playback/downloads.dart';
 import '../theme.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/themed_icon.dart';
+import '../widgets/common.dart';
 
 /// [path] as the user knows it: the phone's own storage and an SD card by name.
 String shownDownloadFolder(String path) => path
@@ -124,24 +125,12 @@ class DownloadFolderTile extends StatelessWidget {
   }
 
   static Future<bool> _askForAccess(BuildContext context) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.downloadFolderAccessTitle),
-          content: Text(l10n.downloadFolderAccessText(appName)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.commonCancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.downloadFolderContinue),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+      await confirmDialog(
+        context,
+        title: l10n.downloadFolderAccessTitle,
+        text: l10n.downloadFolderAccessText(appName),
+        yes: l10n.downloadFolderContinue,
+      );
 
   /// Saves [folder] and moves the songs downloaded so far there, showing how far it got.
   Future<void> _apply(BuildContext context, String? folder) async {

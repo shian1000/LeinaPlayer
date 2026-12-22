@@ -28,8 +28,7 @@ typedef SyncAnswer = ({int status, Object? body});
 /// ([ADR 0007](../../../docs/decisions/0007-playlist-sync.md); the server side is MusicDatabase's
 /// `docs/handoffs/playlists-for-musicdatabaseapp.md`), or — with [collection] `moods` — their
 /// moods, which follow the same rules ([ADR 0008](../../../docs/decisions/0008-moods.md)). Only
-/// HTTP: what to send and what to do with the answers is [PlaylistLibrary.sync]'s and
-/// `MoodLibrary.sync`'s.
+/// HTTP: what to send and what to do with the answers is `AccountSync`'s.
 class PlaylistSyncClient {
   PlaylistSyncClient(
     this.server,
@@ -38,6 +37,18 @@ class PlaylistSyncClient {
     this.collection = 'playlists',
   }) : _client = ServerTrust.instance.client()
          ..connectionTimeout = connectTimeout;
+
+  PlaylistSyncClient._(
+    this.server,
+    this.userName,
+    this.token,
+    this.collection,
+    this._client,
+  );
+
+  /// The same connection (closed together with this one) for another [collection].
+  PlaylistSyncClient forCollection(String collection) =>
+      PlaylistSyncClient._(server, userName, token, collection, _client);
 
   static const connectTimeout = Duration(seconds: 8);
 
@@ -207,7 +218,7 @@ Future<void> fetchCovers(
   }
 }
 
-/// How the last [PlaylistLibrary.sync] went.
+/// How the last `AccountSync.sync` went.
 class PlaylistSyncResult {
   const PlaylistSyncResult({required this.at, this.problem});
 

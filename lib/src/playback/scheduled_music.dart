@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/track_ref.dart';
+import '../data/formats.dart';
 
 /// What a scheduled start plays.
 sealed class ScheduledSource {
@@ -173,8 +174,7 @@ class ScheduledTime {
   /// The weekdays it repeats on ([DateTime.weekday]); empty: once, then off.
   Set<int> days = {};
 
-  String get label =>
-      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  String get label => '${twoDigits(hour)}:${twoDigits(minute)}';
 
   bool get isOn => enabled && nextAt != null;
 

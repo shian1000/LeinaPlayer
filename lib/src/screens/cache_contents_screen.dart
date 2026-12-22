@@ -10,6 +10,7 @@ import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/song_names.dart';
 import '../widgets/themed_icon.dart';
+import '../data/formats.dart';
 
 /// "Pamięć podręczna › Zajęte miejsce": the songs in the cache, most recently played first.
 /// Tapping one plays it and then the rest of the list (all from the phone, so offline too); ⊖
@@ -60,7 +61,6 @@ class _CacheContentsScreenState extends State<CacheContentsScreen> {
           _titles[e.videoId],
         ),
     ];
-    String mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
     return Scaffold(
       appBar: AppBar(
@@ -78,7 +78,7 @@ class _CacheContentsScreenState extends State<CacheContentsScreen> {
                     ? l10n.cacheContentsScreenEmpty
                     : l10n.cacheContentsScreenSummary(
                         entries.length,
-                        mb(library.cachedBytes),
+                        megabytes(library.cachedBytes),
                       ),
                 style: TextStyle(
                   color: palette.textSecondary,
@@ -93,7 +93,7 @@ class _CacheContentsScreenState extends State<CacheContentsScreen> {
                 queue: hits,
                 queueIndex: i,
                 subtitle:
-                    '${hits[i].shownArtist(context)} • ${mb(entry.sizeBytes)} MB',
+                    '${hits[i].shownArtist(context)} • ${megabytes(entry.sizeBytes)} MB',
                 trailing: IconButton(
                   tooltip: l10n.cacheContentsScreenRemove,
                   icon: ThemedIcon(

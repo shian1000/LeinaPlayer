@@ -320,7 +320,9 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   `PlayerPanel` — what a tap on the full player's cover shows (`player_panel.dart`, parts like `LcdDisplay`, `SpectrumAnalyser` and `EqualizerPanel`); `equalizer_bands.dart` — Korektor's upright sliders and its presets menu (`showEqualizerPresets`); `ScrollingText` — a text that slides when it does not fit; `showShareSheet` in `share_sheet.dart`; `sleep_timer_sheet.dart` — "Wyłącznik czasowy"; `lyrics_panel.dart` — the lyrics card under the full player and its full screen; `trim_sheet.dart` — "Ustaw początek i koniec" and `trimmed_track.dart` — a slider track with a trim's cut parts greyed out; `KeepScreenOn` — the screen kept on while it's shown (the lyrics' full screen; `ScreenBridge` in `MainActivity.kt`); `update_dialog.dart` — "Dostępna nowa wersja"; `feature_info.dart` — the long-press explanation sheet (`showFeatureInfo`, texts in `screens/feature_infos.dart`); `song_names.dart` — `shownTitle` / `shownArtist` /
   `shownAlbum`, a song's names as screens show them, with the Latin form when switched on).
 - `lib/src/data/` — data: downloading MusicDatabase's files from a server or GitHub (`database_sync.dart`), each synced function's sources and their order (`sync_sources.dart`), reading
-  `music.db` and `files.db` (`song_catalog.dart`), the phone's `local.db` and folder scan (`local_library.dart`),
+  `music.db` and `files.db` (`song_catalog.dart`: the catalog and its search; its parts
+  `song_catalog_reading.dart` — the SQL, in an isolate — and `song_catalog_matching.dart` — which
+  song names from elsewhere are, its `_by…` steps tried from the surest to the loosest), the phone's `local.db` and folder scan (`local_library.dart`),
   search over both (`combined_search.dart`), Biblioteka's songs for its search (`library_songs.dart`), requests for MusicDatabase waiting to be sent, and their `.zip` packages
   (`outbox.dart`), the logged-in MusicDatabase user (`account.dart`), YouTube and Spotify links given to the app
   (`incoming_links.dart`, `video_link.dart`), links saved for later from the link sheet
@@ -390,6 +392,17 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
 - Prefer `StatelessWidget`/`StatefulWidget` composition over premature abstraction. Do not
   introduce a state-management package (Provider, Riverpod, Bloc, etc.) or a networking layer
   until there is an actual feature that needs it.
+- Before writing a helper, look for it: `confirmDialog`, `ChoiceTile` (`widgets/common.dart`),
+  `SongListScreen` / `RadioListScreen` (a screen that is a list of songs), `httpSend`
+  (`http_send.dart`, one HTTP request with timeouts and a size limit), `formats.dart` (dates,
+  times, megabytes), `NowPlaying.of(hit, …)`.
+- Data synced with the account extends `AccountSync` (`account_sync.dart`: running a sync, its
+  problems and messages); items sent one by one also mix in `SyncedItems`, with `SyncedTable` for
+  rows of `local.db`. In `main.dart` it gets a `_syncOf(…)` job; listeners go through `_listen`,
+  a scope into `_scopes`, a load or save nobody waits for into `_attempt`.
+- A list of songs a `build` works out goes through `keptHits` (`kept_hits.dart`: kept until
+  music.db, the phone's files, YouTube matches or the given `basis` change), never recomputed on
+  each rebuild; a notifier's change such lists don't depend on is `notifyUncounted()`.
 - App-wide state is a `ChangeNotifier` created in `main.dart` and exposed through an
   `InheritedNotifier` scope (`RecommendationSettingsScope`, `ArtistChannelsScope`, `ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
   `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `HomeLayoutScope`,
@@ -597,6 +610,11 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   (in the test's fake time) moves only while frames are pumped: wait for it with `pumpUntil`,
   never `runAsync(() => thatFuture)` (it hangs), and let it finish before `tearDown` deletes
   its files (else "disk I/O error" after the test, only with the whole suite running).
+- A wait whose text never comes doesn't fail: `pumpUntil` gives up after 30 s and the test goes on.
+  A list's row below the 800×600 test screen is never built, and a `tap` on something off screen
+  only prints a warning — one test "removed" a song that way for weeks without removing it. Wait
+  for a row that is on the screen (or set a taller `tester.view.physicalSize`), and `expect` the
+  change itself after the wait; a passing test that takes over 30 s is this.
 - After `tester.scrollUntilVisible(…)` call `await tester.pump()` before tapping what it found:
   it ends with an `ensureVisible` jump but draws no frame, so `tap` aims where the last drag left
   the widget. Where that is can depend on the screen's content — the listening stats test

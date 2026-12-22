@@ -5,14 +5,12 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import '../data/combined_search.dart';
-import '../data/cover_credit.dart';
 import '../data/database_sync.dart';
 import '../data/download_files.dart';
 import '../data/mp3_conversion.dart';
 import '../data/outbox.dart';
 import '../data/server_downloads.dart';
 import '../data/song_catalog.dart';
-import '../data/version_names.dart';
 import '../data/song_requests.dart';
 import '../data/source_settings.dart';
 import '../data/youtube_audio.dart';
@@ -324,17 +322,9 @@ class TrackPlayer {
         if (await _phoneFileGone(file)) {
           failure = l10n.trackPlayerPhoneFileGone(file.split('/').last);
         } else if (await player.play(
-          NowPlaying(
-            title: hit.title,
-            artist: hit.artistLabel,
-            titleLatin: hit.titleLatin,
-            artistLatin: hit.artistLatin,
-            language: hit.mainSong?.language,
-            coverOf: hit.coverOf,
-            version: hit.version,
+          NowPlaying.of(
+            hit,
             source: file,
-            coverSeed: hit.coverSeed,
-            cover: CoverRequest.of(hit),
             searchQuery: searchQuery,
             playlistName: playlistName,
           ),
@@ -358,22 +348,13 @@ class TrackPlayer {
             : PlayOutcome.failed(failure);
       case PlaybackSource.youtube:
         return playVideo(
-          videoId: hit.youtubeVideoId!,
-          title: hit.title,
-          artist: hit.artistLabel,
-          titleLatin: hit.titleLatin,
-          artistLatin: hit.artistLatin,
-          language: hit.mainSong?.language,
-          coverOf: hit.coverOf,
-          version: hit.version,
-          coverSeed: hit.coverSeed,
-          cover: CoverRequest.of(hit),
+          hit,
+          hit.youtubeVideoId!,
           searchQuery: searchQuery,
           playlistName: playlistName,
           allowExternal: allowExternal,
           onStatus: onStatus,
           externalUri: youTubeUri(hit, listId: youTubeListId),
-          hit: hit,
         );
       case null:
         if (!settings.enabledSources.contains(PlaybackSource.youtube)) {
@@ -423,18 +404,10 @@ class TrackPlayer {
     String? playlistName,
     void Function(String status)? onStatus,
   }) async {
-    NowPlaying track(String source) => NowPlaying(
-      title: hit.title,
-      artist: hit.artistLabel,
-      titleLatin: hit.titleLatin,
-      artistLatin: hit.artistLatin,
-      language: hit.mainSong?.language,
-      coverOf: hit.coverOf,
-      version: hit.version,
+    NowPlaying track(String source) => NowPlaying.of(
+      hit,
       source: source,
       serverFileId: file.id,
-      coverSeed: hit.coverSeed,
-      cover: CoverRequest.of(hit),
       searchQuery: searchQuery,
       playlistName: playlistName,
     );
@@ -501,22 +474,13 @@ class TrackPlayer {
       return PlayOutcome.failed(l10n.trackPlayerNoConfidentMatch);
     }
     return playVideo(
-      videoId: video.id,
-      title: hit.title,
-      artist: hit.artistLabel,
-      titleLatin: hit.titleLatin,
-      artistLatin: hit.artistLatin,
-      language: hit.mainSong?.language,
-      coverOf: hit.coverOf,
-      version: hit.version,
-      coverSeed: hit.coverSeed,
-      cover: CoverRequest.of(hit),
+      hit,
+      video.id,
       searchQuery: searchQuery,
       playlistName: playlistName,
       allowExternal: allowExternal,
       onStatus: onStatus,
       foundVideo: video,
-      hit: hit,
     );
   }
 
@@ -867,24 +831,15 @@ class TrackPlayer {
   }
 
   /// A YouTube video, with the user's playback methods in their order.
-  Future<PlayOutcome> playVideo({
-    required String videoId,
-    required String title,
-    required String artist,
-    String? titleLatin,
-    String? artistLatin,
-    String? language,
-    CoverOf? coverOf,
-    SongVersion? version,
-    required String coverSeed,
-    CoverRequest? cover,
+  Future<PlayOutcome> playVideo(
+    SearchHit hit,
+    String videoId, {
     String? searchQuery,
     String? playlistName,
     bool allowExternal = true,
     void Function(String status)? onStatus,
     YouTubeVideo? foundVideo,
     Uri? externalUri,
-    SearchHit? hit,
   }) async {
     YouTubeVideo? standIn;
     final playback = YouTubePlayback(
@@ -897,17 +852,10 @@ class TrackPlayer {
     try {
       final via = await playback.play(
         videoId,
-        (videoId, source, {streamQuality}) => NowPlaying(
-          title: title,
-          artist: artist,
-          titleLatin: titleLatin,
-          artistLatin: artistLatin,
-          language: language,
-          coverOf: coverOf,
-          version: version,
+        (videoId, source, {streamQuality}) => NowPlaying.of(
+          hit,
           source: source,
-          coverSeed: coverSeed,
-          cover: cover?.withVideo(videoId),
+          cover: CoverRequest.of(hit).withVideo(videoId),
           searchQuery: searchQuery,
           playlistName: playlistName,
           youtubeVideoId: videoId,
@@ -917,7 +865,7 @@ class TrackPlayer {
         onStatus: onStatus,
         allowExternal: allowExternal,
         externalUri: externalUri,
-        findStandIn: hit == null || !settings.ageRestrictedStandIn
+        findStandIn: !settings.ageRestrictedStandIn
             ? null
             : () async {
                 final known = youTubeLibrary.standInFor(videoId);

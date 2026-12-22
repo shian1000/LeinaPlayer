@@ -7,6 +7,7 @@ import 'network_errors.dart';
 import 'playlist_library.dart';
 import 'playlist_search.dart';
 import '../l10n.dart';
+import 'http_send.dart';
 
 /// One track of a Spotify playlist, as the public embed page lists it.
 class SpotifyTrack {
@@ -395,7 +396,7 @@ class SpotifyPlaylists {
 
   static String _describe(Object e) => switch (e) {
     SpotifyException(:final message) => message,
-    _ when isNetworkError(e) => l10n.spotifyPlaylistErrorNoConnection,
+    _ when isNetworkError(e) => l10n.commonNoConnection,
     _ => l10n.spotifyPlaylistErrorGeneric,
   };
 
@@ -854,61 +855,31 @@ List<FoundPlaylist> parseSpotifyWebSearch(String body) {
 /// The body of [uri]'s page; after redirects (short links), the final address comes first, so
 /// [parseSpotifyLink] can find what it points at in it as well as in the page.
 Future<String> _httpGetText(Uri uri) async {
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 10)
-    // Asks as a phone's browser would: the pages were only checked that way.
-    ..userAgent =
-        'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
-        'Chrome/130.0 Mobile Safari/537.36';
-  try {
-    final request = await client.getUrl(uri);
-    final response = await request.close().timeout(const Duration(seconds: 15));
-    if (response.statusCode == HttpStatus.notFound) {
-      throw SpotifyException(l10n.spotifyPlaylistNotFound);
-    }
-    if (response.statusCode != HttpStatus.ok) {
-      throw SpotifyException(
-        l10n.spotifyPlaylistHttpError(response.statusCode),
-      );
-    }
-    final finalUri = response.redirects.isEmpty
-        ? uri
-        : uri.resolveUri(response.redirects.last.location);
-    final body = await response
-        .transform(utf8.decoder)
-        .join()
-        .timeout(const Duration(seconds: 15));
-    return '$finalUri\n$body';
-  } finally {
-    client.close(force: true);
+  final answer = await httpSend(uri, userAgent: _browser);
+  if (answer.status == HttpStatus.notFound) {
+    throw SpotifyException(l10n.spotifyPlaylistNotFound);
   }
+  if (!answer.ok) {
+    throw SpotifyException(l10n.spotifyPlaylistHttpError(answer.status));
+  }
+  return '${answer.uri}\n${answer.text}';
 }
+
+// Asks as a phone's browser would: the pages were only checked that way.
+const _browser =
+    'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
+    'Chrome/130.0 Mobile Safari/537.36';
 
 Future<HttpReply> _httpCall(
   Uri uri, {
   Map<String, String> headers = const {},
   String? body,
 }) async {
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 10)
-    ..userAgent =
-        'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
-        'Chrome/130.0 Mobile Safari/537.36';
-  try {
-    final request = body == null
-        ? await client.getUrl(uri)
-        : await client.postUrl(uri);
-    headers.forEach(request.headers.set);
-    if (body != null) request.add(utf8.encode(body));
-    final response = await request.close().timeout(const Duration(seconds: 15));
-    return (
-      status: response.statusCode,
-      body: await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(const Duration(seconds: 20)),
-    );
-  } finally {
-    client.close(force: true);
-  }
+  final answer = await httpSend(
+    uri,
+    headers: headers,
+    body: body,
+    userAgent: _browser,
+  );
+  return (status: answer.status, body: answer.text);
 }

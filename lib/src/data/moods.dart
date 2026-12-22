@@ -4,14 +4,15 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 
 import '../l10n.dart';
+import 'account_sync.dart';
 import 'combined_search.dart';
 import 'custom_covers.dart';
 import 'database_sync.dart';
+import 'kept_hits.dart';
 import 'local_library.dart';
 import 'playlist_library.dart';
 import 'playlist_sync.dart';
@@ -116,20 +117,18 @@ PlaylistTrack _moodTrackOf(SearchHit hit) => PlaylistTrack(
 /// The user's own moods also hold songs music.db doesn't have ([Mood.tracks], `tracks` in the
 /// sync; tag.db can only hold `songs.id`, so global moods can't). Once [catalog] has such a song
 /// it moves to [Mood.songIds] by itself.
-class MoodLibrary extends ChangeNotifier {
+class MoodLibrary extends AccountSync {
   MoodLibrary(
     this._database,
     this._sync, {
-    DateTime Function()? now,
-    String? Function()? userName,
-    String? Function()? authToken,
+    super.now,
+    super.userName,
+    super.authToken,
     bool Function()? canEditGlobal,
     this.covers,
     this.catalog,
-  }) : _now = now ?? DateTime.now,
-       _userName = userName ?? (() => null),
-       _authToken = authToken ?? (() => null),
-       _canEditGlobal = canEditGlobal ?? (() => false) {
+  }) : _canEditGlobal = canEditGlobal ?? (() => false),
+       super(collection: 'moods', problemNoun: () => l10n.moodsProblemNoun) {
     _sync.addListener(_onSyncChanged);
     catalog?.addListener(_onCatalogChanged);
   }
@@ -140,9 +139,6 @@ class MoodLibrary extends ChangeNotifier {
 
   final Future<Database> Function() _database;
   final DatabaseSync _sync;
-  final DateTime Function() _now;
-  final String? Function() _userName;
-  final String? Function() _authToken;
   final bool Function() _canEditGlobal;
 
   /// Where cover pictures are kept, sent from and downloaded to; `null` in tests without them.
@@ -150,12 +146,6 @@ class MoodLibrary extends ChangeNotifier {
 
   /// Recognises songs of [Mood.tracks]; `null` in tests that don't need it.
   final SongCatalog? catalog;
-
-  /// A mood was changed here, e.g. to send it to MusicDatabase soon.
-  VoidCallback? onChanged;
-
-  /// The server didn't accept [_authToken] (HTTP 401): the user has to log in again.
-  VoidCallback? onUnauthorized;
 
   /// MusicDatabase refused a global mood change for lack of this permission (revoked since
   /// the phone last asked).
@@ -178,10 +168,10 @@ class MoodLibrary extends ChangeNotifier {
   List<Mood> get globalMoods => _globalMoods;
 
   /// A MusicDatabase user is logged in, so they can have moods of their own.
-  bool get loggedIn => _userName() != null;
+  bool get loggedIn => userName() != null;
 
   /// May add songs to global moods and take them out.
-  bool get canEditGlobal => _userName() != null && _canEditGlobal();
+  bool get canEditGlobal => userName() != null && _canEditGlobal();
 
   /// The same mood as now loaded (or `null` when it's gone), e.g. for a screen showing it.
   Mood? current(Mood mood) => [
@@ -361,7 +351,7 @@ class MoodLibrary extends ChangeNotifier {
       'global_mood_changes',
       where: 'sent_at IS NOT NULL',
     );
-    final keepUntil = _now().subtract(sentChangeKept).millisecondsSinceEpoch;
+    final keepUntil = clock().subtract(sentChangeKept).millisecondsSinceEpoch;
     for (final row in rows) {
       final later = await db.query(
         'global_mood_changes',
@@ -389,7 +379,7 @@ class MoodLibrary extends ChangeNotifier {
   Future<void> _loadLocal() async {
     await _linkTracks();
     final db = await _database();
-    final user = _userName();
+    final user = userName();
     final userMoods = <Mood>[];
     final global = {
       for (final MapEntry(:key, :value) in _tagMoods.entries)
@@ -561,9 +551,9 @@ class MoodLibrary extends ChangeNotifier {
   /// The names of the shown moods [songId] is in, for song search (`SearchField.mood`).
   String moodNamesOf(int songId) => _moodNames[songId]?.join(' ') ?? '';
 
-  /// Rows of the account logged in now, or phone-only ones ([_userName] `null`: only those).
+  /// Rows of the account logged in now, or phone-only ones ([userName] `null`: only those).
   ({String where, List<Object?> args}) _scope([String prefix = '']) {
-    final user = _userName();
+    final user = userName();
     return user == null
         ? (where: '${prefix}account IS NULL', args: const [])
         : (
@@ -578,7 +568,7 @@ class MoodLibrary extends ChangeNotifier {
   /// The phone-only moods become the logged-in account's, sent to MusicDatabase by [sync]
   /// (which merges one into the account's mood of the same name).
   Future<void> addPhoneOnlyToAccount() async {
-    final user = _userName();
+    final user = userName();
     if (user == null) return;
     final db = await _database();
     await db.transaction((txn) async {
@@ -636,10 +626,10 @@ class MoodLibrary extends ChangeNotifier {
     Iterable<int> songIds = const [],
     Iterable<SearchHit> hits = const [],
   }) async {
-    final user = _userName();
+    final user = userName();
     final problem = _nameProblem(name.trim());
     if (problem != null) return problem;
-    final now = _now().millisecondsSinceEpoch;
+    final now = clock().millisecondsSinceEpoch;
     final db = await _database();
     await db.transaction((txn) async {
       final id = await txn.insert('moods', {
@@ -691,7 +681,7 @@ class MoodLibrary extends ChangeNotifier {
       'moods',
       {
         'name': name.trim(),
-        'updated_at': _now().millisecondsSinceEpoch,
+        'updated_at': clock().millisecondsSinceEpoch,
         'dirty': 1,
       },
       where: 'id = ?',
@@ -733,7 +723,7 @@ class MoodLibrary extends ChangeNotifier {
         await txn.update(
           'moods',
           {
-            'deleted_at': _now().millisecondsSinceEpoch,
+            'deleted_at': clock().millisecondsSinceEpoch,
             'dirty': 0,
             'cover_sha256': null,
           },
@@ -751,7 +741,7 @@ class MoodLibrary extends ChangeNotifier {
   /// `/users/<name>/global-mood-covers` (phone-only while logged out).
   Future<void> setCover(Mood mood, String? hash) async {
     final db = await _database();
-    final now = _now().millisecondsSinceEpoch;
+    final now = clock().millisecondsSinceEpoch;
     if (!mood.global) {
       await db.update(
         'moods',
@@ -760,7 +750,7 @@ class MoodLibrary extends ChangeNotifier {
         whereArgs: [mood.localId],
       );
     } else {
-      final user = _userName();
+      final user = userName();
       final values = {
         'cover_sha256': hash,
         'updated_at': now,
@@ -825,7 +815,7 @@ class MoodLibrary extends ChangeNotifier {
         }
         await txn.update(
           'moods',
-          {'updated_at': _now().millisecondsSinceEpoch, 'dirty': 1},
+          {'updated_at': clock().millisecondsSinceEpoch, 'dirty': 1},
           where: 'id = ?',
           whereArgs: [mood.localId],
         );
@@ -838,16 +828,12 @@ class MoodLibrary extends ChangeNotifier {
     await setSongs(mood, songIds, inMood);
   }
 
-  /// Puts [songId] into [mood] or takes it out ([inMood]). A global mood needs
+  /// Puts [songIds] into [mood] or takes them out ([inMood]). A global mood needs
   /// [canEditGlobal]; the change goes to MusicDatabase with the next [sync].
-  Future<void> setSong(Mood mood, int songId, bool inMood) =>
-      setSongs(mood, [songId], inMood);
-
-  /// [setSong] for many songs at once (a whole playlist or the queue).
   Future<void> setSongs(Mood mood, Iterable<int> songIds, bool inMood) async {
     final ids = songIds.toSet();
     if (ids.isEmpty) return;
-    final user = _userName();
+    final user = userName();
     final db = await _database();
     if (!mood.global) {
       await db.transaction((txn) async {
@@ -867,7 +853,7 @@ class MoodLibrary extends ChangeNotifier {
         }
         await txn.update(
           'moods',
-          {'updated_at': _now().millisecondsSinceEpoch, 'dirty': 1},
+          {'updated_at': clock().millisecondsSinceEpoch, 'dirty': 1},
           where: 'id = ?',
           whereArgs: [mood.localId],
         );
@@ -900,7 +886,7 @@ class MoodLibrary extends ChangeNotifier {
             'mood_id': mood.globalId,
             'song_id': songId,
             'added': inMood ? 1 : 0,
-            'made_at': _now().millisecondsSinceEpoch,
+            'made_at': clock().millisecondsSinceEpoch,
           });
         }
       });
@@ -909,271 +895,55 @@ class MoodLibrary extends ChangeNotifier {
     onChanged?.call();
   }
 
-  bool _syncing = false;
-  bool _syncAgain = false;
-  PlaylistSyncResult? _lastSync;
+  late final _synced = SyncedTable(
+    _database,
+    table: 'moods',
+    collection: collection,
+    field: 'moods',
+    covers: covers,
+    childTables: const ['mood_songs', 'mood_tracks'],
+    childColumn: 'mood_id',
+    // The owner promoted it to a global mood or merged it into another.
+    deletionWins: true,
+    toJson: _toJson,
+    store: _applyRemote,
+  );
 
-  bool get syncing => _syncing;
+  /// The user's own covers of global moods; a removal is `cover: null`.
+  late final _syncedGlobalCovers = SyncedTable(
+    _database,
+    table: 'global_mood_covers',
+    collection: 'global-mood-covers',
+    field: 'covers',
+    idColumn: 'mood_id',
+    ownRevisionKey: (user) => 'moods.global_cover_revision.$user',
+    covers: covers,
+    coverRequired: true,
+    toJson: (_, row) async => {
+      'base_revision': row['revision'],
+      'updated_at': row['updated_at'],
+      'cover': row['cover_sha256'],
+    },
+    store: _applyGlobalCover,
+  );
 
-  /// How the last [sync] went; `null` before the first one.
-  PlaylistSyncResult? get lastSync => _lastSync;
-
-  static String _revisionKey(String user) => 'moods.sync_revision.$user';
-
-  /// Exchanges the logged-in user's moods with MusicDatabase on the first of [servers] that
-  /// answers, like `PlaylistLibrary.sync`, then sends the changes to global moods made here.
-  Future<void> sync(List<Uri> servers) async {
-    if (_syncing) {
-      _syncAgain = true;
-      return;
-    }
-    final user = _userName();
-    final token = _authToken();
-    if (user == null || token == null || servers.isEmpty) return;
-    _syncing = true;
-    notifyListeners();
-    try {
-      do {
-        _syncAgain = false;
-        _lastSync = PlaylistSyncResult(
-          at: _now(),
-          problem: await _syncWith(servers, user, token),
-        );
-      } while (_syncAgain && _userName() == user && _authToken() == token);
-    } finally {
-      _syncing = false;
-      await _loadLocal();
-    }
+  /// The user's moods, then the changes to global moods made here and their covers.
+  @override
+  Future<String?> syncOn(PlaylistSyncClient client, String user) async {
+    final moods = await exchange(client, _synced, user);
+    final global = await _sendGlobalChanges(client, user);
+    final covers = await exchange(client, _syncedGlobalCovers, user);
+    return moods ?? global ?? covers;
   }
 
-  Future<String?> _syncWith(
-    List<Uri> servers,
-    String user,
-    String token,
-  ) async {
-    String? problem;
-    for (final server in servers) {
-      final client = PlaylistSyncClient(
-        server,
-        user,
-        token,
-        collection: 'moods',
-      );
-      try {
-        final moods = await _syncOn(client, user);
-        final global = await _sendGlobalChanges(client, user);
-        final covers = await _syncGlobalCovers(server, user, token);
-        return moods ?? global ?? covers;
-      } on _SyncStopped catch (e) {
-        return e.problem;
-      } catch (e) {
-        debugPrint('Mood sync on $server failed: $e');
-        problem = l10n.moodsNoConnection;
-      } finally {
-        client.close();
-      }
-    }
-    return problem;
-  }
-
-  Future<String?> _syncOn(PlaylistSyncClient client, String user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final since = prefs.getInt(_revisionKey(user)) ?? 0;
-    var answer = await client.changedSince(since);
-    _check(answer);
-    var changes = answer.body! as Map<String, Object?>;
-    // The counter went back (the account's data was restored or made again): fetch it all.
-    if ((changes['revision']! as int) < since) {
-      answer = await client.changedSince(0);
-      _check(answer);
-      changes = answer.body! as Map<String, Object?>;
-    }
-    final db = await _database();
-    await db.transaction((txn) async {
-      for (final mood in changes['moods']! as List) {
-        final remote = mood as Map<String, Object?>;
-        final local = await txn.query(
-          'moods',
-          columns: ['dirty', 'deleted_at'],
-          where: 'uid = ?',
-          whereArgs: [remote['uid']],
-        );
-        if (local.isNotEmpty &&
-            (local.first['dirty'] == 1 || local.first['deleted_at'] != null)) {
-          continue;
-        }
-        await _applyRemote(txn, remote, user);
-      }
-    });
-    await prefs.setInt(_revisionKey(user), changes['revision']! as int);
-
-    String? problem;
-    for (final row in await db.query(
-      'moods',
-      where: 'account = ? AND deleted_at IS NOT NULL',
-      whereArgs: [user],
-    )) {
-      final deletedAt = row['deleted_at']! as int;
-      final answer = await client.delete(
-        row['uid']! as String,
-        row['revision']! as int,
-        deletedAt,
-      );
-      problem ??= _check(answer, keepGoing: true);
-      if (answer.body is! Map) continue;
-      await db.transaction((txn) async {
-        final remote = answer.body! as Map<String, Object?>;
-        if (remote['deleted'] == true) {
-          await txn.delete('moods', where: 'id = ?', whereArgs: [row['id']]);
-        } else {
-          await _applyRemote(txn, remote, user, intoId: row['id']! as int);
-        }
-      });
-    }
-    for (final row in await db.query(
-      'moods',
-      where: 'account = ? AND dirty = 1 AND deleted_at IS NULL',
-      whereArgs: [user],
-    )) {
-      final id = row['id']! as int;
-      final answer = await putWithCover(
-        client,
-        covers,
-        row['uid']! as String,
-        await _toJson(db, row),
-      );
-      problem ??= _check(answer, keepGoing: true);
-      if (answer.body is! Map) continue;
-      final remote = answer.body! as Map<String, Object?>;
-      await db.transaction((txn) async {
-        final now = await txn.query(
-          'moods',
-          columns: ['updated_at', 'deleted_at'],
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-        if (now.isEmpty) return;
-        // Changed again here while this was being sent: the answer's revision is the base the
-        // newer change goes with next time; its songs would undo that change.
-        if (remote['deleted'] != true &&
-            (now.first['updated_at'] != row['updated_at'] ||
-                now.first['deleted_at'] != null)) {
-          await _adoptUid(txn, id, remote);
-          return;
-        }
-        await _applyRemote(txn, remote, user, intoId: id);
-      });
-    }
-    await fetchCovers(client, covers, [
-      for (final row in await db.query(
-        'moods',
-        columns: ['cover_sha256'],
-        where: 'account = ? AND cover_sha256 IS NOT NULL',
-        whereArgs: [user],
-      ))
-        row['cover_sha256']! as String,
-    ]);
-    return problem;
-  }
-
-  static String _coverRevisionKey(String user) =>
-      'moods.global_cover_revision.$user';
-
-  /// Exchanges the user's own covers of global moods with MusicDatabase, like the moods
-  /// themselves: rows changed there since the last time (one changed here too waits), then
-  /// the ones changed here — the newer `updated_at` stays, a removal is `cover: null`.
-  Future<String?> _syncGlobalCovers(
-    Uri server,
-    String user,
-    String token,
-  ) async {
-    final client = PlaylistSyncClient(
-      server,
-      user,
-      token,
-      collection: 'global-mood-covers',
-    );
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final since = prefs.getInt(_coverRevisionKey(user)) ?? 0;
-      var answer = await client.changedSince(since);
-      _check(answer);
-      var changes = answer.body! as Map<String, Object?>;
-      if ((changes['revision']! as int) < since) {
-        answer = await client.changedSince(0);
-        _check(answer);
-        changes = answer.body! as Map<String, Object?>;
-      }
-      final db = await _database();
-      await db.transaction((txn) async {
-        for (final row in changes['covers']! as List) {
-          final remote = row as Map<String, Object?>;
-          final local = await txn.query(
-            'global_mood_covers',
-            columns: ['dirty'],
-            where: 'account = ? AND mood_id = ?',
-            whereArgs: [user, remote['mood_id']],
-          );
-          if (local.isNotEmpty && local.first['dirty'] == 1) continue;
-          await _applyGlobalCover(txn, remote, user);
-        }
-      });
-      await prefs.setInt(_coverRevisionKey(user), changes['revision']! as int);
-
-      String? problem;
-      for (final row in await db.query(
-        'global_mood_covers',
-        where: 'account = ? AND dirty = 1',
-        whereArgs: [user],
-      )) {
-        final answer = await putWithCover(client, covers, '${row['mood_id']}', {
-          'base_revision': row['revision'],
-          'updated_at': row['updated_at'],
-          'cover': row['cover_sha256'],
-        }, required: true);
-        problem ??= _check(answer, keepGoing: true);
-        if (answer.body is! Map) continue;
-        final remote = answer.body! as Map<String, Object?>;
-        await db.transaction((txn) async {
-          final now = await txn.query(
-            'global_mood_covers',
-            columns: ['updated_at'],
-            where: 'id = ?',
-            whereArgs: [row['id']],
-          );
-          if (now.isEmpty) return;
-          // Changed again while this was on its way: only the base for sending that.
-          if (now.first['updated_at'] != row['updated_at']) {
-            await txn.update(
-              'global_mood_covers',
-              {'revision': remote['revision']},
-              where: 'id = ?',
-              whereArgs: [row['id']],
-            );
-            return;
-          }
-          await _applyGlobalCover(txn, remote, user);
-        });
-      }
-      await fetchCovers(client, covers, [
-        for (final row in await db.query(
-          'global_mood_covers',
-          columns: ['cover_sha256'],
-          where: 'account = ? AND cover_sha256 IS NOT NULL',
-          whereArgs: [user],
-        ))
-          row['cover_sha256']! as String,
-      ]);
-      return problem;
-    } finally {
-      client.close();
-    }
-  }
+  @override
+  Future<void> finishSync() => _loadLocal();
 
   Future<void> _applyGlobalCover(
     Transaction txn,
     Map<String, Object?> remote,
     String user,
+    int? _,
   ) async {
     final values = {
       'cover_sha256': remote['cover'],
@@ -1223,17 +993,16 @@ class MoodLibrary extends ChangeNotifier {
           await db.update(
             'global_mood_changes',
             {
-              'sent_at': _now().millisecondsSinceEpoch,
+              'sent_at': clock().millisecondsSinceEpoch,
               if (songId is int) 'song_id': songId,
             },
             where: 'id = ?',
             whereArgs: [row['id']],
           );
         case HttpStatus.unauthorized:
-          onUnauthorized?.call();
-          throw _SyncStopped(l10n.moodsLoginRejected);
+          checkAnswer(answer);
         case HttpStatus.serviceUnavailable:
-          throw _SyncStopped(l10n.moodsServerCantTakeChanges);
+          throw SyncStopped(l10n.moodsServerCantTakeChanges);
         case HttpStatus.forbidden ||
             HttpStatus.notFound ||
             HttpStatus.badRequest:
@@ -1252,25 +1021,6 @@ class MoodLibrary extends ChangeNotifier {
       }
     }
     return problem;
-  }
-
-  /// Throws [_SyncStopped] for answers that end this sync and returns the problem of one
-  /// mood's answer otherwise; `null` when it went.
-  String? _check(SyncAnswer answer, {bool keepGoing = false}) {
-    switch (answer.status) {
-      case HttpStatus.ok || HttpStatus.conflict when answer.body is Map:
-        return null;
-      case HttpStatus.unauthorized:
-        onUnauthorized?.call();
-        throw _SyncStopped(l10n.moodsLoginRejected);
-      case HttpStatus.serviceUnavailable:
-        throw _SyncStopped(l10n.moodsServerCantSave);
-      case HttpStatus.notFound when !keepGoing:
-        throw _SyncStopped(l10n.moodsNotSupported);
-    }
-    final problem = l10n.moodsRejected(answer.status);
-    if (keepGoing) return problem;
-    throw _SyncStopped(problem);
   }
 
   Future<Map<String, Object?>> _toJson(
@@ -1309,77 +1059,27 @@ class MoodLibrary extends ChangeNotifier {
     ],
   };
 
-  /// The row [id] takes MusicDatabase's revision and uid (another one when it merged the mood
-  /// into one of the same name), dropping a row that already had that uid.
-  Future<void> _adoptUid(
-    Transaction txn,
-    int id,
-    Map<String, Object?> remote,
-  ) async {
-    await _dropOthers(txn, remote['uid']! as String, id);
-    await txn.update(
-      'moods',
-      {'revision': remote['revision'], 'uid': remote['uid']},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
-
-  Future<void> _dropOthers(Transaction txn, String uid, int? keep) async {
-    for (final row in await txn.query(
-      'moods',
-      columns: ['id'],
-      where: 'uid = ?',
-      whereArgs: [uid],
-    )) {
-      if (row['id'] == keep) continue;
-      await txn.delete(
-        'mood_songs',
-        where: 'mood_id = ?',
-        whereArgs: [row['id']],
-      );
-      await txn.delete(
-        'mood_tracks',
-        where: 'mood_id = ?',
-        whereArgs: [row['id']],
-      );
-      await txn.delete('moods', where: 'id = ?', whereArgs: [row['id']]);
-    }
-  }
-
-  /// Stores MusicDatabase's [remote] mood as [user]'s: in place of the row [intoId] (the one
-  /// just sent), else of the row with its uid, else as a new one. A deleted one — also one the
-  /// owner promoted to a global mood or merged into another — goes.
+  /// [SyncedTable.store].
   Future<void> _applyRemote(
     Transaction txn,
     Map<String, Object?> remote,
-    String user, {
+    String user,
     int? intoId,
-  }) async {
+  ) async {
     final uid = remote['uid']! as String;
-    final id =
-        intoId ??
-        (await txn.query(
-              'moods',
-              columns: ['id'],
-              where: 'uid = ?',
-              whereArgs: [uid],
-            )).firstOrNull?['id']
-            as int?;
-    await _dropOthers(txn, uid, id);
+    final id = intoId ?? await _synced.idOf(txn, uid);
+    await _synced.dropOthers(txn, uid, id);
+    if (remote['deleted'] == true) {
+      if (id != null) await _synced.drop(txn, id);
+      return;
+    }
     if (id != null) {
       await txn.delete('mood_songs', where: 'mood_id = ?', whereArgs: [id]);
     }
     // A server from before these says nothing about them, so the phone keeps its own.
     final remoteTracks = remote['tracks'] as List?;
-    if (id != null && (remoteTracks != null || remote['deleted'] == true)) {
+    if (id != null && remoteTracks != null) {
       await txn.delete('mood_tracks', where: 'mood_id = ?', whereArgs: [id]);
-    }
-    if (remote['deleted'] == true) {
-      if (id != null) {
-        await txn.delete('moods', where: 'id = ?', whereArgs: [id]);
-      }
-      return;
     }
     final keepsOwnTracks =
         remoteTracks == null &&
@@ -1442,13 +1142,6 @@ class MoodLibrary extends ChangeNotifier {
   }
 }
 
-/// An answer that ends a [MoodLibrary.sync] early, with why (Polish, for display).
-class _SyncStopped implements Exception {
-  const _SyncStopped(this.problem);
-
-  final String problem;
-}
-
 /// [mood]'s songs as rows, by title: those the phone's music.db has (with their phone files and
 /// what the phone found on YouTube), and [Mood.tracks] the way a playlist shows such a track.
 List<SearchHit> moodHits(
@@ -1456,7 +1149,7 @@ List<SearchHit> moodHits(
   SongCatalog catalog,
   LocalLibrary library,
   YouTubeLibrary youTube,
-) {
+) => keptHits(('mood', mood.key), catalog, library, youTube, basis: mood, () {
   final hits = [
     for (final id in mood.songIds)
       if (catalog.byId(id) case final song?)
@@ -1470,7 +1163,7 @@ List<SearchHit> moodHits(
   }
   final titles = {for (final hit in hits) hit: normalizeForSearch(hit.title)};
   return hits..sort((a, b) => titles[a]!.compareTo(titles[b]!));
-}
+});
 
 /// Makes the [MoodLibrary] reachable from any screen.
 class MoodLibraryScope extends InheritedNotifier<MoodLibrary> {

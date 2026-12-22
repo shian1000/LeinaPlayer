@@ -1,9 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../l10n.dart';
+import 'account_sync.dart';
 import 'playlist_sync.dart';
 
 /// What an item synced with MusicDatabase item by item ([ItemSync]) remembers about that.
@@ -137,40 +134,19 @@ RemoteAnswer answerFor(
 /// made while logged out go to the next account that syncs without asking (user's decision),
 /// so a reinstalled phone keeps what it had. Logging out hides the account's items.
 ///
-/// The list keeps its items and their [SyncFields]; [sync] does the HTTP.
-abstract class ItemSync extends ChangeNotifier {
+/// The list keeps its items and their [SyncFields]; [AccountSync] does the rest.
+abstract class ItemSync extends AccountSync with SyncedItems {
   ItemSync({
-    required this.collection,
+    required super.collection,
     required this.field,
-    required this.problemNoun,
-    DateTime Function()? now,
-    String? Function()? userName,
-    String? Function()? authToken,
-  }) : now = now ?? DateTime.now,
-       userName = userName ?? (() => null),
-       _authToken = authToken ?? (() => null);
+    required super.problemNoun,
+    super.now,
+    super.userName,
+    super.authToken,
+  });
 
-  /// `/users/<name>/<collection>`.
-  final String collection;
-
-  /// The list's name in the answer of `GET` (`{"revision", "<field>": [...]}`).
+  @override
   final String field;
-
-  /// What the list is, in the genitive, for problems shown in Synchronizacja › Biblioteka użytkownika ("…nie obsługuje jeszcze
-  /// polubionych i zapisanych utworów").
-  final String Function() problemNoun;
-
-  final DateTime Function() now;
-
-  /// The logged-in MusicDatabase user ([Account]); `null` while logged out.
-  final String? Function() userName;
-  final String? Function() _authToken;
-
-  /// An item was changed here, e.g. to send it to MusicDatabase soon.
-  VoidCallback? onChanged;
-
-  /// The server didn't accept the token (HTTP 401): the user has to log in again.
-  VoidCallback? onUnauthorized;
 
   /// Phone-only items become [user]'s.
   @protected
@@ -201,149 +177,56 @@ abstract class ItemSync extends ChangeNotifier {
   @protected
   Future<void> saveItems();
 
-  bool _syncing = false;
-  bool _syncAgain = false;
-  PlaylistSyncResult? _lastSync;
+  @override
+  Future<void> prepareSync(String user) => adoptPhoneOnly(user);
 
-  bool get syncing => _syncing;
+  @override
+  Future<String?> syncOn(PlaylistSyncClient client, String user) =>
+      exchange(client, this, user);
 
-  /// How the last [sync] went; `null` before the first one.
-  PlaylistSyncResult? get lastSync => _lastSync;
-
-  String _revisionKey(String user) => '$collection.sync_revision.$user';
-
-  /// Exchanges the logged-in account's items with MusicDatabase on the first of [servers] that
-  /// answers: phone-only items join the account, then what changed there comes (an item
-  /// changed here too waits — sending it settles which version stays), then deletions and
-  /// changes made here go.
-  Future<void> sync(List<Uri> servers) async {
-    if (_syncing) {
-      _syncAgain = true;
-      return;
-    }
-    final user = userName();
-    final token = _authToken();
-    if (user == null || token == null || servers.isEmpty) return;
-    _syncing = true;
+  @override
+  Future<void> finishSync() async {
     notifyListeners();
-    try {
-      do {
-        _syncAgain = false;
-        _lastSync = PlaylistSyncResult(
-          at: now(),
-          problem: await _syncWith(servers, user, token),
-        );
-      } while (_syncAgain && userName() == user && _authToken() == token);
-    } finally {
-      _syncing = false;
-      notifyListeners();
-      await saveItems();
-    }
+    await saveItems();
   }
 
-  Future<String?> _syncWith(
-    List<Uri> servers,
+  @override
+  Future<void> takeChanges(
+    List<Map<String, Object?>> remotes,
     String user,
-    String token,
   ) async {
-    await adoptPhoneOnly(user);
-    String? problem;
-    for (final server in servers) {
-      final client = PlaylistSyncClient(
-        server,
-        user,
-        token,
-        collection: collection,
-      );
-      try {
-        return await _syncOn(client, user);
-      } on _SyncStopped catch (e) {
-        return e.problem;
-      } catch (e) {
-        debugPrint('Syncing $collection on $server failed: $e');
-        problem = l10n.itemSyncNoConnection;
-      } finally {
-        client.close();
-      }
-    }
-    return problem;
-  }
-
-  Future<String?> _syncOn(PlaylistSyncClient client, String user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final since = prefs.getInt(_revisionKey(user)) ?? 0;
-    var answer = await client.changedSince(since);
-    _check(answer);
-    var changes = answer.body! as Map<String, Object?>;
-    // The counter went back (the account's data was restored or made again): fetch it all.
-    if ((changes['revision']! as int) < since) {
-      answer = await client.changedSince(0);
-      _check(answer);
-      changes = answer.body! as Map<String, Object?>;
-    }
-    for (final item in changes[field]! as List) {
-      final remote = (item as Map).cast<String, Object?>();
+    for (final remote in remotes) {
       if (changedHere(remote['uid']! as String, user)) continue;
       await applyRemote(remote, user);
     }
     await saveItems();
     notifyListeners();
-    await prefs.setInt(_revisionKey(user), changes['revision']! as int);
-
-    String? problem;
-    for (final deletion in deletionsOf(user)) {
-      final answer = await client.delete(
-        deletion.uid,
-        deletion.revision,
-        deletion.deletedAt.millisecondsSinceEpoch,
-      );
-      problem ??= _check(answer, keepGoing: true);
-      if (answer.body is! Map) continue;
-      await applyRemote(
-        (answer.body! as Map).cast<String, Object?>(),
-        user,
-        sentDeletedAt: deletion.deletedAt,
-      );
-    }
-    for (final body in changesOf(user)) {
-      final answer = await client.put(body['uid']! as String, body);
-      problem ??= _check(answer, keepGoing: true);
-      if (answer.body is! Map) continue;
-      await applyRemote(
-        (answer.body! as Map).cast<String, Object?>(),
-        user,
-        sentUpdatedAt: DateTime.fromMillisecondsSinceEpoch(
-          body['updated_at']! as int,
-        ),
-      );
-    }
-    notifyListeners();
-    return problem;
   }
 
-  /// Throws [_SyncStopped] for answers that end this sync and returns the problem of one
-  /// item's answer otherwise; `null` when it went.
-  String? _check(SyncAnswer answer, {bool keepGoing = false}) {
-    switch (answer.status) {
-      case HttpStatus.ok || HttpStatus.conflict when answer.body is Map:
-        return null;
-      case HttpStatus.unauthorized:
-        onUnauthorized?.call();
-        throw _SyncStopped(l10n.itemSyncLoginRejected);
-      case HttpStatus.serviceUnavailable:
-        throw _SyncStopped(l10n.itemSyncServerCantSave(problemNoun()));
-      case HttpStatus.notFound when !keepGoing:
-        throw _SyncStopped(l10n.itemSyncNotSupported(problemNoun()));
-    }
-    final problem = l10n.itemSyncRejected(answer.status);
-    if (keepGoing) return problem;
-    throw _SyncStopped(problem);
-  }
-}
+  @override
+  List<OutgoingItem> deletionsToSend(String user) => [
+    for (final d in deletionsOf(user))
+      OutgoingItem.deleted(
+        d.uid,
+        d.revision,
+        d.deletedAt.millisecondsSinceEpoch,
+      ),
+  ];
 
-/// An answer that ends an [ItemSync.sync] early, with why (Polish, for display).
-class _SyncStopped implements Exception {
-  const _SyncStopped(this.problem);
+  @override
+  List<OutgoingItem> changesToSend(String user) => [
+    for (final body in changesOf(user)) OutgoingItem.changed(body),
+  ];
 
-  final String problem;
+  @override
+  Future<void> takeAnswer(
+    Map<String, Object?> remote,
+    String user,
+    OutgoingItem sent,
+  ) => applyRemote(
+    remote,
+    user,
+    sentUpdatedAt: _time(sent.updatedAt),
+    sentDeletedAt: _time(sent.deletedAt),
+  );
 }

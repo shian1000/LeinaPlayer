@@ -32,12 +32,6 @@ class SongTaste {
 
   /// [score] squeezed into −1…1: the radio's tilt.
   double get signal => score / (1 + score.abs());
-
-  /// Skipped more often than heard, at least twice.
-  bool get oftenSkipped => skipCount >= 2 && skipCount > playCount;
-
-  /// Heard properly three times or more.
-  bool get muchHeard => playCount >= 3;
 }
 
 /// What [TasteProfile] reads of one music.db song: its normalized artists' names and genres

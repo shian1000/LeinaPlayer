@@ -24,7 +24,7 @@ MenuSheetEntry? playlistMenuEntry(
   }
   return MenuSheetEntry(
     Icons.playlist_add,
-    label ?? l10n.playlistPickerAddToPlaylist,
+    label ?? l10n.commonAddToPlaylist,
     onTap: () => showAddToPlaylistSheet(context, hits),
   );
 }
@@ -46,7 +46,7 @@ MenuSheetEntry? playlistSubmenuEntry(
     ..showSnackBar(SnackBar(content: Text(text)));
   return MenuSheetEntry(
     Icons.playlist_add,
-    l10n.playlistPickerAddToPlaylist,
+    l10n.commonAddToPlaylist,
     submenu: () {
       final held = _heldCounts(library, hits);
       MenuSheetEntry playlistEntry(PlaylistSummary playlist) => MenuSheetEntry(
@@ -63,12 +63,12 @@ MenuSheetEntry? playlistSubmenuEntry(
           liked.containsAll(hits)
               ? MenuSheetEntry(
                   Icons.favorite,
-                  l10n.playlistPickerUnlike,
+                  l10n.commonUnlike,
                   onTap: () async => said(await toggleLiked(liked, hits)),
                 )
               : MenuSheetEntry(
                   Icons.favorite_border,
-                  l10n.playlistPickerLike,
+                  l10n.commonLike,
                   subtitle: likedSongsLabel,
                   onTap: () async => said(await toggleLiked(liked, hits)),
                 ),
@@ -175,7 +175,7 @@ Future<String> togglePlaylist(
   return l10n.playlistPickerAddedTo(playlist.name);
 }
 
-String get likedSongsLabel => l10n.playlistPickerLikedSongs;
+String get likedSongsLabel => l10n.homeScreenLibLiked;
 
 /// Likes [hits], or takes them out of the liked songs when all of them are liked already;
 /// returns what to tell the user.
@@ -217,7 +217,7 @@ Future<String?> askPlaylistName(BuildContext context) async {
     context: context,
     builder: (_) => TextInputDialog(
       title: l10n.playlistPickerNewPlaylist,
-      hint: l10n.playlistPickerNameHint,
+      hint: l10n.commonPlaylistName,
       initial: '',
     ),
   );
@@ -283,7 +283,7 @@ Future<void> showAddToPlaylistSheet(
             children: [
               MenuSheetHeader(
                 cover: const ThemedIcon(Icons.playlist_add, size: 40),
-                title: l10n.playlistPickerAddToPlaylist,
+                title: l10n.commonAddToPlaylist,
                 subtitle: what,
               ),
               const Divider(),
