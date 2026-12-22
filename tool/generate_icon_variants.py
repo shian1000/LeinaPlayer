@@ -20,8 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'lib/src/icon_variants.dart'
 FULL = {
     'favorite', 'bookmark', 'nightlight', 'home', 'library_music', 'auto_awesome', 'person',
-    'push_pin', 'download_for_offline', 'offline_pin', 'check_circle', 'radio_button_checked',
-    'circle', 'fiber_manual_record', 'play_arrow', 'pause', 'skip_next', 'skip_previous',
+    'push_pin', 'download_for_offline', 'offline_pin', 'check_circle', 'add_circle',
+    'radio_button_checked', 'circle', 'fiber_manual_record', 'play_arrow', 'pause', 'skip_next',
+    'skip_previous',
 }
 EMPTY_SUFFIXES = ('_outlined', '_border', '_outline', '_none')
 # Material icons whose Material Symbol has another name.

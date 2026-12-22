@@ -9,6 +9,7 @@ import '../data/audio_quality.dart';
 import '../data/combined_search.dart';
 import '../data/discover_deck.dart';
 import '../l10n.dart';
+import '../data/playlist_library.dart';
 import '../data/source_settings.dart';
 import '../data/mood_filter.dart';
 import '../data/moods.dart';
@@ -371,7 +372,7 @@ class MiniPlayer extends StatelessWidget {
   }
 }
 
-/// "Dodaj do playlisty" by the song's title.
+/// "Dodaj do playlisty" by the song's title: full when a playlist has the song, like the heart.
 class _AddToPlaylistButton extends StatelessWidget {
   const _AddToPlaylistButton({
     required this.hit,
@@ -388,10 +389,18 @@ class _AddToPlaylistButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hit = this.hit;
+    final added =
+        hit != null &&
+        (PlaylistLibraryScope.maybeOf(context)?.playlistsWith(hit).isNotEmpty ??
+            false);
     return IconButton(
       tooltip: l10n.commonAddToPlaylist,
       visualDensity: compact ? VisualDensity.compact : null,
-      icon: ThemedIcon(Icons.add_circle_outline, size: size),
+      icon: ThemedIcon(
+        added ? Icons.add_circle : Icons.add_circle_outline,
+        size: size,
+        color: added ? context.palette.accent : null,
+      ),
       onPressed: () {
         final entry = hit == null ? null : playlistMenuEntry(context, [hit]);
         entry?.onTap?.call();

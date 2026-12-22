@@ -1360,6 +1360,69 @@ void main() {
     expect(find.byIcon(Icons.favorite_border), findsOneWidget);
   });
 
+  testWidgets(
+    'the mini player\'s "Dodaj do playlisty" is full while a playlist '
+    'has the song',
+    (tester) async {
+      late Directory root;
+      late DatabaseSync sync;
+      late SongCatalog catalog;
+      late LocalLibrary local;
+      late YouTubeLibrary youTube;
+      late PlaylistLibrary playlists;
+      await tester.runAsync(() async {
+        root = await Directory.systemTemp.createTemp('player_playlist_test');
+        sync = DatabaseSync(storageRoot: () async => root);
+        catalog = SongCatalog(sync);
+        local = LocalLibrary(
+          catalog,
+          storageRoot: () async => root,
+          factoryOverride: databaseFactoryFfi,
+        );
+        youTube = YouTubeLibrary(local.database, storageRoot: () async => root);
+        playlists = PlaylistLibrary(local.database, catalog, youTube);
+        await playlists.load();
+        await queue.start([_file('a')], 0);
+      });
+      addTearDown(() async {
+        playlists.dispose();
+        youTube.dispose();
+        local.dispose();
+        catalog.dispose();
+        sync.dispose();
+        await root.delete(recursive: true);
+      });
+      await tester.pumpWidget(
+        PlayerScope(
+          notifier: player,
+          child: PlaybackQueueScope(
+            notifier: queue,
+            child: PlaylistLibraryScope(
+              notifier: playlists,
+              child: MaterialApp(
+                theme: buildAppTheme(dummifyTheme),
+                home: const Scaffold(bottomNavigationBar: MiniPlayer()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
+
+      final made = await tester.runAsync(
+        () => playlists.create('A', [_file('a')]),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.add_circle), findsOneWidget);
+      expect(find.byIcon(Icons.add_circle_outline), findsNothing);
+
+      await tester.runAsync(() => playlists.delete(made!.id));
+      await tester.pump();
+      expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
+    },
+  );
+
   test('no pause between songs (the media session keeps the app awake), '
       'only at the end of the queue', () async {
     await queue.start([_file('a'), _file('b')], 0);

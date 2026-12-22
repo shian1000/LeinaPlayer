@@ -30,11 +30,17 @@ const iconVariants = <int, (IconData, IconData, IconData, IconFill)>{
     Symbols.add_sharp,
     IconFill.themed,
   ), // add
+  0xe04f: (
+    Symbols.add_circle,
+    Symbols.add_circle_rounded,
+    Symbols.add_circle_sharp,
+    IconFill.full,
+  ), // add_circle
   0xe050: (
     Symbols.add_circle,
     Symbols.add_circle_rounded,
     Symbols.add_circle_sharp,
-    IconFill.themed,
+    IconFill.empty,
   ), // add_circle_outline
   0xee48: (
     Symbols.add_photo_alternate,
@@ -1230,6 +1236,7 @@ const iconVariants = <int, (IconData, IconData, IconData, IconFill)>{
 const iconVariantNames = {
   'account_circle_outlined',
   'add',
+  'add_circle',
   'add_circle_outline',
   'add_photo_alternate_outlined',
   'alarm',

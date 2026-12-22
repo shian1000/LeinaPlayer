@@ -57,7 +57,7 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
   After the app restarts it shows the last song paused where it
   was (like the reference app); play carries on from there, with the same queue
   (`QueueSession`). ⊕ before play/pause — Dodaj do playlisty (**implemented**, the same sheet as
-  in the song's menu), then ♡ — Polub (**implemented**, likes the
+  in the song's menu; a filled accent ⊕ when any playlist has the song), then ♡ — Polub (**implemented**, likes the
   song at once, a filled accent heart when liked, tapped again to take it back). Holding it shows four buttons just above it (`Mini odtwarzacz › Szybkie
   akcje › …`), all **implemented**: Nastrój (**→ Dodaj do nastroju**), Na później / Zapisane
   (toggles "Na później"), Playlista (**→ Dodaj do playlisty**) and Więcej (**→ the song's menu**). Tapping it **→ full player** (slides up, covers the bottom bar):
@@ -68,7 +68,7 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     tab under it, with the mini player — as an album from the player's menu does —
     `PlayerNavigation`; a long press still copies the name), Nastrój (**implemented**: the moon, accent when the song is in a
     mood — tapping it **→ Dodaj do nastroju**; where "Polub" was), Dodaj do playlisty (⊕,
-    **implemented**: the song menu's sheet) and ♡ — Polub (**implemented**, as on the mini player;
+    **implemented**: the song menu's sheet; filled as on the mini player) and ♡ — Polub (**implemented**, as on the mini player;
     a liked song is shown by a heart everywhere, empty or full — user's rule).
   - Tapping the cover **→ the panel** in its place (`widgets/player_panel.dart`, **implemented**;
     Ustawienia › Wygląd › Panel pod okładką): the ticked parts one above the other in the

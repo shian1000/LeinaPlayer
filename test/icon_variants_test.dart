@@ -47,6 +47,7 @@ void main() {
           (Icons.home, Icons.home_outlined),
           (Icons.nightlight, Icons.nightlight_outlined),
           (Icons.bookmark, Icons.bookmark_border),
+          (Icons.add_circle, Icons.add_circle_outline),
         ]) {
           final f = style.of(full, fillAll: fillAll);
           final e = style.of(empty, fillAll: fillAll);
