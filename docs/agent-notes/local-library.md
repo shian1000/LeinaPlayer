@@ -86,6 +86,15 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   so "The Ball" / "Golden Sun 2 Soundtrack" / "Krzysztof" stay apart). Known trade-off: an
   unknown uploader's cover with a distinctive title is taken for the original. That title-only
   guess is `findByName`'s only (playlists, files, Spotify) — `findByVideoTitle` never uses it.
+  Playlist "Czornobajiwka" (2026-12-22, 11 of 12 "outside the database" were in it) added to
+  `findByVideoTitle`: a title saying only what the upload is ("videoklip", "Polish song about …")
+  is the one song titled as the artist part (`_byDescribedTitle`, 7+ letters); the channel's own
+  cover before the original (`_byChannelsCover`, "the_miracle_aligner"); "F**K" on "Release -
+  Topic" the one song censored at the same letters ("_" in a file name's title = "*", which also
+  settles two fitting songs in `_byCensoredTitle`); '("The Hanging Tree" cover)' names a title, so
+  it is tried without. Also: an unknown artist's guests count when they are the song's every main
+  artist (`_byGuestCredit`), cores drop a leading "A" / "An", "(Director's Edit Version)" is a
+  release, `… | Artist - "Title"` and "A || B - Title" are read by `parseYouTubeTrack`.
   `_byJoinedNames` also takes a stored title whose last part is quoted ('Intro Theme "This
   Life"').
 - Versions (music.db's `songs.version_kind` / `version_label` / `version_of`, MusicDatabase's

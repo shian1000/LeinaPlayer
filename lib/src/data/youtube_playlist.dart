@@ -260,7 +260,19 @@ _readYouTubeTrack(
   )) {
     title = '$artist - $song';
   }
-  if (_splitEventPipes(title, channel) case (final artist, final song)) {
+  // "NAVIBAND || VOLNY CHOR - ПАД ДУБАМ" on NAVIBAND's channel: two artists joined by "||"
+  // (playlist "Czornobajiwka", 2026-12-22).
+  title = title.replaceFirstMapped(
+    _doublePipedArtists,
+    (m) =>
+        normalizeForSearch(m.group(1)) ==
+            normalizeForSearch(_cleanChannel(channel))
+        ? '${m.group(1)!} & '
+        : m.group(0)!,
+  );
+  if (_creditAfterPipe.firstMatch(title) case final m?) {
+    title = '${m.group(1)!.trim()} - ${m.group(2)!.trim()}';
+  } else if (_splitEventPipes(title, channel) case (final artist, final song)) {
     title = '$artist - $song';
   } else if (_channelPipeArtist(title, channel, artistNamed) case (
     final artist,
@@ -1557,9 +1569,10 @@ bool _isMatchingJunk(String content) {
 
 // "I Wanna Be Your Lover (Single Version)" (playlist "Nowa rzeczywistość", 2026-12-19): which
 // release the recording is on — the song itself, for matching only. "(Radio Edit)" or "(Original
-// Mix)" still keep a title apart.
+// Mix)" still keep a title apart. "(Director's Edit Version)" is the TV cut a soundtrack has
+// ("The Cruel Angel's Thesis", playlist "Czornobajiwka", 2026-12-22).
 final _releaseVersion = RegExp(
-  r'^(?:single|album|original|lp)\s+version$',
+  r"^(?:(?:single|album|original|lp)\s+version|director['’]?s\s+edit(?:\s+version)?)$",
   caseSensitive: false,
 );
 
@@ -1585,8 +1598,8 @@ final _coreYear = RegExp(r'\s+(?:19|20)\d{2}(?:\s*r\.?)?\s*$');
 
 /// [title]'s core, for the loosest match by name (`SongCatalog.findByName`, after every other
 /// step): normalized without its brackets, trailing junk ([stripTrailingJunkSuffix]), a release
-/// year at its end ("SKALINADA 1986" is Oliver Dragojević's "Skalinada"), a leading "The" (when
-/// more is left) and the words standing for "&" — "The Foggy Dew" is "Foggy Dew",
+/// year at its end ("SKALINADA 1986" is Oliver Dragojević's "Skalinada"), a leading "The", "A"
+/// or "An" (when more is left) and the words standing for "&" — "The Foggy Dew" is "Foggy Dew",
 /// "Sound & Color" "Sound And Color", "Ill Ray (The King)" "Ill Ray". A lite version of
 /// MusicDatabase's `_title_core()` (`src/utils/discoveries/import_engine.py`), compared on both
 /// sides as `find_song_loosely()` does. `null` when a bracket keeps the title apart from the bare
@@ -1618,7 +1631,9 @@ String? titleCoreKey(String title) {
   ).split(' ')..removeWhere((w) => w.isEmpty);
   final words = all.where((w) => !_ampersandWords.contains(w)).toList();
   if (words.isEmpty) words.addAll(all);
-  if (words.length > 1 && words.first == 'the') words.removeAt(0);
+  if (words.length > 1 && const {'the', 'a', 'an'}.contains(words.first)) {
+    words.removeAt(0);
+  }
   return words.isEmpty ? null : words.join(' ');
 }
 
@@ -1927,6 +1942,14 @@ final _cornerJunk = RegExp(
 );
 final _featWord = RegExp(r'^(?:ft|feat|featuring)\.?$', caseSensitive: false);
 final _lowercaseStart = RegExp(r'^\p{Ll}', unicode: true);
+
+final _doublePipedArtists = RegExp(r'^([^|]+?)\s*\|\|\s*(?=[^|]+\s[-–—]\s)');
+
+// 'GTA 2 (GTA II) - KREZ | E=MC Good Times - "Jacking In Hilltown"': the performer and the
+// quoted title credited after what the upload calls it (playlist "Czornobajiwka", 2026-12-22).
+final _creditAfterPipe = RegExp(
+  r'\S\s*\|\s*([^|"“”]+?)\s+[-–—]\s+["“]([^|"“”]+)["”]\s*$',
+);
 
 /// "Artist「Title」" with nothing but the upload's junk after it ([_cornerJunk], junk brackets);
 /// `null` otherwise — a version's bracket after it ("「Title」(Live)") is left unread.

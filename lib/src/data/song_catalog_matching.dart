@@ -640,7 +640,9 @@ mixin _SongMatching on ChangeNotifier {
   /// of [artist] titled without the credit, versions kept apart, crediting every guest — of a
   /// project too, which no name says here (the Męskie Granie recording; playlist "Nowa
   /// rzeczywistość", 2026-12-19), but only when no song of no project fits the names. Several
-  /// fitting: none.
+  /// fitting: none. For an artist music.db doesn't know: the song whose
+  /// every main artist is one of them ("13 balles (feat. Kofs, Moh, …)" by 13 Organisé, in
+  /// music.db as Moh's; playlist "Czornobajiwka", 2026-12-22).
   CatalogSong? _byGuestCredit(String title, String artist) {
     final bare = withoutFeatCredits(title);
     final guests = [
@@ -651,6 +653,7 @@ mixin _SongMatching on ChangeNotifier {
       for (final name in {artist, ?withoutFeatCredits(artist)})
         _creditsArtist(name),
     ];
+    final byGuests = artistNamed(artist) == null;
     final byTitle = _byTitle ??= _indexBy(
       'tytuły',
       (song) => song._ownTitleKeys,
@@ -659,11 +662,20 @@ mixin _SongMatching on ChangeNotifier {
       for (final song
           in byTitle[normalizeForSearch(bare)] ?? const <CatalogSong>[])
         if (song.version == null &&
-            credits.any((c) => c(song)) &&
-            guests.every(song._normalizedArtists.contains))
+            (credits.any((c) => c(song))
+                ? guests.every(song._normalizedArtists.contains)
+                : byGuests && _creditsOnly(song, guests)))
           song,
     };
     return found.length == 1 ? found.single : null;
+  }
+
+  static bool _creditsOnly(CatalogSong song, List<String> names) {
+    final artists = song.youTubeTarget.mainArtists;
+    return artists.isNotEmpty &&
+        artists.every(
+          (a) => a.names.any((n) => names.contains(normalizeForSearch(n))),
+        );
   }
 
   /// A whole release's upload ("What's Paradise (Full Album)", "Skinshape LP [Full Album]" —
@@ -852,6 +864,23 @@ mixin _SongMatching on ChangeNotifier {
     return null;
   }
 
+  /// "Abba - Gimme Gimme Gimme Cover in Attic Greek (BRONZECORE)" on "the_miracle_aligner"
+  /// (playlist "Czornobajiwka", 2026-12-22): the channel's own cover ([_byCoverInTitle]) of the
+  /// artist the title names, both artists music.db knows.
+  CatalogSong? _byChannelsCover(
+    ({String artist, String title}) parsed,
+    String channel,
+  ) {
+    if (!_coverWordInTitle.hasMatch(parsed.title)) return null;
+    final covered = artistNamed(parsed.artist);
+    final performer = artistNamed(channel.replaceAll('_', ' '));
+    if (covered == null || performer == null || covered == performer) {
+      return null;
+    }
+    final song = _byCoverInTitle(titlesToMatch(parsed.title), performer);
+    return song?.coverOf?.name == covered ? song : null;
+  }
+
   static final _coverWordInTitle = RegExp(r'\bcover\b', caseSensitive: false);
 
   /// For an artist named by one word, a surname ("Chopin - Prelude in E Minor op 28 no 4" —
@@ -1028,6 +1057,7 @@ mixin _SongMatching on ChangeNotifier {
       if (_findByName(title, artist) case final song?) return song;
     }
     if (!known) {
+      if (_byGuestCredit(title, artist) case final song?) return song;
       if (_byOneJoinedArtist(title, artist) case final song?) return song;
     }
     if (_byArtistInTitle(title, artist, known) case final song?) return song;
@@ -1502,8 +1532,11 @@ mixin _SongMatching on ChangeNotifier {
   /// ("Bułgarskie centrum hu***y" is Pidżama Porno's "Bułgarskie Centrum Hujozy"): each run any
   /// one or more letters, the rest compared as normalized. Only [artist]'s own songs (or of it
   /// without a "feat."), never a version's or a project's, at least three letters not censored;
-  /// several songs: none.
-  CatalogSong? _byCensoredTitle(String title, String artist) {
+  /// several songs: the one censored at the same letters ("J_BIĘ TO WSZYSTKO", a file name's
+  /// "_", beside "Jebię to wszystko"; playlist "Czornobajiwka", 2026-12-22), else none. By no
+  /// [artist] (YouTube Music's "Release - Topic", which names none: "F**K PUTIN!"): the one song
+  /// of all censored at the same letters.
+  CatalogSong? _byCensoredTitle(String title, String? artist) {
     if (!title.contains('*')) return null;
     final pattern = normalizeForSearch(
       title.replaceAll('_', ' ').replaceAll(_censored, '_'),
@@ -1516,21 +1549,31 @@ mixin _SongMatching on ChangeNotifier {
       '^${pattern.split('_').map(RegExp.escape).join(r'[^ ]+')}\$',
     );
     final credits = [
-      for (final name in {artist, ?withoutFeatCredits(artist)})
-        _creditsArtist(name),
+      if (artist != null)
+        for (final name in {artist, ?withoutFeatCredits(artist)})
+          _creditsArtist(name),
     ];
     final found = {
       for (final song in _songs)
         if (song.version == null &&
             song.project == null &&
-            credits.any((c) => c(song)) &&
-            song._normalizedTitles.any(censored.hasMatch))
+            (artist == null || credits.any((c) => c(song))) &&
+            (_censoredAs(song.title, pattern) ||
+                song._normalizedTitles.any(censored.hasMatch)))
           song,
     };
+    if (artist == null || found.length > 1) {
+      found.removeWhere((song) => !_censoredAs(song.title, pattern));
+    }
     return found.length == 1 ? found.single : null;
   }
 
   static final _censored = RegExp(r'\*+');
+  static final _masks = RegExp('[*_]+');
+
+  /// Whether [title] ("F__K PUTIN!" or "F**K PUTIN!") is censored where [pattern] ("f_k putin") is.
+  static bool _censoredAs(String title, String pattern) =>
+      normalizeForSearch(title.replaceAll(_masks, '_')) == pattern;
 
   /// The one song whose title is [artist] and [title] joined by a dash ("В Питере" — "пить" is
   /// Ленинград's "В Питере — пить": an older import split the video title of "Ленинград -
@@ -1750,7 +1793,8 @@ mixin _SongMatching on ChangeNotifier {
     ];
     if (_byFullRelease(parsed.title, parsed.artist) ??
             _byFullAlbumWords(videoTitle, parsed.artist) ??
-            _byNamedVersionLabel(readings, videoTitle, channel)
+            _byNamedVersionLabel(readings, videoTitle, channel) ??
+            _byChannelsCover(parsed, channel)
         case final song?) {
       return song;
     }
@@ -1771,8 +1815,61 @@ mixin _SongMatching on ChangeNotifier {
       return song;
     }
     return _pastExactNames(titlesToMatch(parsed.title), parsed.artist) ??
-        _byOtherReadings(parsed.title, parsed.artist, byTitleAlone: false);
+        _byOtherReadings(parsed.title, parsed.artist, byTitleAlone: false) ??
+        _byDescribedTitle(parsed.title, parsed.artist) ??
+        (normalizeForSearch(channel) == 'release topic'
+            ? _byCensoredTitle(parsed.title, null)
+            : null) ??
+        // 'ПАД ДУБАМ ("The Hanging Tree" cover)': the original's title, not an artist's cover.
+        (_quotedCover.hasMatch(videoTitle)
+            ? findByVideoTitle(
+                videoTitle.replaceFirst(_quotedCover, ''),
+                channel,
+              )
+            : null);
   }
+
+  static final _quotedCover = RegExp(
+    r'\s*[(\[]\s*["“„«][^"“”„«»]+["“”»]\s+cover\s*[)\]]',
+    caseSensitive: false,
+  );
+
+  /// "Ki czort- videoklip", '"Czeczenia" (Chechnya) - Polish song about the war in Chechnya'
+  /// (playlist "Czornobajiwka", 2026-12-22): a title saying only what the upload is
+  /// ([_describesUpload]) — the one song titled as [artist] (what it quotes, else all without
+  /// brackets), when music.db knows no such artist; seven letters or more, never a version, a
+  /// project's song or a full album. MusicDatabase's `_song_titled_as_artist()`.
+  CatalogSong? _byDescribedTitle(String title, String artist) {
+    if (!_describesUpload.hasMatch(title.trim())) return null;
+    final name =
+        _doubleQuoted.firstMatch(artist)?.group(1) ??
+        artist.replaceAll(_bracketed, ' ');
+    final key = normalizeForSearch(name);
+    if (key.replaceAll(' ', '').length < 7 || artistNamed(name) != null) {
+      return null;
+    }
+    final byTitle = _byEveryTitle ??= _indexBy(
+      'wszystkie tytuły',
+      (song) => song._normalizedTitles,
+    );
+    final songs = byTitle[key] ?? const <CatalogSong>[];
+    if (songs.length != 1) return null;
+    final song = songs.single;
+    return song.version == null && song.project == null && !song.isFullAlbum
+        ? song
+        : null;
+  }
+
+  // Only the word for a clip, or "<nation / kind> song[ about …]" — never "Love Song".
+  static final _describesUpload = RegExp(
+    r'^(?:video\s?[ck]lip|teledysk|(?:music|official)\s+video|[ck]lip|клип|кліп|видеоклип|'
+    r'відеокліп)$'
+    r'|^(?:(?:\p{L}{2,}(?:ish|ian|nese)|german|french|greek|czech|slovak|serb|patriotic|folk|'
+    r'traditional|national|old|war|military|partisan)\s+){1,3}(?:song|anthem|hymn)'
+    r'(?:\s+about\s.+)?$',
+    caseSensitive: false,
+    unicode: true,
+  );
 
   /// The full album ([CatalogSong.isFullAlbum]) of [artist] — an artist music.db knows — whose
   /// title's words are the video title's but the artist's, in another order: "David Dean

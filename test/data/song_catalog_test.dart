@@ -707,6 +707,108 @@ void main() {
       );
     });
 
+    test('the playlist "Czornobajiwka" (2026-12-22): a censored title beside '
+        'the plain one, a cover on its performer\'s channel, a credit after a '
+        'pipe, "The" for "A", an unknown artist\'s guests', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute(
+        'ALTER TABLE songs ADD COLUMN covered_artist_id INTEGER',
+      );
+      for (final (id, name) in [
+        (100, 'Maria Peszek'),
+        (101, 'ABBA'),
+        (102, 'The miracle aligner'),
+        (103, 'E=MC Good Times'),
+        (104, 'Yoko Takahashi'),
+        (105, 'Moh'),
+        (106, 'Ørganek'),
+        (107, 'Leszek Czajkowski'),
+        (108, 'ISKRY'),
+        (109, 'Naviband'),
+      ]) {
+        await db.insert('artists', {'id': id, 'name': name});
+      }
+      for (final (id, title, artist, cover) in [
+        (200, 'Jebię to wszystko', 100, null),
+        (201, 'J_BIĘ TO WSZYSTKO', 100, null),
+        (202, 'Gimme! Gimme! Gimme!', 101, null),
+        (203, 'Gimme Gimme Gimme', 102, 101),
+        (204, 'Jacking In Hilltown', 103, null),
+        (205, "A Cruel Angel's Thesis", 104, null),
+        (206, '13 balles', 105, null),
+        (207, '13 balles', 106, null),
+        (208, 'Ki czort', 106, null),
+        (209, 'Czeczenia', 107, null),
+        (210, 'F__K PUTIN!', 108, null),
+        (211, 'Пад дубам', 109, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'covered_artist_id': cover,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+
+      int? byVideo(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+      expect(
+        byVideo(
+          'Maria Peszek - J*BIĘ TO WSZYSTKO (Official Music Video)',
+          'Maria Peszek',
+        ),
+        201,
+      );
+      const cover =
+          'Abba - Gimme Gimme Gimme Cover in Attic Greek (BRONZECORE)';
+      expect(byVideo(cover, 'the_miracle_aligner'), 203);
+      expect(byVideo(cover, 'a_fan'), isNot(203));
+      expect(
+        byVideo(
+          'GTA 2 (GTA II) - KREZ | E=MC Good Times - "Jacking In Hilltown"',
+          'GTA Soundtracks',
+        ),
+        204,
+      );
+      expect(
+        byVideo(
+          "The Cruel Angel's Thesis (Director's Edit Version)",
+          'Yoko Takahashi - Topic',
+        ),
+        205,
+      );
+      expect(
+        byVideo('13 balles (feat. Kofs, Moh, Jul)', '13 Organisé - Topic'),
+        206,
+      );
+      expect(byVideo('Ki czort- videoklip', 'ada19z'), 208);
+      expect(byVideo('Ki czort - Love Song', 'ada19z'), isNull);
+      expect(
+        byVideo(
+          '"Czeczenia" (Chechnya) - Polish song about the war in Chechnya',
+          'Qarol NotMapping',
+        ),
+        209,
+      );
+      expect(byVideo('F**K PUTIN!', 'Release - Topic'), 210);
+      expect(byVideo('F**K PUTIN!', 'Another Band - Topic'), isNull);
+      expect(
+        byVideo(
+          'NAVIBAND || VOLNY CHOR - ПАД ДУБАМ ("The Hanging Tree" cover)',
+          'NAVIBAND',
+        ),
+        211,
+      );
+      expect(
+        byVideo('13 balles (feat. Kofs, Jul)', '13 Organisé - Topic'),
+        isNull,
+      );
+    });
+
     test('the playlist "Pidvallia" (2026-12-20): a cover between pipes, '
         'subtitles junk, "Title - Original (cover) by X", a show before a '
         'quoted title, a version after the performer, a series between emoji, '

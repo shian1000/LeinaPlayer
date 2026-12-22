@@ -74,7 +74,8 @@ final _kindRes = [
 ];
 // Which release, not which recording
 final _sameRecording = RegExp(
-  r'^(?:\d{4} )?(?:radio|album|single|original|clean|explicit|explicit album|mono|stereo|lp|ep)'
+  r'^(?:\d{4} )?(?:radio|album|single|original|clean|explicit|explicit album|mono|stereo|lp|ep'
+  r'|directors edit)'
   r'(?: (?:edit|version|mix|cut))?$|remaster',
 );
 // Brackets other readings own: a cover credit, a featured artist
