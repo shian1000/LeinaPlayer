@@ -339,7 +339,8 @@ YouTube and Spotify links alike (Spotify's side: [`playlists.md`](playlists.md))
   without starting Flutter. Leina Player forwards the link to `MainActivity` (NEW_TASK |
   CLEAR_TOP | SINGLE_TOP → `onNewIntent` on a running app). For a video or Spotify track it
   first asks "Jak odtworzyć?" — Odtwórz teraz / Odtwórz jako następny / Dodaj do kolejki (user's
-  request); the answer rides as the `EXTRA_PLAY` extra (`next` / `end`, none = now), and
+  request), with the "Od kogo" row there too (user's request, 2026-12-22: the three options record
+  the friend, but the page didn't show whether one was picked); the answer rides as the `EXTRA_PLAY` extra (`next` / `end`, none = now), and
   `LinksBridge` hands Dart each link as `{url, play}` (`IncomingLink`, `LinkPlay`). Queued songs
   go through `queueSongs` (the "Dodano do kolejki" toast) and leave the app's screen as it was.
   A remembered Leina Player choice skips the question and plays now, as before.

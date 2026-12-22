@@ -66,6 +66,9 @@ class LinkChooserActivity : Activity() {
     /** On "Od kogo?" or "Jak odtworzyć?": Back returns to the choices. */
     private var onSubPage = false
 
+    /** "Od kogo?" was opened from "Jak odtworzyć?", so it returns there, not to the choices. */
+    private var peopleFromPlayModes = false
+
     /** "Od kogo": the friend who sent the link, `null` when nobody is picked. */
     private var fromId: String? = null
     private var fromName: String? = null
@@ -155,8 +158,9 @@ class LinkChooserActivity : Activity() {
     @Deprecated("Still called with the old back handling this app uses.")
     override fun onBackPressed() = if (onSubPage) goBack() else close()
 
-    /** From "Od kogo?" back to the page it was opened from. */
-    private fun goBack() = if (shared) showPlayModes(kind()) else showChoices()
+    /** From "Od kogo?" back to the page it was opened from, from "Jak odtworzyć?" to the choices. */
+    private fun goBack() =
+        if (shared || peopleFromPlayModes) showPlayModes(kind()) else showChoices()
 
     /** What the link points at, as far as the address tells. */
     private data class Kind(
@@ -505,6 +509,8 @@ class LinkChooserActivity : Activity() {
      */
     private fun showPlayModes(kind: Kind) {
         onSubPage = !shared
+        peopleFromPlayModes = false
+        hideKeyboard()
         content.removeAllViews()
         content.addView(header(getString(R.string.link_how_to_play), kind))
         fun modeRow(iconRes: Int, title: String, subtitle: String, play: String?) {
@@ -526,9 +532,11 @@ class LinkChooserActivity : Activity() {
             PLAY_NEXT)
         modeRow(R.drawable.ic_add_to_queue, getString(R.string.link_add_to_queue), getString(R.string.link_add_to_queue_subtitle), PLAY_END)
         content.addView(divider(), dividerParams())
+        content.addView(
+            fromRow(fromPlayModes = true), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
+        )
+        content.addView(divider(), dividerParams())
         if (shared) {
-            content.addView(fromRow(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            content.addView(divider(), dividerParams())
             content.addView(
                 text(getString(R.string.link_cancel), 15f, look.textSecondary, bold = true).apply {
                     setPadding(dp(24), dp(14), dp(24), dp(16))
@@ -609,13 +617,16 @@ class LinkChooserActivity : Activity() {
     }
 
     /** "Od: Kasia" / "Od kogo?": who sent the link, changed on "Od kogo?". */
-    private fun fromRow(): View {
+    private fun fromRow(fromPlayModes: Boolean = false): View {
         val name = fromName
         return row(
             roundIcon(glyph = name?.take(1)?.uppercase() ?: "?"),
             if (name != null) getString(R.string.link_from, name) else getString(R.string.link_from_whom),
             getString(if (name != null) R.string.link_from_change else R.string.link_from_pick),
-        ) { showPeople(pick = true) }
+        ) {
+            peopleFromPlayModes = fromPlayModes
+            showPeople(pick = true)
+        }
     }
 
     /** The link becomes a recommendation of the friend picked in "Od kogo", if any. */
