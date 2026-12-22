@@ -590,7 +590,10 @@ import, Wyświetlanie, Dane, Aplikacja.
   "Pomijaj wstawki przed i po utworze" (switch, default on): a recording with its music's
   start and end set (⋮ › Ustaw początek i koniec, or MusicDatabase's) plays only that part
   (ADR 0019). Section
-  *Głośność*: "Wyrównywanie głośności" (switch, default on; "Ten telefon tego nie obsługuje"
+  *Głośność*: "Pauzuj po ściszeniu do zera" (switch, default on): the song pauses once the
+  phone's music volume reaches zero or is muted; turned up again, it stays paused, and a song
+  started at zero volume plays (`SourceSettings.pauseWhenSilent`, `silence_watch.dart`,
+  `SilenceWatch.kt`). "Wyrównywanie głośności" (switch, default on; "Ten telefon tego nie obsługuje"
   and disabled without Android's DynamicsProcessing) and "Intensywność" — slider 10–100 %
   (10 % steps, default 50 %, "Łagodnie"–"Mocno", enabled only with the switch on): how strongly
   loud and quiet songs are pulled to one loudness, every source and crossfades included — one

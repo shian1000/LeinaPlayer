@@ -131,6 +131,7 @@ class SourceSettings extends ChangeNotifier {
   static const _crossfadeKey = 'playback.crossfade_seconds';
   static const _swipePlaysNextKey = 'playback.swipe_right_plays_next';
   static const _useTrimsKey = 'playback.use_recording_trims';
+  static const _pauseWhenSilentKey = 'playback.pause_when_silent';
   static const _laterQueuedListenedKey = 'later.queued_marks_listened';
   static const _levelingKey = 'playback.volume_leveling';
   static const _levelingPercentKey = 'playback.volume_leveling_percent';
@@ -174,6 +175,7 @@ class SourceSettings extends ChangeNotifier {
   int _crossfadeSeconds = 0;
   bool _swipePlaysNext = true;
   bool _useTrims = true;
+  bool _pauseWhenSilent = true;
   bool _laterQueuedListened = true;
   bool _leveling = true;
   int _levelingPercent = defaultLevelingPercent;
@@ -268,6 +270,10 @@ class SourceSettings extends ChangeNotifier {
   /// "Pomijaj wstawki przed i po utworze": songs play from where their recording's music starts
   /// to where it ends (`recording_trims.dart`), not the whole upload.
   bool get useTrims => _useTrims;
+
+  /// "Pauzuj po ściszeniu do zera": the song pauses once the phone's music volume reaches zero
+  /// (`silence_watch.dart`).
+  bool get pauseWhenSilent => _pauseWhenSilent;
 
   /// A link from "Na później" put in the queue counts as listened to (Na później › Ustawienia).
   bool get laterQueuedListened => _laterQueuedListened;
@@ -404,6 +410,7 @@ class SourceSettings extends ChangeNotifier {
         .clamp(0, maxCrossfadeSeconds);
     _swipePlaysNext = prefs.getBool(_swipePlaysNextKey) ?? _swipePlaysNext;
     _useTrims = prefs.getBool(_useTrimsKey) ?? _useTrims;
+    _pauseWhenSilent = prefs.getBool(_pauseWhenSilentKey) ?? _pauseWhenSilent;
     _laterQueuedListened =
         prefs.getBool(_laterQueuedListenedKey) ?? _laterQueuedListened;
     _leveling = prefs.getBool(_levelingKey) ?? _leveling;
@@ -599,6 +606,15 @@ class SourceSettings extends ChangeNotifier {
     _useTrims = value;
     notifyListeners();
     await (await SharedPreferences.getInstance()).setBool(_useTrimsKey, value);
+  }
+
+  Future<void> setPauseWhenSilent(bool value) async {
+    _pauseWhenSilent = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(
+      _pauseWhenSilentKey,
+      value,
+    );
   }
 
   Future<void> setSwipePlaysNext(bool value) async {

@@ -956,6 +956,11 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  /// Pauses the song playing, if one is.
+  Future<void> pause() async {
+    if (_playing) await _backend?.pause();
+  }
+
   Future<void> togglePlay() async {
     final resume = _resume;
     if (resume != null) {

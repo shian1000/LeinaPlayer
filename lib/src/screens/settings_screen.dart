@@ -204,6 +204,7 @@ List<(String, List<_SettingsEntry>)> get _sections => [
           l10n.playbackSettingsScreenTransitions,
           l10n.playbackSettingsScreenCrossfade,
           l10n.playbackSettingsScreenUseTrims,
+          l10n.playbackSettingsScreenPauseWhenSilent,
           l10n.playbackSettingsScreenLeveling,
           l10n.settingsScreenKwVolumeNormalization,
           l10n.playbackSettingsScreenMeasure,

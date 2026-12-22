@@ -2519,6 +2519,8 @@
     "description": "Short \"off\" at the crossfade slider's left end"
   },
   "playbackSettingsScreenCrossfadeNote": "Gdy utwór dobiega końca, następny z kolejki zaczyna się tyle sekund wcześniej: jeden cichnie, a drugi narasta.",
+  "playbackSettingsScreenPauseWhenSilent": "Pauzuj po ściszeniu do zera",
+  "playbackSettingsScreenPauseWhenSilentNote": "Gdy głośność muzyki w telefonie spadnie do zera, utwór się zatrzyma. Po podgłośnieniu nie ruszy sam.",
   "playbackSettingsScreenVolume": "Głośność",
   "playbackSettingsScreenSwipeRight": "Przeciągnięcie utworu w prawo",
   "playbackSettingsScreenAddToQueueSubtitle": "Na sam koniec kolejki",

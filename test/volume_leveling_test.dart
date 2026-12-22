@@ -197,10 +197,12 @@ void main() {
     expect(
       tester
           .widgetList<SwitchListTile>(find.byType(SwitchListTile))
-          // Only the volume's switches; the one above them isn't about it.
+          // Only the leveling's switches; the ones above them don't need the effect.
           .where(
-            (t) =>
-                (t.title! as Text).data != 'Pomijaj wstawki przed i po utworze',
+            (t) => !const {
+              'Pomijaj wstawki przed i po utworze',
+              'Pauzuj po ściszeniu do zera',
+            }.contains((t.title! as Text).data),
           )
           .map((t) => t.onChanged),
       everyElement(isNull),

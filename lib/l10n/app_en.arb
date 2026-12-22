@@ -897,6 +897,8 @@
   "playbackSettingsScreenCrossfade": "Crossfade",
   "playbackSettingsScreenCrossfadeOffShort": "Off",
   "playbackSettingsScreenCrossfadeNote": "When a song is ending, the next one in the queue starts this many seconds earlier: one fades out while the other fades in.",
+  "playbackSettingsScreenPauseWhenSilent": "Pause when turned down to zero",
+  "playbackSettingsScreenPauseWhenSilentNote": "When the phone's music volume reaches zero, the song pauses. Turning it back up doesn't resume it.",
   "playbackSettingsScreenVolume": "Volume",
   "playbackSettingsScreenSwipeRight": "Swiping a song right",
   "playbackSettingsScreenAddToQueueSubtitle": "At the very end of the queue",

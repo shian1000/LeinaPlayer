@@ -65,6 +65,7 @@ import 'src/playback/saved_queues.dart';
 import 'src/playback/scheduled_music.dart';
 import 'src/playback/track_player.dart';
 import 'src/playback/loudness_measurer.dart';
+import 'src/playback/silence_watch.dart';
 import 'src/playback/volume_leveling.dart';
 import 'src/playback/nearby_music.dart';
 import 'src/data/song_recognition.dart';
@@ -230,6 +231,8 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     null => null,
   };
 
+  late final _silenceWatch = SilenceWatch(_player.pause);
+
   /// What the loudness measurer may measure: the YouTube cache newest first (the queue's next
   /// songs), downloads, then the scanned phone files.
   Future<List<MeasurableFile>> _measurableFiles() async => [
@@ -301,6 +304,9 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
 
   void _updateCrossfade() =>
       _player.crossfade = Duration(seconds: _sourceSettings.crossfadeSeconds);
+
+  void _updateSilenceWatch() =>
+      _silenceWatch.enabled = _sourceSettings.pauseWhenSilent;
 
   void _updateLeveling() {
     _leveling
@@ -692,6 +698,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _attempt('Loading music source settings', _sourceSettings.load());
     _listen(_sourceSettings, _updateCrossfade);
     _listen(_sourceSettings, _updateLeveling);
+    _listen(_sourceSettings, _updateSilenceWatch);
     _player.trimOf = _trimOf;
     _recordingTrims.load();
     for (final source in [_recordingTrims, _sourceSettings, _songCatalog]) {
@@ -1171,6 +1178,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _serverDownloads.dispose();
     _moodFilter.dispose();
     _recordingTrims.dispose();
+    _silenceWatch.dispose();
     _leveling?.dispose();
     _player.dispose();
     _sourceSettings.dispose();

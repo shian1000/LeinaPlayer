@@ -1194,6 +1194,12 @@ const iconVariants = <int, (IconData, IconData, IconData, IconFill)>{
     Symbols.visibility_sharp,
     IconFill.themed,
   ), // visibility_outlined
+  0xf4a7: (
+    Symbols.volume_off,
+    Symbols.volume_off_rounded,
+    Symbols.volume_off_sharp,
+    IconFill.themed,
+  ), // volume_off_outlined
   0xf4a8: (
     Symbols.volume_up,
     Symbols.volume_up_rounded,
@@ -1431,6 +1437,7 @@ const iconVariantNames = {
   'visibility_off',
   'visibility_off_outlined',
   'visibility_outlined',
+  'volume_off_outlined',
   'volume_up_outlined',
   'warning_amber_rounded',
   'wifi',

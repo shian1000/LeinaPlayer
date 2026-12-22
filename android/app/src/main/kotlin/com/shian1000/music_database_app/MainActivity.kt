@@ -42,6 +42,10 @@ class MainActivity : AudioServiceActivity() {
         if (leveling?.messenger !== messenger) {
             leveling = VolumeLevelingBridge(messenger)
         }
+        if (silence?.messenger !== messenger) {
+            silence?.dispose()
+            silence = SilenceWatchBridge(messenger, applicationContext)
+        }
         if (NearbyMusicService.bridge?.messenger !== messenger) {
             NearbyMusicService.bridge = NearbyMusicBridge(messenger, applicationContext)
         }
@@ -146,6 +150,7 @@ class MainActivity : AudioServiceActivity() {
         }
         private var downloads: DownloadBridge? = null
         private var leveling: VolumeLevelingBridge? = null
+        private var silence: SilenceWatchBridge? = null
 
         /** The engine whose Dart last said it handles Back. */
         private var backHandledBy: BinaryMessenger? = null
