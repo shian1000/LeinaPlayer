@@ -110,6 +110,23 @@ void main() {
     expect((tracks[3].artist, tracks[3].title), ('Nieznany', 'Utwór'));
   });
 
+  test('an imported video is the song whose library file is as long and named '
+      'like the video\'s own title', () async {
+    await writeFilesDb(
+      (await sync.localFile('files.db')).path,
+      [(1, 'Lista/Artur R - Pusty (HD klip).mp3', 1000, 4)],
+      durations: {1: 180},
+    );
+    final result = await playlists.importYouTube(
+      data([
+        v('rip', 'Artur R - Pusty (HD klip)', 'ktoś', 181),
+        v('other', 'Artur R - Pusty (HD klip)', 'ktoś', 190),
+      ]),
+    );
+    final tracks = await playlists.tracks(result.playlist.id);
+    expect([for (final t in tracks) t.mainDbId], [4, null]);
+  });
+
   test(
     'a song\'s playlist videos, for a song music.db has no link for',
     () async {

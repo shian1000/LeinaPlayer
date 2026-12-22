@@ -92,10 +92,12 @@ guessed — measure again before moving things.
   (`_linkByName`, then `_songOf` again); the first lookup builds the name indexes. Measured
   2026-12-16 on the Huawei: 9.4 s of a frozen screen on every cold start and ~3 s on every
   return to the app (the resume's playlist sync reloads them) — on the Pixel the queue opened
-  with a 0.66 s stall after coming back. With the kept answers: neither.
+  with a 0.66 s stall after coming back. With the kept answers: neither. The same file keeps
+  `findByLibraryFile`'s answers (key: artist, title, seconds), dropped when files.db is another
+  file (`files`) while the names' answers stay.
 - **Names with no kept answer are looked up in a background isolate** (`findByName(orLater:
   true)`, the default of `playlistSongByName` — what is only shown or linked by itself):
-  `_matchInBackground` reads music.db again there (no files.db) and builds the indexes there.
+  `_matchInBackground` reads music.db (and files.db) again there and builds the indexes there.
   Its 13.7 s (455 names, Huawei, 39k songs, 2026-12-17) were: reading music.db 2.3 s,
   normalizing names 2.0 s (both done once already on the main isolate), the title-core indexes
   — their cores (`titleCoreKey`, the costly part) are now worked out once per song

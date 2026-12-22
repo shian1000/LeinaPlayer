@@ -251,7 +251,7 @@ class _Song {
 }
 
 /// What MusicDatabase's hand-off asks of a full album's video: around 20 minutes or more.
-const _fullAlbumMinutes = 20;
+const fullAlbumMinutes = 20;
 
 /// Words of a full album's video, not a sign of a wrong one.
 const _fullAlbumWords = {'full album', 'caly album'};
@@ -566,7 +566,7 @@ ScoredVideo _score(_Song song, YouTubeVideo video) {
   final duration = video.duration;
   if (song.fullAlbum) {
     // Without a duration a single song can't be told apart.
-    if (duration == null || duration.inMinutes < _fullAlbumMinutes) {
+    if (duration == null || duration.inMinutes < fullAlbumMinutes) {
       return reject('czas trwania');
     }
   } else if (duration != null && duration.inMinutes >= 20) {

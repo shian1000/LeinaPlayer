@@ -371,6 +371,21 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    "Peaky Blinders") — MusicDatabase's `name-matching-for-musicdatabaseapp.md`, the owner's real
    misses. A recognised track stores MusicDatabase's own spelling.
 
+Last, after every name step (`SongCatalog.findByLibraryFile`, only for tracks with a YouTube
+video): the song whose library file on the server (files.db) is as long as the video (±1 s) and
+has every word of its file name, of its tags or of the song's own names among the track's words
+(the video's own title too at import, when it is known). Playlist of 2026-12-22: 17 of 18 tracks
+"outside the database" were songs whose mp3s were ripped from those very videos
+("Dante2Sparda" / "X/1999 eX dream (opening theme song)" is Myuji's "eX dream"). Two different
+words and 7 letters at least ("Koń - Lube"), exactly one song; a version, project or cover the
+track names must be named by the file's name or the song too ("Superstition (Todd Terje Edit)"
+isn't the file "Stevie Wonder - Superstition"), and a video marked wrong for the song is none.
+MusicDatabase's `library_file_song()` has a looser rule by the title alone, only offered to the
+owner: don't bring it here, where the link is made with nobody asked. Measured on 632 past
+requests (2026-12-22): 63 found that no name step had, 57 of them the song music.db has for the
+video, the other 6 mostly library files filed under the wrong song or a version stored as the plain
+one.
+
 When shown, `playlistHit()` also re-checks the video against music.db, so a song MusicDatabase
 links later shows as recognised without re-importing; failing that, exact title + artist
 (`playlistSongByName`; never for a track without an artist). `PlaylistLibrary.load` also writes

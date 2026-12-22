@@ -7,11 +7,16 @@ part of 'song_catalog.dart';
 /// [_byOtherReadings]. A new reading is a new step there.
 mixin _SongMatching on ChangeNotifier {
   List<CatalogSong> get _songs;
+
+  /// The files of files.db that are a song's, by their length in seconds.
+  Map<int, List<_LibraryFile>> get _libraryFiles;
+  BadVideos get badVideos;
   CatalogSong? byId(int id);
   CatalogSong? current(int id);
   List<Project> get _projects;
   SoundtrackWorks get _soundtrackWorks;
   String? get _musicDbPath;
+  String get _filesDbPath;
   DatabaseSync get _sync;
   String get nameMatchesBuild;
   bool get _disposed;
@@ -400,8 +405,11 @@ mixin _SongMatching on ChangeNotifier {
     required String title,
     required String artist,
     bool orLater = false,
-  }) {
-    final key = '$artist\u0000$title';
+  }) => _kept('$artist\u0000$title', orLater: orLater);
+
+  /// The kept answer for [key] ([_nameMatches]), else worked out now or, with [orLater], in the
+  /// background.
+  CatalogSong? _kept(String key, {required bool orLater}) {
     if (_nameMatches[key] case final id?) {
       if (id < 0) return null;
       if (current(id) case final song?) return song;
@@ -410,14 +418,24 @@ mixin _SongMatching on ChangeNotifier {
       _matchLater(key);
       return null;
     }
-    final song = _findByNameNow(title, artist);
+    final song = _answer(key);
     _nameMatches[key] = song?.id ?? -1;
     _saveNameMatchesSoon();
     return song;
   }
 
-  CatalogSong? _findByNameNow(String title, String artist) =>
-      _findByName(title, artist) ?? _byOtherReadings(title, artist);
+  /// What [key] asks: "artist\u0000title" [findByName], with "\u0000seconds" after it
+  /// [findByLibraryFile].
+  CatalogSong? _answer(String key) => switch (key.split('\u0000')) {
+    [final artist, final title, final seconds] => _byLibraryFile(
+      [title],
+      artist,
+      int.parse(seconds),
+    ),
+    [final artist, final title] =>
+      _findByName(title, artist) ?? _byOtherReadings(title, artist),
+    _ => null,
+  };
 
   /// Counts the batches of [findByName]'s answers that came in from the background.
   int get nameMatchesVersion => _nameMatchesVersion;
@@ -434,7 +452,7 @@ mixin _SongMatching on ChangeNotifier {
     }
   }
 
-  /// The keys ("artist\u0000title") waiting for [_matchInBackground].
+  /// The keys ([_answer]) waiting for [_matchInBackground].
   final _namesLater = <String>{};
   Future<void>? _matchingLater;
 
@@ -449,30 +467,27 @@ mixin _SongMatching on ChangeNotifier {
       await Future<void>.delayed(Duration.zero);
       while (_namesLater.isNotEmpty) {
         final keys = _namesLater.toList();
-        final database = _nameMatchesDatabase;
+        final databases = (_nameMatchesDatabase, _nameMatchesFilesDb);
         final path = _musicDbPath!;
+        final filesPath = _filesDbPath;
         Map<String, int> found;
         try {
           final measure = PerfLog.instance.enabled;
           final (matched, steps) = await PerfLog.spanAsync(
             'nazwy w isolate (${keys.length})',
-            () => _matchInBackground(path, keys, measure: measure),
+            () => _matchInBackground(path, filesPath, keys, measure: measure),
           );
           found = matched;
           PerfLog.steps('isolate', steps);
         } catch (e) {
           if (_disposed) return;
           debugPrint('Matching names in the background failed: $e');
-          found = {
-            for (final key in keys)
-              key:
-                  _findByNameNow(_titleOfKey(key), _artistOfKey(key))?.id ?? -1,
-          };
+          found = {for (final key in keys) key: _answer(key)?.id ?? -1};
         }
         if (_disposed) return;
         _namesLater.removeAll(keys);
-        // music.db was read again meanwhile: whatever needs a name now asks the new one.
-        if (database != _nameMatchesDatabase) continue;
+        // The files were read again meanwhile: whatever needs a name now asks the new ones.
+        if (databases != (_nameMatchesDatabase, _nameMatchesFilesDb)) continue;
         _nameMatches.addAll(found);
         _nameMatchesVersion++;
         _saveNameMatchesSoon();
@@ -483,25 +498,21 @@ mixin _SongMatching on ChangeNotifier {
     }
   }
 
-  static String _artistOfKey(String key) =>
-      key.substring(0, key.indexOf('\u0000'));
-  static String _titleOfKey(String key) =>
-      key.substring(key.indexOf('\u0000') + 1);
-
-  /// [findByName]'s answers for [keys], worked out from music.db read again in an isolate of
-  /// its own (a static closure: nothing of this catalog goes along), its indexes built there.
+  /// The answers ([_answer]) for [keys], worked out from music.db and files.db read again in an
+  /// isolate of its own (a static closure: nothing of this catalog goes along), its indexes
+  /// built there.
   /// With [measure], also how long each of its steps took (the recorder's `S` lines: an isolate
   /// has no recorder of its own).
   static Future<(Map<String, int>, List<(String, int)>)> _matchInBackground(
     String musicDb,
+    String filesDb,
     List<String> keys, {
     bool measure = false,
   }) => Isolate.run(() async {
     final steps = measure ? PerfLog.collectSteps() : null;
     final read = await PerfLog.spanAsync(
       'odczyt music.db',
-      // No files.db: matching names doesn't need the server's files.
-      () => _CatalogReader._readCatalog(musicDb, ''),
+      () => _CatalogReader._readCatalog(musicDb, filesDb),
     );
     final catalog = SongCatalog._matching(DatabaseSync()).._use(read);
     if (measure) {
@@ -514,12 +525,7 @@ mixin _SongMatching on ChangeNotifier {
       });
     }
     final watch = Stopwatch()..start();
-    final found = {
-      for (final key in keys)
-        key:
-            catalog._findByNameNow(_titleOfKey(key), _artistOfKey(key))?.id ??
-            -1,
-    };
+    final found = {for (final key in keys) key: catalog._answer(key)?.id ?? -1};
     if (steps != null) {
       final indexes = steps
           .where((s) => s.$1.startsWith('indeks: '))
@@ -534,16 +540,21 @@ mixin _SongMatching on ChangeNotifier {
 
   /// [findByName]'s answers for the music.db file [_nameMatchesDatabase] (its time and size —
   /// not [DatabaseSync.lastSync], often not read yet when the catalog loads on start) — a song's
-  /// id, -1 for none — by artist and title. Kept in a file beside music.db, so a cold start
+  /// id, -1 for none — by [_answer]'s keys; those of [findByLibraryFile] hold only for the
+  /// files.db [_nameMatchesFilesDb]. Kept in a file beside music.db, so a cold start
   /// doesn't build the name indexes for tracks music.db doesn't have (~9 s on the Huawei, 23k
   /// songs).
   Map<String, int> _nameMatches = {};
   String? _nameMatchesDatabase;
+  String? _nameMatchesFilesDb;
   Timer? _nameMatchesSave;
 
   static const _nameMatchesFile = 'name_matches.json';
 
-  Future<Map<String, int>> _readNameMatches(String database) async {
+  Future<Map<String, int>> _readNameMatches(
+    String database,
+    String filesDb,
+  ) async {
     if (nameMatchesBuild.isEmpty) return {};
     try {
       final file = await _sync.localFile(_nameMatchesFile);
@@ -556,7 +567,9 @@ mixin _SongMatching on ChangeNotifier {
       }
       return {
         for (final MapEntry(:key, :value) in (json['found'] as Map).entries)
-          key as String: value as int,
+          if (json['files'] == filesDb ||
+              '\u0000'.allMatches(key as String).length == 1)
+            key as String: value as int,
       };
     } catch (e) {
       debugPrint('Reading the name matches failed: $e');
@@ -580,6 +593,7 @@ mixin _SongMatching on ChangeNotifier {
         jsonEncode({
           'build': nameMatchesBuild,
           'database': database,
+          'files': _nameMatchesFilesDb,
           'found': _nameMatches,
         }),
       );
@@ -588,6 +602,117 @@ mixin _SongMatching on ChangeNotifier {
       debugPrint('Saving the name matches failed: $e');
     }
   }
+
+  /// The song whose file in the server's music library (files.db) is this YouTube video's
+  /// sound: as long as the video, give or take a second, and every word of the file's name, of
+  /// its tags or of the song's own names is in the video's ([_byLibraryFile]). For a video no
+  /// other step recognised: 17 of a playlist's 18 tracks "outside the database" were songs whose
+  /// mp3s were ripped from those very videos (2026-12-22) — "Dante2Sparda", "X/1999 eX dream
+  /// (opening theme song)" is Myuji's "eX dream". MusicDatabase's `library_file_song()`, which
+  /// only offers the song to the owner; its rule by the title alone is left out here, where the
+  /// song is linked with nobody asked.
+  /// `null` without a [duration], and for a [videoId] marked wrong for the song. [videoTitle] is
+  /// the video's own title, when known; [orLater] as in [findByName].
+  CatalogSong? findByLibraryFile({
+    required String title,
+    required String artist,
+    required Duration? duration,
+    String? videoTitle,
+    String? videoId,
+    bool orLater = false,
+  }) {
+    final seconds = duration?.inSeconds ?? 0;
+    if (_filesAsLongAs(seconds).isEmpty) return null;
+    final song = videoTitle == null
+        ? _kept('$artist\u0000$title\u0000$seconds', orLater: orLater)
+        : _byLibraryFile([title, videoTitle], artist, seconds);
+    if (song == null) return null;
+    return videoId != null && badVideos.isWrongFor(song.id, videoId)
+        ? null
+        : song;
+  }
+
+  List<_LibraryFile> _filesAsLongAs(int seconds) => [
+    if (seconds > 0)
+      for (var s = seconds - 1; s <= seconds + 1; s++) ...?_libraryFiles[s],
+  ];
+
+  /// [findByLibraryFile] by every title known of the track: the one song found, none when
+  /// several are. A name counts with two different words and seven letters or more ("Koń -
+  /// Lube"). Kept apart as in the other steps: a version, a project or a cover the track names
+  /// but neither the file's name nor the song does, and a full album unless the track is one by
+  /// its title or length.
+  CatalogSong? _byLibraryFile(List<String> titles, String artist, int seconds) {
+    final asked = _nameWords([artist, ...titles].join(' '));
+    final apart = {
+      for (final title in titles) ...[
+        ..._versionWordsOf(title),
+        if (readProject(artist, title, _projects) case final reading?)
+          ..._nameWords(reading.project.name),
+      ],
+    };
+    final whole =
+        seconds >= fullAlbumMinutes * 60 ||
+        titles.any((title) => withoutFullReleaseMarker(title) != null);
+    final found = <CatalogSong>{};
+    for (final file in _filesAsLongAs(seconds)) {
+      final song = current(file.songId);
+      if (song == null || song.isFullAlbum && !whole) continue;
+      final names = file.namesWith(song);
+      final named = {...names.file, ...names.song};
+      if ([names.file, names.tags, names.song].any(
+            (words) =>
+                words.length > 1 &&
+                words.join().length >= 7 &&
+                asked.containsAll(words),
+          ) &&
+          named.containsAll(apart) &&
+          (song.coverOf != null ||
+              named.contains('cover') ||
+              !_saysCoverByAnother(titles, artist, song))) {
+        found.add(song);
+      }
+    }
+    return found.length == 1 ? found.single : null;
+  }
+
+  /// The words of [title] that make it another recording than the plain song: a version's
+  /// marker ([readVersion]) and any of [_versionWords], a release's ("Radio Edit") left out.
+  /// "Version" alone counts only when nothing else says which ("Extended version" is "Extended").
+  static Set<String> _versionWordsOf(String title) {
+    final version = readVersion(title);
+    final words = {
+      if (version != null) ..._nameWords(version.label ?? version.kind.label),
+      for (final m in _versionWords.allMatches(
+        title.replaceAll(_releaseWords, ' '),
+      ))
+        ..._nameWords(m[0]!),
+    }.difference(const {'remaster', 'remastered', 'cover'});
+    final which = words.difference(const {'version', 'wersja'});
+    return which.isEmpty ? words : which;
+  }
+
+  static final _releaseWords = RegExp(
+    r'\b(?:radio|album|single|original|official|full|clean|explicit)\s+'
+    r'(?:edit|version|mix)\b',
+    caseSensitive: false,
+  );
+
+  /// The track says it's a cover, and not that [song]'s artist plays it: "Radiohead - Creep
+  /// (cover)" is a fan's, "Wolf Alice cover Charli XCX 'Boys'" Wolf Alice's.
+  static bool _saysCoverByAnother(
+    List<String> titles,
+    String artist,
+    CatalogSong song,
+  ) => titles.any((title) {
+    if (!_coverWordInTitle.hasMatch(title)) return false;
+    if (readCoverCredit(title) != null) return true;
+    final text = ' ${normalizeForSearch('$artist $title')} ';
+    return !song._normalizedArtists.any(
+      (name) =>
+          RegExp(' ${RegExp.escape(name)} cover (?!by )[^ ]').hasMatch(text),
+    );
+  });
 
   CatalogSong? _findByName(String title, String artist) {
     if (_byFullRelease(title, artist) case final song?) return song;
@@ -2146,4 +2271,60 @@ bool _namesInRow(
     }
   }
   return false;
+}
+
+final _wordBreak = RegExp(r'[/_|]');
+
+// Words that only join artists' names, as MusicDatabase's `_CO_CREDIT_WORDS`.
+const _joiningWords = {
+  'and', 'und', 'et', 'i', 'y', 'і', 'и', 'та', //
+  'with', 'feat', 'ft', 'featuring', 'x', 'vs',
+};
+
+/// The normalized words of [text], without those only joining artists.
+Set<String> _nameWords(String text) => {
+  for (final word in normalizeForSearch(
+    text.replaceAll(_wordBreak, ' '),
+  ).split(' '))
+    if (word.isNotEmpty && !_joiningWords.contains(word)) word,
+};
+
+/// A song's file in the server's music library, as [_SongMatching.findByLibraryFile] compares it.
+class _LibraryFile {
+  _LibraryFile({
+    required this.songId,
+    required this.path,
+    required this.artist,
+    required this.title,
+  });
+
+  final int songId;
+  final String path;
+
+  /// Its tags.
+  final String? artist;
+  final String? title;
+
+  ({Set<String> file, Set<String> tags, Set<String> song})? _comparedNames;
+
+  /// The words of the file's name, of its tags (none unless both are there) and of [song]'s
+  /// names — with a version's marker and a project, which the song's title leaves out.
+  ({Set<String> file, Set<String> tags, Set<String> song}) namesWith(
+    CatalogSong song,
+  ) => _comparedNames ??= (
+    file: _nameWords(path.split('/').last.replaceFirst(_extension, '')),
+    tags: (artist ?? '').trim().isEmpty || (title ?? '').trim().isEmpty
+        ? const {}
+        : _nameWords('$artist $title'),
+    song: _nameWords(
+      [
+        song.artistLabel,
+        song.title,
+        ?song.version?.marker,
+        ?song.project,
+      ].join(' '),
+    ),
+  );
+
+  static final _extension = RegExp(r'\.[^.]*$');
 }

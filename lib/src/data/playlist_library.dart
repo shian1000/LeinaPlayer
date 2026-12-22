@@ -153,7 +153,8 @@ class PlaylistTrack {
 /// The MusicDatabase song [track] is by its title and artist, for a track saved before music.db
 /// had the song (or from a server folder, never matched on import): the song MusicDatabase
 /// settled a request for it as ([SongCatalog.findSettledRequest], by its names, video or Spotify
-/// track — MusicDatabase's answer wins), else [SongCatalog.findByName]. A track without an
+/// track — MusicDatabase's answer wins), else [SongCatalog.findByName], else, for a YouTube
+/// video, by the server's file of it ([SongCatalog.findByLibraryFile]). A track without an
 /// artist isn't guessed at, only found as a settled request.
 ///
 /// [orLater]: a name not looked up yet is looked up in the background ([SongCatalog.findByName])
@@ -164,19 +165,27 @@ CatalogSong? playlistSongByName(
   bool orLater = true,
 }) {
   final artist = track.artist;
-  return catalog.findSettledRequest(
-        title: track.title,
-        artist: artist,
-        videoId: track.playableVideoId,
-        spotifyTrackId: track.spotifyTrackId,
-      ) ??
-      (artist == null
-          ? null
-          : catalog.findByName(
-              title: track.title,
-              artist: artist,
-              orLater: orLater,
-            ));
+  final settled = catalog.findSettledRequest(
+    title: track.title,
+    artist: artist,
+    videoId: track.playableVideoId,
+    spotifyTrackId: track.spotifyTrackId,
+  );
+  if (settled != null || artist == null) return settled;
+  final named = catalog.findByName(
+    title: track.title,
+    artist: artist,
+    orLater: orLater,
+  );
+  final videoId = track.youtubeVideoId;
+  if (named != null || videoId == null) return named;
+  return catalog.findByLibraryFile(
+    title: track.title,
+    artist: artist,
+    duration: track.duration ?? catalog.videoDuration(videoId),
+    videoId: videoId,
+    orLater: orLater,
+  );
 }
 
 /// How long [track] is, worked out when reading (hand-off
@@ -1220,7 +1229,8 @@ class PlaylistLibrary extends AccountSync {
 
   /// The MusicDatabase song a YouTube video is: first by the video itself (music.db's
   /// `youtube_video_id`, then a video the phone matched earlier), then by the artist and title
-  /// its title and channel name ([SongCatalog.findByVideoTitle]).
+  /// its title and channel name ([SongCatalog.findByVideoTitle]), last by the server's file of
+  /// it ([SongCatalog.findByLibraryFile]).
   CatalogSong? matchSong(YouTubeVideo video) {
     final byVideo = _catalog.findByYouTubeId(video.id);
     if (byVideo != null) return byVideo;
@@ -1229,7 +1239,20 @@ class PlaylistLibrary extends AccountSync {
       final song = _catalog.byId(phoneMatched);
       if (song != null) return song;
     }
-    return _catalog.findByVideoTitle(video.title, video.channel);
+    final named = _catalog.findByVideoTitle(video.title, video.channel);
+    if (named != null) return named;
+    final parsed = parseYouTubeTrack(
+      video.title,
+      video.channel,
+      artistNamed: _catalog.artistNamed,
+    );
+    return _catalog.findByLibraryFile(
+      title: parsed.title,
+      artist: parsed.artist,
+      duration: video.duration,
+      videoTitle: video.title,
+      videoId: video.id,
+    );
   }
 
   /// Removes the playlist. An account's playlist stays as a marker without tracks until

@@ -46,6 +46,7 @@ abstract final class _CatalogReader {
       final alternatives = <String, Map<String, String>>{};
       return (
         songs: _songsOf(songRows, serverFiles.files, alternatives),
+        libraryFiles: serverFiles.byLength,
         badVideos: badVideos,
         additionalVideos: additionalVideos,
         videoDurations: videoDurations,
@@ -67,15 +68,21 @@ abstract final class _CatalogReader {
 
   /// `files.db`'s files of each song, the largest one when a song has several; empty when there's
   /// no `files.db` or it can't be read (with [error]) — the songs still load, only without server
-  /// files.
+  /// files. [byLength]: every file of a song, by its length in seconds, for matching names.
   static ({
     Map<int, ServerFile> files,
+    Map<int, List<_LibraryFile>> byLength,
     Map<RecordingKey, RecordingTrim> trims,
     String? error,
   })
   _readServerFiles(String path) {
     if (!File(path).existsSync()) {
-      return (files: const {}, trims: const {}, error: null);
+      return (
+        files: const {},
+        byLength: const {},
+        trims: const {},
+        error: null,
+      );
     }
     try {
       final db = sqlite3.open(path, mode: OpenMode.readOnly);
@@ -84,11 +91,22 @@ abstract final class _CatalogReader {
             ? 'duration_s'
             : 'NULL';
         final found = <int, ServerFile>{};
+        final byLength = <int, List<_LibraryFile>>{};
         for (final row in db.select(
-          'SELECT id, path, song_id, $duration AS duration_s FROM files '
+          'SELECT id, path, song_id, artist, title, $duration AS duration_s FROM files '
           'WHERE song_id IS NOT NULL ORDER BY size DESC, id',
         )) {
           final seconds = row['duration_s'] as int?;
+          if (seconds != null && seconds > 0) {
+            (byLength[seconds] ??= []).add(
+              _LibraryFile(
+                songId: row['song_id']! as int,
+                path: row['path']! as String,
+                artist: row['artist'] as String?,
+                title: row['title'] as String?,
+              ),
+            );
+          }
           found.putIfAbsent(
             row['song_id']! as int,
             () => ServerFile(
@@ -100,12 +118,22 @@ abstract final class _CatalogReader {
             ),
           );
         }
-        return (files: found, trims: _readFileTrims(db), error: null);
+        return (
+          files: found,
+          byLength: byLength,
+          trims: _readFileTrims(db),
+          error: null,
+        );
       } finally {
         db.close();
       }
     } catch (e) {
-      return (files: const {}, trims: const {}, error: '$e');
+      return (
+        files: const {},
+        byLength: const {},
+        trims: const {},
+        error: '$e',
+      );
     }
   }
 

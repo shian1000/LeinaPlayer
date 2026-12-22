@@ -3018,6 +3018,266 @@ void main() {
       );
     });
 
+    group('a video as long as a song\'s library file and named alike', () {
+      late SongCatalog files;
+
+      /// Songs (id: artist, title, columns) and their files (song id, path, seconds).
+      Future<void> load(
+        Map<int, (String, String, Map<String, Object?>)> songs,
+        List<(int, String, int)> library, {
+        Map<int, (String, String)> tags = const {},
+        List<(String, int)> wrongVideos = const [],
+      }) async {
+        final path = (await sync.localFile('music.db')).path;
+        await writeMusicDb(path);
+        final db = await databaseFactoryFfi.openDatabase(path);
+        for (final column in [
+          'version_kind VARCHAR',
+          'version_label VARCHAR',
+          'version_of INTEGER',
+          'kind VARCHAR',
+        ]) {
+          await db.execute('ALTER TABLE songs ADD COLUMN $column');
+        }
+        await db.execute('''
+        CREATE TABLE bad_youtube_videos (
+          id INTEGER PRIMARY KEY, video_id TEXT NOT NULL, song_id INTEGER,
+          reason TEXT NOT NULL, marked_at TEXT NOT NULL)''');
+        for (final (video, song) in wrongVideos) {
+          await db.insert('bad_youtube_videos', {
+            'video_id': video,
+            'song_id': song,
+            'reason': 'wrong_for_song',
+            'marked_at': '2026-12-22 12:00:00',
+          });
+        }
+        for (final MapEntry(key: id, value: (artist, title, columns))
+            in songs.entries) {
+          await db.insert('artists', {'id': id, 'name': artist});
+          await db.insert('songs', {
+            'id': id,
+            'title': title,
+            'artist_id': id,
+            ...columns,
+          });
+        }
+        await db.close();
+        await writeFilesDb(
+          (await sync.localFile('files.db')).path,
+          [
+            for (final (i, (song, file, _)) in library.indexed)
+              (i + 1, file, 1000, song),
+          ],
+          durations: {
+            for (final (i, (_, _, seconds)) in library.indexed) i + 1: seconds,
+          },
+          tags: tags,
+        );
+        files = SongCatalog(sync, nameMatchesBuild: 'b1');
+        addTearDown(files.dispose);
+        await files.ensureLoaded();
+      }
+
+      CatalogSong? track(
+        String artist,
+        String title,
+        int? seconds, {
+        String? video = 'video123456',
+        bool orLater = false,
+      }) {
+        if (!orLater) {
+          // Nothing in the names alone says which song it is.
+          expect(files.findByName(title: title, artist: artist), isNull);
+        }
+        return playlistSongByName(
+          PlaylistTrack(
+            position: 0,
+            title: title,
+            artist: artist,
+            youtubeVideoId: video,
+            duration: seconds == null ? null : Duration(seconds: seconds),
+          ),
+          files,
+          orLater: orLater,
+        );
+      }
+
+      test('is that song (playlist of 2026-12-22)', () async {
+        await load(
+          {
+            101: ('Myuji', 'eX dream', {}),
+            102: ('Любэ', 'Конь', {}),
+            103: ('Wolf Alice', 'Boys', {}),
+            104: ('Alina Gingertail', 'Naranča', {}),
+            105: ('The Sisters of Mercy', 'More', {}),
+            106: ('TERIYAKI BOYZ', 'Tokyo Drift', {}),
+            107: ('Someone', 'Tagged Song', {}),
+          },
+          [
+            (101, 'X - eX dream (opening theme song).mp3', 295),
+            (102, 'Po rosyjsku/Koń - Lube.mp3', 227),
+            (103, 'Wolf Alice - Boys (Charli XCX) Like a Version.mp3', 196),
+            (104, 'Elvis Stanic - Naranca (Gingertail Cover).mp3', 200),
+            (105, 'The Sisters of Mercy - More (Extended version).mp3', 520),
+            (106, 'TERIYAKI BOYZ - Tokyo Drift.mp3', 206),
+            (107, 'track07.mp3', 400),
+          ],
+          tags: {7: ('Some Uploader', 'Another Name')},
+        );
+        const dream = 'X/1999 eX dream (opening theme song)';
+        expect(track('Dante2Sparda', dream, 295)?.id, 101);
+        expect(track('Dante2Sparda', dream, 296)?.id, 101);
+        expect(track('Dante2Sparda', dream, 300), isNull);
+        expect(track('Dante2Sparda', dream, null), isNull);
+        expect(track('Dante2Sparda', dream, 295, video: null), isNull);
+        const horse = 'Lube (przekład Renata Miłosz) film w lepszej jakości';
+        expect(track('Koń', horse, 227)?.id, 102);
+        expect(track('Koń', horse, 228)?.id, 102);
+        const boys = "Charli XCX 'Boys' for Like A Version";
+        expect(track('Wolf Alice', 'cover $boys', 197)?.id, 103);
+        expect(track('triple j', 'Wolf Alice cover $boys', 197)?.id, 103);
+        expect(
+          track('Elvis Stanic', 'Naranca (Gingertail Cover)', 200)?.id,
+          104,
+        );
+        expect(
+          track('The Sisters of Mercy', 'More (Extended version)', 520)?.id,
+          105,
+        );
+        expect(track('LongMan_V', 'Tokyo Drift (Remix)', 207), isNull);
+        expect(track('Some Uploader', 'Another Name HQ', 401)?.id, 107);
+      });
+
+      test('never another version, a fan\'s cover or a full album', () async {
+        await load(
+          {
+            101: ('Imagine Dragons', 'Thunder', {}),
+            102: ('Stevie Wonder', 'Superstition', {}),
+            103: ('The Beatles', 'While My Guitar Gently Weeps', {}),
+            104: ('Radiohead', 'Creep', {}),
+            105: ('Myslovitz', 'Długość dźwięku', {'version_kind': 'live'}),
+            106: ('Some Band', 'Whole Record', {'kind': 'full_album'}),
+          },
+          [
+            (101, 'Imagine Dragons - Thunder.mp3', 200),
+            (102, 'Stevie Wonder - Superstition.mp3', 210),
+            (103, 'The Beatles - While My Guitar Gently Weeps.mp3', 220),
+            (104, 'Radiohead - Creep.mp3', 230),
+            (105, 'a.mp3', 240),
+            (106, 'Some Band - Whole Record.mp3', 250),
+            (106, 'Some Band - Whole Record.mp3.flac', 1800),
+          ],
+        );
+        for (final (title, seconds) in [
+          ('Imagine Dragons Thunder 1Live Session', 200),
+          ('Imagine Dragons Thunder live', 200),
+          ('Stevie Wonder Superstition (Todd Terje Edit)', 210),
+          ('Beatles The While My Guitar Gently Weeps [Love Version]', 220),
+          ('Radiohead Creep (cover)', 230),
+          ('Radiohead Creep (Radiohead cover)', 230),
+          ('Radiohead Creep cover by me', 230),
+          ('Myslovitz Długość dźwięku', 240),
+          ('Some Band Whole Record', 250),
+        ]) {
+          expect(
+            files.findByLibraryFile(
+              title: title,
+              artist: 'uploader',
+              duration: Duration(seconds: seconds),
+            ),
+            isNull,
+            reason: title,
+          );
+        }
+        for (final (title, seconds, id) in [
+          ('Imagine Dragons Thunder (Radio Edit)', 200, 101),
+          ('Imagine Dragons Thunder Remastered', 200, 101),
+          ('Myslovitz Długość dźwięku (Live)', 240, 105),
+          ('Some Band Whole Record', 1800, 106),
+        ]) {
+          expect(
+            files
+                .findByLibraryFile(
+                  title: title,
+                  artist: 'uploader',
+                  duration: Duration(seconds: seconds),
+                )
+                ?.id,
+            id,
+            reason: title,
+          );
+        }
+      });
+
+      test(
+        'none when several songs fit or the video is wrong for it',
+        () async {
+          await load(
+            {
+              101: ('Myuji', 'eX dream', {}),
+              102: ('Someone Else', 'eX dream', {}),
+              103: ('Third', 'Lonely File', {}),
+            },
+            [
+              (101, 'X - eX dream theme.mp3', 295),
+              (102, 'other/X - eX dream theme.mp3', 296),
+              (103, 'Somebody - Solitary Document.mp3', 100),
+            ],
+            wrongVideos: [('wrong123456', 103)],
+          );
+          expect(track('uploader', 'eX dream theme', 295), isNull);
+          expect(track('uploader', 'eX dream theme', 294)?.id, 101);
+          const lonely = 'Somebody Solitary Document HQ';
+          expect(track('uploader', lonely, 100)?.id, 103);
+          expect(track('uploader', lonely, 100, video: 'wrong123456'), isNull);
+        },
+      );
+
+      test(
+        'is looked up in the background, and kept for that files.db',
+        () async {
+          await load(
+            {101: ('Myuji', 'eX dream', {})},
+            [(101, 'X - eX dream (opening theme song).mp3', 295)],
+          );
+          CatalogSong? later() => track(
+            'Dante2Sparda',
+            'X/1999 eX dream (opening theme song)',
+            295,
+            orLater: true,
+          );
+          expect(later(), isNull);
+          await files.namesLookedUp();
+          expect(files.nameMatchesVersion, 1);
+          expect(later()?.id, 101);
+
+          final kept = await sync.localFile('name_matches.json');
+          await waitUntil(kept.existsSync);
+          final sameFiles = SongCatalog(sync, nameMatchesBuild: 'b1');
+          addTearDown(sameFiles.dispose);
+          await sameFiles.ensureLoaded();
+          files = sameFiles;
+          expect(later()?.id, 101);
+
+          final filesDb = await sync.localFile('files.db');
+          await filesDb.delete();
+          await writeFilesDb(
+            filesDb.path,
+            [(1, 'X - something else.mp3', 1000, 101)],
+            durations: {1: 295},
+          );
+          await filesDb.setLastModified(DateTime(2027));
+          final otherFiles = SongCatalog(sync, nameMatchesBuild: 'b1');
+          addTearDown(otherFiles.dispose);
+          await otherFiles.ensureLoaded();
+          files = otherFiles;
+          expect(later(), isNull);
+          await files.namesLookedUp();
+          expect(later(), isNull);
+        },
+      );
+    });
+
     test('texts prepared in the background find what search finds', () async {
       await loadSample();
       const queries = [

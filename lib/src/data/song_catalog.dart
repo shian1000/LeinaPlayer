@@ -673,6 +673,7 @@ class CatalogAlbum {
 /// What [SongCatalog] reads from music.db and files.db at once.
 typedef _CatalogRead = ({
   List<CatalogSong> songs,
+  Map<int, List<_LibraryFile>> libraryFiles,
   BadVideos badVideos,
   Map<String, int> additionalVideos,
   Map<String, Duration> videoDurations,
@@ -736,6 +737,8 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   CatalogStatus _status = CatalogStatus.notLoaded;
   @override
   List<CatalogSong> _songs = const [];
+  @override
+  Map<int, List<_LibraryFile>> _libraryFiles = const {};
   DateTime? _loadedSyncTime;
   String? _loadedFiles;
   Future<void>? _loading;
@@ -808,6 +811,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   BadVideos _badVideos = BadVideos.none;
 
   /// Videos MusicDatabase found bad (`bad_youtube_videos`).
+  @override
   BadVideos get badVideos => _badVideos;
 
   Map<String, Duration> _videoDurations = const {};
@@ -984,9 +988,11 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
       final syncTime = _sync.lastSync;
       // Before reading: a file swapped during the read is then read again.
       final files = await _filesVersion();
+      final filesDbVersion = await _sync.fileVersion('files.db');
       final file = await _sync.localFile('music.db');
       if (!await file.exists()) {
         _songs = const [];
+        _libraryFiles = const {};
         _badVideos = BadVideos.none;
         _additionalVideos = const {};
         _videoDurations = const {};
@@ -1011,13 +1017,15 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
         final stat = await file.stat();
         final databaseId =
             '${stat.modified.millisecondsSinceEpoch}:${stat.size}';
-        final nameMatches = await _readNameMatches(databaseId);
+        final nameMatches = await _readNameMatches(databaseId, filesDbVersion);
         // All at once, with the indexes below: a search between two awaits would otherwise
         // read the new songs through the old search texts.
         _use(read);
         _nameMatches = nameMatches;
         _nameMatchesDatabase = databaseId;
+        _nameMatchesFilesDb = filesDbVersion;
         _musicDbPath = file.path;
+        _filesDbPath = filesDb;
         _searchTexts = null;
         _dropIndexes();
         _byYouTubeId = null;
@@ -1031,6 +1039,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
     } catch (e) {
       debugPrint('Loading music.db failed: $e');
       _songs = const [];
+      _libraryFiles = const {};
       _badVideos = BadVideos.none;
       _additionalVideos = const {};
       _videoDurations = const {};
@@ -1066,6 +1075,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
 
   void _use(_CatalogRead read) {
     _songs = read.songs;
+    _libraryFiles = read.libraryFiles;
     _badVideos = read.badVideos;
     _additionalVideos = read.additionalVideos;
     _videoDurations = read.videoDurations;
@@ -1146,6 +1156,10 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   /// The music.db file the songs were read from, for [_matchInBackground].
   @override
   String? _musicDbPath;
+
+  /// The files.db read with it (there may be no such file).
+  @override
+  String _filesDbPath = '';
 
   Future<String> _filesVersion() async =>
       '${await _sync.fileVersion('music.db')} '

@@ -41,11 +41,13 @@ Future<void> writeMusicDb(String path) async {
 }
 
 /// A `files.db` like MusicDatabase's music library index (`files_index.py`): each of [files]
-/// is (id, path, size, song id); [durations] gives some of them `duration_s` (by file id).
+/// is (id, path, size, song id); [durations] gives some of them `duration_s`, [tags] the
+/// `artist` and `title` read from the file (by file id).
 Future<void> writeFilesDb(
   String path,
   List<(int, String, int, int?)> files, {
   Map<int, int> durations = const {},
+  Map<int, (String, String)> tags = const {},
 }) async {
   final db = await databaseFactoryFfi.openDatabase(path);
   await db.execute(
@@ -62,6 +64,8 @@ Future<void> writeFilesDb(
       'mtime': 0,
       'song_id': songId,
       'duration_s': durations[id],
+      'artist': tags[id]?.$1,
+      'title': tags[id]?.$2,
       'indexed_at': '2026-10-14T12:00:00+00:00',
     });
   }
