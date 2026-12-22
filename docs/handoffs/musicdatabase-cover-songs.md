@@ -27,6 +27,10 @@ Both go out as ordinary `field_corrections` rows (format 1, unchanged — see
 showing music.db's values with "Poprawka czeka na wysłanie: …" / "Wysłano poprawkę: …" under
 them until a downloaded music.db changes them.
 
+Since 2026-12-22 both fields show only for a cover, under a switch "To jest cover". On asks for
+the artist or the title (at least one); off sends NULL for each that was set. The corrections
+themselves are unchanged.
+
 ## The corrections
 
 `songs.covered_artist_id` — like `songs.artist_id` (your `song-artist-for-musicdatabaseapp.md`),

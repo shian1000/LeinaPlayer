@@ -15,6 +15,7 @@ class SongDetails {
     this.album,
     this.albumArtist,
     this.coveredArtist,
+    this.project,
     this.albumCovers = const [],
     this.tags = const [],
     this.formerIds = const [],
@@ -36,6 +37,9 @@ class SongDetails {
 
   /// `artists.name` of `songs.covered_artist_id`, for a cover.
   final String? coveredArtist;
+
+  /// `projects.name` of `songs.project_id` ("Tiny Desk").
+  final String? project;
 
   /// The album's `album_covers` rows (one per source).
   final List<DbRow> albumCovers;
@@ -112,6 +116,13 @@ Future<SongDetails?> readSongDetails(
               ])).firstOrNull?['name']
               as String?;
 
+    final project = song['project_id'] == null || !tables.contains('projects')
+        ? null
+        : (await db.rawQuery('SELECT name FROM projects WHERE id = ?', [
+                song['project_id'],
+              ])).firstOrNull?['name']
+              as String?;
+
     DbRow? album;
     String? albumArtist;
     var covers = const <DbRow>[];
@@ -167,6 +178,7 @@ Future<SongDetails?> readSongDetails(
 
     return SongDetails(
       coveredArtist: coveredArtist,
+      project: project,
       song: song,
       badVideos: badVideos,
       additionalVideos: additionalVideos,

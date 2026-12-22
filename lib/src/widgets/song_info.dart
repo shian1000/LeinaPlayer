@@ -14,6 +14,7 @@ import '../data/outbox.dart';
 import '../data/song_catalog.dart';
 import '../data/song_details.dart';
 import '../data/text_normalizer.dart';
+import '../data/version_names.dart';
 import '../data/youtube_library.dart';
 import '../data/later_links.dart';
 import '../l10n.dart';
@@ -184,6 +185,9 @@ class _SongInfoCardState extends State<SongInfoCard> {
     const shownElsewhere = {
       'artist_id',
       'covered_artist_id',
+      'covered_title',
+      'cover_translated',
+      'project_id',
       'version_kind',
       'version_label',
       'version_of',
@@ -192,18 +196,41 @@ class _SongInfoCardState extends State<SongInfoCard> {
       'music_video_youtube_id',
       'spotify_url',
     };
+    final cover = _coverState(details);
     return _Section(l10n.songInfoSectionSong, [
       for (final key in song.keys)
         if (key == 'kind')
           _songKindField(song)
         else if (!shownElsewhere.contains(key))
           _editableField('songs', song, key, _songLabels[key] ?? key),
-      _coveredArtistField(details),
-      if (widget.hit.version case final version?)
-        _Field(
-          l10n.songInfoVersion,
-          [version.kind.label, ?version.label].join(' · '),
-        ),
+      _Field(l10n.songInfoLabelProject, details.project),
+      if (song.containsKey('covered_artist_id')) ...[
+        _coverSwitchField(details),
+        if (cover.stored || cover.marked) ...[
+          _coveredArtistField(details),
+          if (song.containsKey('covered_title'))
+            _editableField(
+              'songs',
+              song,
+              'covered_title',
+              l10n.songInfoLabelCoveredTitle,
+            ),
+          _Field(
+            l10n.songInfoLabelCoverTranslated,
+            song['cover_translated'] == 1 ? l10n.songInfoYes : null,
+          ),
+        ],
+      ],
+      if (song.containsKey('version_kind')) ...[
+        _versionKindField(song),
+        if (song.containsKey('version_label') && _isVersion(song))
+          _editableField(
+            'songs',
+            song,
+            'version_label',
+            l10n.songInfoLabelVersionLabel,
+          ),
+      ],
       for (final former in details.formerIds)
         _Field(
           l10n.songInfoFormerId,
@@ -215,6 +242,158 @@ class _SongInfoCardState extends State<SongInfoCard> {
                 ),
         ),
     ]);
+  }
+
+  /// What the user made of `songs.covered_artist_id` and `covered_title`: music.db's values, or
+  /// the corrections of them. A song is a cover when either is set.
+  _CoverState _coverState(SongDetails details) {
+    final song = details.song;
+    final outbox = OutboxScope.maybeOf(context);
+    final id = song['id'];
+    FieldCorrection? correctionOf(String column) =>
+        outbox == null || id is! int || !song.containsKey(column)
+        ? null
+        : outbox.correctionOf('songs', id, column, song[column]);
+    final artist = correctionOf('covered_artist_id');
+    final title = correctionOf('covered_title');
+    final storedTitle = _text(song['covered_title']);
+    return (
+      stored: song['covered_artist_id'] != null || storedTitle != null,
+      marked:
+          (artist == null
+              ? song['covered_artist_id'] != null
+              : _text(artist.newValue) != null) ||
+          (title == null ? storedTitle : _text(title.newValue)) != null,
+      sent: [?artist, ?title].every((c) => c.sent),
+    );
+  }
+
+  /// "To jest cover" as a switch. MusicDatabase has no such column: a cover names the original's
+  /// artist or title, so switching it on asks for them and switching it off empties both.
+  Widget _coverSwitchField(SongDetails details) {
+    final song = details.song;
+    final outbox = OutboxScope.maybeOf(context);
+    final catalogSong = widget.hit.mainSong;
+    final songId = song['id'];
+    final cover = _coverState(details);
+    String shown(bool on) => on ? l10n.songInfoYes : l10n.songInfoNo;
+    return _Field(
+      l10n.songInfoIsCover,
+      shown(cover.stored),
+      correction: cover.marked == cover.stored
+          ? null
+          : cover.sent
+          ? l10n.songInfoCorrectionSent(shown(cover.marked))
+          : l10n.songInfoCorrectionWaiting(shown(cover.marked)),
+      trailing: outbox == null || catalogSong == null || songId is! int
+          ? null
+          : Switch(
+              value: cover.marked,
+              onChanged: (on) async {
+                final messenger = ScaffoldMessenger.of(context);
+                final storedArtist = song['covered_artist_id'];
+                final storedTitle = song['covered_title'];
+                Object? artist;
+                Object? title;
+                if (on && cover.stored) {
+                  artist = details.coveredArtist ?? storedArtist;
+                  title = storedTitle;
+                } else if (on) {
+                  final typed = await showDialog<_CoveredSong>(
+                    context: context,
+                    builder: (_) => _CoverDialog(
+                      isOwnArtist: (name) => _isOwnArtist(details, name),
+                      withTitle: song.containsKey('covered_title'),
+                    ),
+                  );
+                  if (typed == null) return;
+                  artist = _text(typed.artist);
+                  title = _text(typed.title);
+                }
+                await outbox.correctField(
+                  table: 'songs',
+                  rowId: songId,
+                  column: 'covered_artist_id',
+                  oldValue: storedArtist,
+                  newValue: artist,
+                  oldAsValue: details.coveredArtist,
+                  song: catalogSong,
+                );
+                if (song.containsKey('covered_title')) {
+                  await outbox.correctField(
+                    table: 'songs',
+                    rowId: songId,
+                    column: 'covered_title',
+                    oldValue: storedTitle,
+                    newValue: title,
+                    song: catalogSong,
+                  );
+                }
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      on == cover.stored
+                          ? l10n.songInfoCorrectionWithdrawn
+                          : l10n.songInfoCorrectionQueued,
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  /// Whether [name] is the song's own artist, whom MusicDatabase can't store as the covered one.
+  bool _isOwnArtist(SongDetails details, String name) => details.artists.any(
+    (a) =>
+        a.artist['id'] == details.song['artist_id'] &&
+        _sameArtistName(a.artist['name'], name),
+  );
+
+  /// `songs.version_kind` (hand-off `musicdatabase-song-versions.md`): with "nie" picked the
+  /// marker (`version_label`) goes too, as MusicDatabase keeps none without a kind.
+  Widget _versionKindField(DbRow song) => _editableField(
+    'songs',
+    song,
+    'version_kind',
+    l10n.songInfoVersion,
+    afterEdit: (outbox, catalogSong, kind) async {
+      final id = song['id']! as int;
+      final label = song['version_label'];
+      final correction = outbox.correctionOf(
+        'songs',
+        id,
+        'version_label',
+        label,
+      );
+      final Object? value;
+      if (kind == null) {
+        value = null;
+      } else if (correction != null && correction.newValue == null) {
+        value = label;
+      } else {
+        return;
+      }
+      await outbox.correctField(
+        table: 'songs',
+        rowId: id,
+        column: 'version_label',
+        oldValue: label,
+        newValue: value,
+        song: catalogSong,
+      );
+    },
+  );
+
+  /// Whether the song is a version, by music.db or the user's correction of it.
+  bool _isVersion(DbRow song) {
+    final id = song['id'];
+    final stored = song['version_kind'];
+    final correction = id is! int
+        ? null
+        : OutboxScope.maybeOf(context)
+              ?.correctionOf('songs', id, 'version_kind', stored);
+    return _text(stored) != null || _text(correction?.newValue) != null;
   }
 
   /// `songs.covered_artist_id`: whose song this one is a cover of. Corrected like the song's own
@@ -272,12 +451,7 @@ class _SongInfoCardState extends State<SongInfoCard> {
           return;
         }
         // MusicDatabase can't store the song's own artist as the covered one.
-        if (value != null &&
-            details.artists.any(
-              (a) =>
-                  a.artist['id'] == song['artist_id'] &&
-                  _sameArtistName(a.artist['name'], value),
-            )) {
+        if (value != null && _isOwnArtist(details, value)) {
           messenger.showSnackBar(
             SnackBar(content: Text(l10n.songInfoCoverOfOwnArtist)),
           );
@@ -359,6 +533,11 @@ class _SongInfoCardState extends State<SongInfoCard> {
         for (final key in row.keys)
           if (key == 'name' && song != null)
             _mainArtistNameField(song, row)
+          else if (key == 'showcase_hidden')
+            _Field(
+              l10n.songInfoLabelShowcaseHidden,
+              row[key] == 1 ? l10n.songInfoYes : null,
+            )
           else
             _editableField('artists', row, key, _artistLabels[key] ?? key),
       ],
@@ -578,6 +757,7 @@ class _SongInfoCardState extends State<SongInfoCard> {
     String column,
     String label, {
     Uri? link,
+    _AfterEdit? afterEdit,
   }) {
     final value = row[column];
     final kind = _editable[table]?[column];
@@ -608,6 +788,7 @@ class _SongInfoCardState extends State<SongInfoCard> {
         kind: kind,
         current: value,
         shown: correction == null ? value : correction.newValue,
+        afterEdit: afterEdit,
       ),
     );
   }
@@ -719,19 +900,22 @@ class _SongInfoCardState extends State<SongInfoCard> {
     required Object? current,
     required Object? shown,
     Future<void> Function(String typed)? asOtherArtist,
+    _AfterEdit? afterEdit,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
     Object? value;
-    if (kind == _Kind.albumType) {
+    final options = switch (kind) {
+      _Kind.albumType => {..._albumTypes, '': l10n.songInfoUnknown},
+      _Kind.versionKind => {'': l10n.songInfoNo, ..._versionKinds},
+      _ => null,
+    };
+    if (options != null) {
       final picked = await showDialog<String>(
         context: context,
         builder: (context) => SimpleDialog(
           title: Text(label),
           children: [
-            for (final MapEntry(:key, value: name) in {
-              ..._albumTypes,
-              '': l10n.songInfoUnknown,
-            }.entries)
+            for (final MapEntry(:key, value: name) in options.entries)
               SimpleDialogOption(
                 onPressed: () => Navigator.of(context).pop(key),
                 child: Row(
@@ -795,6 +979,7 @@ class _SongInfoCardState extends State<SongInfoCard> {
       newValue: value,
       song: song,
     );
+    await afterEdit?.call(outbox, song, value);
     messenger.showSnackBar(
       SnackBar(
         content: Text(
@@ -1159,12 +1344,35 @@ String? _shown(_Kind? kind, Object? value) => switch (kind) {
         : _text(value) == null
         ? l10n.songInfoNo
         : l10n.songInfoNoWithValue('$value'),
+  _Kind.versionKind =>
+    _text(value) == null
+        ? l10n.songInfoNo
+        : _versionKinds[value] ?? _text(value),
   _Kind.language => _text(value) == null ? null : languageNames('$value'),
   _ => _text(value),
 };
 
 /// [_Kind.language]: music.db's ISO 639-3 codes, shown and typed as names (`language_codes.dart`).
-enum _Kind { text, required, number, albumType, songKind, language }
+enum _Kind {
+  text,
+  required,
+  number,
+  albumType,
+  songKind,
+  versionKind,
+  language,
+}
+
+/// What else a corrected field changes, once its own correction is saved.
+typedef _AfterEdit = Future<void> Function(
+  Outbox outbox,
+  CatalogSong song,
+  Object? value,
+);
+
+/// Whether music.db has the song as a cover ([stored]), whether it is one with the user's
+/// corrections ([marked]), and whether those were all sent.
+typedef _CoverState = ({bool stored, bool marked, bool sent});
 
 /// [row] with its Latin form column ([latinColumn] of [column], `latin_names.dart`) only where
 /// it's of use: next to a name in another alphabet — even before music.db has the column, so
@@ -1197,6 +1405,8 @@ const _editable = {
     'disc_number': _Kind.number,
     'title_latin': _Kind.text,
     'covered_title': _Kind.text,
+    'version_kind': _Kind.versionKind,
+    'version_label': _Kind.text,
   },
   'artists': {
     'name': _Kind.required,
@@ -1225,6 +1435,9 @@ Map<String, String> get _songLabels => {
   'title': l10n.songInfoLabelTitle,
   'title_latin': l10n.songInfoLabelTitleLatin,
   'covered_title': l10n.songInfoLabelCoveredTitle,
+  'version_kind': l10n.songInfoVersion,
+  'version_label': l10n.songInfoLabelVersionLabel,
+  'other_titles': l10n.songInfoLabelOtherTitles,
   'album': l10n.songInfoLabelAlbum,
   'year': l10n.songInfoLabelYear,
   'language': l10n.songInfoLabelLanguage,
@@ -1248,6 +1461,7 @@ Map<String, String> get _albumLabels => {
   'title_latin': l10n.songInfoLabelTitleLatin,
   'year': l10n.songInfoLabelYear,
   'type': l10n.songInfoLabelAlbumType,
+  'total_tracks': l10n.songInfoLabelTotalTracks,
   'musicbrainz_release_group_id': 'MusicBrainz',
   'itunes_collection_id': 'iTunes',
   'deezer_album_id': 'Deezer',
@@ -1260,6 +1474,14 @@ Map<String, String> get _albumTypes => {
   'single': l10n.songInfoAlbumTypeSingle,
   'compilation': l10n.songInfoAlbumTypeCompilation,
   'soundtrack': l10n.songInfoAlbumTypeSoundtrack,
+};
+
+/// `songs.version_kind`'s values, named as the marker after a title is.
+Map<String, String> get _versionKinds => {
+  for (final kind in VersionKind.values)
+    kind.name: kind == VersionKind.other
+        ? l10n.songInfoOtherVersionKind
+        : kind.label,
 };
 
 /// A correction of a field waiting for MusicDatabase or sent, with the value it gives.
@@ -1562,4 +1784,96 @@ Future<void> _openLink(Uri uri, {PlayerController? player}) async {
     // No app claims the link; fall through to the browser.
   }
   await launchUrl(uri, mode: LaunchMode.externalApplication);
+}
+
+typedef _CoveredSong = ({String artist, String title});
+
+/// "To jest cover" switched on: whose song it is, or the original's title when nobody can be
+/// named (a traditional song). One of them is needed.
+class _CoverDialog extends StatefulWidget {
+  const _CoverDialog({required this.isOwnArtist, required this.withTitle});
+
+  final bool Function(String name) isOwnArtist;
+
+  /// music.db has `songs.covered_title`.
+  final bool withTitle;
+
+  @override
+  State<_CoverDialog> createState() => _CoverDialogState();
+}
+
+class _CoverDialogState extends State<_CoverDialog> {
+  final _artist = TextEditingController();
+  final _title = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _artist.dispose();
+    _title.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final artist = _artist.text.trim();
+    final title = _title.text.trim();
+    final error = artist.isEmpty && title.isEmpty
+        ? l10n.songInfoCoverNeedsOriginal
+        : widget.isOwnArtist(artist)
+        ? l10n.songInfoCoverOfOwnArtist
+        : null;
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    Navigator.of(context).pop((artist: artist, title: title));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(l10n.songInfoCoverOfTitle),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _artist,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: widget.withTitle ? TextInputAction.next : null,
+            decoration: InputDecoration(
+              hintText: l10n.songInfoOriginalArtist,
+              errorText: _error,
+              errorMaxLines: 3,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: widget.withTitle ? null : (_) => _save(),
+          ),
+          if (widget.withTitle) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _title,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                hintText: l10n.songInfoLabelCoveredTitle,
+                helperText: l10n.songInfoCoveredTitleHint,
+                helperMaxLines: 3,
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => _save(),
+            ),
+          ],
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(l10n.commonCancel),
+      ),
+      TextButton(onPressed: _save, child: Text(l10n.commonSave)),
+    ],
+  );
 }

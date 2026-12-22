@@ -152,7 +152,8 @@ Versions — live, remix, acoustic… as rows of their own (`songs.version_kind`
 `version_of`, `CatalogSong.version`; MusicDatabase's ADR-0007 and
 `song-versions-for-musicdatabaseapp.md`) — are shown "Boję się (Live)" (before a cover's credit:
 "Creep (Live) (Radiohead cover)"), looked for on YouTube with the marker and listed in
-Informacje o utworze's "Inne wersje"; `version_names.dart` adds the marker for display, never to
+Informacje o utworze's "Inne wersje", and marked there too ("Wersja",
+[hand-off](docs/handoffs/musicdatabase-song-versions.md)); `version_names.dart` adds the marker for display, never to
 `songs.title` or a title correction, and a title matches by name only a version its marker names
 — never the studio row, nor a title without a marker a version (unless the marker is run on
 without a bracket: "Dancing Shoes KAMP! REMIX" is the "Kamp! remix" version, a year between them

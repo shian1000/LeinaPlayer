@@ -10,6 +10,7 @@ enum VersionKind {
   edit('Edit'),
   extended('Extended'),
   demo('Demo'),
+  karaoke('Karaoke'),
   instrumental('Instrumental'),
 
   /// `other`, and any value the phone doesn't know yet.
@@ -61,6 +62,8 @@ final _dashSuffix = RegExp(r'\s+[-–—]\s+([^-–—()\[\]【】（）［］]+
 const _kindWords = [
   (VersionKind.live, r'live|na zywo|koncert\w*|concert'),
   (VersionKind.acoustic, r'acoustic|akustycz\w*|unplugged'),
+  // Before instrumental: "Karaoke Instrumental" is sung along to.
+  (VersionKind.karaoke, r'karaoke'),
   (VersionKind.instrumental, r'instrumental|instrumentalna'),
   (VersionKind.demo, r'demo'),
   (VersionKind.remix, r'remix|rmx|rework|bootleg|mashup|mix|dub'),

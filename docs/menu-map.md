@@ -166,14 +166,19 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     the other fields the phone uses the new link at once (see `youtube.md`). Once music.db has
     `songs.kind`, "To jest cały album" is a switch instead of a pencil: a `kind` correction of
     `full_album` or empty (hand-off [`musicdatabase-song-kind.md`](handoffs/musicdatabase-song-kind.md)).
-    Once music.db has `songs.covered_artist_id`, "Cover utworu wykonawcy" (whose song this is a
-    cover of, "—" when none) has a pencil too: "Czyj to cover?" sends a `covered_artist_id`
+    Once music.db has `songs.covered_artist_id`, "To jest cover" is a switch: on asks for the
+    original's artist or title (one is needed — music.db has no bare "cover" mark), off empties
+    both. For a cover, "Cover utworu wykonawcy" (whose song it is) follows with a pencil: "Czyj to cover?" sends a `covered_artist_id`
     correction with the typed name, empty = not a cover of an artist, the song's own artist
     refused (MusicDatabase can't store it); "Tytuł oryginału"
     (`covered_title`) is an ordinary text field (hand-off
     [`musicdatabase-cover-songs.md`](handoffs/musicdatabase-cover-songs.md)).
-    A version of another song (music.db's `songs.version_kind`) shows "Wersja" (its kind and
-    `version_label`; not editable — MusicDatabase marks versions itself) and, when music.db has
+    Once music.db has `songs.version_kind`, "Wersja" has a pencil: "nie" or a kind picked from
+    the list, a `version_kind` correction; for a version, "Oznaczenie wersji" (`version_label`)
+    is a text field, emptied with the kind (hand-off
+    [`musicdatabase-song-versions.md`](handoffs/musicdatabase-song-versions.md)). Shown only:
+    "Projekt", "Inne tytuły", "Liczba utworów", and — only when yes — "Cover przetłumaczony" and
+    "Pomijany w „Nowe w bazie” i Odkrywaj" (the artist). When music.db has
     its original or other versions (`version_of`), a section **Inne wersje**: the original and
     its versions as song rows (`SongTile`; tap plays, ⋮ is
     `Informacje o utworze › Inne wersje › Utwór › Menu (⋮)`).

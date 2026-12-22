@@ -581,7 +581,7 @@ void main() {
     await tester.runAsync(() => root.delete(recursive: true));
   });
 
-  testWidgets('"Cover utworu wykonawcy": a songs.covered_artist_id correction '
+  testWidgets('"To jest cover" and "Cover utworu wykonawcy": a songs.covered_artist_id correction '
       'with the name, emptied it says the song is no cover', (tester) async {
     databaseFactory = databaseFactoryFfi;
     SharedPreferences.setMockInitialValues({});
@@ -638,10 +638,18 @@ void main() {
     );
     await pumpUntil(
       tester,
-      () => find.text('Cover utworu wykonawcy').evaluate().isNotEmpty,
+      () => find.text('To jest cover').evaluate().isNotEmpty,
     );
-    expect(find.text('Tytuł oryginału'), findsOneWidget);
-    await setCover('afina');
+    expect(find.text('Cover utworu wykonawcy'), findsNothing);
+    expect(find.text('Tytuł oryginału'), findsNothing);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zapisz'));
+    await tester.pumpAndSettle();
+    expect(find.text('Podaj wykonawcę albo tytuł oryginału.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'afina');
+    await tester.tap(find.text('Zapisz'));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -650,7 +658,8 @@ void main() {
       findsOneWidget,
     );
     expect(await tester.runAsync(outbox.pending), isEmpty);
-    await setCover('Led Zeppelin');
+    await tester.enterText(find.byType(TextField).first, 'Led Zeppelin');
+    await tester.tap(find.text('Zapisz'));
     await pumpUntil(
       tester,
       () => find
@@ -665,6 +674,35 @@ void main() {
     expect(corrections.single.column, 'covered_artist_id');
     expect(corrections.single.oldValue, isNull);
     expect(corrections.single.newValue, 'Led Zeppelin');
+    expect(find.text('Poprawka czeka na wysłanie: tak'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+    // Off again: nothing to send.
+    await tester.tap(find.byType(Switch));
+    await pumpUntil(
+      tester,
+      () => find.text('Cover utworu wykonawcy').evaluate().isEmpty,
+    );
+    expect(
+      await tester.runAsync(() async => outbox.waitingCorrections),
+      isEmpty,
+    );
+
+    // A traditional song: only the original's title.
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Bella Ciao');
+    await tester.tap(find.text('Zapisz'));
+    await pumpUntil(
+      tester,
+      () => find
+          .text('Poprawka czeka na wysłanie: Bella Ciao')
+          .evaluate()
+          .isNotEmpty,
+    );
+    corrections = await tester.runAsync(() async => outbox.waitingCorrections);
+    expect(corrections!.single.column, 'covered_title');
+    expect(corrections.single.newValue, 'Bella Ciao');
 
     // A cover of Dawid Podsiadło: emptied, it's no cover; the same name again takes it back.
     await tester.pumpWidget(
@@ -704,6 +742,24 @@ void main() {
     await pumpUntil(
       tester,
       () => find.textContaining('(puste)').evaluate().isEmpty,
+    );
+    corrections = await tester.runAsync(() async => outbox.waitingCorrections);
+    expect(corrections!.map((c) => c.rowId), [3]);
+
+    // The switch: off empties what music.db has, on again takes that back without asking.
+    await tester.tap(find.byType(Switch));
+    await pumpUntil(
+      tester,
+      () => find.text('Poprawka czeka na wysłanie: nie').evaluate().isNotEmpty,
+    );
+    corrections = await tester.runAsync(() async => outbox.waitingCorrections);
+    final off = corrections!.singleWhere((c) => c.rowId == 5);
+    expect(off.column, 'covered_artist_id');
+    expect(off.newValue, isNull);
+    await tester.tap(find.byType(Switch));
+    await pumpUntil(
+      tester,
+      () => find.textContaining('Poprawka czeka').evaluate().isEmpty,
     );
     corrections = await tester.runAsync(() async => outbox.waitingCorrections);
     expect(corrections!.map((c) => c.rowId), [3]);
@@ -790,6 +846,121 @@ void main() {
     expect(find.text('Boję się (Live)'), findsNothing);
 
     catalog.dispose();
+    sync.dispose();
+    await tester.runAsync(() => root.delete(recursive: true));
+  });
+
+  testWidgets('"Wersja": the kind picked and the marker typed are '
+      'songs.version_kind / version_label corrections, "nie" drops both; '
+      'columns only shown have Polish names', (tester) async {
+    databaseFactory = databaseFactoryFfi;
+    SharedPreferences.setMockInitialValues({});
+    late Directory root;
+    late DatabaseSync sync;
+    late Outbox outbox;
+    await tester.runAsync(() async {
+      root = await Directory.systemTemp.createTemp('song_info_test');
+      sync = DatabaseSync(storageRoot: () async => root);
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final column in [
+        'version_kind TEXT',
+        'version_label TEXT',
+        'version_of INTEGER',
+        'other_titles TEXT',
+        'project_id INTEGER',
+      ]) {
+        await db.execute('ALTER TABLE songs ADD COLUMN $column');
+      }
+      await db.execute('CREATE TABLE projects (id INTEGER, name TEXT)');
+      await db.rawInsert("INSERT INTO projects VALUES (7, 'Tiny Desk')");
+      await db.rawUpdate(
+        "UPDATE songs SET project_id = 7, other_titles = 'PYR' WHERE id = 3",
+      );
+      await db.execute(
+        'ALTER TABLE artists ADD COLUMN showcase_hidden INTEGER DEFAULT 0',
+      );
+      await db.close();
+      outbox = Outbox(
+        storageRoot: () async => root,
+        factoryOverride: databaseFactoryFfi,
+      );
+    });
+
+    Future<void> edit(String label) async {
+      final row = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(Row),
+      );
+      final pencil = find.descendant(
+        of: row.first,
+        matching: find.byIcon(Icons.edit_outlined),
+      );
+      await tester.ensureVisible(pencil);
+      await tester.pumpAndSettle();
+      await tester.tap(pencil);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(
+      app(
+        SongInfoCard(
+          hit: SearchHit.main(
+            CatalogSong(id: 3, title: 'Pay Your Respect', artistLabel: 'Afina'),
+            const [],
+          ),
+        ),
+        sync: sync,
+        outbox: outbox,
+      ),
+    );
+    await pumpUntil(tester, () => find.text('Wersja').evaluate().isNotEmpty);
+    expect(find.text('Oznaczenie wersji'), findsNothing);
+    expect(find.text('Tiny Desk'), findsOneWidget);
+    expect(find.text('Inne tytuły'), findsOneWidget);
+    for (final raw in ['project_id', 'other_titles', 'showcase_hidden']) {
+      expect(find.text(raw), findsNothing);
+    }
+
+    await edit('Wersja');
+    await tester.tap(find.text('Remix'));
+    await pumpUntil(
+      tester,
+      () => find.text('Oznaczenie wersji').evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    await edit('Oznaczenie wersji');
+    await tester.enterText(find.byType(TextField), 'Ptaki Remix');
+    await tester.tap(find.text('Zapisz'));
+    await pumpUntil(
+      tester,
+      () => find
+          .text('Poprawka czeka na wysłanie: Ptaki Remix')
+          .evaluate()
+          .isNotEmpty,
+    );
+    final corrections = await tester.runAsync(
+      () async => outbox.waitingCorrections,
+    );
+    expect(
+      {for (final c in corrections!) c.column: c.newValue},
+      {'version_kind': 'remix', 'version_label': 'Ptaki Remix'},
+    );
+
+    await tester.pumpAndSettle();
+    await edit('Wersja');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SimpleDialog),
+        matching: find.text('nie'),
+      ),
+    );
+    // The marker's correction goes after the kind's, its row gone by then.
+    await pumpUntil(tester, () => outbox.waitingCorrections.isEmpty);
+    expect(outbox.waitingCorrections, isEmpty);
+    expect(find.textContaining('Poprawka czeka'), findsNothing);
+
     sync.dispose();
     await tester.runAsync(() => root.delete(recursive: true));
   });
