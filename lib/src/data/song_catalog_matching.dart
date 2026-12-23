@@ -1840,8 +1840,16 @@ mixin _SongMatching on ChangeNotifier {
       'rdzenie w luźnej łacinie',
       (song) => _titleCoresOf(song).map(looseLatinKey),
     );
+    // "Golden Boy - Nix (with Miss Kitten)" is "Golden Boy With Miss Kittin"'s.
+    final withGuest = [
+      for (final artist in artists)
+        if (normalizeForSearch(artist) case final key when key.contains(' '))
+          '$key with ',
+    ];
     bool byLooseArtist(CatalogSong song) => song._normalizedArtists.any(
-      (name) => looseArtists.contains(looseArtist(name)),
+      (name) =>
+          looseArtists.contains(looseArtist(name)) ||
+          withGuest.any(name.startsWith),
     );
     for (final core in cores) {
       for (final song in byLooseCore[looseLatinKey(core)] ?? const []) {
@@ -1902,11 +1910,13 @@ mixin _SongMatching on ChangeNotifier {
   /// [core]'s [looseLatinKey] without spaces, `null` under eight letters: a short one
   /// ("a bc" / "ab c") may well be another title.
   static String? _spacelessKey(String core) {
-    final key = looseLatinKey(core).replaceAll(' ', '');
+    // The spaces first: loose Latin reads "dj" as one letter, "d j" (D.J.) as two.
+    final bare = core.replaceAll(' ', '');
+    final key = looseLatinKey(bare);
     // "4:00 A.M." / "4:00A.M." (playlist "ффф (2020-02)", 2026-12-11): a time or a number
     // tells a short title apart well enough.
     final shortest = key.contains(_digit) ? 5 : 8;
-    return key.length < shortest ? null : key;
+    return bare.length < shortest ? null : key;
   }
 
   static final _digit = RegExp(r'\d');

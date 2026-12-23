@@ -3871,6 +3871,8 @@ void main() {
           (613, 'Clean Bandit', null, null),
           (614, 'Anna Maria Jopek', null, null),
           (615, 'Noir OST I', null, null),
+          (616, 'Jet', null, null),
+          (617, 'Golden Boy With Miss Kittin', null, null),
         ]) {
           await db.insert('artists', {
             'id': id,
@@ -3900,6 +3902,8 @@ void main() {
           (711, 'Higher', 613, null, null),
           (712, 'Dłoń zanurzasz we śnie', 614, null, null),
           (713, 'Romance', 615, null, null),
+          (714, 'Rollover D.J.', 616, null, null),
+          (715, 'Nix', 617, null, null),
         ]) {
           await db.insert('songs', {
             'id': id,
@@ -3969,6 +3973,13 @@ void main() {
         );
         // A soundtrack's volume in Roman numerals.
         expect(video('Noir OST - Romance', 'NoirAtOnline'), 713);
+        expect(video('Jet - Roll Over Dj', 'Sotiris Greece'), 714);
+        expect(video('Jet - Rollover', 'x'), isNull);
+        expect(
+          video('19. Golden Boy - Nix (with Miss Kitten)', 'Midnight Club FM'),
+          715,
+        );
+        expect(video('Golden - Nix', 'x'), isNull);
         // A live upload never names the studio song.
         expect(
           video('Dłoń zanurzasz we śnie (Live)', 'Anna Maria Jopek - Topic'),

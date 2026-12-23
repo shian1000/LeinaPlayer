@@ -135,6 +135,13 @@ String? _channelSpelling(
   );
   final asked = _lettersKey(main);
   final named = _lettersKey(name);
+  // "Bednarek - Cisza" on "Kamil Bednarek Official": the surname alone.
+  final known =
+      asked.length >= _channelSpellingMinLetters &&
+          normalizeForSearch(name).endsWith(' ${normalizeForSearch(main)}')
+      ? artistNamed(name)
+      : null;
+  if (known != null) return guest == null ? known : '$known${guest.group(0)!}';
   if (asked.isEmpty ||
       named.isEmpty ||
       asked == named ||
@@ -236,8 +243,18 @@ _readYouTubeTrack(
   String channel,
   String? Function(String name)? artistNamed,
 ) {
+  // Before [withoutEmoji], which joins runs of spaces.
+  if (!videoTitle.contains(_spacedDashAnywhere) &&
+      !_lyricsBetween.hasMatch(videoTitle) &&
+      artistNamed?.call(withoutEmoji(videoTitle.split(_lostDash).first)) !=
+          null) {
+    videoTitle = videoTitle.trim().replaceAll(_lostDash, ' - ');
+  }
   videoTitle = foldStyledLetters(
-    _orIfEmpty(withoutEmoji(_withoutEmojiWrappedTail(videoTitle)), videoTitle),
+    _orIfEmpty(
+      withoutEmoji(_withoutEmojiWrappedTail(videoTitle, channel)),
+      videoTitle,
+    ),
   );
   channel = foldStyledLetters(_orIfEmpty(withoutEmoji(channel), channel));
   var title = videoTitle
@@ -349,12 +366,25 @@ _readYouTubeTrack(
         dashed ??
         colon ??
         tight ??
+        _splitBeforeTitle(title, artistNamed) ??
         (withoutChannel == null ? null : _splitPerforms(title)) ??
         _splitAroundLyrics(title, artistNamed);
+    // "Cyberpunk: Edgerunners - I Really Want To Stay At Your House - 80s Cover (feat. …)" by
+    // Levi Doron, whom music.db knows: the work, the song, the channel's cover.
+    final workCover =
+        dashed == null ||
+            artistNamed == null ||
+            !(artistNamed(dashed.$1)?.endsWith('[OST]') ?? true) ||
+            artistNamed(_cleanChannel(channel)) == null
+        ? null
+        : _coverPart.firstMatch(dashed.$2);
     final styledCover = split == null
         ? null
         : _styledCover(split.$1, split.$2, channel, artistNamed);
-    if (styledCover case (:final guest, :final original)) {
+    if (workCover != null) {
+      artist = _cleanChannel(channel);
+      song = workCover.group(1)!;
+    } else if (styledCover case (:final guest, :final original)) {
       final name = _channelArtist(channel, videoTitle, artistNamed);
       artist = guest == null ? name : '$name feat. $guest';
       song = original == null ? split!.$1 : '${split!.$1} ($original cover)';
@@ -423,7 +453,9 @@ _readYouTubeTrack(
     song = song.substring(0, guest.start).trim();
   }
   song = stripTrailingJunkSuffix(
-    _stripJunkTail(song).replaceFirst(_trailingOfficial, ''),
+    _stripJunkTail(song)
+        .replaceFirst(_uploadNote, '')
+        .replaceFirst(_trailingOfficial, ''),
   ).replaceAll(_doubleQuotes, '').trim();
   // "MINMI - imacoco MINMI feat.T-SPICE official Music Video" (playlist "Ну пиздець!",
   // 2026-12-18): the artist named again after the title, with the guest.
@@ -439,7 +471,7 @@ _readYouTubeTrack(
     }
   }
   if (gluedCollaborator(song) case (:final guest, title: final rest)
-      when fromTitle) {
+      when fromTitle && !title.contains(_twoDashesBefore)) {
     artist = '$artist feat. $guest';
     song = rest;
   }
@@ -566,17 +598,28 @@ final _starredQuality = RegExp(
   r'\*[^*]*\b(?:quality|hq|hd|\d{3,4}p)\b[^*]*\*',
   caseSensitive: false,
 );
-// "Losing Time / Grande Finale + Lyrics": the lyrics shown, added to the title's end.
-final _plusLyrics = RegExp(r'\s*\+\s*lyrics?\.?\s*$', caseSensitive: false);
+// An uploader's note at a title's end: "Losing Time / Grande Finale + Lyrics", "+ tekst", the
+// pitch it was retuned to ("Bezpowrotnie 432 Hz"), "ORIGINAL VERSION", a browser tab's
+// "- YouTube", the file's codec with all after it ("- 1961 - H264 - Bibloteka").
+final _uploadNote = RegExp(
+  r'(?:\s*\+\s*(?:lyrics?|tekst(?:em)?)\.?|(?<=\S)\s+432\s*hz'
+  r'|(?<=\S)\s+original\s+version|(?<=\S)\s+[-–—]\s+youtube'
+  r'|(?<=\S)(?:\s+[-–—]\s+(?:19|20)\d{2})?\s+[-–—]\s+[hx]\.?26[45]\b.*)\s*$',
+  caseSensitive: false,
+);
+// "Czerwone Gitary   Anna Maria   YouTube": the dashes a re-upload's file name lost; read as
+// such only after an artist music.db knows.
+final _lostDash = RegExp(r'(?<=[^\s\-–—|:/])\s{3,}(?=[^\s\-–—|:/])');
+final _spacedDashAnywhere = RegExp(r'\s[-–—]\s');
 
 /// [title] without the upload junk no bracket holds: the quality between asterisks ("Bullets -
-/// Archive (Controlling Crowds) *CD Quality*"), a trailing "+ Lyrics" and an uploaded file's
-/// extension at the end ("Isjunk Sviesa - Geriam Degtine.mov" — [_mediaExtension], also when a
+/// Archive (Controlling Crowds) *CD Quality*"), an uploader's trailing note ([_uploadNote]) and
+/// an uploaded file's extension at the end ("Isjunk Sviesa - Geriam Degtine.mov" — [_mediaExtension], also when a
 /// junk bracket came after it); [title] itself when nothing would be left.
 String _withoutUploadJunk(String title) => _orIfEmpty(
   title
       .replaceAll(_starredQuality, ' ')
-      .replaceFirst(_plusLyrics, '')
+      .replaceFirst(_uploadNote, '')
       .replaceFirst(_mediaExtension, '')
       .replaceAll(_spaces, ' ')
       .trim(),
@@ -600,6 +643,10 @@ String? _artistAfterTitle(
   }
   final name = stripTrailingJunkSuffix(_stripJunkTail(right));
   if (artistNamed(name) case final artist?) return artist;
+  // "Ach te baby - Rynkowski Ryszard": the surname first.
+  if (name.split(_spaces) case [final surname, final first]) {
+    if (artistNamed('$first $surname') case final artist?) return artist;
+  }
   // "Held for Questioning - Farrell ''Rusty'' Draper": a nickname in quotes (playlist "ффф
   // (2020-02)", 2026-12-11).
   for (final reading in nicknameReadings(name)) {
@@ -752,8 +799,9 @@ String withoutEmoji(String text) {
 /// [text] without a description set between emoji at its end: '"NUR weißt DU nichts DAVON" -
 /// Held 🎵 Gothic Hip Hop 🎶' by Jorgenson (playlist "Pidvallia", 2026-12-20) is Held's song,
 /// "Gothic Hip Hop" the series it belongs to — [withoutEmoji] alone left "Held Gothic Hip Hop"
-/// as the artist. Only with words before it, and never a version's marker ("🔥 Remix 🔥").
-String _withoutEmojiWrappedTail(String text) {
+/// as the artist. Only with words before it, and never a version's marker ("🔥 Remix 🔥"). After
+/// nothing but the channel's own name it is the song: "Yung Lean ♦ Ginseng Strip 2002 ♦".
+String _withoutEmojiWrappedTail(String text, String channel) {
   final emoji = _emoji.allMatches(text).toList();
   if (emoji.length < 2) return text;
   final last = emoji.last;
@@ -768,7 +816,10 @@ String _withoutEmojiWrappedTail(String text) {
         _versionMarker.hasMatch(between)) {
       return text;
     }
-    return before.trimRight();
+    return normalizeForSearch(before) ==
+            normalizeForSearch(_cleanChannel(channel))
+        ? '${before.trim()} - ${between.trim()}'
+        : before.trimRight();
   }
   return text;
 }
@@ -1283,6 +1334,11 @@ final _leadingSquareBracket = RegExp(
   r'^\s*[\[【［]([^\[\]【】［］]*)[\]】］]\s*(\S.*)$',
 );
 
+final _soundtrackBracket = RegExp(
+  r'[(\[][^()\[\]]*\b(?:soundtrack|ost)\s*[)\]]\s*$',
+  caseSensitive: false,
+);
+
 /// [title] without a leading square bracket naming the game, film or anime the song is from
 /// ("[ Fatal Frame 2 ] Chou - Amano Tsukiko"), when the rest still reads "`<a> - <b>`" and the
 /// bracket isn't an artist music.db knows ([artistNamed]) — a band named in brackets
@@ -1291,6 +1347,16 @@ String? _withoutLeadingWork(
   String title,
   String? Function(String name)? artistNamed,
 ) {
+  // "FIFA Football 2003 - Safri Duo - Played-A-Live [PC Soundtrack]": the game first.
+  if (_splitSpaced(title) case (final work, final rest)
+      when title.contains(_soundtrackBracket) && artistNamed != null) {
+    final artist = _splitSpaced(rest)?.$1;
+    if (artist != null &&
+        artistNamed(artist) != null &&
+        artistNamed(work) == null) {
+      return rest;
+    }
+  }
   final m = _leadingSquareBracket.firstMatch(title);
   if (m == null) return null;
   final rest = m.group(2)!.trim();
@@ -1432,7 +1498,7 @@ List<String> titlesToMatch(String title) {
   while (true) {
     var next = stripTrailingJunkSuffix(clean);
     final cut = next
-        .replaceFirst(_plusLyrics, '')
+        .replaceFirst(_uploadNote, '')
         .replaceFirst(_matchingJunkSuffix, '')
         .replaceFirst(_tvShow, '')
         .replaceFirst(_dashedJunkWord, '')
@@ -1577,7 +1643,7 @@ bool _isMatchingJunk(String content) {
 // Mix)" still keep a title apart. "(Director's Edit Version)" is the TV cut a soundtrack has
 // ("The Cruel Angel's Thesis", playlist "Czornobajiwka", 2026-12-22).
 final _releaseVersion = RegExp(
-  r"^(?:(?:single|album|original|lp)\s+version|director['’]?s\s+edit(?:\s+version)?)$",
+  r"^(?:(?:single|album|original|lp|short)\s+version|director['’]?s\s+edit(?:\s+version)?)$",
   caseSensitive: false,
 );
 
@@ -1755,6 +1821,9 @@ final _trailingBracket = RegExp(r'\s*[\(\[【（［]([^()\[\]【】（）［］]
 final _doubleQuotes = RegExp(r'["“”„‟『』]');
 final _quoted = RegExp(r"^(?:''|[‘’'«»])(.+?)(?:''|[‘’'«»])$");
 final _gluedDash = RegExp(r'(?<=\S)[-–—]\s+');
+final _dashBeforeTitle = RegExp(r'\s+[-–—](?=\S)');
+// "Mínus -The Long Face -Icelandic Rock & Roll legends": the second one starts a description.
+final _twoDashesBefore = RegExp(r'^\S[^-–—]*\s[-–—]\S[^-–—]*\s[-–—]\S');
 
 /// A bracket with one of these words anywhere in the title is junk (MusicDatabase's
 /// YOUTUBE_TITLE_JUNK_MARKER_WORDS_ANYWHERE; "mv" / "pv" the phone's own — "[PV]").
@@ -2142,6 +2211,10 @@ final _performs = RegExp(
   return artist.isEmpty || song.isEmpty ? null : (artist, song);
 }
 
+final _coverPart = RegExp(
+  r'^(.+?)\s+[-–—]\s+(?:[^\s-]+\s+){0,2}cover\b',
+  caseSensitive: false,
+);
 final _coverWordOutside = RegExp(r'\bcover\b', caseSensitive: false);
 final _guestAfter = RegExp(
   r'\b(?:feat\.?|ft\.?|featuring)\s+(.+)$',
@@ -2223,6 +2296,21 @@ final _guestAfter = RegExp(
   return (artist, split.$1);
 }
 
+/// "HALINA FRACKOWIAK -Papierowy ksiezyc": a space only before the dash, after an artist
+/// music.db knows ([artistNamed]); never before a version ("Song -live").
+(String, String)? _splitBeforeTitle(
+  String title,
+  String? Function(String name)? artistNamed,
+) {
+  final at = _dashBeforeTitle.firstMatch(title);
+  if (at == null || at.start == 0 || _depthAt(title, at.start) > 0) return null;
+  final artist = title.substring(0, at.start).trim();
+  final song = title.substring(at.end).trim();
+  return artistNamed?.call(artist) == null || versionKindOf(song) != null
+      ? null
+      : (artist, song);
+}
+
 /// "Renata Przemyk- Aniolek": a dash right after the artist, a space after it.
 (String, String)? _splitGlued(String title) {
   final at = _gluedDash
@@ -2273,9 +2361,10 @@ final _officialPrefix = RegExp(
   r'^(?:[Oo]fficial\s+|Official(?=\p{Lu}))',
   unicode: true,
 );
-// "シンリズム OFFICIAL CHANNEL", "嘘とカメレオンofficial": never part of the artist's name.
+// "シンリズム OFFICIAL CHANNEL", "嘘とカメレオンofficial", "EnejOficjalny": never part of the
+// artist's name.
 final _channelSuffix = RegExp(
-  r'\s*(?:VEVO|Official(?:\s+Channel)?)$',
+  r'\s*(?:VEVO|Official(?:\s+Channel)?|Oficjalny)$',
   caseSensitive: false,
 );
 // "PomplamooseMusic", "Pomplamoose Music": glued only after a small letter, so "BIGMUSIC" stays.

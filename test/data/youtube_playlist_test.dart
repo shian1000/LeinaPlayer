@@ -2120,4 +2120,105 @@ void main() {
       );
     });
   });
+
+  group('the history playlists of 2026-12-23', () {
+    String? artistNamed(String name) => const {
+      'kamil bednarek': 'Kamil Bednarek',
+      'safri duo': 'Safri Duo',
+      'levi doron': 'Levi Doron',
+      'cyberpunk edgerunners': 'Cyberpunk: Edgerunners [OST]',
+      'ryszard rynkowski': 'Ryszard Rynkowski',
+      'enej': 'Enej',
+      'czerwone gitary': 'Czerwone Gitary',
+      'halina frackowiak': 'Halina Frąckowiak',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('an uploader\'s note at the end isn\'t the title\'s', () {
+      expect(
+        p('Myslovitz - Sprzedawcy Marzeń +  tekst', 'x').title,
+        'Sprzedawcy Marzeń',
+      );
+      expect(
+        p('Kasia Kowalska - Bezpowrotnie ✨ 432 Hz', 'x').title,
+        'Bezpowrotnie',
+      );
+      expect(
+        p('Someone - Old Song ORIGINAL VERSION (1959)', 'x').title,
+        'Old Song',
+      );
+      expect(
+        p('Someone - Stara - 1961 - H264 - Bibloteka - BICEPS', 'x').title,
+        'Stara',
+      );
+      // A title's own number, or "Original" alone, stays.
+      expect(p('Someone - Room 432', 'x').title, 'Room 432');
+      expect(p('Someone - The Original', 'x').title, 'The Original');
+    });
+
+    test('dashes lost to runs of spaces', () {
+      expect(p('▶ Czerwone Gitary   Anna Maria   YouTube', 'x'), (
+        artist: 'Czerwone Gitary',
+        title: 'Anna Maria',
+      ));
+      expect(p('Kult - Arahja   na żywo', 'x').artist, 'Kult');
+    });
+
+    test('a dash with a space only before it', () {
+      expect(p('HALINA FRACKOWIAK -Papierowy ksiezyc', 'gumis186k'), (
+        artist: 'HALINA FRACKOWIAK',
+        title: 'Papierowy ksiezyc',
+      ));
+      expect(p('Arahja -live', 'Kult').artist, 'Kult');
+    });
+
+    test(
+      'the channel completes a surname music.db knows with a first name',
+      () {
+        expect(
+          p('Bednarek - Cisza (Official Video)', 'Kamil Bednarek Official'),
+          (artist: 'Kamil Bednarek', title: 'Cisza'),
+        );
+        expect(p('Bednarek - Cisza', 'Fan').artist, 'Bednarek');
+        expect(p('Kowalski - Cisza', 'Jan Kowalski').artist, 'Kowalski');
+      },
+    );
+
+    test('the channel\'s name before a song set between symbols', () {
+      expect(p('Yung Lean ♦ Ginseng Strip 2002 ♦', 'Yung Lean'), (
+        artist: 'Yung Lean',
+        title: 'Ginseng Strip 2002',
+      ));
+    });
+
+    test('a game or anime named first', () {
+      expect(
+        p(
+          'FIFA Football 2003 - Safri Duo - Played-A-Live [PC Soundtrack]',
+          'x',
+        ),
+        (artist: 'Safri Duo', title: 'Played-A-Live'),
+      );
+      const cover =
+          'Cyberpunk: Edgerunners - I Really Want To Stay At Your House - '
+          '80s Cover (feat. @Minachua )';
+      expect(p(cover, 'Levi Doron'), (
+        artist: 'Levi Doron',
+        title: 'I Really Want To Stay At Your House',
+      ));
+      expect(p(cover, 'Fan').artist, isNot('Fan'));
+    });
+
+    test('"Title - Surname First name", and a Polish official channel', () {
+      expect(p('Ach te baby  - Rynkowski Ryszard', 'babcia0987'), (
+        artist: 'Ryszard Rynkowski',
+        title: 'Ach te baby',
+      ));
+      expect(p('Skrzydlate Ręce (Oficjalny Teledysk)', 'EnejOficjalny'), (
+        artist: 'Enej',
+        title: 'Skrzydlate Ręce',
+      ));
+    });
+  });
 }

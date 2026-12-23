@@ -139,10 +139,19 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    trailing bracket — the album's name) is an artist music.db knows and whose left part isn't
    one is read swapped (`_artistAfterTitle`: "Since I've Been Lovin' You - Led Zeppelin HQ (with
    lyrics)", "Bullets - Archive (Controlling Crowds) *CD Quality*" — playlist "Jesienna progresja
-   (2018.10)", 2026-12-03; MusicDatabase only flags such a swap for review). "*CD Quality*" and a
-   trailing "+ Lyrics" are upload junk; a doubled artist ("The Beatles - The Beatles - …") leaves
+   (2018.10)", 2026-12-03; MusicDatabase only flags such a swap for review), the surname first
+   too ("Ach te baby - Rynkowski Ryszard"). "*CD Quality*" and an uploader's trailing note
+   (`_uploadNote`: "+ Lyrics", "+ tekst", "432 Hz", "ORIGINAL VERSION", "- YouTube", "- H264 …")
+   are upload junk; a doubled artist ("The Beatles - The Beatles - …") leaves
    no dash.
-   "Renata Przemyk- ''Aniolek''" (the dash glued to the artist) splits too, and a title in quotes
+   "Renata Przemyk- ''Aniolek''" (the dash glued to the artist) splits too; a dash glued to the
+   title ("HALINA FRACKOWIAK -Papierowy ksiezyc", `_splitBeforeTitle`) or lost to a run of three
+   spaces ("Czerwone Gitary   Anna Maria", `_lostDash`) only after an artist music.db knows, as
+   "Bregovic -Byłam Różą" is a collaborator before the title. A work named first goes when the
+   bracket at the end says soundtrack ("FIFA Football 2003 - Safri Duo - Played-A-Live [PC
+   Soundtrack]"), or when the channel, an artist music.db knows, covers its song
+   ("Cyberpunk: Edgerunners - … - 80s Cover"). A surname alone is completed by the channel's
+   name when music.db knows that ("Bednarek" by "Kamil Bednarek Official"). A title in quotes
    loses them. Double quotes beside an artist mark the title (`_splitQuoted`): '"Refugee" - Tom
    Petty & The Heartbreakers - DAMN THE TORPEDOES' (an album after it goes), 'Maciek Balcar
    "Wojna" - oficjalny teledysk', 'Hiroshi Yoshimura "GREEN" (1986)' — the name before them one
@@ -326,8 +335,8 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    order than music.db's one row ("MARO & NASAYA" / "NASAYA & MARO", `_byEveryArtist`) and one
    naming a known artist beside the song's ("Nile Rodgers & CHIC" — `_byOneJoinedArtist`: the only
    song of that title crediting any of its names, every main artist of it named; "Artur Rojek i
-   Afina" stays apart from Artur Rojek & CatchUp's "Pusty"); "(Single / Album / Original / LP
-   Version)" are matching junk (`_releaseVersion`), and so are "[Musikvideo]", a year before the
+   Afina" stays apart from Artur Rojek & CatchUp's "Pusty"); "(Single / Album / Original / LP /
+   Short Version)" are matching junk (`_releaseVersion`), and so are "[Musikvideo]", a year before the
    title ("1984 - Tora Tora Tora") and a glued catalogue number after it ("Believe Zero056");
    "[Album]" alone names a full album; a stored title that is only "?" and a bracket has the
    bracket as its core; a title crediting guests is the artist's one song of the bare title
