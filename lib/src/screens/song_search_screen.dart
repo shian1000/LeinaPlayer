@@ -1017,7 +1017,7 @@ class _YouTubeTile extends StatelessWidget {
       catalog: SongCatalogScope.of(context),
       library: LocalLibraryScope.of(context),
       youTube: YouTubeLibraryScope.of(context),
-    );
+    ).withChosenVideo(video.id);
     final tile = ListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 4),
       onLongPress: () =>

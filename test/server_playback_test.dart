@@ -9,6 +9,7 @@ import 'package:music_database_app/src/data/mp3_conversion.dart';
 import 'package:music_database_app/src/data/server_downloads.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/data/source_settings.dart';
+import 'package:music_database_app/src/data/track_ref.dart';
 import 'package:music_database_app/src/data/youtube_audio.dart';
 import 'package:music_database_app/src/data/youtube_library.dart';
 import 'package:music_database_app/src/data/youtube_search.dart';
@@ -297,6 +298,38 @@ void main() {
     await tracks(() => [base()]).play(_song(youtubeVideoId: 'abcdefghijk'));
     expect(backend.opened, ['https://yt/abcdefghijk']);
     expect(asked, isEmpty);
+  });
+
+  group('a video picked among YouTube\'s search results', () {
+    test('plays instead of the song\'s files and music.db\'s link', () async {
+      final hit = _song(
+        youtubeVideoId: 'abcdefghijk',
+        phoneFile: '/music/Song.mp3',
+      ).withChosenVideo('ccccccccccc');
+      expect(hit.mainSong?.id, 1);
+      final outcome = await tracks(() => [base()]).play(hit);
+      expect(outcome.played, isTrue);
+      expect(backend.opened, ['https://yt/ccccccccccc']);
+      expect(player.current?.youtubeVideoId, 'ccccccccccc');
+      expect(asked, isEmpty, reason: 'the server is not even asked');
+    });
+
+    test('with YouTube switched off the song plays from its file', () async {
+      await settings.setSourceEnabled(PlaybackSource.youtube, false);
+      await tracks(() => [base()]).play(_song().withChosenVideo('ccccccccccc'));
+      expect(backend.opened, ['${base()}library/42']);
+    });
+
+    test('is kept by the queue, not by what is saved with the song', () {
+      final hit = _song().withChosenVideo('ccccccccccc');
+      TrackRef restored(TrackRef ref) => TrackRef.fromJson(ref.toJson());
+      expect(
+        restored(TrackRef.of(hit, keepChosenVideo: true)).chosenVideoId,
+        'ccccccccccc',
+      );
+      expect(restored(TrackRef.of(hit)).chosenVideoId, isNull);
+      expect(hit.withoutChosenVideo().serverFile?.id, 42);
+    });
   });
 
   test('a switched-off source is passed over', () async {

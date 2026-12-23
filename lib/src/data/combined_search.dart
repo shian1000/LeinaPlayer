@@ -27,12 +27,13 @@ enum SongAvailability {
 class SearchHit {
   SearchHit.main(
     CatalogSong song,
-    this.phoneFiles, {
+    this.knownFiles, {
     this.phoneMatch,
     this.playlistVideoId,
     this.spotifyTrackId,
     this.notFoundOnYouTube = false,
   }) : mainSong = song,
+       chosenVideoId = null,
        mainVideoRemoved = false,
        duration = null,
        title = song.title,
@@ -51,21 +52,23 @@ class SearchHit {
     this.notFoundOnYouTube = false,
     this.duration,
   }) : mainSong = null,
+       chosenVideoId = null,
        mainVideoRemoved = false,
-       phoneFiles = const [],
+       knownFiles = const [],
        phoneMatch = videoId,
        album = null,
        year = null;
 
   SearchHit.phoneOnly(LocalSong file)
     : mainSong = null,
+      chosenVideoId = null,
       mainVideoRemoved = false,
       phoneMatch = null,
       playlistVideoId = null,
       spotifyTrackId = null,
       notFoundOnYouTube = false,
       duration = null,
-      phoneFiles = [file],
+      knownFiles = [file],
       title = file.title,
       artistLabel = file.artist ?? 'Nieznany wykonawca',
       album = file.album,
@@ -73,8 +76,19 @@ class SearchHit {
 
   final CatalogSong? mainSong;
 
-  /// Files on the phone holding this song (from the phone's `local.db`).
-  final List<LocalSong> phoneFiles;
+  /// Files on the phone holding this song (from the phone's `local.db`), to play it from: none
+  /// when a video was picked ([chosenVideoId]).
+  List<LocalSong> get phoneFiles =>
+      chosenVideoId == null ? knownFiles : const [];
+
+  /// [phoneFiles], also when a picked video plays instead of them.
+  final List<LocalSong> knownFiles;
+
+  /// The very video the user picked among YouTube's search results: it plays instead of the
+  /// song's files and music.db's link, which may hold another recording (CHVRCHES' "Forever":
+  /// a 9-minute file of two songs). For that play only — nothing saved with the song keeps it,
+  /// but the queue does.
+  final String? chosenVideoId;
 
   /// A video known on the phone (`youtube_matches`, or a playlist's own video), for a song
   /// music.db has no link for.
@@ -130,11 +144,15 @@ class SearchHit {
     required this.phoneMatch,
     required this.notFoundOnYouTube,
     bool keepPlaylistVideo = true,
+    bool keepChosenVideo = true,
+    String? chosenVideoId,
     bool? mainVideoRemoved,
     CatalogSong? mainSong,
   }) : mainSong = mainSong ?? hit.mainSong,
        mainVideoRemoved = mainVideoRemoved ?? hit.mainVideoRemoved,
-       phoneFiles = hit.phoneFiles,
+       knownFiles = hit.knownFiles,
+       chosenVideoId =
+           chosenVideoId ?? (keepChosenVideo ? hit.chosenVideoId : null),
        playlistVideoId = keepPlaylistVideo ? hit.playlistVideoId : null,
        spotifyTrackId = hit.spotifyTrackId,
        title = hit.title,
@@ -167,6 +185,25 @@ class SearchHit {
     mainSong: mainSong!.withUserLinks(links),
   );
 
+  /// The same song, playing [videoId] and nothing else ([chosenVideoId]). A song music.db doesn't
+  /// have is that video already.
+  SearchHit withChosenVideo(String videoId) => mainSong == null
+      ? this
+      : SearchHit._copy(
+          this,
+          phoneMatch: phoneMatch,
+          notFoundOnYouTube: notFoundOnYouTube,
+          chosenVideoId: videoId,
+        );
+
+  /// The same song from its usual sources again.
+  SearchHit withoutChosenVideo() => SearchHit._copy(
+    this,
+    phoneMatch: phoneMatch,
+    notFoundOnYouTube: notFoundOnYouTube,
+    keepChosenVideo: false,
+  );
+
   /// The same song, now with a video the phone found for it.
   SearchHit withPhoneMatch(String videoId) =>
       SearchHit._copy(this, phoneMatch: videoId, notFoundOnYouTube: false);
@@ -184,10 +221,12 @@ class SearchHit {
       ? phoneFiles.first.filePath
       : youtubeVideoId ?? title;
 
-  /// The video to play: music.db's link (unless YouTube removed it), else the one the phone
-  /// found.
+  /// The video to play: the one the user picked ([chosenVideoId]), else music.db's link (unless
+  /// YouTube removed it), else the one the phone found.
   String? get youtubeVideoId =>
-      (mainVideoRemoved ? null : mainSong?.youtubeVideoId) ?? phoneMatch;
+      chosenVideoId ??
+      (mainVideoRemoved ? null : mainSong?.youtubeVideoId) ??
+      phoneMatch;
 
   /// The song's music video, apart from the audio ([youtubeVideoId]); only MusicDatabase's
   /// songs have one.
@@ -215,8 +254,10 @@ class SearchHit {
       );
   bool get onPhone => phoneFiles.isNotEmpty;
 
-  /// The song's file on MusicDatabase's server ([PlaybackSource.server]).
-  ServerFile? get serverFile => mainSong?.serverFile;
+  /// The song's file on MusicDatabase's server ([PlaybackSource.server]), unless a picked video
+  /// plays instead ([chosenVideoId]).
+  ServerFile? get serverFile =>
+      chosenVideoId == null ? mainSong?.serverFile : null;
 
   /// On the phone but not in MusicDatabase yet.
   bool get pending => !inMainDatabase && onPhone;
@@ -251,6 +292,10 @@ SearchHit withPhoneYouTube(SearchHit hit, YouTubeLibrary youTube) {
   if (song != null) {
     final links = youTube.userLinksFor(song.id);
     if (links != song.userLinks) hit = hit.withUserLinks(links);
+  }
+  if (hit.chosenVideoId case final chosen?) {
+    if (!youTube.isVideoRemoved(chosen)) return hit;
+    hit = hit.withoutChosenVideo();
   }
   final video = hit.youtubeVideoId;
   if (video != null) {

@@ -1011,7 +1011,8 @@ value its own way ("Skopiowano do schowka.").
     title like a playlist import's — `parseYouTubeTrack()`, so "Бумбокс - Твiй на 100%" from
     channel "familyboombox" is Бумбокс's song — and duration; a video music.db has, by its link
     or that artist and title, is that song (`hitForSearchedVideo` in `video_link.dart`); tapping
-    one streams it like a song with a stored link).
+    or queueing one plays that very video, never the song's file or music.db's link instead —
+    `SearchHit.chosenVideoId`).
   - "Utwórz kolejkę z wyników" (`Icons.playlist_play`, left of the filter icon in the search
     screen's app bar, while something is typed) — **implemented**: replaces the queue with every
     found song (the "Utwory: N" list, not the online results) in the list's order and plays the

@@ -1271,10 +1271,10 @@ class _SongInfoCardState extends State<SongInfoCard> {
       if (hit.inMainDatabase)
         _Field(
           l10n.songInfoServerFile,
-          hit.serverFile?.path ?? l10n.songInfoNone,
+          hit.mainSong?.serverFile?.path ?? l10n.songInfoNone,
         ),
-      if (hit.phoneFiles.isEmpty) _Field(l10n.songInfoFiles, l10n.songInfoNone),
-      for (final file in hit.phoneFiles) ...[
+      if (hit.knownFiles.isEmpty) _Field(l10n.songInfoFiles, l10n.songInfoNone),
+      for (final file in hit.knownFiles) ...[
         _Field(l10n.songInfoFile, file.filePath),
         _Field(l10n.songInfoFormat, fileQuality(file.filePath)),
         _Field(
@@ -1295,7 +1295,7 @@ class _SongInfoCardState extends State<SongInfoCard> {
   /// "Jakość" of what the player plays ([playingQuality]).
   String _playingQuality(NowPlaying track, SearchHit hit) => playingQuality(
     track,
-    serverPath: hit.serverFile?.path,
+    serverPath: hit.mainSong?.serverFile?.path,
     duration: PlayerScope.maybeOf(context)?.duration,
   ).text;
 }

@@ -26,6 +26,15 @@ yt-dlp via server (**not implemented** — MusicDatabase's server has no endpoin
 Data API (needs a key; ~100 searches/day of quota). YouTube is only searched on an explicit action
 (the "Wyszukaj na YouTubie" button, or tapping a song no source has), never per keystroke.
 
+A result of Wyszukaj's search that is a music.db song still plays the video tapped
+(`SearchHit.chosenVideoId`), before any file and over music.db's link: the row shows that video's
+length, and the song's own recording may be another one (CHVRCHES' "Forever" played a 9-minute
+file and link of two songs instead of the 3-minute video picked). The one exception to "music.db's
+link wins", for that play only: the queue keeps the picked video across a restart
+(`TrackRef.of(…, keepChosenVideo: true)`), playlists, likes and history don't, and nothing is
+reported to MusicDatabase. Removed from YouTube, or with YouTube switched off, the song plays from
+its usual sources.
+
 ### The artist page's YouTube (`artist_online.dart`, `docs/ideas/artist-page.md`)
 
 Only on its "Szukaj na YouTube" button. Three more NewPipe calls on the same channel:

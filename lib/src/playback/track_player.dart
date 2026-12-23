@@ -253,6 +253,10 @@ class TrackPlayer {
     void Function(String status)? onStatus,
   }) async {
     unawaited(_requestIfMissing(hit));
+    // Switched off since the video was picked: the song's other sources play it.
+    if (!settings.enabledSources.contains(PlaybackSource.youtube)) {
+      hit = hit.withoutChosenVideo();
+    }
     hit = _withRememberedVideo(hit);
     final outcome = await _playOnce(
       hit,

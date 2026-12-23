@@ -1239,7 +1239,7 @@ class PlaybackQueue extends ChangeNotifier {
     }
 
     Map<String, Object?> json(QueueEntry e) => {
-      'track': TrackRef.of(e.hit).toJson(),
+      'track': TrackRef.of(e.hit, keepChosenVideo: true).toJson(),
       'origin': originAt(e.origin),
       'index': e.index,
       if (e.pinned) 'pinned': true,

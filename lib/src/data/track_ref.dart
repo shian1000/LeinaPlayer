@@ -15,17 +15,21 @@ class TrackRef {
     this.videoId,
     this.playlistVideoId,
     this.spotifyTrackId,
+    this.chosenVideoId,
   });
 
-  factory TrackRef.of(SearchHit hit) => TrackRef(
-    title: hit.title,
-    artist: hit.artistLabel,
-    mainDbId: hit.mainSong?.id,
-    filePath: hit.onPhone ? hit.phoneFiles.first.filePath : null,
-    videoId: hit.youtubeVideoId,
-    playlistVideoId: hit.playlistVideoId,
-    spotifyTrackId: hit.spotifyTrackId,
-  );
+  /// [keepChosenVideo]: with [SearchHit.chosenVideoId], for the queue.
+  factory TrackRef.of(SearchHit hit, {bool keepChosenVideo = false}) =>
+      TrackRef(
+        title: hit.title,
+        artist: hit.artistLabel,
+        mainDbId: hit.mainSong?.id,
+        filePath: hit.onPhone ? hit.phoneFiles.first.filePath : null,
+        videoId: hit.youtubeVideoId,
+        playlistVideoId: hit.playlistVideoId,
+        spotifyTrackId: hit.spotifyTrackId,
+        chosenVideoId: keepChosenVideo ? hit.chosenVideoId : null,
+      );
 
   factory TrackRef.fromJson(Map<String, Object?> json) => TrackRef(
     title: json['title'] as String,
@@ -35,6 +39,7 @@ class TrackRef {
     videoId: json['video_id'] as String?,
     playlistVideoId: json['playlist_video_id'] as String?,
     spotifyTrackId: json['spotify_track_id'] as String?,
+    chosenVideoId: json['chosen_video_id'] as String?,
   );
 
   final String title;
@@ -49,6 +54,9 @@ class TrackRef {
   /// [SearchHit.spotifyTrackId].
   final String? spotifyTrackId;
 
+  /// [SearchHit.chosenVideoId].
+  final String? chosenVideoId;
+
   Map<String, Object?> toJson() => {
     'title': title,
     'artist': artist,
@@ -57,6 +65,7 @@ class TrackRef {
     'video_id': videoId,
     if (playlistVideoId != null) 'playlist_video_id': playlistVideoId,
     if (spotifyTrackId != null) 'spotify_track_id': spotifyTrackId,
+    if (chosenVideoId != null) 'chosen_video_id': chosenVideoId,
   };
 
   /// Same song (for grouping the history).
@@ -76,14 +85,16 @@ SearchHit resolveTrack(
 ) {
   final song = ref.mainDbId == null ? null : catalog.byId(ref.mainDbId!);
   if (song != null) {
+    final chosen = ref.chosenVideoId;
+    final hit = SearchHit.main(
+      song,
+      library.filesOf(song.id),
+      phoneMatch: song.youtubeVideoId == null ? ref.videoId : null,
+      playlistVideoId: ref.playlistVideoId,
+      spotifyTrackId: ref.spotifyTrackId,
+    );
     return withPhoneYouTube(
-      SearchHit.main(
-        song,
-        library.filesOf(song.id),
-        phoneMatch: song.youtubeVideoId == null ? ref.videoId : null,
-        playlistVideoId: ref.playlistVideoId,
-        spotifyTrackId: ref.spotifyTrackId,
-      ),
+      chosen == null ? hit : hit.withChosenVideo(chosen),
       youTube,
     );
   }

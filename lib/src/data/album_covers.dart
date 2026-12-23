@@ -40,8 +40,8 @@ class CoverRequest {
     title: hit.title,
     album: hit.album,
     videoId: hit.youtubeVideoId ?? hit.playlistVideoId,
-    filePath: hit.phoneFiles.firstOrNull?.filePath,
-    serverFileId: hit.serverFile?.id,
+    filePath: hit.knownFiles.firstOrNull?.filePath,
+    serverFileId: hit.mainSong?.serverFile?.id,
     seed: hit.coverSeed,
     videoSearch:
         hit.mainSong?.youTube == YouTubeLink.unknown && !hit.notFoundOnYouTube

@@ -233,7 +233,11 @@ playlists later).
   counterpart where you do, and don't turn it into a full port kept in sync. On the phone this
   means: a value music.db has (a YouTube link, "N/A") always beats what the phone found itself;
   the phone's own findings only fill gaps and are dropped once music.db settles them — never
-  the other way round (user agreed; see [`youtube.md`](docs/agent-notes/youtube.md)).
+  the other way round (user agreed; see [`youtube.md`](docs/agent-notes/youtube.md)). One
+  exception, for that play only: a video tapped in Wyszukaj's YouTube results plays itself, not
+  the song's file or link (`SearchHit.chosenVideoId`; user's decision) — while it's set,
+  `phoneFiles` / `serverFile` are empty, so what isn't about playing (covers, Informacje o
+  utworze) reads `knownFiles` / `mainSong.serverFile`.
 - The app gets MusicDatabase's data by downloading its SQLite files over HTTP
   ([ADR 0002](docs/decisions/0002-database-download.md)) — HTTPS with the server's own
   certificate, pinned after the user compares its code ([ADR 0015](docs/decisions/0015-server-https.md)):
