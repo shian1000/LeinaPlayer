@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/progress.dart';
 import '../data/combined_search.dart';
 import '../data/database_sync.dart';
 import '../data/local_library.dart';
@@ -231,6 +232,9 @@ class _RequestMissingButton extends StatefulWidget {
 class _RequestMissingButtonState extends State<_RequestMissingButton> {
   bool _busy = false;
 
+  /// The requests are made and on their way, so the outbox counts them.
+  bool _sending = false;
+
   /// `null` until the outbox has been checked: no button meanwhile, so it doesn't flash.
   bool? _allAsked;
   int _check = 0;
@@ -297,6 +301,7 @@ class _RequestMissingButtonState extends State<_RequestMissingButton> {
       if (sync == null || !sync.usesServer(SyncFeature.requests)) {
         sent = l10n.missingTracksScreenSendLater;
       } else {
+        if (mounted) setState(() => _sending = true);
         final result = await outbox.send(
           await sync.serverAddresses(),
           manual: true,
@@ -308,7 +313,7 @@ class _RequestMissingButtonState extends State<_RequestMissingButton> {
     } catch (e) {
       sent = l10n.missingTracksScreenSaveFailed('$e');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = _sending = false);
     }
     final counts = [
       l10n.missingTracksScreenNewRequests(added),
@@ -330,9 +335,11 @@ class _RequestMissingButtonState extends State<_RequestMissingButton> {
             alignment: Alignment.centerLeft,
             child: FilledButton.icon(
               icon: _busy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  ? ProgressRing(
+                      progress: _sending
+                          ? OutboxScope.of(context).progress
+                          : null,
+                      size: 18,
                     )
                   : const ThemedIcon(Icons.playlist_add_check),
               label: Text(l10n.missingTracksScreenRequestButton),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/progress_value.dart';
+import '../widgets/progress.dart';
 import '../data/network_errors.dart';
 import '../l10n.dart';
 import '../data/theme_repository.dart';
@@ -21,7 +23,10 @@ class ThemeBrowserScreen extends StatefulWidget {
 class _ThemeBrowserScreenState extends State<ThemeBrowserScreen> {
   List<ThemeListing>? _listings;
   String? _error;
-  final _busy = <String>{};
+
+  /// The themes being downloaded, and how far each is.
+  final _busy = <String, ProgressValue>{};
+  StagedProgress? _listProgress;
   bool _started = false;
 
   @override
@@ -33,9 +38,17 @@ class _ThemeBrowserScreenState extends State<ThemeBrowserScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _error = null);
+    final progress = StagedProgress.single(
+      'themeList',
+      const Duration(seconds: 1),
+    );
+    setState(() {
+      _error = null;
+      _listProgress = progress;
+    });
     try {
       final listings = await ThemeScope.of(context).repository.fetchIndex();
+      progress.finish();
       if (mounted) setState(() => _listings = listings);
     } catch (e) {
       debugPrint('Loading the list of themes failed: $e');
@@ -50,9 +63,10 @@ class _ThemeBrowserScreenState extends State<ThemeBrowserScreen> {
   Future<void> _install(ThemeListing listing) async {
     final controller = ThemeScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy.add(listing.id));
+    final progress = ProgressValue();
+    setState(() => _busy[listing.id] = progress);
     try {
-      final theme = await controller.install(listing.id);
+      final theme = await controller.install(listing.id, progress: progress);
       messenger.showSnackBar(
         SnackBar(
           persist: false,
@@ -82,11 +96,8 @@ class _ThemeBrowserScreenState extends State<ThemeBrowserScreen> {
   }
 
   Widget _action(ThemeController controller, ThemeListing listing) {
-    if (_busy.contains(listing.id)) {
-      return const SizedBox.square(
-        dimension: 24,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
+    if (_busy[listing.id] case final progress?) {
+      return ProgressRing(progress: progress, size: 24);
     }
     final installed = controller.downloadedVersion(listing.id);
     if (installed == null) {
@@ -135,7 +146,13 @@ class _ThemeBrowserScreenState extends State<ThemeBrowserScreen> {
             ],
           ),
         ),
-        (null, _) => const Center(child: CircularProgressIndicator()),
+        (null, _) => Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: ProgressBar(progress: _listProgress),
+          ),
+        ),
         (final List<ThemeListing> items, _) when items.isEmpty => Center(
           child: Text(
             l10n.themeBrowserScreenNoThemes,

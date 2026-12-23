@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../data/progress_value.dart';
+import '../widgets/progress.dart';
 import '../data/database_sync.dart';
 import '../data/server_trust.dart';
 import '../data/sync_sources.dart';
@@ -30,6 +32,7 @@ class _PrivateServerScreenState extends State<PrivateServerScreen> {
   bool _initialized = false;
   bool _readingWifi = false;
   bool _searchingServer = false;
+  final _searchProgress = ProgressValue();
 
   // Kept for dispose, when the context can't be used any more.
   DatabaseSync? _sync;
@@ -177,7 +180,7 @@ class _PrivateServerScreenState extends State<PrivateServerScreen> {
       await sync.setLocalWifi(ssid);
 
       if (mounted) setState(() => _searchingServer = true);
-      final server = await sync.discoverLocalServer();
+      final server = await sync.discoverLocalServer(progress: _searchProgress);
       if (server == null) {
         say(l10n.privateServerScreenWifiSavedNoServer(ssid));
         return;
@@ -382,9 +385,9 @@ class _PrivateServerScreenState extends State<PrivateServerScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
               icon: _readingWifi
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  ? ProgressRing(
+                      progress: _searchingServer ? _searchProgress : null,
+                      size: 18,
                     )
                   : const ThemedIcon(Icons.wifi_find),
               label: Text(

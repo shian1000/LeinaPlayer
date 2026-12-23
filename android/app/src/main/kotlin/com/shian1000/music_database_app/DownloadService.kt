@@ -134,8 +134,10 @@ class DownloadService : Service() {
 /** `music_database_app/downloads`: Dart's `DownloadNotification`. */
 class DownloadBridge(val messenger: BinaryMessenger, private val context: Context) :
     MethodChannel.MethodCallHandler {
+    private val channel = MethodChannel(messenger, "music_database_app/downloads")
+
     init {
-        MethodChannel(messenger, "music_database_app/downloads").setMethodCallHandler(this)
+        channel.setMethodCallHandler(this)
     }
 
     /** One song at a time, at background priority, so music and the screen go first. */
@@ -176,7 +178,14 @@ class DownloadBridge(val messenger: BinaryMessenger, private val context: Contex
                 )
                 converting.execute {
                     try {
-                        Mp3Encoder.convert(from, to, kbps, tags)
+                        Mp3Encoder.convert(from, to, kbps, tags) { percent ->
+                            main.post {
+                                channel.invokeMethod(
+                                    "mp3Progress",
+                                    mapOf("to" to to, "percent" to percent),
+                                )
+                            }
+                        }
                         main.post { result.success(null) }
                     } catch (e: Exception) {
                         main.post { result.error("failed", e.toString(), null) }

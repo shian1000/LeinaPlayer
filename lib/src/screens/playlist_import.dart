@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../data/progress_value.dart';
+import '../widgets/progress.dart';
+import '../theme.dart';
+import '../widgets/scrolling_text.dart';
 import '../data/playlist_library.dart';
 import '../data/source_settings.dart';
 import '../data/spotify_playlist.dart';
@@ -91,6 +95,7 @@ Future<PlaylistSummary?> runPlaylistImport(
   final settings = SourceSettingsScope.of(context);
   final navigator = Navigator.of(context, rootNavigator: true);
 
+  final progress = importProgress(saving: true);
   var progressOpen = true;
   // Not awaited: closed below once the import is done.
   showDialog<void>(
@@ -99,14 +104,13 @@ Future<PlaylistSummary?> runPlaylistImport(
     builder: (_) => PopScope(
       canPop: false,
       child: AlertDialog(
-        content: Row(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox.square(
-              dimension: 28,
-              child: CircularProgressIndicator(strokeWidth: 3),
-            ),
-            const SizedBox(width: 20),
-            Expanded(child: Text(l10n.playlistImportImporting)),
+            Text(l10n.playlistImportImporting),
+            const SizedBox(height: 16),
+            ImportProgress(progress: progress),
           ],
         ),
       ),
@@ -126,7 +130,8 @@ Future<PlaylistSummary?> runPlaylistImport(
         message = l10n.playlistImportNotALink;
       case PlaylistSource.youtube:
         final result = await playlists.importYouTube(
-          await fetcher.fetch(ref!.id, settings),
+          await fetcher.fetch(ref!.id, settings, progress: progress),
+          progress: progress,
           videoExists: (id) => youTubeSearch.videoExists(id, settings),
         );
         imported = result.playlist;
@@ -136,10 +141,11 @@ Future<PlaylistSummary?> runPlaylistImport(
           if (removed > 0) l10n.playlistImportRemovedVideos(removed),
         ].join(' ');
       case PlaylistSource.spotify || PlaylistSource.spotifyAlbum:
+        progress.stage(ImportStage.read, timedAs: 'spotifyPlaylist');
         final data = ref!.source == PlaylistSource.spotifyAlbum
             ? await spotify.fetchAlbum(ref.id)
             : await spotify.fetch(ref.id);
-        final result = await playlists.importSpotify(data);
+        final result = await playlists.importSpotify(data, progress: progress);
         imported = result.playlist;
         final total = data.totalTracks;
         message = [
@@ -161,6 +167,58 @@ Future<PlaylistSummary?> runPlaylistImport(
     SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
   );
   return imported;
+}
+
+/// Follows an import or, not [saving], a preview: only a saved playlist has tracks to look for
+/// among removed videos. Spotify's skips the stages it doesn't have.
+StagedProgress importProgress({required bool saving}) => StagedProgress({
+  ImportStage.read: 6,
+  ImportStage.check: 5,
+  ImportStage.titles: 2,
+  if (saving) ImportStage.removed: 2,
+  ImportStage.match: 4,
+  if (saving) ImportStage.save: 1,
+});
+
+/// The bar of an import or a preview, with what it's doing now under it.
+class ImportProgress extends StatelessWidget {
+  const ImportProgress({super.key, required this.progress});
+
+  final StagedProgress progress;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ProgressBar(progress: progress),
+      const SizedBox(height: 8),
+      ListenableBuilder(
+        listenable: progress,
+        builder: (context, _) => ScrollingText(
+          _label,
+          style: TextStyle(
+            fontSize: AppFontSize.small,
+            color: context.palette.textSecondary,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  String get _label {
+    final stage = switch (progress.current) {
+      ImportStage.check || ImportStage.titles => l10n.playlistImportStageTitles,
+      ImportStage.removed => l10n.playlistImportStageRemoved,
+      ImportStage.match => l10n.songListImportMatching,
+      ImportStage.save => l10n.playlistImportStageSave,
+      _ => l10n.playlistImportStageRead,
+    };
+    final counted = progress.counted;
+    return counted == null
+        ? stage
+        : l10n.playlistImportStageCount(stage, counted.done, counted.total);
+  }
 }
 
 String _summary(PlaylistImportResult result) {

@@ -26,8 +26,13 @@ class Mp3Tags {
   final Uint8List? cover;
 }
 
-/// Encodes [from] as MP3 into [to]; throws when it can't.
-typedef Mp3Converter = Future<void> Function(File from, File to, Mp3Tags tags);
+/// Encodes [from] as MP3 into [to], telling how many percent are done; throws when it can't.
+typedef Mp3Converter = Future<void> Function(
+  File from,
+  File to,
+  Mp3Tags tags, {
+  void Function(int percent)? onProgress,
+});
 
 /// "Pobieraj jako MP3"'s bitrate (user's choice): a lossy source re-encoded loses next to
 /// nothing audible at it.
@@ -36,19 +41,41 @@ const mp3Kbps = 256;
 const _channel = MethodChannel('music_database_app/downloads');
 
 /// The phone's own encoder (`Mp3Encoder.kt`); `null` where there's none (not Android).
-Mp3Converter? platformMp3Converter() => Platform.isAndroid
-    ? (from, to, tags) => _channel.invokeMethod<void>('toMp3', {
-        'from': from.path,
-        'to': to.path,
-        'kbps': mp3Kbps,
-        'title': tags.title,
-        'artist': tags.artist,
-        'album': tags.album,
-        'year': tags.year?.toString(),
-        'genre': tags.genre,
-        'cover': tags.cover,
-      })
-    : null;
+Mp3Converter? platformMp3Converter() => Platform.isAndroid ? _encode : null;
+
+/// Who listens to each conversion under way, by the file it writes.
+final _listening = <String, void Function(int percent)>{};
+
+Future<void> _encode(
+  File from,
+  File to,
+  Mp3Tags tags, {
+  void Function(int percent)? onProgress,
+}) async {
+  if (onProgress != null) {
+    _listening[to.path] = onProgress;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method != 'mp3Progress') return;
+      final told = call.arguments as Map<Object?, Object?>;
+      _listening[told['to']]?.call(told['percent']! as int);
+    });
+  }
+  try {
+    await _channel.invokeMethod<void>('toMp3', {
+      'from': from.path,
+      'to': to.path,
+      'kbps': mp3Kbps,
+      'title': tags.title,
+      'artist': tags.artist,
+      'album': tags.album,
+      'year': tags.year?.toString(),
+      'genre': tags.genre,
+      'cover': tags.cover,
+    });
+  } finally {
+    _listening.remove(to.path);
+  }
+}
 
 bool isMp3(String path) => fileExtension(path).toLowerCase() == '.mp3';
 
@@ -59,13 +86,14 @@ Future<File> convertBeside(
   File source,
   Directory workDir,
   Mp3Tags tags,
-  Mp3Converter convert,
-) async {
+  Mp3Converter convert, {
+  void Function(int percent)? onProgress,
+}) async {
   final name = source.uri.pathSegments.last;
   final base = name.substring(0, name.length - fileExtension(name).length);
   final part = File('${workDir.path}/$base.mp3.part');
   try {
-    await convert(source, part, tags);
+    await convert(source, part, tags, onProgress: onProgress);
     final target = await moveFile(
       part,
       await freeFileIn(source.parent, base, '.mp3'),

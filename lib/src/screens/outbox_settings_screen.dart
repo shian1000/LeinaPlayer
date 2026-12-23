@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../widgets/progress.dart';
 import '../data/account.dart';
 import '../data/database_sync.dart';
 import '../data/outbox.dart';
@@ -169,10 +170,7 @@ class OutboxSendTiles extends StatelessWidget {
                 : OutboxSettingsScreen.requestsLabel(outbox.waiting),
           ),
           trailing: outbox.sending
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? ProgressRing(progress: outbox.progress)
               : outbox.waiting > 0
               ? const ThemedIcon(Icons.chevron_right)
               : null,

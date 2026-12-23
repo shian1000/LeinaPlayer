@@ -2610,6 +2610,25 @@
     }
   },
   "playlistImportImporting": "Importuję playlistę…",
+  "playlistImportStageRead": "Czytam playlistę…",
+  "playlistImportStageTitles": "Sprawdzam tytuły…",
+  "playlistImportStageRemoved": "Sprawdzam usunięte filmy…",
+  "playlistImportStageSave": "Zapisuję playlistę…",
+  "playlistImportStageCount": "{stage} {done} z {total}",
+  "@playlistImportStageCount": {
+    "description": "What an import is doing now, ending with …, and how many of the tracks it has done",
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      },
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "playlistImportNotALink": "To nie jest link do playlisty z YouTube ani playlisty lub albumu ze Spotify.",
   "playlistImportRemovedVideos": "YouTube usunął {count} utw. — zostały na liście i zostaną wyszukane od nowa.",
   "@playlistImportRemovedVideos": {
@@ -4157,6 +4176,15 @@
     }
   },
   "songTileDownloading": "Pobieram…",
+  "songTileDownloadingPercent": "Pobieram… {percent}%",
+  "@songTileDownloadingPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "songTileDownloadWaiting": "Czeka na pobranie",
   "songTileDownload": "Pobierz utwór",
   "songTileDownloaded": "Pobrano „{title}” — zagra też bez internetu.",
   "@songTileDownloaded": {

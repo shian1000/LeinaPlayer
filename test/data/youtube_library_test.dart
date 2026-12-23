@@ -478,7 +478,7 @@ void main() {
     );
     await library.load();
     Mp3Tags? tagged;
-    Future<void> convert(File from, File to, Mp3Tags tags) async {
+    Future<void> convert(File from, File to, Mp3Tags tags, {onProgress}) async {
       tagged = tags;
       await to.writeAsBytes(List.filled(300, 2));
     }
@@ -517,7 +517,12 @@ void main() {
     await library.load();
     await library.cacheComplete('v1', await downloaded(library, 'v1'), 5);
     await library.setPinned('v1', true);
-    await library.convertToMp3('v1', const Mp3Tags(), (from, to, tags) async {
+    await library.convertToMp3('v1', const Mp3Tags(), (
+      from,
+      to,
+      tags, {
+      onProgress,
+    }) async {
       await to.writeAsBytes([1]);
       throw Exception('no decoder');
     });

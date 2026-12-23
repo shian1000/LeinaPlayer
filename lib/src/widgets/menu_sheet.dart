@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../data/progress_value.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'progress.dart';
 import 'scrolling_text.dart';
 import 'themed_icon.dart';
 
@@ -15,6 +17,8 @@ class MenuSheetEntry {
     this.submenu,
     this.onLongPress,
     this.checked = false,
+    this.progress,
+    this.progressLabel,
   });
 
   final IconData icon;
@@ -33,6 +37,11 @@ class MenuSheetEntry {
   /// What a long press does — an explanation of the option ([showFeatureInfo]), opened over
   /// the menu.
   final VoidCallback? onLongPress;
+
+  /// Work under way, drawn as a circle filling up in place of [icon]; only in a block of quick
+  /// entries. [progressLabel] is then the entry's label, with the percent.
+  final ProgressValue? progress;
+  final String Function(int percent)? progressLabel;
 
   /// An accent ✓ at the end of the row, for an entry of a [submenu].
   final bool checked;
@@ -103,12 +112,21 @@ Future<void> showMenuSheet(
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 20,
                       ),
-                      leading: ThemedIcon(
-                        entry.icon,
-                        color: palette.textSecondary,
-                        size: 22,
+                      leading: entry.progress != null
+                          ? ProgressRing(progress: entry.progress, size: 22)
+                          : ThemedIcon(
+                              entry.icon,
+                              color: palette.textSecondary,
+                              size: 22,
+                            ),
+                      title: ProgressBuilder(
+                        progress: entry.progress,
+                        builder: (context, share) => Text(
+                          share == null || entry.progressLabel == null
+                              ? entry.label
+                              : entry.progressLabel!((share * 100).floor()),
+                        ),
                       ),
-                      title: Text(entry.label),
                       onTap: () {
                         Navigator.of(sheetContext).pop();
                         entry.onTap?.call();

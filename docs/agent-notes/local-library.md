@@ -198,6 +198,9 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   the measured loudness still applies. Speed: on the Huawei (Android 10) a song encodes at about
   twice its playing speed (6.5 min ≈ 3 min with the download) — fine under the download's
   foreground service; native LAME through the NDK would be several times faster if it ever matters.
+  That is why MP3 has 15 of the 20 parts of a download's circle (`Downloads._run`), and why it
+  counts from 0 at once instead of guessing by time first: guessed, the circle jumped to ~90%
+  and stood there for the whole conversion.
 - On the Huawei test phone the user picked the SD card's Music folder
   (`/storage/2023-3514/Music`), not internal `/storage/emulated/0/Music`.
 

@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../data/progress_value.dart';
+import '../widgets/progress.dart';
 import '../data/combined_search.dart';
 import '../data/database_sync.dart';
 import '../data/local_library.dart';
@@ -180,7 +181,7 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
       if (slot == null) return;
       try {
         slot.value = await work();
-        slot.finished();
+        slot.progress.finish();
       } on YouTubeSearchException catch (e) {
         slot.error = e.message;
       } on SpotifyException catch (e) {
@@ -373,63 +374,19 @@ class _QueueResultsButton extends StatelessWidget {
 class _Pending<T> {
   _Pending(this.kind);
 
-  /// Which part: the key of its time in [_lastTimes].
+  /// Which part: what its time is remembered as ([StagedProgress]).
   final String kind;
-  final started = DateTime.now();
   T? value;
   String? error;
 
   bool get loading => value == null && error == null;
 
-  /// How long this part is expected to take, for its progress bar: how long it took last time
-  /// in this run of the app, else a usual time.
-  Duration get expected =>
-      _lastTimes[kind] ??
-      switch (kind) {
-        'spotifyPlaylists' => const Duration(seconds: 2),
-        'youTubePlaylists' => const Duration(seconds: 4),
-        _ => const Duration(seconds: 3),
-      };
-
-  void finished() => _lastTimes[kind] = DateTime.now().difference(started);
-
-  static final _lastTimes = <String, Duration>{};
-}
-
-/// A progress bar for something that says nothing of its progress (YouTube, Spotify): it fills
-/// as [expected] passes — 60% by then, slower and slower after, never full.
-class _EstimatedProgress extends StatefulWidget {
-  const _EstimatedProgress({required this.started, required this.expected});
-
-  final DateTime started;
-  final Duration expected;
-
-  @override
-  State<_EstimatedProgress> createState() => _EstimatedProgressState();
-}
-
-class _EstimatedProgressState extends State<_EstimatedProgress>
-    with SingleTickerProviderStateMixin {
-  late final _ticker = createTicker((_) => setState(() {}))..start();
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final elapsed = DateTime.now().difference(widget.started).inMilliseconds;
-    final expected = widget.expected.inMilliseconds.clamp(500, 60000);
-    return LinearProgressIndicator(
-      value: 0.95 * (1 - math.exp(-elapsed / expected)),
-      minHeight: 4,
-      borderRadius: context.palette.radius(2),
-      color: context.palette.accent,
-      backgroundColor: context.palette.surfaceHigh,
-    );
-  }
+  /// How long it's expected to take: as long as last time in this run of the app, else usual.
+  late final progress = StagedProgress.single(kind, switch (kind) {
+    'spotifyPlaylists' => const Duration(seconds: 2),
+    'youTubePlaylists' => const Duration(seconds: 4),
+    _ => const Duration(seconds: 3),
+  });
 }
 
 /// One press of the online search button; a part is `null` when it wasn't searched.
@@ -499,6 +456,7 @@ class _Results extends StatelessWidget {
               icon: Icons.cloud_download_outlined,
               title: l10n.songSearchScreenDownloadingDatabase,
               busy: true,
+              progress: sync.progress,
             );
           }
           return _Message(
@@ -738,10 +696,7 @@ class _OnlineSection extends StatelessWidget {
       if (part.loading)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: _EstimatedProgress(
-            started: part.started,
-            expected: part.expected,
-          ),
+          child: ProgressBar(progress: part.progress),
         )
       else if (part.error != null)
         ListTile(
@@ -1128,6 +1083,7 @@ class _Message extends StatelessWidget {
     this.details,
     this.action,
     this.busy = false,
+    this.progress,
   });
 
   final IconData icon;
@@ -1135,6 +1091,9 @@ class _Message extends StatelessWidget {
   final String? details;
   final Widget? action;
   final bool busy;
+
+  /// How far it is while [busy], when that's known.
+  final ProgressValue? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -1146,11 +1105,7 @@ class _Message extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (busy)
-              const SizedBox(
-                width: 36,
-                height: 36,
-                child: CircularProgressIndicator(strokeWidth: 3),
-              )
+              ProgressRing(progress: progress, size: 36, strokeWidth: 3)
             else
               ThemedIcon(icon, size: 48, color: palette.textSecondary),
             const SizedBox(height: 16),

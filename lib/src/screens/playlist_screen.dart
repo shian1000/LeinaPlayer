@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/progress_value.dart';
+import '../widgets/progress.dart';
+import 'playlist_import.dart';
 import '../data/album_covers.dart';
 import '../data/combined_search.dart';
 import '../data/library_folders.dart';
@@ -282,12 +285,16 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   }
 
   /// Reads a preview's playlist from YouTube or Spotify.
+  /// How far reading the preview is.
+  StagedProgress? _fetchProgress;
+
   Future<void> _fetch() async {
     final found = widget.found!;
     final library = PlaylistLibraryScope.of(context);
     final settings = SourceSettingsScope.of(context);
     final youTube = YouTubeScope.playlistsOf(context);
     final spotify = YouTubeScope.spotifyOf(context);
+    final progress = _fetchProgress = importProgress(saving: false);
     // A retry: the first fetch starts from these already.
     if (_fetchError != null) {
       setState(() {
@@ -298,18 +305,23 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     try {
       switch (found.source) {
         case PlaylistSource.youtube:
-          final data = await youTube.fetch(found.id, settings);
-          final tracks = await library.previewYouTube(data);
+          final data = await youTube.fetch(
+            found.id,
+            settings,
+            progress: progress,
+          );
+          final tracks = await library.previewYouTube(data, progress: progress);
           if (!mounted) return;
           setState(() {
             _fetched = data;
             _tracks = tracks;
           });
         case PlaylistSource.spotify || PlaylistSource.spotifyAlbum:
+          progress.stage(ImportStage.read, timedAs: 'spotifyPlaylist');
           final data = found.source == PlaylistSource.spotifyAlbum
               ? await spotify.fetchAlbum(found.id)
               : await spotify.fetch(found.id);
-          final tracks = await library.previewSpotify(data);
+          final tracks = await library.previewSpotify(data, progress: progress);
           if (!mounted) return;
           setState(() {
             _fetched = data;
@@ -1124,9 +1136,12 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                           ),
                         )
                       else if (tracks == null)
-                        const Padding(
-                          padding: EdgeInsets.all(32),
-                          child: Center(child: CircularProgressIndicator()),
+                        Padding(
+                          padding: const EdgeInsets.all(32),
+                          // A saved one is read from the phone: over before a bar would move.
+                          child: _fetchProgress == null
+                              ? const Center(child: CircularProgressIndicator())
+                              : ImportProgress(progress: _fetchProgress!),
                         ),
                     ],
                   ),
@@ -1170,8 +1185,8 @@ String playlistLengthLabel(PlaylistSummary playlist) {
       : length;
 }
 
-/// "Pobierz" for the whole playlist: ⬇ downloads every song not on the phone yet, a spinner
-/// while it works, a filled mark once all are — tapped then, it asks before taking them off.
+/// "Pobierz" for the whole playlist: ⬇ downloads every song not on the phone yet, a circle
+/// filling up while it works, a filled mark once all are — tapped then, it asks before taking them off.
 class _DownloadButton extends StatelessWidget {
   const _DownloadButton({required this.hits, required this.name});
 
@@ -1210,6 +1225,27 @@ class _DownloadButton extends StatelessWidget {
     if (confirmed) await downloads.remove(hits);
   }
 
+  /// How much of the whole playlist is on the phone, with the song downloading now.
+  Widget _progress(Downloads downloads) {
+    ProgressValue? current;
+    var done = 0;
+    for (final hit in hits) {
+      if (downloads.progressOf(hit) case final progress?) {
+        current = progress;
+      } else if (downloads.isDownloaded(hit)) {
+        done++;
+      }
+    }
+    return ProgressBuilder(
+      progress: current,
+      builder: (context, share) => ShareRing(
+        share: (done + (share ?? 0)) / hits.length,
+        size: 26,
+        strokeWidth: 2.5,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final downloads = DownloadsScope.maybeOf(context);
@@ -1219,10 +1255,7 @@ class _DownloadButton extends StatelessWidget {
       return IconButton(
         tooltip: l10n.playlistScreenDownloadingTooltip,
         onPressed: null,
-        icon: const SizedBox.square(
-          dimension: 26,
-          child: CircularProgressIndicator(strokeWidth: 2.5),
-        ),
+        icon: _progress(downloads),
       );
     }
     final state = downloads.stateOf(hits);

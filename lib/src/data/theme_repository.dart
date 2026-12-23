@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'progress_value.dart';
 import '../app_icons.dart';
 import '../theme.dart';
 import '../theme_suggestions.dart';
@@ -253,20 +254,24 @@ class ThemeRepository {
   }
 
   /// The theme with its fonts and licence, by file name; all or nothing.
+  /// [progress] counts the files.
   Future<({ThemeFile theme, Map<String, Uint8List> files})> fetchTheme(
-    String id,
-  ) async {
+    String id, {
+    ProgressValue? progress,
+  }) async {
     final folder = _base.resolve('themes/${_id(id)}/');
     final raw = utf8.decode(
       await _download(folder.resolve('theme.json'), _jsonLimit),
     );
     final theme = ThemeFile.parse(raw);
-    return (
-      theme: theme,
-      files: {
-        for (final file in theme.files)
-          file: await _download(folder.resolve(file), _fileLimit),
-      },
-    );
+    progress
+      ?..start(theme.files.length + 1)
+      ..add(1);
+    final files = <String, Uint8List>{};
+    for (final file in theme.files) {
+      files[file] = await _download(folder.resolve(file), _fileLimit);
+      progress?.add(1);
+    }
+    return (theme: theme, files: files);
   }
 }

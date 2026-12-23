@@ -1049,8 +1049,8 @@ value its own way ("Skopiowano do schowka.").
     are left (`PlaybackQueue.extendRadio`). Phone-only logic — MusicDatabase has no radio),
     Udostępnij (**→ Udostępnij utwór**, below), Wyświetl informacje o utworze (**implemented**: the
     full player's "Informacje o utworze" card in a sheet — `showSongInfoSheet` in `song_info.dart`); above them, in a smaller
-    block, Pobierz utwór (**implemented**, `downloadEntry`: hidden for a phone file; "Pobieram…"
-    while it downloads, "Usuń z pobranych" once done; a note when it's done or failed — see
+    block, Pobierz utwór (**implemented**, `downloadEntry`: hidden for a phone file; "Czeka na
+    pobranie", then "Pobieram… N%" while it downloads, "Usuń z pobranych" once done; a note when it's done or failed — see
     Playlista › Pobierz for what's kept), Wyłącznik czasowy (**implemented → sheet**, `sleep_timer_sheet.dart`:
     5–45 min, 1 godz., Koniec utworu, and Wyłącz while on; the entry shows what's left — "Wyłącznik
     czasowy: 12 min". The time fades the music out over 5 s and pauses; Koniec utworu leaves the
@@ -1335,9 +1335,11 @@ mood; a ticked mood that's gone doesn't count. "Utwór dodany spoza filtra": **W
   `<support>/downloads/` (`ServerDownloads`; it then plays from there, the server not asked),
   else the YouTube audio is kept in the cache, `pinned` (local.db v18), outside the limit; with
   the server out of reach YouTube is tried. A note "Pobieram N utworów…", then done / how many
-  failed. A spinner while it works; filled and green once every song is offline (a phone file
+  failed. A circle filling up with how much of the playlist is on the phone while it works; filled and green once every song is offline (a phone file
   counts) — tapped then, "Usunąć pobrane?" takes them off; green outline when only some are.
-  Downloaded songs show the offline pin ("Dostępne offline (pobrane)"). The songs waiting are kept in
+  Each song's row shows a circle where the offline pin goes: grey and empty while it waits, filling
+  up while it downloads and is made an MP3 (`Downloads.progressOf`); then the pin ("Dostępne
+  offline (pobrane)"). A song that failed shows nothing and can be asked for again. The songs waiting are kept in
   `local.db`'s `download_queue` (v19) and the run goes on after the app was frozen or killed:
   on start and on every return to the app (`Downloads.resume`); a song that failed 3 runs is
   given up. While it runs, `DownloadService.kt` (a `dataSync` foreground service, notification
@@ -1395,7 +1397,7 @@ Opened from Biblioteka's "+" (prefix `Biblioteka › Utwórz (+)`), also on a ca
     fill with "Dodaj do playlisty".
   - Importuj playlistę **→ dialog** for a YouTube playlist link (or bare id) or a Spotify one
     (`open.spotify.com/playlist/…`, `spotify:playlist:…`, `spotify.link/…`; anything else is
-    refused in the dialog), then "Importuję playlistę…" and a snackbar
+    refused in the dialog), then "Importuję playlistę…" with a bar and what it's doing (`ImportProgress`) and a snackbar
     "Zaimportowano/Zaktualizowano „<name>”: N utw., w bazie danych M." The playlist appears in
     Biblioteka. Importing the same playlist again replaces its tracks; YouTube tracks whose
     video YouTube removed stay (dimmed YouTube icon, searched again when played), and the

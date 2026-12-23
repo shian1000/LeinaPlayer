@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'progress_value.dart';
 import '../app_name.dart';
 import '../l10n.dart';
 import 'local_library.dart';
@@ -103,6 +104,10 @@ class UserBackup extends ChangeNotifier {
 
   bool get busy => _busy;
 
+  /// How far the [export] under way is.
+  StagedProgress? get progress => _progress;
+  StagedProgress? _progress;
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     DateTime? at(String key) {
@@ -118,6 +123,11 @@ class UserBackup extends ChangeNotifier {
   /// Makes the backup from [localDb] (the open `local.db`, so its own lock keeps writes out
   /// while it's copied). Only the newest backup is kept on the phone.
   Future<File> export(Database localDb) async {
+    final progress = _progress = StagedProgress(const {
+      _ExportStage.database: 3,
+      _ExportStage.files: 2,
+      _ExportStage.pack: 3,
+    })..stage(_ExportStage.database, timedAs: 'backupDatabase');
     _setBusy(true);
     try {
       final root = await _storageRoot();
@@ -132,8 +142,14 @@ class UserBackup extends ChangeNotifier {
         archive.addFile(
           ArchiveFile.bytes('local.db', await dbCopy.readAsBytes()),
         );
-        for (final folder in _folders) {
-          await _addFolder(archive, Directory('${root.path}/$folder'), folder);
+        progress.stage(_ExportStage.files);
+        final files = [
+          for (final folder in _folders)
+            ...await _filesIn(Directory('${root.path}/$folder'), folder),
+        ];
+        for (final (i, (:file, :name)) in files.indexed) {
+          progress.report(i, files.length);
+          archive.addFile(ArchiveFile.bytes(name, await file.readAsBytes()));
         }
         final now = _now();
         final prefs = await SharedPreferences.getInstance();
@@ -154,6 +170,7 @@ class UserBackup extends ChangeNotifier {
             }),
           ),
         );
+        progress.stage(_ExportStage.pack, timedAs: 'backupPack');
         final out = Directory('${root.path}/backup');
         if (await out.exists()) await out.delete(recursive: true);
         await out.create(recursive: true);
@@ -202,20 +219,19 @@ class UserBackup extends ChangeNotifier {
     }
   }
 
-  static Future<void> _addFolder(
-    Archive archive,
+  /// The files of [dir] with their names in the backup.
+  static Future<List<({File file, String name})>> _filesIn(
     Directory dir,
     String prefix,
-  ) async {
-    if (!await dir.exists()) return;
-    await for (final entity in dir.list(recursive: true, followLinks: false)) {
-      if (entity is! File) continue;
-      final relative = entity.path.substring(dir.path.length + 1);
-      archive.addFile(
-        ArchiveFile.bytes('$prefix/$relative', await entity.readAsBytes()),
-      );
-    }
-  }
+  ) async => [
+    if (await dir.exists())
+      await for (final entity in dir.list(recursive: true, followLinks: false))
+        if (entity is File)
+          (
+            file: entity,
+            name: '$prefix/${entity.path.substring(dir.path.length + 1)}',
+          ),
+  ];
 
   static Map<String, Object?> _encode(Object? value) => switch (value) {
     bool v => {'bool': v},
@@ -365,6 +381,8 @@ class UserBackup extends ChangeNotifier {
     return '${isoDay(t)}_${twoDigits(t.hour)}${twoDigits(t.minute)}';
   }
 }
+
+enum _ExportStage { database, files, pack }
 
 /// What a backup file says about itself, shown before it's restored.
 class BackupInfo {

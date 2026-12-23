@@ -114,17 +114,41 @@ Future<YouTubeChannelContents> newPipeChannelTabs(
   );
 }
 
+/// Who follows each playlist being read, by the number its reading was given.
+final _reading = <int, void Function(int read, int total)>{};
+var _nextRequest = 0;
+
 /// Name, owner and every video of a YouTube playlist, YouTube asked in [language] (a language
 /// code, "pl") or NewPipe's default (en-GB) — titles come translated into it where the video has
-/// a translation (`youtube_titles.dart`).
+/// a translation (`youtube_titles.dart`). [onRead] after each page, with the videos read so far
+/// and all of them.
 Future<YouTubePlaylistData> newPipePlaylist(
   String playlistId, {
   String? language,
+  void Function(int read, int total)? onRead,
 }) async {
-  final raw = (await _channel.invokeMapMethod<String, Object?>('playlist', {
-    'playlistId': playlistId,
-    'language': ?language,
-  }))!;
+  final request = _nextRequest++;
+  if (onRead != null) {
+    _reading[request] = onRead;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method != 'playlistProgress') return;
+      final told = call.arguments as Map<Object?, Object?>;
+      _reading[told['request']]?.call(
+        told['read']! as int,
+        told['total']! as int,
+      );
+    });
+  }
+  final Map<String, Object?> raw;
+  try {
+    raw = (await _channel.invokeMapMethod<String, Object?>('playlist', {
+      'playlistId': playlistId,
+      'language': ?language,
+      'request': request,
+    }))!;
+  } finally {
+    _reading.remove(request);
+  }
   return YouTubePlaylistData(
     id: playlistId,
     name: raw['name'] as String? ?? 'Playlista z YouTube',

@@ -110,7 +110,19 @@ class NewPipeBridge(val messenger: BinaryMessenger) : MethodChannel.MethodCallHa
                     return
                 }
                 val language = call.argument<String>("language")
-                runInBackground(result) { playlist(playlistId, language) }
+                val request = call.argument<Int>("request")
+                runInBackground(result) {
+                    playlist(playlistId, language) { read, total ->
+                        if (request != null) {
+                            mainThread.post {
+                                channel.invokeMethod(
+                                    "playlistProgress",
+                                    mapOf("request" to request, "read" to read, "total" to total),
+                                )
+                            }
+                        }
+                    }
+                }
             }
             else -> result.notImplemented()
         }
@@ -347,9 +359,14 @@ class NewPipeBridge(val messenger: BinaryMessenger) : MethodChannel.MethodCallHa
      * Name, owner and every video of a playlist (all pages, at most [MAX_PLAYLIST_VIDEOS]). With
      * [language] YouTube is asked in that language instead of NewPipe's default (en-GB): it gives
      * video titles translated into the language asked for when the uploader (or YouTube) has a
-     * translation, so Dart compares two languages to find them (`youtube_titles.dart`).
+     * translation, so Dart compares two languages to find them (`youtube_titles.dart`). [onRead] after each
+     * page, with the videos read so far and all of them.
      */
-    private fun playlist(playlistId: String, language: String?): Map<String, Any?> {
+    private fun playlist(
+        playlistId: String,
+        language: String?,
+        onRead: (Int, Int) -> Unit,
+    ): Map<String, Any?> {
         val youtube = ServiceList.YouTube
         val url = "https://www.youtube.com/playlist?list=$playlistId"
         val extractor = youtube.getPlaylistExtractor(url)
@@ -358,9 +375,12 @@ class NewPipeBridge(val messenger: BinaryMessenger) : MethodChannel.MethodCallHa
         val info = PlaylistInfo.getInfo(extractor)
         val items = info.relatedItems.toMutableList()
         var page = info.nextPage
+        val total = info.streamCount.coerceAtMost(MAX_PLAYLIST_VIDEOS.toLong()).toInt()
+        if (total > 0) onRead(items.size, total)
         while (Page.isValid(page) && items.size < MAX_PLAYLIST_VIDEOS) {
             val more = extractor.getPage(page)
             items += more.items
+            if (total > 0) onRead(items.size, total)
             page = more.nextPage
         }
         val links = YoutubeStreamLinkHandlerFactory.getInstance()

@@ -1,8 +1,10 @@
+import 'dart:math';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'progress_value.dart';
 import 'artist_page.dart';
 import 'combined_search.dart';
 import 'local_library.dart';
@@ -200,6 +202,9 @@ class ChannelRecognition {
 /// all of them for an artist music.db has fewer songs of.
 int channelMatchesNeeded(int artistSongs) => artistSongs < 3 ? artistSongs : 3;
 
+/// The stages of [recogniseChannel]: the search, then the videos of each channel it reads.
+enum ChannelStage { search, first, second, third }
+
 /// Looks for [artist]'s own YouTube channel: searches channels by its name, takes those named
 /// after it ([channelCandidates]) and reads the videos of up to [maxChecked] of them, counting
 /// its music.db songs among them ([channelMatches]). Enough ([channelMatchesNeeded]), or a
@@ -213,7 +218,9 @@ Future<ChannelRecognition> recogniseChannel({
   required YouTubeSearch search,
   required SourceSettings settings,
   int maxChecked = 3,
+  StagedProgress? progress,
 }) async {
+  progress?.stage(ChannelStage.search, timedAs: 'channelSearch');
   final found = await search.searchChannels(artist.name, settings);
   final names = artistNamesFor(catalog, artist);
   final candidates = channelCandidates(found, names);
@@ -225,7 +232,11 @@ Future<ChannelRecognition> recogniseChannel({
       : catalog.songsOfArtist(artist.id!).own.length;
   final needed = channelMatchesNeeded(songCount);
   ({YouTubeChannel channel, List<YouTubeVideo> videos, int matches})? best;
-  for (final channel in candidates.take(maxChecked)) {
+  for (final (i, channel) in candidates.take(maxChecked).indexed) {
+    progress?.stage(
+      ChannelStage.values[min(i + 1, ChannelStage.values.length - 1)],
+      timedAs: 'channelVideos',
+    );
     final List<YouTubeVideo> videos;
     try {
       videos = (await search.channel(channel.id, settings)).videos;

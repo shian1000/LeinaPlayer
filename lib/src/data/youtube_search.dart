@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
+import 'progress_value.dart';
 import '../l10n.dart';
 import 'network_errors.dart';
 import 'newpipe.dart';
@@ -524,39 +525,61 @@ class YouTubePlaylists {
     OriginalTitleFn? originalTitle,
     YouTubePlaylistFn? explode,
     bool? newPipeAvailable,
-  }) : _newPipe = newPipe ?? newPipePlaylist,
+  }) : _newPipe = newPipe == null
+           ? newPipePlaylist
+           : ((id, {onRead}) => newPipe(id)),
        // A test faking NewPipe without a second language doesn't reach the real channel.
-       _newPipeIn =
-           newPipeIn ??
-           (newPipe == null
-               ? (id, language) => newPipePlaylist(id, language: language)
-               : null),
+       _newPipeIn = newPipeIn != null
+           ? ((id, language, {onRead}) => newPipeIn(id, language))
+           : newPipe == null
+           ? ((id, language, {onRead}) =>
+                 newPipePlaylist(id, language: language, onRead: onRead))
+           : null,
        _originalTitle = originalTitle ?? oEmbedTitle,
        _explode = explode ?? _fetchWithExplode,
        newPipeAvailable = newPipeAvailable ?? (!kIsWeb && Platform.isAndroid);
 
-  final YouTubePlaylistFn _newPipe;
-  final YouTubePlaylistInFn? _newPipeIn;
+  final Future<YouTubePlaylistData> Function(
+    String playlistId, {
+    void Function(int read, int total)? onRead,
+  })
+  _newPipe;
+  final Future<YouTubePlaylistData> Function(
+    String playlistId,
+    String language, {
+    void Function(int read, int total)? onRead,
+  })?
+  _newPipeIn;
   final OriginalTitleFn _originalTitle;
   final YouTubePlaylistFn _explode;
   final bool newPipeAvailable;
 
   /// [data] (NewPipe's reading) with the titles YouTube translated put back as they are.
-  Future<YouTubePlaylistData> _untranslated(YouTubePlaylistData data) async {
+  Future<YouTubePlaylistData> _untranslated(
+    YouTubePlaylistData data,
+    StagedProgress? progress,
+  ) async {
     final readIn = _newPipeIn;
     if (readIn == null) return data;
     final Set<String> translated;
+    progress?.stage(ImportStage.check);
     try {
       translated = translatedTitleIds(
         data,
-        await readIn(data.id, translationCheckLanguage),
+        await readIn(
+          data.id,
+          translationCheckLanguage,
+          onRead: progress?.report,
+        ),
       );
     } catch (e) {
       debugPrint('Reading the playlist again for translated titles failed: $e');
       return data;
     }
     final originals = <String, String>{};
-    for (final id in translated) {
+    progress?.stage(ImportStage.titles);
+    for (final (i, id) in translated.indexed) {
+      progress?.report(i, translated.length);
       try {
         if (await _originalTitle(id) case final title?) originals[id] = title;
       } catch (e) {
@@ -566,23 +589,26 @@ class YouTubePlaylists {
     return withTitles(data, originals);
   }
 
-  /// Throws [YouTubeSearchException] when no method could read the playlist.
+  /// Throws [YouTubeSearchException] when no method could read the playlist. [progress] goes
+  /// through the first [ImportStage]s.
   Future<YouTubePlaylistData> fetch(
     String playlistId,
-    SourceSettings settings,
-  ) async {
+    SourceSettings settings, {
+    StagedProgress? progress,
+  }) async {
+    progress?.stage(ImportStage.read);
     final errors = <String>[];
     for (final method in [YouTubeMethod.newPipe, YouTubeMethod.explode]) {
       if (!settings.methods.contains(method)) continue;
       if (method == YouTubeMethod.newPipe && !newPipeAvailable) continue;
       try {
-        final data = await (method == YouTubeMethod.newPipe
-            ? _newPipe
-            : _explode)(playlistId);
+        final data = method == YouTubeMethod.newPipe
+            ? await _newPipe(playlistId, onRead: progress?.report)
+            : await _explode(playlistId);
         // youtube_explode has been seen to report a playlist's size but return no videos.
         if (data.videos.isNotEmpty) {
           return method == YouTubeMethod.newPipe
-              ? await _untranslated(data)
+              ? await _untranslated(data, progress)
               : data;
         }
         errors.add(

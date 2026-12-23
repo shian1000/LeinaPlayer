@@ -155,7 +155,12 @@ void main() {
       );
       await downloads.load();
       var conversions = 0;
-      Future<void> convert(File from, File to, Mp3Tags tags) async {
+      Future<void> convert(
+        File from,
+        File to,
+        Mp3Tags tags, {
+        onProgress,
+      }) async {
         conversions++;
         expect(await from.readAsBytes(), audio);
         await to.writeAsBytes(List.filled(100, 3));

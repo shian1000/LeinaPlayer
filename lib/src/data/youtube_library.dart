@@ -185,6 +185,11 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
   /// the user's folder.
   final _pinWhenDone = <String, String?>{};
 
+  /// Who asked how far each download under way is; a "Pobierz" may join one started for the
+  /// cache.
+  final _progressListeners =
+      <String, List<void Function(int done, int total)>>{};
+
   static const _chunkSize = 1024 * 1024;
 
   /// The video the phone found for this MusicDatabase song, if any.
@@ -324,13 +329,20 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
   Future<void> convertToMp3(
     String videoId,
     Mp3Tags tags,
-    Mp3Converter convert,
-  ) async {
+    Mp3Converter convert, {
+    void Function(int percent)? onProgress,
+  }) async {
     final entry = _cache[videoId];
     if (entry == null || !entry.pinned || isMp3(entry.file.path)) return;
     final cacheDir = await _cacheDir();
     try {
-      final target = await convertBeside(entry.file, cacheDir, tags, convert);
+      final target = await convertBeside(
+        entry.file,
+        cacheDir,
+        tags,
+        convert,
+        onProgress: onProgress,
+      );
       final db = await _database();
       await db.update(
         'youtube_cache',
@@ -777,7 +789,7 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
   /// played beyond [limit]. Failures only leave nothing cached; playback doesn't depend on it.
   /// Returns whether the audio is cached now. With [pin] ("Pobierz") the audio is kept outside
   /// the limit, also when it's cached already or another download of it is under way; [name]
-  /// names it in the user's download folder.
+  /// names it in the user's download folder; [onProgress] with the bytes so far and all of them.
   Future<bool> download(
     String videoId,
     String url,
@@ -785,16 +797,21 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
     int limit, {
     bool pin = false,
     String? name,
+    void Function(int done, int total)? onProgress,
   }) async {
     if (_cache.containsKey(videoId)) {
       if (pin) await setPinned(videoId, true, name: name);
       return true;
     }
     if (pin) _pinWhenDone[videoId] = name;
+    if (onProgress != null) {
+      (_progressListeners[videoId] ??= []).add(onProgress);
+    }
     return _downloads[videoId] ??= _download(videoId, url, extension, limit)
         .whenComplete(() {
           // A block: `=> remove(…)` would return this very future, which then waits for itself.
           _downloads.remove(videoId);
+          _progressListeners.remove(videoId);
         });
   }
 
@@ -835,6 +852,11 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
           )) {
             await out.writeFrom(chunk);
             received += chunk.length;
+            if (total != null) {
+              for (final tell in [...?_progressListeners[videoId]]) {
+                tell(offset + received, total);
+              }
+            }
           }
           offset += received;
           // A server ignoring Range sends everything at once; a short chunk is the last one.

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'progress_value.dart';
 import 'download_files.dart';
 import 'recordings.dart';
 import 'playlist_sync.dart';
@@ -203,6 +204,9 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
   List<String> get folders => _folders;
   DateTime? get lastScan => _lastScan;
   bool get scanning => _scanning;
+
+  /// The files read by the [scan] under way.
+  final scanProgress = ProgressValue();
 
   /// "Utwory zapisane na urządzeniu".
   int get songCount => _songCount;
@@ -950,6 +954,7 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
       );
     }
     _scanning = true;
+    scanProgress.start(0);
     notifyUncounted();
     try {
       await _catalog.ensureLoaded();
@@ -976,12 +981,13 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
       final unlooked = files.difference(await recordings.tagsRead()).toList()
         ..sort();
       // Tag parsing is synchronous; keep it off the UI thread on the old phone.
-      final (infos, loudness) = await Isolate.run(
-        () => (
-          [for (final path in newPaths) readFileSongInfo(path)],
-          [for (final path in unlooked) readFileLoudness(path)],
-        ),
-      );
+      scanProgress.start(newPaths.length + unlooked.length);
+      final read = ReceivePort()..listen((_) => scanProgress.add(1));
+      final (infos, loudness) = await _readFiles(
+        newPaths,
+        unlooked,
+        read.sendPort,
+      ).whenComplete(read.close);
       await recordings.saveTags({
         for (final (i, path) in unlooked.indexed) path: loudness[i],
       });
@@ -1025,6 +1031,24 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
       notifyUncounted();
     }
   }
+
+  /// In a function of its own: a closure sent to an isolate takes along everything the closures
+  /// around it captured. [read] gets a message after each file.
+  static Future<(List<FileSongInfo>, List<Loudness?>)> _readFiles(
+    List<String> newPaths,
+    List<String> unlooked,
+    SendPort read,
+  ) => Isolate.run(() {
+    T told<T>(T value) {
+      read.send(null);
+      return value;
+    }
+
+    return (
+      [for (final path in newPaths) told(readFileSongInfo(path))],
+      [for (final path in unlooked) told(readFileLoudness(path))],
+    );
+  });
 
   /// The song MusicDatabase settled a request for the file as ([SongCatalog.findSettledRequest]:
   /// a file's names may be anything, "[1-01] Cave Story (Main Theme)"), else by its tags'

@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../data/combined_search.dart';
 import '../data/download_files.dart';
+import '../data/progress_value.dart';
 import '../data/server_downloads.dart';
 import '../data/song_catalog.dart';
 import '../data/track_ref.dart';
@@ -50,9 +51,13 @@ class Downloads extends ChangeNotifier {
   final DownloadNotification _notification;
   final DateTime Function() _now;
 
-  /// [TrackRef.key]s waiting in the queue.
+  /// [TrackRef.key]s this run will still get to, with the one downloading now. A song that
+  /// failed waits in `download_queue` for the next run, not here: nothing works on it.
   Set<String> _queued = const {};
   Future<void>? _running;
+
+  /// The song downloading now, and how far it is.
+  ({String key, StagedProgress progress})? _current;
 
   /// Screens waiting for a song's turn in this run: whether it was downloaded.
   final _waiting = <String, Completer<bool>>{};
@@ -63,7 +68,16 @@ class Downloads extends ChangeNotifier {
   bool isDownloaded(SearchHit hit) => hit.onPhone || _tracks.isDownloaded(hit);
 
   /// Waiting in the queue or downloading now.
-  bool isDownloading(SearchHit hit) => _queued.contains(_key(hit));
+  bool isDownloading(SearchHit hit) =>
+      _queued.isNotEmpty && _queued.contains(_key(hit));
+
+  /// How far [hit]'s download is; `null` unless it's the one downloading now.
+  ProgressValue? progressOf(SearchHit hit) {
+    final current = _current;
+    return current != null && current.key == _key(hit)
+        ? current.progress
+        : null;
+  }
 
   bool isDownloadingAny(Iterable<SearchHit> hits) => hits.any(isDownloading);
 
@@ -117,7 +131,14 @@ class Downloads extends ChangeNotifier {
     try {
       while (true) {
         final rows = await db.query('download_queue', orderBy: 'added_at');
-        _queued = {for (final r in rows) r['track_key']! as String};
+        _queued = {
+          for (final key in [
+            ...rows.map((r) => r['track_key']! as String),
+            // Asked for while the queue was being read.
+            ..._waiting.keys,
+          ])
+            if (!tried.contains(key)) key,
+        };
         final row = rows
             .where((r) => !tried.contains(r['track_key']))
             .firstOrNull;
@@ -129,6 +150,15 @@ class Downloads extends ChangeNotifier {
             (jsonDecode(row['track']! as String) as Map).cast(),
           ),
         );
+        final progress = StagedProgress({
+          DownloadStage.find: 1,
+          DownloadStage.download: 4,
+          // Longer than the download on a slow phone (the Huawei).
+          if (_tracks.settings.downloadsAsMp3 && _tracks.mp3Converter != null)
+            DownloadStage.convert: 15,
+        });
+        _current = (key: key, progress: progress);
+        notifyListeners();
         await _notification.show(
           done: done,
           total: done + rows.length - (tried.length - 1 - done),
@@ -136,7 +166,9 @@ class Downloads extends ChangeNotifier {
         );
         var ok = false;
         try {
-          ok = await _tracks.download(hit) != DownloadOutcome.failed;
+          ok =
+              await _tracks.download(hit, progress: progress) !=
+              DownloadOutcome.failed;
         } catch (e) {
           debugPrint('Downloading "${hit.title}" failed: $e');
         }
@@ -156,6 +188,8 @@ class Downloads extends ChangeNotifier {
           );
         }
         if (ok) done++;
+        _current = null;
+        _queued = {..._queued}..remove(key);
         _waiting.remove(key)?.complete(ok);
         notifyListeners();
       }
@@ -165,10 +199,8 @@ class Downloads extends ChangeNotifier {
         if (!waiting.isCompleted) waiting.complete(false);
       }
       _waiting.clear();
-      _queued = {
-        for (final r in await db.query('download_queue'))
-          r['track_key']! as String,
-      };
+      _current = null;
+      _queued = const {};
       notifyListeners();
     }
   }

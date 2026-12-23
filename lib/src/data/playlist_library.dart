@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'progress_value.dart';
 import 'combined_search.dart';
 import 'custom_covers.dart';
 import 'playlist_sync.dart';
@@ -637,22 +638,45 @@ class PlaylistLibrary extends AccountSync {
 
   /// [data]'s tracks as [importYouTube] would save them (recognised the same way), for showing
   /// a playlist found by search without saving it.
-  Future<List<PlaylistTrack>> previewYouTube(YouTubePlaylistData data) async {
+  Future<List<PlaylistTrack>> previewYouTube(
+    YouTubePlaylistData data, {
+    StagedProgress? progress,
+  }) async {
     await _catalog.ensureLoaded();
-    return [
-      for (final (i, video)
-          in data.videos.where((v) => !_isUnavailableEntry(v)).indexed)
-        _unsaved(i, _youTubeTrack(video)),
-    ];
+    final tracks = await _matchAll(
+      data.videos.where((v) => !_isUnavailableEntry(v)).toList(),
+      _youTubeTrack,
+      progress,
+    );
+    return [for (final (i, track) in tracks.indexed) _unsaved(i, track)];
+  }
+
+  /// [match] of each of [items], a piece at a time, so the screen keeps drawing [progress].
+  static Future<List<_NewTrack>> _matchAll<T>(
+    List<T> items,
+    _NewTrack Function(T item) match,
+    StagedProgress? progress,
+  ) async {
+    progress?.stage(ImportStage.match);
+    final matched = <_NewTrack>[];
+    for (final item in items) {
+      matched.add(match(item));
+      progress?.report(matched.length, items.length);
+      if (progress != null && matched.length % 10 == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+    return matched;
   }
 
   /// Like [previewYouTube], for [importSpotify].
-  Future<List<PlaylistTrack>> previewSpotify(SpotifyPlaylistData data) async {
+  Future<List<PlaylistTrack>> previewSpotify(
+    SpotifyPlaylistData data, {
+    StagedProgress? progress,
+  }) async {
     await _catalog.ensureLoaded();
-    return [
-      for (final (i, track) in data.tracks.indexed)
-        _unsaved(i, _spotifyTrack(track)),
-    ];
+    final tracks = await _matchAll(data.tracks, _spotifyTrack, progress);
+    return [for (final (i, track) in tracks.indexed) _unsaved(i, track)];
   }
 
   static PlaylistTrack _unsaved(int position, _NewTrack track) => PlaylistTrack(
@@ -675,6 +699,7 @@ class PlaylistLibrary extends AccountSync {
   Future<PlaylistImportResult> importYouTube(
     YouTubePlaylistData data, {
     VideoExistsFn? videoExists,
+    StagedProgress? progress,
   }) async {
     await _catalog.ensureLoaded();
     final videos = [
@@ -686,7 +711,9 @@ class PlaylistLibrary extends AccountSync {
     // Old tracks no longer listed, by the fetched video they followed (null: the start).
     final keptAfter = <String?, List<_KeptTrack>>{};
     String? anchor;
-    for (final track in before) {
+    progress?.stage(ImportStage.removed);
+    for (final (i, track) in before.indexed) {
+      progress?.report(i, before.length);
       // [_save] keeps these where they were.
       if (track.added) continue;
       final videoId = track.youtubeVideoId;
@@ -714,6 +741,8 @@ class PlaylistLibrary extends AccountSync {
         await _youTube.markVideoRemoved(videoId);
       }
     }
+    final matched = await _matchAll(videos, _youTubeTrack, progress);
+    progress?.stage(ImportStage.save);
     return _save(
       source: PlaylistSource.youtube,
       sourceId: data.id,
@@ -721,8 +750,8 @@ class PlaylistLibrary extends AccountSync {
       owner: data.owner,
       tracks: [
         ...?keptAfter[null],
-        for (final video in videos) ...[
-          _youTubeTrack(video),
+        for (final (i, video) in videos.indexed) ...[
+          matched[i],
           ...?keptAfter[video.id],
         ],
       ],
@@ -770,14 +799,19 @@ class PlaylistLibrary extends AccountSync {
   /// Saves [data] like [importYouTube]. Spotify tracks have no video, so they're recognised by
   /// title and artist only ([matchSpotifyTrack]); the rest are found on YouTube when played.
   /// An album becomes a playlist of its own.
-  Future<PlaylistImportResult> importSpotify(SpotifyPlaylistData data) async {
+  Future<PlaylistImportResult> importSpotify(
+    SpotifyPlaylistData data, {
+    StagedProgress? progress,
+  }) async {
     await _catalog.ensureLoaded();
+    final tracks = await _matchAll(data.tracks, _spotifyTrack, progress);
+    progress?.stage(ImportStage.save);
     return _save(
       source: data.album ? PlaylistSource.spotifyAlbum : PlaylistSource.spotify,
       sourceId: data.id,
       name: data.name,
       owner: data.owner,
-      tracks: [for (final track in data.tracks) _spotifyTrack(track)],
+      tracks: tracks,
     );
   }
 

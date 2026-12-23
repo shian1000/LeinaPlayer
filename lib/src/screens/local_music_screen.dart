@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../widgets/progress.dart';
 import '../data/local_library.dart';
 import '../l10n.dart';
 import '../theme.dart';
@@ -141,12 +142,10 @@ class LocalMusicScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
               icon: library.scanning
-                  ? SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: palette.onAccent,
-                      ),
+                  ? ProgressRing(
+                      progress: library.scanProgress,
+                      size: 18,
+                      color: palette.onAccent,
                     )
                   : const ThemedIcon(Icons.manage_search),
               label: Text(

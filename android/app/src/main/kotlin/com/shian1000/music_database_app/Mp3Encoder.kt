@@ -43,7 +43,8 @@ object Mp3Encoder {
         val cover: ByteArray?,
     )
 
-    fun convert(from: String, to: String, kbps: Int, tags: Tags) {
+    /** [onProgress] with each whole percent of the song encoded, on the calling thread. */
+    fun convert(from: String, to: String, kbps: Int, tags: Tags, onProgress: (Int) -> Unit) {
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(from)
@@ -59,7 +60,7 @@ object Mp3Encoder {
                 codec.start()
                 BufferedOutputStream(FileOutputStream(to)).use { out ->
                     out.write(id3v2(tags))
-                    encode(extractor, codec, format, kbps, out)
+                    encode(extractor, codec, format, kbps, out, onProgress)
                 }
             } finally {
                 codec.release()
@@ -75,7 +76,14 @@ object Mp3Encoder {
         input: MediaFormat,
         kbps: Int,
         out: OutputStream,
+        onProgress: (Int) -> Unit,
     ) {
+        val length = if (input.containsKey(MediaFormat.KEY_DURATION)) {
+            input.getLong(MediaFormat.KEY_DURATION)
+        } else {
+            0L
+        }
+        var told = 0
         var encoder: Encoder? = null
         var pcm = AudioFormat.ENCODING_PCM_16BIT
         val info = MediaCodec.BufferInfo()
@@ -122,6 +130,13 @@ object Mp3Encoder {
                     buffer.limit(info.offset + info.size)
                     e.add(buffer.order(ByteOrder.nativeOrder()), pcm, out)
                     codec.releaseOutputBuffer(index, false)
+                    if (length > 0) {
+                        val percent = (info.presentationTimeUs * 100 / length).toInt().coerceIn(0, 100)
+                        if (percent > told) {
+                            told = percent
+                            onProgress(percent)
+                        }
+                    }
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                 }
             }

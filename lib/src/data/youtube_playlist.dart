@@ -5,6 +5,11 @@ import 'text_normalizer.dart';
 import 'version_names.dart';
 import 'youtube_video.dart';
 
+/// The stages of importing (or previewing) a playlist, YouTube's or Spotify's: reading it,
+/// reading it again for translated titles, asking for the original ones, looking for removed
+/// videos, matching its tracks with music.db, saving it.
+enum ImportStage { read, check, titles, removed, match, save }
+
 /// A YouTube playlist as fetched for import.
 class YouTubePlaylistData {
   const YouTubePlaylistData({

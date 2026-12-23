@@ -3,6 +3,8 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 
+import '../data/progress_value.dart';
+import '../widgets/progress.dart';
 import '../data/account.dart';
 import '../data/artist_online.dart';
 import '../data/artist_page.dart';
@@ -51,6 +53,13 @@ class ArtistScreen extends StatefulWidget {
 
 /// One part of the online search: loading until [value] or [error] is set.
 class _Part<T> {
+  _Part(this.progress);
+
+  /// One request, timed as [kind].
+  _Part.single(String kind, int seconds)
+    : this(StagedProgress.single(kind, Duration(seconds: seconds)));
+
+  final StagedProgress progress;
   bool done = false;
   T? value;
   String? error;
@@ -65,7 +74,10 @@ class _YouTubeResults {
   /// The artist's channel, remembered or just recognised / confirmed.
   YouTubeChannel? channel;
   _Part<YouTubeChannelContents>? contents;
-  final search = _Part<({List<YouTubeVideo> videos, bool musicSongs})>();
+  final search = _Part<({List<YouTubeVideo> videos, bool musicSongs})>.single(
+    'artistYouTube',
+    3,
+  );
 }
 
 class _ArtistScreenState extends State<ArtistScreen> {
@@ -101,6 +113,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
     try {
       part.value = await work();
       part.done = true;
+      part.progress.finish();
     } on YouTubeSearchException catch (e) {
       part.error = e.message;
     } on SpotifyException catch (e) {
@@ -130,7 +143,9 @@ class _ArtistScreenState extends State<ArtistScreen> {
         work.add(_readChannel(results, channel));
       }
     } else {
-      final recognition = results.recognition = _Part();
+      final recognition = results.recognition = _Part(
+        StagedProgress({for (final s in ChannelStage.values) s: 1}),
+      );
       work.add(() async {
         await _run(
           recognition,
@@ -140,6 +155,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
             youTube: library,
             search: search,
             settings: settings,
+            progress: recognition.progress,
           ),
         );
         final found = recognition.value;
@@ -161,7 +177,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
   }) {
     final search = YouTubeScope.searchOf(context);
     final settings = SourceSettingsScope.of(context);
-    final part = results.contents = _Part();
+    final part = results.contents = _Part.single('artistChannel', 4);
     if (mounted) setState(() {});
     return _run(part, () async {
       final read = await search.channel(
@@ -263,7 +279,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
     final key = settings.spotifyApiKey;
     if (key == null) return;
     final spotify = YouTubeScope.spotifyOf(context);
-    final part = _Part<SpotifyArtistData?>();
+    final part = _Part<SpotifyArtistData?>.single('artistSpotify', 3);
     setState(() => _spotify = part);
     await _run(
       part,
@@ -656,10 +672,10 @@ class _ArtistScreenState extends State<ArtistScreen> {
     required List<Widget> Function(T value) found,
   }) {
     if (part.loading) {
-      return const [
+      return [
         Padding(
-          padding: EdgeInsets.all(16),
-          child: Center(child: CircularProgressIndicator()),
+          padding: const EdgeInsets.all(16),
+          child: ProgressBar(progress: part.progress),
         ),
       ];
     }

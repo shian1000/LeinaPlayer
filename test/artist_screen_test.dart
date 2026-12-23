@@ -278,7 +278,7 @@ void main() {
       () =>
           find.text('Z kanału Led Zeppelin').evaluate().isNotEmpty &&
           find.text('Z wyszukiwania').evaluate().isNotEmpty &&
-          find.byType(CircularProgressIndicator).evaluate().isEmpty,
+          find.byType(LinearProgressIndicator).evaluate().isEmpty,
     );
     await tester.pumpAndSettle();
     // Three of its music.db songs on the channel: recognised without asking, and remembered.

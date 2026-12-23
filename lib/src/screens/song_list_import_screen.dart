@@ -1,6 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../data/progress_value.dart';
+import '../widgets/progress.dart';
 import '../data/album_requests.dart';
 import '../data/combined_search.dart';
 import '../data/local_library.dart';
@@ -111,6 +113,9 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
   late final _name = TextEditingController(text: widget.name);
   String? _busy;
 
+  /// How far what [_busy] says is; `null` when it can't tell.
+  ProgressValue? _progress;
+
   bool get _mood => widget.target == SongListTarget.mood;
 
   @override
@@ -127,10 +132,15 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
   );
 
   Future<void> _confirm() async {
-    setState(() => _busy = l10n.songListImportMatching);
+    final progress = ProgressValue()..start(_reading.entries.length);
+    setState(() {
+      _busy = l10n.songListImportMatching;
+      _progress = progress;
+    });
     final items = <ListedItem>[];
     for (final (i, entry) in _reading.entries.indexed) {
       items.add(_resolve(entry));
+      progress.add(1);
       // A long list is matched a piece at a time, so the screen keeps drawing.
       if (i % 25 == 24) await Future<void>.delayed(Duration.zero);
       if (!mounted) return;
@@ -185,6 +195,7 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
     final found = <int, OnlineAlbum>{};
     var notFound = 0;
     if (search) {
+      final progress = _progress = ProgressValue()..start(missing.length);
       for (final i in missing) {
         final entry = items[i].entry;
         setState(
@@ -203,10 +214,14 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
         } catch (e) {
           notFound++;
         }
+        progress.add(1);
         if (!mounted) return;
       }
     }
-    setState(() => _busy = l10n.songListImportCreating);
+    setState(() {
+      _busy = l10n.songListImportCreating;
+      _progress = null;
+    });
     final hits = <SearchHit>[
       for (final (i, item) in items.indexed)
         if (_goesIn(item)) ...found[i]?.hits ?? item.hits,
@@ -314,7 +329,7 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const CircularProgressIndicator(),
+                    ProgressRing(progress: _progress, size: 36, strokeWidth: 3),
                     const SizedBox(height: 16),
                     Text(_busy!, textAlign: TextAlign.center),
                   ],

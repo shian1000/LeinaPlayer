@@ -9,6 +9,7 @@ import '../data/database_sync.dart';
 import '../data/download_files.dart';
 import '../data/mp3_conversion.dart';
 import '../data/outbox.dart';
+import '../data/progress_value.dart';
 import '../data/server_downloads.dart';
 import '../data/song_catalog.dart';
 import '../data/song_requests.dart';
@@ -52,6 +53,9 @@ class PlayOutcome {
   final String? goneVideo;
   final String? message;
 }
+
+/// The stages of "Pobierz" for one song: where it plays from, its bytes, and MP3.
+enum DownloadStage { find, download, convert }
 
 /// What "Pobierz" did with a song.
 enum DownloadOutcome {
@@ -682,22 +686,42 @@ class TrackPlayer {
   /// "Pobierz": keeps [hit] on the phone for good, from the first source in the play order that
   /// has it — a file of MusicDatabase's library copied to the phone ([ServerDownloads]), or the
   /// YouTube audio kept in the cache outside its limit ([YouTubeLibrary.setPinned]). When the
-  /// server can't be reached, YouTube is tried. A file on the phone needs nothing.
-  Future<DownloadOutcome> download(SearchHit hit) async {
+  /// server can't be reached, YouTube is tried. A file on the phone needs nothing. [progress]
+  /// goes through the [DownloadStage]s.
+  Future<DownloadOutcome> download(
+    SearchHit hit, {
+    StagedProgress? progress,
+  }) async {
     if (hit.onPhone) return DownloadOutcome.onPhone;
     hit = _withRememberedVideo(hit);
     final server = hit.serverFile;
     final downloads = serverDownloads;
     final order = settings.activePlaybackOrder.where(hit.playableFrom);
+    // Counted from the start: getting the cover for the tag first may take a while.
+    void converting() => progress
+      ?..stage(DownloadStage.convert)
+      ..report(0, 100);
+    void converted(int percent) => progress?.report(percent, 100);
+    progress?.stage(DownloadStage.find);
     if (order.firstOrNull == PlaybackSource.server &&
         server != null &&
         downloads != null) {
       final addresses = await _serverAddresses();
-      if (await downloads.download(server, [
-        for (final base in addresses) serverFileUri(base, server),
-      ], name: downloadBaseName(hit.artistLabel, hit.title))) {
+      progress?.stage(DownloadStage.download);
+      if (await downloads.download(
+        server,
+        [for (final base in addresses) serverFileUri(base, server)],
+        name: downloadBaseName(hit.artistLabel, hit.title),
+        onProgress: progress?.report,
+      )) {
         if (_mp3Converter case final convert?) {
-          await downloads.convertToMp3(server.id, await _tagsOf(hit), convert);
+          converting();
+          await downloads.convertToMp3(
+            server.id,
+            await _tagsOf(hit),
+            convert,
+            onProgress: converted,
+          );
         }
         return DownloadOutcome.downloaded;
       }
@@ -705,13 +729,17 @@ class TrackPlayer {
     if (!settings.enabledSources.contains(PlaybackSource.youtube)) {
       return DownloadOutcome.failed;
     }
-    if (!await _cacheYouTube(hit, pin: true)) return DownloadOutcome.failed;
+    if (!await _cacheYouTube(hit, pin: true, progress: progress)) {
+      return DownloadOutcome.failed;
+    }
     final videoId = _withRememberedVideo(hit).youtubeVideoId;
     if (_mp3Converter case final convert? when videoId != null) {
+      converting();
       await youTubeLibrary.convertToMp3(
         _playableVideo(videoId),
         await _tagsOf(hit),
         convert,
+        onProgress: converted,
       );
     }
     return DownloadOutcome.downloaded;
@@ -765,7 +793,11 @@ class TrackPlayer {
 
   /// [hit]'s YouTube audio into the cache — found on YouTube first when the phone doesn't know
   /// the video yet; with [pin], kept there for good.
-  Future<bool> _cacheYouTube(SearchHit hit, {required bool pin}) async {
+  Future<bool> _cacheYouTube(
+    SearchHit hit, {
+    required bool pin,
+    StagedProgress? progress,
+  }) async {
     if (!settings.enabledSources.contains(PlaybackSource.youtube)) return false;
     var videoId = hit.youtubeVideoId;
     if (hit.youTube != YouTubeLink.linked || videoId == null) {
@@ -800,6 +832,7 @@ class TrackPlayer {
     )) {
       try {
         final stream = await youTubeAudio.streamFrom(method, videoId);
+        progress?.stage(DownloadStage.download);
         if (await youTubeLibrary.download(
           videoId,
           stream.url,
@@ -807,6 +840,7 @@ class TrackPlayer {
           settings.cacheKeep,
           pin: pin,
           name: name,
+          onProgress: progress?.report,
         )) {
           return true;
         }
@@ -816,14 +850,18 @@ class TrackPlayer {
           // Found out before it plays: its stand-in is looked for (and cached) now. A stand-in
           // that is age-restricted too is marked, so this ends.
           await youTubeLibrary.markAgeRestricted(videoId);
-          return _cacheYouTube(hit, pin: pin);
+          return _cacheYouTube(hit, pin: pin, progress: progress);
         }
         if (e.gone) {
           // Found out before it plays: another video is looked for (and cached) now, so the
           // queue doesn't stall on it. Each round marks one more video, so this ends.
           await youTubeLibrary.markVideoRemoved(videoId);
           await _reportIfMainLink(hit, videoId);
-          return _cacheYouTube(_withRememberedVideo(hit), pin: pin);
+          return _cacheYouTube(
+            _withRememberedVideo(hit),
+            pin: pin,
+            progress: progress,
+          );
         }
       }
     }

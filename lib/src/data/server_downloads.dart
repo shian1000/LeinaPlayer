@@ -112,16 +112,28 @@ class ServerDownloads extends ChangeNotifier {
 
   /// Saves [file] from the first of [uris] (its `/library/<id>` on each server address) that
   /// sends it; whether it's on the phone now. [name] ("Artist - Title") names it in the user's
-  /// folder. A second call for the same file waits for the first.
-  Future<bool> download(ServerFile file, List<Uri> uris, {String? name}) async {
+  /// folder; [onProgress] with the bytes so far and all of them (-1: the server doesn't say).
+  /// A second call for the same file waits for the first.
+  Future<bool> download(
+    ServerFile file,
+    List<Uri> uris, {
+    String? name,
+    void Function(int done, int total)? onProgress,
+  }) async {
     if (isDownloaded(file.id)) return true;
-    return _inFlight[file.id] ??= _download(file, uris, name).whenComplete(() {
-      // A block: `=> remove(…)` would return this very future, which then waits for itself.
-      _inFlight.remove(file.id);
-    });
+    return _inFlight[file.id] ??= _download(file, uris, name, onProgress)
+        .whenComplete(() {
+          // A block: `=> remove(…)` would return this very future, which then waits for itself.
+          _inFlight.remove(file.id);
+        });
   }
 
-  Future<bool> _download(ServerFile file, List<Uri> uris, String? name) async {
+  Future<bool> _download(
+    ServerFile file,
+    List<Uri> uris,
+    String? name,
+    void Function(int done, int total)? onProgress,
+  ) async {
     final dir = await _dir();
     final extension = fileExtension(file.fileName);
     // Written in the app's folder, so the user's never shows a half-done file.
@@ -139,11 +151,14 @@ class ServerDownloads extends ChangeNotifier {
         }
         // Not openWrite(): its errors escape the try/catch (as in YouTubeLibrary.download).
         final out = await part.open(mode: FileMode.write);
+        var received = 0;
         try {
           await for (final chunk in response.timeout(
             const Duration(seconds: 30),
           )) {
             await out.writeFrom(chunk);
+            received += chunk.length;
+            onProgress?.call(received, response.contentLength);
           }
         } finally {
           await out.close();
@@ -179,13 +194,20 @@ class ServerDownloads extends ChangeNotifier {
   Future<void> convertToMp3(
     int fileId,
     Mp3Tags tags,
-    Mp3Converter convert,
-  ) async {
+    Mp3Converter convert, {
+    void Function(int percent)? onProgress,
+  }) async {
     final download = _downloads[fileId];
     if (download == null || isMp3(download.file.path)) return;
     final dir = await _dir();
     try {
-      final target = await convertBeside(download.file, dir, tags, convert);
+      final target = await convertBeside(
+        download.file,
+        dir,
+        tags,
+        convert,
+        onProgress: onProgress,
+      );
       await (await _database()).update(
         'server_downloads',
         {

@@ -310,6 +310,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   a `SongTile` starts ticking songs, with a bar of actions for all of them (new song lists should
   use it; a list with moves of its own gives the bar its own `SongSelectionAction`s — Kolejka); `showAddToPlaylistSheet` in `playlist_picker.dart`; `youtube_export_dialog.dart` — "Utwórz na YouTube"; `folder_sheet.dart` — "Przenieś do
   folderu" for Biblioteka;
+  `ProgressRing` / `ProgressBar` in `progress.dart` — work under way, from a `ProgressValue`;
   `PlayingBars` — the animated "playing" mark; `SwipeActions` — a row dragged sideways (right
   queues a song — `queueSwipe`, as `SourceSettings.swipePlaysNext` says —, left takes it out —
   `removeSwipe`, `SongTile.onSwipeRemove`); `queueAllEntries` — "Dodaj do kolejki" / "Odtwórz
@@ -470,6 +471,12 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
 - Lists sorted by a name (playlists, folders, moods, artists, track titles) use `compareNames`
   (`text_normalizer.dart`): numbers by value, so "2. Telefon" comes before "10. Pidvalia" —
   not `normalizeForSearch(a).compareTo(…)` (user's request; numbered names are common there).
+- Work the user waits for that can be measured or split into stages shows its progress
+  (`ProgressRing` / `ProgressBar`), not a spinner (user's request, 2026-12-23): a `ProgressValue`
+  when it counts, a `StagedProgress` (`progress_value.dart`) when it has stages — one that can't
+  count fills by its usual time, never past its own end. A bare `CircularProgressIndicator` is for
+  short reads from the phone and logging in. Kotlin tells its progress back over the same method
+  channel (`mp3Progress`, `playlistProgress`).
 - Screens never hard-code a text: it is a key in `lib/l10n/app_pl.arb` (Polish, the template)
   read through the global `l10n` (`lib/src/l10n.dart`), with its translations in the same change
   where they exist; a value that is also stored or matched (`SongRequest.unknownArtist`) stays

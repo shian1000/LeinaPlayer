@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/progress.dart';
 import '../data/database_sync.dart';
 import '../theme.dart';
 import '../l10n.dart';
@@ -61,10 +62,7 @@ class DatabaseDownloadTiles extends StatelessWidget {
                 : _describeLastSync(lastSync, sync.lastSource),
           ),
           trailing: sync.downloading
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? ProgressRing(progress: sync.progress)
               : null,
         ),
         if (error != null && !sync.downloading)

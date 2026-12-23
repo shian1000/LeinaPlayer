@@ -13,6 +13,7 @@ import 'data/lyrics_transliteration.dart';
 import 'data/text_normalizer.dart';
 import 'data/theme_repository.dart';
 import 'l10n.dart';
+import 'data/progress_value.dart';
 import 'theme.dart';
 import 'theme_suggestions.dart';
 
@@ -411,8 +412,8 @@ class ThemeController extends ChangeNotifier {
       File('${(await _storageRoot()).path}/theme_fonts/${id}__$name');
 
   /// Downloads a theme from GitHub, or a newer version of it, without choosing it.
-  Future<AppThemeDef> install(String id) async {
-    final fetched = await repository.fetchTheme(id);
+  Future<AppThemeDef> install(String id, {ProgressValue? progress}) async {
+    final fetched = await repository.fetchTheme(id, progress: progress);
     for (final MapEntry(key: name, value: bytes) in fetched.files.entries) {
       final file = await _themeFile(id, name);
       await file.parent.create(recursive: true);

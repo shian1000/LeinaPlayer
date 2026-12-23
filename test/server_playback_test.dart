@@ -135,7 +135,7 @@ void main() {
     final online = tracks(
       () => [base()],
       downloads: downloads,
-      mp3Converter: (from, to, tags) async {
+      mp3Converter: (from, to, tags, {onProgress}) async {
         tagged.add(tags);
         await to.writeAsBytes([1, 2, 3]);
       },

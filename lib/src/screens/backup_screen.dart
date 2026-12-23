@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../widgets/progress.dart';
 import '../app_name.dart';
 import '../data/local_library.dart';
 import '../data/user_backup.dart';
@@ -114,10 +115,7 @@ class BackupScreen extends StatelessWidget {
             ),
             subtitle: Text(l10n.backupScreenExportSubtitle),
             trailing: backup.busy
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? ProgressRing(progress: backup.progress)
                 : null,
             onTap: () => _export(context),
           ),

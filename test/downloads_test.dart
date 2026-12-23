@@ -74,6 +74,7 @@ void main() {
     server.listen((request) async {
       // Files 1 and 2 are on the server, others not.
       if (const {'/library/1', '/library/2'}.contains(request.uri.path)) {
+        request.response.contentLength = 50;
         request.response.add(List.filled(50, 1));
       } else {
         request.response.statusCode = HttpStatus.notFound;
@@ -141,6 +142,34 @@ void main() {
     expect(await (await local.database()).query('download_queue'), isEmpty);
   });
 
+  test('one song downloads with its progress, the others wait', () async {
+    final downloads = await start();
+    final songs = [_song(1), _song(2)];
+    final seen = <String>{};
+    var last = 0.0;
+    downloads.addListener(() {
+      seen.add(
+        [
+          for (final song in songs)
+            downloads.progressOf(song) != null
+                ? 'now'
+                : downloads.isDownloading(song)
+                ? 'waits'
+                : downloads.isDownloaded(song)
+                ? 'done'
+                : '-',
+        ].join(' '),
+      );
+      final progress = downloads.progressOf(songs[0]);
+      progress?.addListener(() => last = progress.value!);
+    });
+    await downloads.download(songs);
+    await downloads.resume();
+    expect(seen, containsAll(['now waits', 'done now', 'done done']));
+    // The server says how long the file is: all of it counted.
+    expect(last, closeTo(1, 0.001));
+  });
+
   test(
     'a queue Android stopped carries on when the app starts again',
     () async {
@@ -163,7 +192,15 @@ void main() {
       final downloads = await start();
       expect(await downloads.download([_song(3)]), 1);
       await downloads.resume();
-      expect(downloads.isDownloading(_song(3)), isTrue, reason: 'still queued');
+      expect(
+        downloads.isDownloading(_song(3)),
+        isFalse,
+        reason: 'nothing works on it until the next run',
+      );
+      expect(
+        await (await local.database()).query('download_queue'),
+        hasLength(1),
+      );
 
       for (var run = 2; run <= Downloads.maxAttempts; run++) {
         await downloads.resume();

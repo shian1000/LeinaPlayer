@@ -276,8 +276,8 @@ class DatabaseSync extends ChangeNotifier {
   /// `music.db` as an SQLite file, or `null`. Takes a few seconds at most: 32 hosts at a time
   /// with short timeouts. Any certificate is accepted while probing, since only the start of
   /// the public music.db is read; whether to trust the server found is asked afterwards
-  /// ([ServerTrust.check]).
-  Future<Uri?> discoverLocalServer({int? port}) async {
+  /// ([ServerTrust.check]). [progress] counts the addresses tried.
+  Future<Uri?> discoverLocalServer({int? port, ProgressValue? progress}) async {
     final ownIp = await _currentWifiIp();
     final octets = ownIp?.split('.');
     if (ownIp == null || octets == null || octets.length != 4) return null;
@@ -292,6 +292,7 @@ class DatabaseSync extends ChangeNotifier {
             path: template?.path ?? '/',
           ),
     ];
+    progress?.start(candidates.length);
     final client = HttpClient()
       ..connectionTimeout = const Duration(milliseconds: 700)
       ..badCertificateCallback = (_, _, _) => true;
@@ -302,7 +303,11 @@ class DatabaseSync extends ChangeNotifier {
           min(start + 32, candidates.length),
         );
         final found = await Future.wait(
-          batch.map((base) => _servesDatabase(client, base)),
+          batch.map(
+            (base) => _servesDatabase(client, base).whenComplete(() {
+              progress?.add(1);
+            }),
+          ),
         );
         final index = found.indexOf(true);
         if (index >= 0) return batch[index];

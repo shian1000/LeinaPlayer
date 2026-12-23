@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 export '../data/song_catalog.dart' show artistNamesOf;
 
+import 'progress.dart';
 import 'player_navigation.dart';
 import '../data/album_link.dart';
 import '../data/saved_songs.dart';
@@ -479,7 +480,8 @@ class SongTile extends StatelessWidget {
 /// plays from first — the first source in the user's "Źródła" order that has the song
 /// (a dimmed YouTube icon when none has it but searching YouTube may find it). A "*" marks a
 /// song not in MusicDatabase (it could be sent there one day), and a small pin a song kept on the
-/// phone — the user's own file, or its YouTube audio in Pamięć podręczna — so it plays offline.
+/// phone — the user's own file, or its YouTube audio in Pamięć podręczna — so it plays offline;
+/// while "Pobierz" works on it, a circle filling up there, empty and grey while it waits.
 class SourceIcons extends StatelessWidget {
   const SourceIcons({super.key, required this.hit});
 
@@ -499,6 +501,10 @@ class SourceIcons extends StatelessWidget {
         !hit.onPhone &&
         (DownloadsScope.maybeOf(context)?.isDownloaded(hit) ?? false);
     final offline = hit.onPhone || cached || downloaded;
+    final downloads = DownloadsScope.maybeOf(context);
+    // Before the pin: a song already saved is still being made an MP3.
+    final downloading = downloads?.isDownloading(hit) ?? false;
+    final progress = downloads?.progressOf(hit);
     final searchable =
         source == null &&
         order.contains(PlaybackSource.youtube) &&
@@ -556,7 +562,33 @@ class SourceIcons extends StatelessWidget {
                   ),
                 ),
               ),
-            if (offline)
+            if (downloading)
+              Positioned(
+                right: -7,
+                bottom: -7,
+                child: Tooltip(
+                  message: progress == null
+                      ? l10n.songTileDownloadWaiting
+                      : l10n.songTileDownloading,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: palette.background,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(1),
+                      child: progress == null
+                          ? ShareRing(
+                              share: 0,
+                              size: 12,
+                              color: palette.textSecondary,
+                            )
+                          : ProgressRing(progress: progress, size: 12),
+                    ),
+                  ),
+                ),
+              )
+            else if (offline)
               Positioned(
                 right: -5,
                 bottom: -5,
@@ -761,9 +793,14 @@ MenuSheetEntry? downloadEntry(BuildContext context, SearchHit hit) {
   final downloads = DownloadsScope.maybeOf(context);
   if (downloads == null || hit.onPhone) return null;
   if (downloads.isDownloading(hit)) {
+    final progress = downloads.progressOf(hit);
     return MenuSheetEntry(
       Icons.downloading,
-      l10n.songTileDownloading,
+      progress == null
+          ? l10n.songTileDownloadWaiting
+          : l10n.songTileDownloading,
+      progress: progress,
+      progressLabel: l10n.songTileDownloadingPercent,
       onTap: () {},
     );
   }
