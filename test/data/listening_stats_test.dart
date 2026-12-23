@@ -52,6 +52,21 @@ void main() {
     expect(stats.songs.first.listened, const Duration(seconds: 229));
   });
 
+  test('play counts: a song by its id, a video or its names', () {
+    final counts = PlayCounts.of([
+      _listen('Kukushka (old)', songId: 1),
+      _listen('Kukushka', songId: 2),
+      _listen('Kukushka', songId: 2, seconds: 29),
+      _listen('B'),
+    ], song: (id) => id == 1 || id == 2 ? kukushka : null);
+    expect(counts.of(title: 'x', songId: 2), 2);
+    // Not known to be music.db's song yet: found by its names there.
+    expect(counts.of(title: 'Kukushka', artist: 'Кино'), 2);
+    // Another music.db song of the same names (a live version).
+    expect(counts.of(title: 'Kukushka', artist: 'Кино', songId: 3), 0);
+    expect(counts.of(title: 'Never', artist: 'Кино'), 0);
+  });
+
   test('a merged song is counted once, with music.db\'s names', () {
     final stats = ListeningStats.of([
       _listen('Kukushka (old)', songId: 1),

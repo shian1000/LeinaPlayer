@@ -64,7 +64,8 @@ source). Edytuj saves with `PlaylistLibrary.rearrange` (kept positions in the ne
 deleted, renumbered through negative positions like `removeTrack`). Sortuj works on every
 playlist but only reorders what the screen lists and queues — `_tracks` is kept sorted, so the
 indexes the screen hands to the queue and to "Usuń z tej playlisty" stay right; `_ownOrder` is
-what Edytuj starts from.
+what Edytuj starts from. "Liczba odtworzeń" counts plays once (`PlayCounts`, `listening_stats.dart`)
+and not as songs play: rows moving by themselves would make those indexes stale.
 
 "Usuń z tej playlisty" (`PlaylistLibrary.removeTrack`) works in every saved playlist, imported
 ones too (user's decision): the tracks after it move up (through negative positions — the

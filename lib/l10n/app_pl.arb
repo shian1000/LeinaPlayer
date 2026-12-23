@@ -2756,6 +2756,7 @@
   "playlistScreenSortRecent": "Ostatnio dodane",
   "playlistScreenSortTitle": "Tytuł",
   "playlistScreenSortArtist": "Wykonawca",
+  "playlistScreenSortPlays": "Liczba odtworzeń",
   "playlistScreenLoadFailed": "Nie udało się wczytać playlisty.",
   "playlistScreenUpdatedInLibrary": "Zaktualizowano „{name}” w Bibliotece.",
   "@playlistScreenUpdatedInLibrary": {

@@ -246,6 +246,55 @@ class ListeningStats {
       : '$decade–${decade + 9}';
 }
 
+/// How many times songs were played (from [ListeningStats.playThreshold] on, like the stats),
+/// looked up for a list's rows, which may know less about a song than its plays do: a playlist
+/// track music.db's song isn't known for yet is found by its video or its names.
+class PlayCounts {
+  PlayCounts.of(
+    Iterable<Listen> listens, {
+    CatalogSong? Function(int id)? song,
+  }) {
+    for (final listen in listens) {
+      if (listen.listened < ListeningStats.playThreshold) continue;
+      final id = IdentifiedListen.of(listen, song);
+      _plays.update(id.key, (n) => n + 1, ifAbsent: () => 1);
+      for (final other in [
+        if (listen.youtubeVideoId case final video?) 'yt:$video',
+        IdentifiedListen.nameKey(id.title, id.artist),
+        IdentifiedListen.nameKey(listen.title, listen.artist),
+      ]) {
+        (_songsBy[other] ??= {}).add(id.key);
+      }
+    }
+  }
+
+  /// By [IdentifiedListen.key].
+  final Map<String, int> _plays = {};
+
+  /// The songs ([IdentifiedListen.key]) played as a video or under a name.
+  final Map<String, Set<String>> _songsBy = {};
+
+  /// [songId]: music.db's id today. With one, plays of other music.db songs never count, even
+  /// under the same names (a live version, a cover).
+  int of({
+    required String title,
+    String? artist,
+    int? songId,
+    String? youtubeVideoId,
+  }) {
+    final songs = {
+      if (songId != null) 'db:$songId',
+      for (final key in [
+        if (youtubeVideoId != null) 'yt:$youtubeVideoId',
+        IdentifiedListen.nameKey(title, artist),
+      ])
+        for (final song in _songsBy[key] ?? const <String>{})
+          if (songId == null || !song.startsWith('db:')) song,
+    };
+    return songs.fold(0, (sum, song) => sum + (_plays[song] ?? 0));
+  }
+}
+
 /// What song and artists a play was of, the same way for the stats and the highlights: music.db's
 /// song (after merges) with its names when it has it, else what the phone showed.
 class IdentifiedListen {
@@ -275,7 +324,7 @@ class IdentifiedListen {
           ? 'db:${known.id}'
           : listen.youtubeVideoId != null
           ? 'yt:${listen.youtubeVideoId}'
-          : 'name:${normalizeForSearch(artist)}|${normalizeForSearch(title)}',
+          : nameKey(title, artist),
       title: title,
       artist: artist,
       album: known != null ? known.album : listen.album,
@@ -304,6 +353,11 @@ class IdentifiedListen {
 
   /// The Latin form of each of [artists], if music.db has one.
   final List<String?> artistLatin;
+
+  /// The [key] of a song known only by its names.
+  static String nameKey(String title, String? artist) =>
+      'name:${normalizeForSearch(artist ?? l10n.commonUnknownArtist)}'
+      '|${normalizeForSearch(title)}';
 
   /// The same artist for every play of theirs.
   static String artistKey(String name) => normalizeForSearch(name);

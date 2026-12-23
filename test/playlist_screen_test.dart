@@ -7,6 +7,7 @@ import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/later_links.dart';
 import 'package:music_database_app/src/data/library_folders.dart';
+import 'package:music_database_app/src/data/listening_log.dart';
 import 'package:music_database_app/src/data/local_library.dart';
 import 'package:music_database_app/src/data/outbox.dart';
 import 'package:music_database_app/src/data/playlist_bookmarks.dart';
@@ -99,6 +100,7 @@ void main() {
   late PlaylistBookmarks bookmarks;
   late Outbox outbox;
   late LaterLinks later;
+  late ListeningLog log;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -113,6 +115,7 @@ void main() {
   });
 
   tearDown(() async {
+    log.dispose();
     later.dispose();
     outbox.dispose();
     bookmarks.dispose();
@@ -183,6 +186,7 @@ void main() {
       );
       playlists = PlaylistLibrary(library.database, catalog, youTubeLibrary);
       settings = SourceSettings();
+      log = ListeningLog(library.database);
       folders = LibraryFolders();
       liked = LikedSongs();
       bookmarks = PlaylistBookmarks();
@@ -277,10 +281,13 @@ void main() {
                                   notifier: outbox,
                                   child: LaterLinksScope(
                                     notifier: later,
-                                    child: MaterialApp(
-                                      theme: buildAppTheme(dummifyTheme),
-                                      home: const Scaffold(
-                                        body: LibraryScreen(),
+                                    child: ListeningLogScope(
+                                      notifier: log,
+                                      child: MaterialApp(
+                                        theme: buildAppTheme(dummifyTheme),
+                                        home: const Scaffold(
+                                          body: LibraryScreen(),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1144,6 +1151,62 @@ void main() {
 
     expect(tester.getTopLeft(anchor).dy, before);
   });
+
+  testLibrary(
+    'Sortuj › Liczba odtworzeń lists the most played first, also when '
+    'the playlist is opened again',
+    (tester) async {
+      await pumpLibrary(
+        tester,
+        before: () async {
+          await importDoAuta();
+          Future<void> play(String title, int seconds, {String? video}) async {
+            await log.start(
+              title: title,
+              artist: 'Ktoś',
+              source: ListenSource.youtube,
+              songId: video == null ? 1 : null,
+              youtubeVideoId: video,
+            );
+            await log.listened(Duration(seconds: seconds));
+          }
+
+          await play('Małomiasteczkowy', 60);
+          // Too short to count.
+          await play('Małomiasteczkowy', 10);
+          await play('Małomiasteczkowy', 10);
+          await play('Utwór', 60, video: 'nn');
+          await play('Utwór', 60, video: 'nn');
+          await log.finish();
+        },
+      );
+      double top(String title) => tester.getTopLeft(find.text(title).first).dy;
+
+      await tester.tap(find.text('Do auta'));
+      await settle(tester, until: find.text('Utwór'));
+      expect(top('Małomiasteczkowy'), lessThan(top('Utwór')));
+
+      await tester.tap(find.text('Sortuj'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Liczba odtworzeń'));
+      // The chip shows the pick once the plays are counted and the sheet has closed.
+      await pumpUntil(
+        tester,
+        () =>
+            find.text('Sortuj wg').evaluate().isEmpty &&
+            find.text('Liczba odtworzeń').evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      expect(top('Utwór'), lessThan(top('Małomiasteczkowy')));
+
+      await tester.tap(find.byTooltip('Wstecz').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Do auta'));
+      await settle(tester, until: find.text('Utwór'));
+      expect(find.text('Liczba odtworzeń'), findsOneWidget);
+      expect(top('Utwór'), lessThan(top('Małomiasteczkowy')));
+    },
+  );
 
   testLibrary('an imported playlist can be sorted and added to, not edited', (
     tester,

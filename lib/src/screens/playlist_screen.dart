@@ -5,9 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/progress_value.dart';
 import '../widgets/progress.dart';
 import 'playlist_import.dart';
+import '../data/account.dart';
 import '../data/album_covers.dart';
 import '../data/combined_search.dart';
 import '../data/library_folders.dart';
+import '../data/listening_log.dart';
+import '../data/listening_stats.dart';
 import '../data/local_library.dart';
 import '../data/playlist_bookmarks.dart';
 import '../data/playlist_library.dart';
@@ -79,13 +82,15 @@ enum _TrackSort {
   own,
   recent,
   title,
-  artist;
+  artist,
+  plays;
 
   String get label => switch (this) {
     _TrackSort.own => l10n.playlistScreenSortOwn,
     _TrackSort.recent => l10n.playlistScreenSortRecent,
     _TrackSort.title => l10n.playlistScreenSortTitle,
     _TrackSort.artist => l10n.playlistScreenSortArtist,
+    _TrackSort.plays => l10n.playlistScreenSortPlays,
   };
 }
 
@@ -94,6 +99,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   List<PlaylistTrack>? _tracks;
   List<PlaylistTrack>? _ownOrder;
   _TrackSort _sort = _TrackSort.own;
+
+  /// For [_TrackSort.plays]: counted on opening and when it's picked, not as songs play, so
+  /// rows don't move under the user's finger.
+  PlayCounts? _plays;
   bool _loading = false;
 
   /// The Biblioteka playlist shown; for a preview, `null` until it's saved.
@@ -172,12 +181,18 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     final tracks = await library.tracks(saved.id);
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
+    final sort =
+        _TrackSort.values.asNameMap()[prefs.getString(_sortKey(saved))] ??
+        _TrackSort.own;
+    if (sort == _TrackSort.plays && _plays == null) {
+      final plays = await _countPlays();
+      if (!mounted) return;
+      _plays = plays;
+    }
     setState(() {
       // Its track count and length change with "Dodaj" / "Edytuj".
       _saved = library.byId(saved.id) ?? saved;
-      _sort =
-          _TrackSort.values.asNameMap()[prefs.getString(_sortKey(saved))] ??
-          _TrackSort.own;
+      _sort = sort;
       _ownOrder = tracks;
       _tracks = _sorted(tracks);
     });
@@ -190,6 +205,46 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   /// A playlist made on the phone, which can be edited (Edytuj): an imported one's order and
   /// tracks come from its source.
   bool get _editable => _saved != null && _saved!.source == null;
+
+  Future<PlayCounts> _countPlays() async {
+    final log = ListeningLogScope.maybeOf(context);
+    final user = AccountScope.maybeOf(context)?.userName;
+    final catalog = SongCatalogScope.of(context);
+    try {
+      await catalog.ensureLoaded();
+      final listens = await log?.listens(account: user) ?? const <Listen>[];
+      return PlayCounts.of(listens, song: catalog.current);
+    } catch (e) {
+      debugPrint('Counting plays for a playlist failed: $e');
+      return PlayCounts.of(const []);
+    }
+  }
+
+  /// Most played first, songs played as often in the playlist's own order.
+  List<PlaylistTrack> _byPlays(List<PlaylistTrack> tracks) {
+    final counts = _plays;
+    if (counts == null) return tracks;
+    final catalog = SongCatalogScope.of(context);
+    final library = LocalLibraryScope.of(context);
+    final youTube = YouTubeLibraryScope.of(context);
+    final counted = [
+      for (final (i, track) in tracks.indexed)
+        (
+          track: track,
+          at: i,
+          plays: counts.of(
+            title: track.title,
+            artist: track.artist,
+            songId: playlistHit(track, catalog, library, youTube).mainSong?.id,
+            youtubeVideoId: track.youtubeVideoId,
+          ),
+        ),
+    ];
+    counted.sort(
+      (a, b) => a.plays != b.plays ? b.plays - a.plays : a.at - b.at,
+    );
+    return [for (final c in counted) c.track];
+  }
 
   List<PlaylistTrack> _sorted(List<PlaylistTrack> tracks) {
     int byTitle(PlaylistTrack a, PlaylistTrack b) =>
@@ -209,6 +264,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           final c = byArtist(a, b);
           return c != 0 ? c : byTitle(a, b);
         }),
+      _TrackSort.plays => _byPlays(tracks),
     };
   }
 
@@ -237,6 +293,11 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               option == _sort ? Icons.check : Icons.circle_outlined,
               option.label,
               onTap: () async {
+                if (option == _TrackSort.plays) {
+                  final plays = await _countPlays();
+                  if (!mounted) return;
+                  _plays = plays;
+                }
                 setState(() {
                   _sort = option;
                   if (_ownOrder case final own?) _tracks = _sorted(own);

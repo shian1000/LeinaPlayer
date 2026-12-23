@@ -1375,7 +1375,9 @@ mood; a ticked mood that's gone doesn't count. "Utwór dodany spoza filtra": **W
     routes past a `PopScope`).
   - **Sortuj** — every saved playlist: Własna kolejność, Ostatnio dodane (made on the phone only:
     its own order backwards — added songs go at the end, so after an Edytuj it's the edited order
-    backwards), Tytuł, Wykonawca. The list and what plays follow it; kept on the phone per playlist
+    backwards), Tytuł, Wykonawca, Liczba odtworzeń (most played
+    first by the listening stats' plays — 30 s heard, from anywhere, not just this playlist —, ties
+    in the playlist's own order; counted on opening and when picked, `PlayCounts`). The list and what plays follow it; kept on the phone per playlist
     (`shared_preferences` `playlist.sort.<uid>`), not synced; the chip shows the pick.
 - Tracks: the same rows as song search (`SongTile`: cover, title highlighted while playing,
   source icons) but with just the artist under the title, plus a ⋮. Tapping queues the whole
