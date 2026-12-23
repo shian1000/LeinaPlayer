@@ -178,6 +178,10 @@ List<String> artistNamesOf(String label) => [
 typedef _SearchNames = ({
   String? titleLatin,
   String? albumLatin,
+
+  /// The title's and the album's Latin forms by other methods, for search only.
+  List<String> titleForms,
+  List<String> albumForms,
   int? albumYear,
   List<String> artistNames,
   List<String> synonyms,
@@ -205,6 +209,8 @@ class CatalogSong {
     List<String> synonyms = const [],
     String? titleLatin,
     String? albumLatin,
+    List<String> titleForms = const [],
+    List<String> albumForms = const [],
     int? albumYear,
     this.artistLatin,
     this.otherTitles = const [],
@@ -246,6 +252,8 @@ class CatalogSong {
        _names = (
          titleLatin: titleLatin,
          albumLatin: albumLatin,
+         titleForms: titleForms,
+         albumForms: albumForms,
          albumYear: albumYear,
          artistNames: artistNames,
          synonyms: synonyms,
@@ -498,6 +506,7 @@ class CatalogSong {
   _FieldSource get _fieldSource => (
     title: title,
     titleLatin: _names!.titleLatin,
+    titleForms: _names.titleForms,
     coverText: coverOf?.searchText,
     versionMarker: version?.marker,
     otherTitles: otherTitles,
@@ -508,6 +517,7 @@ class CatalogSong {
     artistLatin: artistLatin,
     album: album,
     albumLatin: _names.albumLatin,
+    albumForms: _names.albumForms,
     genres: genres,
     origins: _names.origins,
   );
@@ -528,6 +538,7 @@ class CatalogSong {
           SearchField.title => [
             source.title,
             ?source.titleLatin,
+            ...source.titleForms,
             ?source.coverText,
             ?source.versionMarker,
             ...source.otherTitles,
@@ -545,7 +556,11 @@ class CatalogSong {
           SearchField.album =>
             source.album == null
                 ? null
-                : [source.album, ?source.albumLatin].join(' '),
+                : [
+                    source.album,
+                    ?source.albumLatin,
+                    ...source.albumForms,
+                  ].join(' '),
           SearchField.genre => source.genres.join(' '),
           SearchField.origin => source.origins.join(' '),
           // Moods change while the song doesn't: SongCatalog adds them when searching.
@@ -604,6 +619,7 @@ class CatalogSong {
 typedef _FieldSource = ({
   String title,
   String? titleLatin,
+  List<String> titleForms,
   String? coverText,
   String? versionMarker,
   List<String> otherTitles,
@@ -614,6 +630,7 @@ typedef _FieldSource = ({
   String? artistLatin,
   String? album,
   String? albumLatin,
+  List<String> albumForms,
   List<String> genres,
   List<String> origins,
 });
@@ -685,6 +702,7 @@ typedef _CatalogRead = ({
   SettledSongRequests settled,
   Map<int, int?> idChanges,
   Map<String, Map<String, String>> latinAlternatives,
+  Map<String, LatinTitles> latinTitleAlternatives,
   Map<int, CatalogArtist> artists,
   Map<int, CatalogAlbum> albums,
   String? filesError,
@@ -891,6 +909,12 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   /// (`latinNamesOf`).
   Map<String, Map<String, String>> get latinAlternatives => _latinAlternatives;
 
+  Map<String, LatinTitles> _latinTitleAlternatives = const {};
+
+  /// [latinAlternatives] of songs' and albums' titles, by method.
+  Map<String, LatinTitles> get latinTitleAlternatives =>
+      _latinTitleAlternatives;
+
   /// Which copies of music.db and files.db the songs were read from
   /// ([DatabaseSync.fileVersion]); changes only when another file was read, not on every sync.
   String? get loadedDatabase => _loadedFiles;
@@ -1087,6 +1111,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
     _settledSongRequests = read.settled;
     _idChanges = read.idChanges;
     _latinAlternatives = read.latinAlternatives;
+    _latinTitleAlternatives = read.latinTitleAlternatives;
     _artists = read.artists;
     _albums = read.albums;
   }
@@ -1436,7 +1461,14 @@ typedef _Artist = ({
 typedef _SongRows = ({
   ResultSet rows,
   Map<int, List<_Artist>> extra,
-  Map<int, Map<String, String>> transliterations,
+  _Transliterations transliterations,
+});
+
+/// Latin forms by row id and method (`name_transliterations`).
+typedef _Transliterations = ({
+  Map<int, Map<String, String>> artists,
+  Map<int, Map<String, String>> songs,
+  Map<int, Map<String, String>> albums,
 });
 
 /// Makes the [SongCatalog] reachable from any screen.

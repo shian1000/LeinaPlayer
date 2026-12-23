@@ -736,8 +736,10 @@ import, Wyświetlanie, Dane, Aplikacja.
     has a Ukrainian artist's `uk-national` and `uk-slavic` forms; Słowiańska shows the
     `uk-slavic` one in place of `name_latin` (`SongCatalog.latinAlternatives`, by the name, through
     `latinNamesOf` and the notification), Narodowa keeps `name_latin` / the Latin synonym and
-    falls back to `uk-national` when the artist has neither. Titles and albums have no rows yet
-    (2026-11-27).
+    falls back to `uk-national` when the artist has neither. Titles and albums work the same way
+    (`SongCatalog.latinTitleAlternatives`, by the title and the song's language), showing
+    `title_latin` for one music.db has no row for
+    ([`musicdatabase-title-transliterations.md`](handoffs/musicdatabase-title-transliterations.md)).
   - "Języki wyłączone z transliteracji" **→ a checkbox list** (subtitle: the ticked ones or
     "Żaden") — `nonLatinLanguages` in `latin_names.dart` (music.db's `songs.language` codes
     written in another alphabet, shown by their names and sorted by them) that music.db has songs in, no counts (user's choice); a song with any

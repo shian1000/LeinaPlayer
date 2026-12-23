@@ -6,7 +6,8 @@
 /// `docs/handoffs/musicdatabase-latin-names.md`) and in `name_transliterations`, worked out by
 /// MusicDatabase per method. The phone never transliterates on its own (user's decision): an
 /// artist without `name_latin` falls back to a Latin-only entry of its `artists.synonyms`, then
-/// its Ukrainian national form; a title or album without one shows nothing extra.
+/// its Ukrainian national form; a title or album without one shows nothing extra, unless a
+/// method picked under "Alternatywne metody transliteracji" has its form.
 library;
 
 import 'language_codes.dart';
@@ -67,16 +68,34 @@ enum LatinNames {
   bool get shown => this != original;
 }
 
+/// Latin forms of songs' and albums' titles, by the title and its song's `songs.language`: one
+/// title ("Мама") reads differently in Ukrainian and in Russian.
+typedef LatinTitles = Map<(String title, String? language), String>;
+
 /// [names] with the Latin forms of a method picked under "Alternatywne metody transliteracji"
-/// ([forms], by the name: [SongCatalog.latinAlternatives]) in place of music.db's usual ones.
+/// (artists' [forms], by the name: [SongCatalog.latinAlternatives], and [titles]:
+/// [SongCatalog.latinTitleAlternatives]) in place of music.db's usual ones.
 class LatinNamesShown {
-  const LatinNamesShown(this.names, [this.forms = const {}]);
+  const LatinNamesShown(
+    this.names, [
+    this.forms = const {},
+    this.titles = const {},
+    this.language,
+  ]);
 
   final LatinNames names;
   final Map<String, String> forms;
+  final LatinTitles titles;
+
+  /// The song's `songs.language`, for [titles].
+  final String? language;
 
   String show(String text, String? latin) =>
       names.show(text, forms[text] ?? latin);
+
+  /// [show] for a song's or an album's title.
+  String showTitle(String title, String? latin) =>
+      names.show(title, titles[(title, language)] ?? latin);
 
   bool get shown => names.shown;
 }

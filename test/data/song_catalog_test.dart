@@ -593,6 +593,44 @@ void main() {
       expect(catalog.search('pyrih').single.id, 8);
     });
 
+    test('name_transliterations: a title\'s Slavic form is kept by title and '
+        'language, and found by search', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE songs ADD COLUMN title_latin VARCHAR');
+      await db.execute(
+        'CREATE TABLE name_transliterations (id INTEGER PRIMARY KEY, '
+        'table_name TEXT NOT NULL, row_id INTEGER NOT NULL, '
+        'column_name TEXT NOT NULL, method TEXT NOT NULL, '
+        'value TEXT NOT NULL, source TEXT NOT NULL)',
+      );
+      await db.rawInsert(
+        "INSERT INTO artists (id, name) VALUES (7, 'Без обмежень')",
+      );
+      await db.rawInsert(
+        'INSERT INTO songs (id, title, title_latin, language, artist_id) '
+        "VALUES (6, 'Чи знаєш ти?', 'Chy znaiesh ty?', 'ukr', 7)",
+      );
+      await db.rawInsert(
+        'INSERT INTO name_transliterations '
+        '(table_name, row_id, column_name, method, value, source) VALUES '
+        "('songs', 6, 'title', 'uk-national', 'Chy znaiesh ty?', 'romanize'), "
+        "('songs', 6, 'title', 'uk-slavic', 'Čy znaješ ty?', 'romanize')",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+
+      expect(catalog.byId(6)!.titleLatin, 'Chy znaiesh ty?');
+      expect(catalog.latinTitleAlternatives['uk-slavic'], {
+        ('Чи знаєш ти?', 'ukr'): 'Čy znaješ ty?',
+      });
+      // Titles stay out of the artists' names.
+      expect(catalog.latinAlternatives['uk-slavic'], isEmpty);
+      expect(catalog.search('čy znaješ').single.id, 6);
+      expect(catalog.search('chy znaiesh').single.id, 6);
+    });
+
     test('by a video\'s title and channel: the owner\'s "Gitara (2018.01)" '
         'uploads', () async {
       final path = (await sync.localFile('music.db')).path;

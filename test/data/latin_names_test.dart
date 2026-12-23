@@ -57,4 +57,13 @@ void main() {
       'Океан Ельзи',
     );
   });
+
+  test('a title\'s form of a picked method, only for its language', () {
+    const titles = {('Мамо', 'ukr'): 'Mamo (slavic)'};
+    const ukrainian = LatinNamesShown(LatinNames.instead, {}, titles, 'ukr');
+    const russian = LatinNamesShown(LatinNames.instead, {}, titles, 'rus');
+    expect(ukrainian.showTitle('Мамо', 'Mamo'), 'Mamo (slavic)');
+    expect(russian.showTitle('Мамо', 'Mamo'), 'Mamo');
+    expect(ukrainian.show('Мамо', 'Mamo'), 'Mamo');
+  });
 }

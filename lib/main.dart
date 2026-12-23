@@ -322,14 +322,21 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       .contains(CoverPanelPart.spectrum);
 
   /// Takes effect from the next song the notification shows.
-  void _updateNotificationNames() => widget.mediaSession
-    ?..latinNames = _themeController.latinNames
-    ..excludedLanguages = _themeController.excludedLanguages
-    ..latinForms =
+  void _updateNotificationNames() {
+    final slavic =
         _themeController.ukrainianTransliteration ==
-            UkrainianTransliteration.slavic
-        ? _songCatalog.latinAlternatives[ukrainianSlavicMethod] ?? const {}
-        : const {};
+        UkrainianTransliteration.slavic;
+    widget.mediaSession
+      ?..latinNames = _themeController.latinNames
+      ..excludedLanguages = _themeController.excludedLanguages
+      ..latinForms = slavic
+          ? _songCatalog.latinAlternatives[ukrainianSlavicMethod] ?? const {}
+          : const {}
+      ..latinTitles = slavic
+          ? _songCatalog.latinTitleAlternatives[ukrainianSlavicMethod] ??
+                const {}
+          : const {};
+  }
 
   void _updateNotificationLike() =>
       widget.mediaSession?.liked = switch (_playbackQueue.current) {

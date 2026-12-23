@@ -29,7 +29,7 @@ abstract final class _CatalogReader {
       final songRows = _querySongs(
         db,
         tables,
-        _readArtistTransliterations(db, tables),
+        _readTransliterations(db, tables),
       );
       final badVideos = _readBadVideos(db, tables);
       final additionalVideos = _readAdditionalVideos(db, tables);
@@ -44,8 +44,14 @@ abstract final class _CatalogReader {
       final albums = _readAlbums(db, tables);
       final serverFiles = await serverFilesRead;
       final alternatives = <String, Map<String, String>>{};
+      final titleAlternatives = <String, LatinTitles>{};
       return (
-        songs: _songsOf(songRows, serverFiles.files, alternatives),
+        songs: _songsOf(
+          songRows,
+          serverFiles.files,
+          alternatives,
+          titleAlternatives,
+        ),
         libraryFiles: serverFiles.byLength,
         badVideos: badVideos,
         additionalVideos: additionalVideos,
@@ -57,6 +63,7 @@ abstract final class _CatalogReader {
         settled: settled,
         idChanges: idChanges,
         latinAlternatives: alternatives,
+        latinTitleAlternatives: titleAlternatives,
         artists: artists,
         albums: albums,
         filesError: serverFiles.error,
@@ -141,7 +148,7 @@ abstract final class _CatalogReader {
   static _SongRows _querySongs(
     Database db,
     Set<String> tables,
-    Map<int, Map<String, String>> transliterations,
+    _Transliterations transliterations,
   ) {
     // Older databases have no youtube_video_id / spotify_url / music_video_youtube_id column.
     final columns = {
@@ -207,47 +214,63 @@ abstract final class _CatalogReader {
     );
     return (
       rows: rows,
-      extra: _readAdditionalArtists(db, tables, artistLatin, transliterations),
+      extra: _readAdditionalArtists(
+        db,
+        tables,
+        artistLatin,
+        transliterations.artists,
+      ),
       transliterations: transliterations,
     );
   }
 
-  /// `name_transliterations` (MusicDatabase's migration 0027): each artist's name in Latin
-  /// letters by method ("uk-slavic"), worked out by MusicDatabase; empty before the table.
-  static Map<int, Map<String, String>> _readArtistTransliterations(
+  /// `name_transliterations` (MusicDatabase's migration 0027): the Latin forms of each
+  /// artist's name and each song's and album's title by method ("uk-slavic"), worked out by
+  /// MusicDatabase; empty before the table, or for a table it doesn't fill yet.
+  static _Transliterations _readTransliterations(
     Database db,
     Set<String> tables,
   ) {
-    if (!tables.contains('name_transliterations')) return const {};
-    final result = <int, Map<String, String>>{};
+    final _Transliterations result = (artists: {}, songs: {}, albums: {});
+    if (!tables.contains('name_transliterations')) return result;
     for (final row in db.select(
-      "SELECT row_id, method, value FROM name_transliterations "
-      "WHERE table_name = 'artists' AND column_name = 'name'",
+      'SELECT table_name, row_id, column_name, method, value '
+      'FROM name_transliterations',
     )) {
       final value = (row['value'] as String?)?.trim();
       if (value == null || value.isEmpty) continue;
-      (result[row['row_id']! as int] ??= {})[row['method']! as String] = value;
+      final forms = switch ((row['table_name'], row['column_name'])) {
+        ('artists', 'name') => result.artists,
+        ('songs', 'title') => result.songs,
+        ('albums', 'title') => result.albums,
+        _ => null,
+      };
+      if (forms == null) continue;
+      (forms[row['row_id']! as int] ??= {})[row['method']! as String] = value;
     }
     return result;
   }
 
   /// The songs, filling [alternatives] with each name's and artist label's form of a method
-  /// other than music.db's usual one ([SongCatalog.latinAlternatives]).
+  /// other than music.db's usual one ([SongCatalog.latinAlternatives]), and
+  /// [titleAlternatives] likewise ([SongCatalog.latinTitleAlternatives]).
   static List<CatalogSong> _songsOf(
     _SongRows query,
     Map<int, ServerFile> serverFiles,
     Map<String, Map<String, String>> alternatives,
+    Map<String, LatinTitles> titleAlternatives,
   ) => [
     for (final row in query.rows)
       _song(
         row,
         [
-          _artistOf(row, 'main', query.transliterations),
+          _artistOf(row, 'main', query.transliterations.artists),
           ...?query.extra[row['id']! as int],
         ],
         serverFiles[row['id']! as int],
         query.transliterations,
         alternatives,
+        titleAlternatives,
       ),
   ];
 
@@ -255,8 +278,9 @@ abstract final class _CatalogReader {
     Map<String, Object?> row,
     List<_Artist> artists,
     ServerFile? serverFile,
-    Map<int, Map<String, String>> transliterations,
+    _Transliterations transliterations,
     Map<String, Map<String, String>> alternatives,
+    Map<String, LatinTitles> titleAlternatives,
   ) {
     String? present(String? s) => s == null || s.trim().isEmpty ? null : s;
     final otherNames = [
@@ -267,10 +291,15 @@ abstract final class _CatalogReader {
       ],
     ];
     final coveredForms =
-        transliterations[row['covered_id'] as int?] ?? const {};
+        transliterations.artists[row['covered_id'] as int?] ?? const {};
     final covered = _coverOfRow(row, coveredForms);
     final artistLatin = _artistLatinLabel(artists);
     final label = _artistLabel(artists);
+    final title = row['title']! as String;
+    final album = row['album'] as String?;
+    final language = languageValue(row['language'] as String?);
+    final titleForms = transliterations.songs[row['id']] ?? const {};
+    final albumForms = transliterations.albums[row['album_id']] ?? const {};
     for (final method in _alternativeMethods) {
       final forms = alternatives[method] ??= {};
       if (_artistLatinLabel(artists, method) case final latin?
@@ -286,15 +315,23 @@ abstract final class _CatalogReader {
       )) {
         forms[name] = latin;
       }
+      final titles = titleAlternatives[method] ??= {};
+      if (latinFormOf(album, albumForms[method]) case final latin?) {
+        titles.putIfAbsent((album!, language), () => latin);
+      }
+      // A song's own form wins over that of an album named the same.
+      if (latinFormOf(title, titleForms[method]) case final latin?) {
+        titles[(title, language)] = latin;
+      }
     }
     final version = _versionOfRow(row);
     return CatalogSong(
       id: row['id']! as int,
-      title: row['title']! as String,
-      album: row['album'] as String?,
+      title: title,
+      album: album,
       albumId: row['album_id'] as int?,
       year: row['year'] as int?,
-      language: languageValue(row['language'] as String?),
+      language: language,
       genre: row['genre'] as String?,
       kind: SongKind.of(row['kind']),
       youtubeVideoId: (row['youtube_video_id'] as String?)?.trim(),
@@ -322,6 +359,8 @@ abstract final class _CatalogReader {
       synonyms: otherNames,
       titleLatin: row['title_latin'] as String?,
       albumLatin: row['album_latin'] as String?,
+      titleForms: [...titleForms.values],
+      albumForms: [...albumForms.values],
       albumYear: row['album_year'] as int?,
       artistLatin: artistLatin,
       otherTitles: _otherTitlesOf(row['other_titles'] as String?),

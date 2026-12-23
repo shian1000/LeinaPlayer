@@ -190,6 +190,9 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
   /// ([LatinNamesShown.forms]).
   Map<String, String> latinForms = const {};
 
+  /// Likewise titles' ([LatinNamesShown.titles]).
+  LatinTitles latinTitles = const {};
+
   final players = (
     AudioPlayer(handleInterruptions: false),
     AudioPlayer(handleInterruptions: false),
@@ -280,20 +283,23 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
         excludedFromTransliteration(track.language, excludedLanguages)
         ? LatinNames.original
         : this.latinNames;
+    final shown = LatinNamesShown(
+      latinNames,
+      latinForms,
+      latinTitles,
+      track.language,
+    );
     final item = MediaItem(
       id: track.youtubeVideoId ?? track.source,
       title: titleWithCover(
         titleWithVersion(
-          latinNames.show(track.title, track.titleLatin),
+          shown.showTitle(track.title, track.titleLatin),
           track.version,
         ),
         track.coverOf,
         latin: latinNames.shown,
       ),
-      artist: LatinNamesShown(
-        latinNames,
-        latinForms,
-      ).show(track.artist, track.artistLatin),
+      artist: shown.show(track.artist, track.artistLatin),
       duration: duration,
       artUri: art,
     );

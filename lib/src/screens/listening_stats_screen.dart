@@ -419,6 +419,10 @@ class _CoverRow extends StatelessWidget {
         itemBuilder: (context, i) {
           final entry = entries[i];
           final song = entry.song;
+          final latin = latinNamesOf(context, language: entry.language);
+          final name = round
+              ? latin.show(entry.name, entry.latin)
+              : latin.showTitle(entry.name, entry.latin);
           final cover = song == null
               ? SizedBox.square(dimension: _cover)
               : SongCover(cover: CoverRequest.of(hitOf(song)), size: _cover);
@@ -435,7 +439,7 @@ class _CoverRow extends StatelessWidget {
                   round ? ClipOval(child: cover) : cover,
                   const SizedBox(height: 6),
                   ScrollingText(
-                    '${i + 1}. ${latinNamesOf(context, language: entry.language).show(entry.name, entry.latin)}',
+                    '${i + 1}. $name',
                     maxLines: round ? 1 : 2,
                     textAlign: round ? TextAlign.center : TextAlign.start,
                     style: const TextStyle(

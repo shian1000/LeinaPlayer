@@ -324,14 +324,14 @@ class _ListeningSummaryScreenState extends State<ListeningSummaryScreen> {
             _Label(l10n.listeningSummaryScreenTopAlbum(kind)),
             _EntryCover(entry: albums.first, size: 180),
             const SizedBox(height: 12),
-            _Big(_name(context, albums.first), small: true),
+            _Big(_albumName(context, albums.first), small: true),
             if (albums.first.detail case final artist?) Text(artist),
             const SizedBox(height: 24),
             for (final (i, a) in albums.skip(1).indexed)
               _Row(
                 rank: i + 2,
                 leading: _EntryCover(entry: a, size: 44),
-                body: ScrollingText(_name(context, a), maxLines: 2),
+                body: ScrollingText(_albumName(context, a), maxLines: 2),
                 trailing: '${a.plays}×',
               ),
           ],
@@ -434,6 +434,9 @@ class _ListeningSummaryScreenState extends State<ListeningSummaryScreen> {
 
   static String _name(BuildContext context, StatsEntry e) =>
       latinNamesOf(context, language: e.language).show(e.name, e.latin);
+
+  static String _albumName(BuildContext context, StatsEntry e) =>
+      latinNamesOf(context, language: e.language).showTitle(e.name, e.latin);
 
   static String _playsLine(int plays, Duration listened) =>
       l10n.listeningSummaryScreenPlaysAndTime(plays, minutesLabel(listened));

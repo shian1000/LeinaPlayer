@@ -18,22 +18,19 @@ import '../theme_controller.dart';
 LatinNamesShown latinNamesOf(BuildContext context, {String? language}) {
   final themes = ThemeScope.maybeOf(context);
   if (themes == null) return const LatinNamesShown(LatinNames.original);
+  // Without depending on the catalog: every name on screen would rebuild with each of its
+  // changes, and a new music.db rebuilds the lists.
+  final catalog =
+      themes.ukrainianTransliteration == UkrainianTransliteration.slavic
+      ? context.getInheritedWidgetOfExactType<SongCatalogScope>()?.notifier
+      : null;
   return LatinNamesShown(
     themes.latinNamesFor(language),
-    themes.ukrainianTransliteration == UkrainianTransliteration.slavic
-        ? latinAlternativesOf(context, ukrainianSlavicMethod)
-        : const {},
+    catalog?.latinAlternatives[ukrainianSlavicMethod] ?? const {},
+    catalog?.latinTitleAlternatives[ukrainianSlavicMethod] ?? const {},
+    language,
   );
 }
-
-/// [SongCatalog.latinAlternatives] of [method]. Without depending on the catalog: every name
-/// on screen would rebuild with each of its changes, and a new music.db rebuilds the lists.
-Map<String, String> latinAlternativesOf(BuildContext context, String method) =>
-    context
-        .getInheritedWidgetOfExactType<SongCatalogScope>()
-        ?.notifier
-        ?.latinAlternatives[method] ??
-    const {};
 
 /// The title a video gets when nothing better is known (`video_link.dart`,
 /// `combined_search.dart`): kept Polish there, as it also goes into match keys and requests.
@@ -59,8 +56,7 @@ String _titleShown(
   title = _placeholderShown(title);
   final coveredName = covered?.name;
   return titleWithCover(
-    // Titles have no forms of other methods yet: [LatinNamesShown.forms] are artists' names.
-    titleWithVersion(latin.names.show(title, titleLatin), version),
+    titleWithVersion(latin.showTitle(title, titleLatin), version),
     coveredName != null && latin.forms[coveredName] != null
         ? CoverOf(coveredName, latin.forms[coveredName])
         : covered,
@@ -90,7 +86,7 @@ extension SongNames on SearchHit {
       : latinNamesOf(
           context,
           language: mainSong?.language,
-        ).names.show(album!, albumLatin);
+        ).showTitle(album!, albumLatin);
 }
 
 extension NowPlayingNames on NowPlaying {
