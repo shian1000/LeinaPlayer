@@ -1285,6 +1285,7 @@ class PlaylistLibrary extends AccountSync {
       artist: parsed.artist,
       duration: video.duration,
       videoTitle: video.title,
+      channel: video.channel,
       videoId: video.id,
     );
   }

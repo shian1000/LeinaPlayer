@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../l10n.dart';
+import 'artist_online.dart' show channelNamesArtist;
 import 'kept_hits.dart';
 import 'cover_credit.dart';
 import 'database_sync.dart';

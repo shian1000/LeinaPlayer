@@ -3209,6 +3209,163 @@ void main() {
         }
       });
 
+      CatalogSong? video(
+        String videoTitle,
+        String channel,
+        int seconds, {
+        bool stored = false,
+      }) {
+        final parsed = parseYouTubeTrack(
+          videoTitle,
+          channel,
+          artistNamed: files.artistNamed,
+        );
+        return files.findByLibraryFile(
+          title: parsed.title,
+          artist: parsed.artist,
+          duration: Duration(seconds: seconds),
+          videoTitle: stored ? null : videoTitle,
+          channel: stored ? null : channel,
+        );
+      }
+
+      test('a cover its own artist plays, never a fan\'s', () async {
+        await load(
+          {
+            101: (
+              'Melodicka Bros',
+              'Here Comes The Sun (Industrial Metal)',
+              {},
+            ),
+            102: ('Radiohead', 'Creep', {}),
+          },
+          [
+            (
+              101,
+              'Melodicka Bros - Here Comes The Sun (Industrial Metal).mp3',
+              181,
+            ),
+            (102, 'Radiohead - Creep.mp3', 230),
+          ],
+        );
+        const sun = 'Here Comes The Sun (Industrial Metal Cover)';
+        expect(video(sun, 'Melodicka Bros', 181)?.id, 101);
+        expect(video(sun, 'Melodicka Bros', 181, stored: true)?.id, 101);
+        for (final stored in [false, true]) {
+          for (final title in [
+            'Radiohead - Creep (cover)',
+            'Radiohead - Creep (Radiohead cover)',
+            'Radiohead - Creep (metal cover)',
+            'Radiohead - Creep (Creep cover)',
+          ]) {
+            expect(
+              video(title, 'Some Fan', 230, stored: stored),
+              isNull,
+              reason: title,
+            );
+          }
+        }
+        expect(video('Creep (cover)', 'Radiohead - Topic', 230)?.id, 102);
+      });
+
+      test('by the channel\'s name and numbers apart from letters', () async {
+        await load(
+          {
+            101: ('2 Mello', 'Poison Jam', {}),
+            102: ('Janusz Laskowski', 'Lato-72go', {}),
+          },
+          [
+            (101, '2 Mello - Poison Jam.mp3', 192),
+            (102, 'Janusz-Laskowski-Lato-72go.mp3', 185),
+          ],
+        );
+        const jam = 'Memories Of Tokyo-To - 13 - Poison Jam [OFFICIAL]';
+        expect(video(jam, '2 Mello', 192)?.id, 101);
+        expect(video(jam, 'Another Channel', 192), isNull);
+        const summer =
+            '185 - LATO 72 - go - 2005 r. [ OFFICIAL Audio - 2013 r.] '
+            'Autor - Janusz Laskowski';
+        expect(video(summer, 'Janusz Laskowski', 185)?.id, 102);
+        expect(
+          video(summer.replaceFirst('72', '73'), 'Janusz Laskowski', 185),
+          isNull,
+        );
+      });
+
+      test('"version" counts only when nothing else says which', () async {
+        await load(
+          {
+            101: (
+              'Yello',
+              'Lost Again',
+              {'version_kind': 'extended', 'version_label': 'extended version'},
+            ),
+            102: ('Yello', 'Desire', {'version_kind': 'other'}),
+            103: ('Yello', 'Oh Yeah', {}),
+          },
+          [
+            (101, 'Yello - Lost Again (extended version).mp3', 440),
+            (102, 'Yello - Desire (version).mp3', 300),
+            (103, 'Yello - Oh Yeah.mp3', 200),
+          ],
+        );
+        const again = 'Yello ~ Lost Again - Extended 12"';
+        expect(video(again, 'Yello Fever', 441)?.id, 101);
+        expect(video(again, 'Yello Fever', 441, stored: true)?.id, 101);
+        expect(video('Yello ~ Lost Again', 'Yello Fever', 441), isNull);
+        expect(video('Yello ~ Lost Again - Remix', 'Fan', 441), isNull);
+        expect(video('Yello ~ Desire', 'Yello Fever', 300), isNull);
+        expect(video('Yello ~ Desire (version)', 'Fan', 300)?.id, 102);
+        expect(video('Yello ~ Oh Yeah (version)', 'Fan', 200), isNull);
+        expect(video('Yello ~ Oh Yeah - Extended 12"', 'Fan', 200), isNull);
+      });
+
+      test('a song\'s title read as the artist', () async {
+        await load(
+          {
+            101: ('Shin Megami Tensei if OST', 'World Of Sloth', {}),
+            102: ('Persona 3 OST', 'Our Moment', {}),
+            103: ('Some Band', 'Known Performer', {}),
+            104: ('Known Performer', 'Else', {}),
+            105: ('Short', 'Sloth', {}),
+            106: ('First', 'Common Title', {}),
+            107: ('Second', 'Common Title', {}),
+          },
+          [
+            (101, 'Shin Megami Tensei if OST - World Of Sloth.mp3', 134),
+            (102, 'Persona 3 OST - Our Moment.mp3', 215),
+            (103, 'Some Band - Known Performer.mp3', 300),
+            (105, 'Short - Sloth.mp3', 310),
+            (106, 'First - Common Title.mp3', 320),
+            (107, 'Second - Common Title.mp3', 321),
+          ],
+        );
+        for (final stored in [false, true]) {
+          CatalogSong? found(String title, int seconds) =>
+              video(title, 'nullify00', seconds, stored: stored);
+          const sloth = 'World Of Sloth - SMT if... (PSX OST)';
+          expect(found(sloth, 135)?.id, 101);
+          expect(found(sloth, 136), isNull);
+          expect(
+            found(
+              'Our Moment - Full Lyrics Video | Persona 3: Dancing Moon Night',
+              215,
+            )?.id,
+            102,
+          );
+          for (final (title, seconds) in [
+            ('World Of Sloth - SMT if... (Piano Remix)', 135),
+            ('World Of Sloth - SMT if... (cover)', 135),
+            ('World Of Sloth Band - Something', 135),
+            ('Known Performer - Another Song', 300),
+            ('Sloth - SMT if...', 310),
+            ('Common Title - Some Game', 320),
+          ]) {
+            expect(found(title, seconds), isNull, reason: title);
+          }
+        }
+      });
+
       test(
         'none when several songs fit or the video is wrong for it',
         () async {

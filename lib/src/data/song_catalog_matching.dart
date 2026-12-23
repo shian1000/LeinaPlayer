@@ -610,14 +610,16 @@ mixin _SongMatching on ChangeNotifier {
   /// mp3s were ripped from those very videos (2026-12-22) — "Dante2Sparda", "X/1999 eX dream
   /// (opening theme song)" is Myuji's "eX dream". MusicDatabase's `library_file_song()`, which
   /// only offers the song to the owner; its rule by the title alone is left out here, where the
-  /// song is linked with nobody asked.
-  /// `null` without a [duration], and for a [videoId] marked wrong for the song. [videoTitle] is
-  /// the video's own title, when known; [orLater] as in [findByName].
+  /// song is linked with nobody asked. [videoTitle] and [channel] are the video's own, when
+  /// known (an import): a saved track has only its artist and title.
+  /// `null` without a [duration], and for a [videoId] marked wrong for the song. [orLater] as in
+  /// [findByName].
   CatalogSong? findByLibraryFile({
     required String title,
     required String artist,
     required Duration? duration,
     String? videoTitle,
+    String? channel,
     String? videoId,
     bool orLater = false,
   }) {
@@ -625,7 +627,12 @@ mixin _SongMatching on ChangeNotifier {
     if (_filesAsLongAs(seconds).isEmpty) return null;
     final song = videoTitle == null
         ? _kept('$artist\u0000$title\u0000$seconds', orLater: orLater)
-        : _byLibraryFile([title, videoTitle], artist, seconds);
+        : _byLibraryFile(
+            [title, videoTitle],
+            artist,
+            seconds,
+            channel: channel,
+          );
     if (song == null) return null;
     return videoId != null && badVideos.isWrongFor(song.id, videoId)
         ? null
@@ -642,8 +649,17 @@ mixin _SongMatching on ChangeNotifier {
   /// Lube"). Kept apart as in the other steps: a version, a project or a cover the track names
   /// but neither the file's name nor the song does, and a full album unless the track is one by
   /// its title or length.
-  CatalogSong? _byLibraryFile(List<String> titles, String artist, int seconds) {
-    final asked = _nameWords([artist, ...titles].join(' '));
+  ///
+  /// When no file is named alike: a video title naming the song, then what it's from, whose song was read
+  /// as the artist ("World Of Sloth" / "SMT if... (PSX OST)", playlist "Ja soldat", 2026-12-23) —
+  /// an artist music.db doesn't know who is all of one song's title, seven letters or more.
+  CatalogSong? _byLibraryFile(
+    List<String> titles,
+    String artist,
+    int seconds, {
+    String? channel,
+  }) {
+    final asked = _nameWords([artist, ...titles, ?channel].join(' '));
     final apart = {
       for (final title in titles) ...[
         ..._versionWordsOf(title),
@@ -654,26 +670,39 @@ mixin _SongMatching on ChangeNotifier {
     final whole =
         seconds >= fullAlbumMinutes * 60 ||
         titles.any((title) => withoutFullReleaseMarker(title) != null);
-    final found = <CatalogSong>{};
+    final artistCore = titleCoreKey(artist);
+    final artistAsTitle =
+        artistCore != null &&
+            artistCore.replaceAll(' ', '').length >= 7 &&
+            artistNamed(artist) == null
+        ? artistCore
+        : null;
+    final found = <CatalogSong>{}, titledAsArtist = <CatalogSong>{};
     for (final file in _filesAsLongAs(seconds)) {
       final song = current(file.songId);
       if (song == null || song.isFullAlbum && !whole) continue;
       final names = file.namesWith(song);
       final named = {...names.file, ...names.song};
-      if ([names.file, names.tags, names.song].any(
-            (words) =>
-                words.length > 1 &&
-                words.join().length >= 7 &&
-                asked.containsAll(words),
-          ) &&
-          named.containsAll(apart) &&
-          (song.coverOf != null ||
-              named.contains('cover') ||
-              !_saysCoverByAnother(titles, artist, song))) {
+      if (!named.containsAll(apart) ||
+          song.coverOf == null &&
+              !named.contains('cover') &&
+              _saysCoverByAnother(titles, artist, channel, song)) {
+        continue;
+      }
+      if ([names.file, names.tags, names.song].any((words) {
+        final needed = _withoutBareVersion(words);
+        return needed.length > 1 &&
+            needed.join().length >= 7 &&
+            asked.containsAll(needed);
+      })) {
         found.add(song);
+      } else if (artistAsTitle != null &&
+          _titleCoresOf(song).contains(artistAsTitle)) {
+        titledAsArtist.add(song);
       }
     }
-    return found.length == 1 ? found.single : null;
+    final songs = found.isEmpty ? titledAsArtist : found;
+    return songs.length == 1 ? songs.single : null;
   }
 
   /// The words of [title] that make it another recording than the plain song: a version's
@@ -688,9 +717,26 @@ mixin _SongMatching on ChangeNotifier {
       ))
         ..._nameWords(m[0]!),
     }.difference(const {'remaster', 'remastered', 'cover'});
-    final which = words.difference(const {'version', 'wersja'});
-    return which.isEmpty ? words : which;
+    return _withoutBareVersion(words);
   }
+
+  /// A name's or marker's [words] without "version" when another of them says which version it
+  /// is: "Lost Again (extended version)" is a video's "Lost Again - Extended 12\"", whose 12
+  /// inches say no more than "extended" either.
+  static Set<String> _withoutBareVersion(Set<String> words) =>
+      words.any(_versionKindWords.contains)
+      ? words.difference({
+          'version',
+          'wersja',
+          if (words.contains('extended')) ...const {'12', 'inch'},
+        })
+      : words;
+
+  static const _versionKindWords = {
+    'live', 'remix', 'mix', 'edit', 'acoustic', 'unplugged', 'instrumental', //
+    'karaoke', 'demo', 'session', 'rework', 'bootleg', 'mashup', 'extended',
+    'piano', 'orchestral',
+  };
 
   static final _releaseWords = RegExp(
     r'\b(?:radio|album|single|original|official|full|clean|explicit)\s+'
@@ -699,13 +745,32 @@ mixin _SongMatching on ChangeNotifier {
   );
 
   /// The track says it's a cover, and not that [song]'s artist plays it: "Radiohead - Creep
-  /// (cover)" is a fan's, "Wolf Alice cover Charli XCX 'Boys'" Wolf Alice's.
+  /// (cover)" is a fan's, "Wolf Alice cover Charli XCX 'Boys'" Wolf Alice's. So is one on the
+  /// artist's own [channel], and one whose credit names the arrangement [song]'s title does:
+  /// "Here Comes The Sun (Industrial Metal Cover)" is Melodicka Bros' "Here Comes The Sun
+  /// (Industrial Metal)". The track's artist being [song]'s isn't enough: the fan's "Radiohead -
+  /// Creep (cover)" has Radiohead's name there.
   static bool _saysCoverByAnother(
     List<String> titles,
     String artist,
+    String? channel,
     CatalogSong song,
   ) => titles.any((title) {
     if (!_coverWordInTitle.hasMatch(title)) return false;
+    if (channel != null &&
+        channelNamesArtist(channel, song._normalizedArtists)) {
+      return false;
+    }
+    if (_coverBracket.firstMatch(title) case final credit?) {
+      final how = _nameWords(credit[1]!)..remove('cover');
+      if (how.isNotEmpty &&
+          _nameWords(song.title).containsAll(how) &&
+          _nameWords(title.replaceFirst(credit[0]!, ' '))
+              .intersection(how)
+              .isEmpty) {
+        return false;
+      }
+    }
     if (readCoverCredit(title) != null) return true;
     final text = ' ${normalizeForSearch('$artist $title')} ';
     return !song._normalizedArtists.any(
@@ -713,6 +778,11 @@ mixin _SongMatching on ChangeNotifier {
           RegExp(' ${RegExp.escape(name)} cover (?!by )[^ ]').hasMatch(text),
     );
   });
+
+  static final _coverBracket = RegExp(
+    r'[(\[]([^()\[\]]*\bcover\b[^()\[\]]*)[)\]]',
+    caseSensitive: false,
+  );
 
   CatalogSong? _findByName(String title, String artist) {
     if (_byFullRelease(title, artist) case final song?) return song;
@@ -2281,11 +2351,16 @@ const _joiningWords = {
   'with', 'feat', 'ft', 'featuring', 'x', 'vs',
 };
 
-/// The normalized words of [text], without those only joining artists.
+final _digitsEdge = RegExp(
+  r'(?<=\d)(?=[^\W\d]|[^\x00-\x7F])|(?<=[^\W\d]|[^\x00-\x7F])(?=\d)',
+);
+
+/// The normalized words of [text], without those only joining artists; a number apart from the
+/// letters written with it ("72go" is "72 - go").
 Set<String> _nameWords(String text) => {
   for (final word in normalizeForSearch(
     text.replaceAll(_wordBreak, ' '),
-  ).split(' '))
+  ).replaceAll(_digitsEdge, ' ').split(' '))
     if (word.isNotEmpty && !_joiningWords.contains(word)) word,
 };
 

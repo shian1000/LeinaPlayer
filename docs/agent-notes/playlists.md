@@ -374,17 +374,28 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
 Last, after every name step (`SongCatalog.findByLibraryFile`, only for tracks with a YouTube
 video): the song whose library file on the server (files.db) is as long as the video (±1 s) and
 has every word of its file name, of its tags or of the song's own names among the track's words
-(the video's own title too at import, when it is known). Playlist of 2026-12-22: 17 of 18 tracks
+(at import the video's own title and channel too; a saved track keeps neither, so "Memories Of
+Tokyo-To - 13 - Poison Jam" on 2 Mello's channel is found only by an import). Playlist of 2026-12-22: 17 of 18 tracks
 "outside the database" were songs whose mp3s were ripped from those very videos
 ("Dante2Sparda" / "X/1999 eX dream (opening theme song)" is Myuji's "eX dream"). Two different
-words and 7 letters at least ("Koń - Lube"), exactly one song; a version, project or cover the
+words and 7 letters at least ("Koń - Lube"), a number apart from its letters ("72go" is "72 -
+go"), exactly one song; a version, project or cover the
 track names must be named by the file's name or the song too ("Superstition (Todd Terje Edit)"
 isn't the file "Stevie Wonder - Superstition"), and a video marked wrong for the song is none.
+"Version" counts only when no other word says which ("extended version" is "Extended 12\"").
+A cover credit is the artist's own when the channel is theirs, or when it names the arrangement
+the song's title does ("(Industrial Metal Cover)" / "(Industrial Metal)") — never because the
+track's artist is the song's: a fan's "Radiohead - Creep (cover)" has Radiohead there.
+With no file named alike, an artist music.db doesn't know who is all of one such song's title
+("World Of Sloth" / "SMT if... (PSX OST)", 7 letters at least) is that song.
 MusicDatabase's `library_file_song()` has a looser rule by the title alone, only offered to the
-owner: don't bring it here, where the link is made with nobody asked. Measured on 632 past
-requests (2026-12-22): 63 found that no name step had, 57 of them the song music.db has for the
-video, the other 6 mostly library files filed under the wrong song or a version stored as the plain
-one.
+owner: don't bring it here, where the link is made with nobody asked.
+
+Measured with `test/playlist_match_benchmark_test.dart` (`files.db` and `duration_s` in its
+folder; the video ids aren't used) on 2026-12-23: playlist "Ja soldat" 1 → 7 of 15, none wrong;
+on 688 past requests this step finds 204 right, 5 wrong (198 and 4 before) — the wrong ones files filed under
+the wrong song or a version stored as the plain one. Asked with every length from 1 to 12 min,
+the title-as-artist rule still gave only one wrong song, so it isn't only the length that holds it.
 
 When shown, `playlistHit()` also re-checks the video against music.db, so a song MusicDatabase
 links later shows as recognised without re-importing; failing that, exact title + artist
