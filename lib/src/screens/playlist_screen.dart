@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -83,7 +87,8 @@ enum _TrackSort {
   recent,
   title,
   artist,
-  plays;
+  plays,
+  random;
 
   String get label => switch (this) {
     _TrackSort.own => l10n.playlistScreenSortOwn,
@@ -91,6 +96,7 @@ enum _TrackSort {
     _TrackSort.title => l10n.playlistScreenSortTitle,
     _TrackSort.artist => l10n.playlistScreenSortArtist,
     _TrackSort.plays => l10n.playlistScreenSortPlays,
+    _TrackSort.random => l10n.playlistScreenSortRandom,
   };
 }
 
@@ -103,6 +109,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   /// For [_TrackSort.plays]: counted on opening and when it's picked, not as songs play, so
   /// rows don't move under the user's finger.
   PlayCounts? _plays;
+
+  /// For [_TrackSort.random]: drawn each time it's picked and kept, so the order stays the same
+  /// when the playlist is opened again or changes.
+  int _seed = 0;
   bool _loading = false;
 
   /// The Biblioteka playlist shown; for a preview, `null` until it's saved.
@@ -193,6 +203,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       // Its track count and length change with "Dodaj" / "Edytuj".
       _saved = library.byId(saved.id) ?? saved;
       _sort = sort;
+      _seed = prefs.getInt(_seedKey(saved)) ?? 0;
       _ownOrder = tracks;
       _tracks = _sorted(tracks);
     });
@@ -201,6 +212,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
   static String _sortKey(PlaylistSummary playlist) =>
       'playlist.sort.${playlist.uid ?? playlist.id}';
+
+  static String _seedKey(PlaylistSummary playlist) =>
+      'playlist.sort.seed.${playlist.uid ?? playlist.id}';
 
   /// A playlist made on the phone, which can be edited (Edytuj): an imported one's order and
   /// tracks come from its source.
@@ -246,6 +260,26 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     return [for (final c in counted) c.track];
   }
 
+  /// By a hash of each track with [_seed] rather than a shuffle of the list: a song added or
+  /// taken out leaves the others in their order.
+  List<PlaylistTrack> _atRandom(List<PlaylistTrack> tracks) {
+    // A song that is there twice gets two places, not two rows in a row.
+    final seen = <String, int>{};
+    final drawn = [
+      for (final track in tracks)
+        (
+          track: track,
+          place: () {
+            final name = '${track.artist}|${track.title}';
+            final nth = seen.update(name, (n) => n + 1, ifAbsent: () => 0);
+            return sha256.convert(utf8.encode('$_seed|$nth|$name')).toString();
+          }(),
+        ),
+    ];
+    drawn.sort((a, b) => a.place.compareTo(b.place));
+    return [for (final d in drawn) d.track];
+  }
+
   List<PlaylistTrack> _sorted(List<PlaylistTrack> tracks) {
     int byTitle(PlaylistTrack a, PlaylistTrack b) =>
         compareNames(a.title, b.title);
@@ -265,6 +299,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           return c != 0 ? c : byTitle(a, b);
         }),
       _TrackSort.plays => _byPlays(tracks),
+      _TrackSort.random => _atRandom(tracks),
     };
   }
 
@@ -298,14 +333,19 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   if (!mounted) return;
                   _plays = plays;
                 }
+                if (option == _TrackSort.random) {
+                  _seed = Random().nextInt(1 << 32);
+                }
                 setState(() {
                   _sort = option;
                   if (_ownOrder case final own?) _tracks = _sorted(own);
                 });
-                await (await SharedPreferences.getInstance()).setString(
-                  _sortKey(saved),
-                  option.name,
-                );
+                final seed = _seed;
+                final prefs = await SharedPreferences.getInstance();
+                if (option == _TrackSort.random) {
+                  await prefs.setInt(_seedKey(saved), seed);
+                }
+                await prefs.setString(_sortKey(saved), option.name);
               },
             ),
       ],

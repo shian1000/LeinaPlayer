@@ -1379,8 +1379,9 @@ mood; a ticked mood that's gone doesn't count. "Utwór dodany spoza filtra": **W
     its own order backwards — added songs go at the end, so after an Edytuj it's the edited order
     backwards), Tytuł, Wykonawca, Liczba odtworzeń (most played
     first by the listening stats' plays — 30 s heard, from anywhere, not just this playlist —, ties
-    in the playlist's own order; counted on opening and when picked, `PlayCounts`). The list and what plays follow it; kept on the phone per playlist
-    (`shared_preferences` `playlist.sort.<uid>`), not synced; the chip shows the pick.
+    in the playlist's own order; counted on opening and when picked, `PlayCounts`), Losowo (drawn
+    anew each time it's picked, then kept, also after reopening). The list and what plays follow it; kept on the phone per playlist
+    (`shared_preferences` `playlist.sort.<uid>`, Losowo's draw in `playlist.sort.seed.<uid>`), not synced; the chip shows the pick.
 - Tracks: the same rows as song search (`SongTile`: cover, title highlighted while playing,
   source icons) but with just the artist under the title, plus a ⋮. Tapping queues the whole
   playlist at that track and plays it like in search (phone file / YouTube in the user's order);

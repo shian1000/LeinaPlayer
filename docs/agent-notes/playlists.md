@@ -66,6 +66,8 @@ playlist but only reorders what the screen lists and queues — `_tracks` is kep
 indexes the screen hands to the queue and to "Usuń z tej playlisty" stay right; `_ownOrder` is
 what Edytuj starts from. "Liczba odtworzeń" counts plays once (`PlayCounts`, `listening_stats.dart`)
 and not as songs play: rows moving by themselves would make those indexes stale.
+"Losowo" orders by a hash of each track with a stored seed (new on every pick), so reopening the
+playlist or adding / removing a song doesn't reshuffle the rest.
 
 "Usuń z tej playlisty" (`PlaylistLibrary.removeTrack`) works in every saved playlist, imported
 ones too (user's decision): the tracks after it move up (through negative positions — the

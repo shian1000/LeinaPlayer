@@ -1431,6 +1431,7 @@
   "playlistScreenSortTitle": "Title",
   "playlistScreenSortArtist": "Artist",
   "playlistScreenSortPlays": "Play count",
+  "playlistScreenSortRandom": "Random",
   "playlistScreenLoadFailed": "Couldn’t load the playlist.",
   "playlistScreenUpdatedInLibrary": "Updated “{name}” in Library.",
   "playlistScreenSavedInLibrary": "Saved “{name}” to Library.",

@@ -1208,6 +1208,43 @@ void main() {
     },
   );
 
+  testLibrary('Sortuj › Losowo draws an order anew on every pick and keeps it '
+      'when the playlist is opened again', (tester) async {
+    await pumpLibrary(tester, before: importDoAuta);
+    bool swapped() =>
+        tester.getTopLeft(find.text('Utwór').first).dy <
+        tester.getTopLeft(find.text('Małomiasteczkowy').first).dy;
+    Future<void> pick(String chip) async {
+      await tester.tap(find.text(chip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Losowo').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Sortuj wg'), findsNothing);
+      expect(find.text('Losowo'), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Do auta'));
+    await settle(tester, until: find.text('Utwór'));
+    await pick('Sortuj');
+    // Two songs: 40 draws all alike would be a chance of 2^-40.
+    for (var i = 0; i < 40 && !swapped(); i++) {
+      await pick('Losowo');
+    }
+    expect(swapped(), isTrue);
+
+    await tester.tap(find.byTooltip('Wstecz').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Do auta'));
+    await settle(tester, until: find.text('Utwór'));
+    expect(find.text('Losowo'), findsOneWidget);
+    expect(swapped(), isTrue);
+
+    for (var i = 0; i < 40 && swapped(); i++) {
+      await pick('Losowo');
+    }
+    expect(swapped(), isFalse);
+  });
+
   testLibrary('an imported playlist can be sorted and added to, not edited', (
     tester,
   ) async {
