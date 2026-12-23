@@ -5,14 +5,18 @@ import '../data/combined_search.dart';
 import '../data/later_links.dart';
 import '../data/moods.dart';
 import '../data/playlist_library.dart';
+import '../playback/downloads.dart';
+import '../playback/usb_copy.dart';
 import '../theme.dart';
 import 'friend_picker.dart';
+import 'menu_sheet.dart';
 import 'mood_sheet.dart';
 import 'playlist_picker.dart';
 import 'scrolling_text.dart';
 import 'song_tile.dart';
 import '../l10n.dart';
 import 'themed_icon.dart';
+import 'usb_copy_sheet.dart';
 
 /// Songs ticked in a list after a long press on one of them, for doing the same to all of them.
 /// Keys tell rows apart ([SongSelection.keyOf], or a row's position where one song may be listed
@@ -81,22 +85,33 @@ class SongSelectionAction {
   const SongSelectionAction({
     required this.icon,
     required this.label,
-    required this.onPressed,
+    required void Function(BuildContext context, Map<Object, SearchHit> ticked)
+    this.onPressed,
     this.onlyOne = false,
-  });
+  }) : folded = const [];
+
+  const SongSelectionAction._more(this.label, this.folded)
+    : icon = Icons.more_horiz,
+      onPressed = null,
+      onlyOne = false;
 
   final IconData icon;
   final String label;
 
   /// Gets the ticked rows (keyed as the list keys them, in the order they were ticked) and a
   /// context that outlives the bar, which goes as soon as the songs are unticked.
-  final void Function(BuildContext context, Map<Object, SearchHit> ticked)
+  /// `null` only for [more].
+  final void Function(BuildContext context, Map<Object, SearchHit> ticked)?
   onPressed;
 
-  /// Works on one song: greyed out while more are ticked.
+  /// What [more] opens.
+  final List<SongSelectionAction> folded;
+
+  /// Works on one song: greyed out while more are ticked, left out of [more].
   final bool onlyOne;
 
-  /// What any song list offers: queue, play next, playlist, mood, a friend.
+  /// What any song list offers: queue, play next, playlist, mood, a friend, download, and USB while a
+  /// drive is plugged in.
   static List<SongSelectionAction> defaults(BuildContext context) => [
     SongSelectionAction(
       icon: Icons.queue_music,
@@ -111,9 +126,17 @@ class SongSelectionAction {
           queueSongs(context, [...ticked.values], next: true),
     ),
     ?toPlaylist(context),
-    ?toMood(context),
-    ?fromFriend(context),
+    ?download(context),
+    ?toUsb(context),
+    ?more([?toMood(context), ?fromFriend(context)]),
   ];
+
+  /// "Więcej": the [actions] used now and then, in a sheet — the bar has no room for all of them
+  /// (user's choice of which). The songs stay ticked until one is picked; `null` with none.
+  static SongSelectionAction? more(List<SongSelectionAction> actions) =>
+      actions.isEmpty
+      ? null
+      : SongSelectionAction._more(l10n.queueScreenTickedMore, actions);
 
   /// "Do playlisty"; `null` without Biblioteka's playlists.
   static SongSelectionAction? toPlaylist(BuildContext context) =>
@@ -125,6 +148,52 @@ class SongSelectionAction {
           onPressed: (context, ticked) =>
               showAddToPlaylistSheet(context, [...ticked.values]),
         );
+
+  /// "Pobierz": keeps the songs not on the phone yet; `null` without [Downloads].
+  static SongSelectionAction? download(BuildContext context) {
+    final downloads = DownloadsScope.maybeOf(context);
+    if (downloads == null) return null;
+    return SongSelectionAction(
+      icon: Icons.download_outlined,
+      label: l10n.playlistScreenDownload,
+      onPressed: (context, ticked) async {
+        final messenger = ScaffoldMessenger.of(context);
+        void note(String text) {
+          if (!messenger.mounted) return;
+          messenger
+            ..clearSnackBars()
+            ..showSnackBar(SnackBar(content: Text(text)));
+        }
+
+        final missing = [
+          for (final hit in ticked.values)
+            if (!downloads.isDownloaded(hit)) hit,
+        ];
+        if (missing.isEmpty) {
+          note(l10n.songSelectionAllDownloaded);
+          return;
+        }
+        note(l10n.songSelectionDownloading(missing.length));
+        final failed = await downloads.download(missing);
+        note(
+          failed == 0
+              ? l10n.songSelectionDownloaded(missing.length)
+              : l10n.playlistScreenDownloadFailed(failed),
+        );
+      },
+    );
+  }
+
+  /// "Na USB"; `null` unless a USB drive is plugged in.
+  static SongSelectionAction? toUsb(BuildContext context) =>
+      UsbCopyScope.maybeOf(context)?.plugged.isNotEmpty ?? false
+      ? SongSelectionAction(
+          icon: Icons.usb,
+          label: l10n.songSelectionToUsb,
+          onPressed: (context, ticked) =>
+              copyToUsb(context, [...ticked.values]),
+        )
+      : null;
 
   /// "Do nastroju"; `null` without moods.
   static SongSelectionAction? toMood(BuildContext context) =>
@@ -266,15 +335,29 @@ class _SelectionBar extends StatelessWidget {
   /// Outlives the bar, which goes as soon as the songs are unticked.
   final BuildContext actionContext;
 
-  /// Runs [action] on the ticked songs and unticks them.
-  VoidCallback? _run(SongSelectionAction action) =>
-      action.onlyOne && selection.count != 1
-      ? null
-      : () {
-          final ticked = selection.ticked;
-          selection.clear();
-          action.onPressed(actionContext, ticked);
-        };
+  /// Runs [action] on the ticked songs and unticks them; "Więcej" opens its own first.
+  VoidCallback? _run(SongSelectionAction action) {
+    if (action.folded.isNotEmpty) {
+      final entries = [
+        for (final inner in action.folded)
+          if (_run(inner) case final run?)
+            MenuSheetEntry(inner.icon, inner.label, onTap: run),
+      ];
+      return entries.isEmpty
+          ? null
+          : () => showMenuSheet(
+              actionContext,
+              idPrefix: 'song-selection-more',
+              entries: entries,
+            );
+    }
+    if (action.onlyOne && selection.count != 1) return null;
+    return () {
+      final ticked = selection.ticked;
+      selection.clear();
+      action.onPressed!(actionContext, ticked);
+    };
+  }
 
   @override
   Widget build(BuildContext context) {

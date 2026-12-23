@@ -1152,6 +1152,12 @@ const iconVariants = <int, (IconData, IconData, IconData, IconFill)>{
     Symbols.upload_file_sharp,
     IconFill.themed,
   ), // upload_file_outlined
+  0xe697: (
+    Symbols.usb,
+    Symbols.usb_rounded,
+    Symbols.usb_sharp,
+    IconFill.themed,
+  ), // usb
   0xf47d: (
     Symbols.verified_user,
     Symbols.verified_user_rounded,
@@ -1430,6 +1436,7 @@ const iconVariantNames = {
   'tune',
   'update',
   'upload_file_outlined',
+  'usb',
   'verified_user_outlined',
   'view_agenda_outlined',
   'view_list',

@@ -6,9 +6,11 @@ import '../theme.dart';
 import 'cache_settings_screen.dart';
 import 'download_folder.dart';
 import '../widgets/themed_icon.dart';
+import '../widgets/usb_copy_sheet.dart';
 
 /// "Ustawienia › Oszczędzanie danych i tryb offline": what may use mobile data, where downloaded
-/// songs go ([DownloadFolderTile]) and in what format, and the cache ([CacheSettingsScreen]).
+/// songs go ([DownloadFolderTile]) and in what format, the folder on a USB
+/// drive ([UsbFolderTiles]), and the cache ([CacheSettingsScreen]).
 class DataSaverScreen extends StatelessWidget {
   const DataSaverScreen({super.key});
 
@@ -53,6 +55,7 @@ class DataSaverScreen extends StatelessWidget {
             value: settings.downloadsAsMp3,
             onChanged: settings.setDownloadsAsMp3,
           ),
+          const UsbFolderTiles(),
           ListTile(
             leading: const ThemedIcon(Icons.sd_storage_outlined),
             title: Text(l10n.dataSaverScreenCache),

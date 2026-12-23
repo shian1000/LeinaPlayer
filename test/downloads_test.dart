@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
@@ -9,6 +10,7 @@ import 'package:music_database_app/src/data/server_downloads.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/data/source_settings.dart';
 import 'package:music_database_app/src/data/track_ref.dart';
+import 'package:music_database_app/src/data/usb_storage.dart';
 import 'package:music_database_app/src/data/youtube_audio.dart';
 import 'package:music_database_app/src/data/youtube_library.dart';
 import 'package:music_database_app/src/data/youtube_search.dart';
@@ -16,6 +18,7 @@ import 'package:music_database_app/src/playback/download_notification.dart';
 import 'package:music_database_app/src/playback/downloads.dart';
 import 'package:music_database_app/src/playback/player_controller.dart';
 import 'package:music_database_app/src/playback/track_player.dart';
+import 'package:music_database_app/src/playback/usb_copy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -30,10 +33,58 @@ class _Notification extends DownloadNotification {
     required int done,
     required int total,
     required String title,
-  }) async => shown.add('$done/$total $title');
+    bool toUsb = false,
+  }) async => shown.add('${toUsb ? 'usb ' : ''}$done/$total $title');
 
   @override
   Future<void> hide() async => hidden++;
+}
+
+/// A USB drive kept in memory.
+class _Usb implements UsbStorage {
+  final onDrive = <String, int>{};
+  UsbProblem? fails;
+
+  /// Runs before each copy.
+  void Function()? onCopy;
+
+  @override
+  VoidCallback? onChanged;
+
+  static const drive = UsbDrive(
+    id: '1234-ABCD',
+    name: 'Pendrive',
+    plugged: true,
+    folder: 'Music',
+  );
+
+  @override
+  Future<List<UsbDrive>> drives() async => const [drive];
+
+  @override
+  Future<bool> pickFolder(UsbDrive drive) async => true;
+
+  @override
+  Future<Map<String, int>> files(UsbDrive drive) async => {...onDrive};
+
+  @override
+  Future<void> copy(
+    UsbDrive drive,
+    String path,
+    String name, {
+    void Function(int percent)? onProgress,
+  }) async {
+    onCopy?.call();
+    if (fails case final problem?) throw UsbException(problem);
+    onProgress?.call(50);
+    onDrive[name] = await File(path).length();
+  }
+
+  @override
+  Future<void> cancel() async {}
+
+  @override
+  void dispose() {}
 }
 
 /// A music.db song whose file is on the server as files.id [fileId], not on YouTube.
@@ -215,5 +266,117 @@ void main() {
     await downloads.download([_song(3)]);
     await downloads.remove([_song(3)]);
     expect(downloads.isDownloading(_song(3)), isFalse);
+  });
+
+  group('Kopiuj na USB', () {
+    late _Usb drive;
+    late Downloads downloads;
+    late UsbCopy usb;
+
+    setUp(() async {
+      drive = _Usb();
+      downloads = await start();
+      usb = UsbCopy(downloads, storage: drive, notification: notification);
+      await usb.refresh();
+    });
+
+    test(
+      'copies a kept song, and one not on the phone without keeping it',
+      () async {
+        await downloads.download([_song(1)]);
+        await downloads.resume();
+        notification
+          ..shown.clear()
+          ..hidden = 0;
+        final job = usb.copy(usb.plugged.single, [_song(1), _song(2)])!;
+        final result = await job.finished;
+        expect(result.copied, 2);
+        expect(result.stopped, isNull);
+        expect(drive.onDrive, {
+          'Artist - Song 1.mp3': 50,
+          'Artist - Song 2.mp3': 50,
+        });
+        expect(downloads.isDownloaded(_song(1)), isTrue);
+        expect(downloads.isDownloaded(_song(2)), isFalse);
+        // One notification of its own for all of it, not hidden by the download in between.
+        expect(notification.shown, ['usb 0/2 Song 1', 'usb 1/2 Song 2']);
+        expect(notification.hidden, 1);
+        expect(usb.job, isNull);
+      },
+    );
+
+    test(
+      'a file there already stays; another of its name is kept too',
+      () async {
+        drive.onDrive.addAll({
+          'ARTIST - song 1.mp3': 50,
+          'Artist - Song 2.mp3': 7,
+        });
+        final result = await usb.copy(_Usb.drive, [
+          _song(1),
+          _song(2),
+        ])!.finished;
+        expect(result.alreadyThere, 1);
+        expect(result.copied, 1);
+        expect(drive.onDrive, {
+          'ARTIST - song 1.mp3': 50,
+          'Artist - Song 2.mp3': 7,
+          'Artist - Song 2 (2).mp3': 50,
+        });
+      },
+    );
+
+    test(
+      'a song that cannot be had is counted, and not left to download later',
+      () async {
+        final result = await usb.copy(_Usb.drive, [
+          _song(3),
+          _song(1),
+        ])!.finished;
+        expect(result.failed, 1);
+        expect(result.copied, 1);
+        expect(await (await local.database()).query('download_queue'), isEmpty);
+      },
+    );
+
+    test('the progress moves within a song, never back', () async {
+      await downloads.download([_song(1)]);
+      final job = usb.copy(_Usb.drive, [_song(1), _song(2)])!;
+      final seen = <double>[];
+      job.progress.addListener(() => seen.add(job.progress.value!));
+      await job.finished;
+      // Half of the first song; the second was downloaded first (80%), then half copied.
+      expect(seen, containsAllInOrder([0.25, 0.5, closeTo(0.95, 0.001), 1.0]));
+      expect(seen, [...seen]..sort());
+    });
+
+    test('a full or pulled out drive stops it', () async {
+      drive.fails = UsbProblem.full;
+      final result = await usb.copy(_Usb.drive, [_song(1), _song(2)])!.finished;
+      expect(result.stopped, UsbProblem.full);
+      expect(result.copied, 0);
+      expect(downloads.isDownloaded(_song(1)), isFalse);
+    });
+
+    test('songs added while copying join it; cancelled, it stops', () async {
+      drive.onCopy = () {
+        drive.onCopy = usb.cancel;
+        expect(usb.copy(_Usb.drive, [_song(2)]), same(usb.job));
+      };
+      final job = usb.copy(_Usb.drive, [_song(1)])!;
+      final result = await job.finished;
+      expect(job.total, 2);
+      expect(result.copied, 2);
+      expect(result.stopped, isNull, reason: 'the last song was through');
+
+      drive.onDrive.clear();
+      drive.onCopy = usb.cancel;
+      final stopped = await usb.copy(_Usb.drive, [
+        _song(1),
+        _song(2),
+      ])!.finished;
+      expect(stopped.copied, 1);
+      expect(stopped.stopped, UsbProblem.cancelled);
+    });
   });
 }

@@ -5548,5 +5548,92 @@
         "type": "String"
       }
     }
-  }
+  },
+  "usbCopyAction": "Kopiuj na USB",
+  "usbCopyTitle": "Kopiowanie na USB",
+  "usbCopyProgress": "{done} z {total}",
+  "@usbCopyProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "usbCopyStop": "Przerwij",
+  "usbCopyStopping": "Przerywam…",
+  "usbCopyInBackground": "W tle",
+  "usbCopyBusy": "Trwa kopiowanie na USB. Poczekaj, aż się skończy.",
+  "usbCopyDone": "{count, plural, one{Skopiowano {count} utwór na {folder}.} few{Skopiowano {count} utwory na {folder}.} many{Skopiowano {count} utworów na {folder}.} other{Skopiowano {count} utworu na {folder}.}}",
+  "@usbCopyDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "usbCopyAlreadyThere": "Już tam było: {count}.",
+  "@usbCopyAlreadyThere": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "usbCopyFailedCount": "Nie udało się: {count}.",
+  "@usbCopyFailedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "usbCopyGone": "Pamięć USB została odłączona.",
+  "usbCopyNoFolder": "Nie ma już wybranego folderu na pamięci USB. Wybierz inny w Ustawieniach › Oszczędzanie danych i tryb offline.",
+  "usbCopyOtherStorage": "Ten folder nie jest na podłączonej pamięci USB. Wybierz folder na niej.",
+  "usbCopyFull": "Na pamięci USB skończyło się miejsce.",
+  "usbCopyCancelled": "Przerwano kopiowanie na USB.",
+  "usbCopyFailed": "Nie udało się zapisać na pamięci USB.",
+  "usbFolderTitle": "Folder na pamięci USB",
+  "usbFolderPlugIn": "Podłącz pamięć USB, żeby wybrać folder dla „Kopiuj na USB”",
+  "usbFolderNotPicked": "{drive} — wybierz folder dla „Kopiuj na USB”",
+  "@usbFolderNotPicked": {
+    "placeholders": {
+      "drive": {
+        "type": "String"
+      }
+    }
+  },
+  "usbFolderUnplugged": "{folder} (niepodłączona)",
+  "@usbFolderUnplugged": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "songSelectionToUsb": "Na USB",
+  "songSelectionAllDownloaded": "Zaznaczone utwory są już na telefonie.",
+  "songSelectionDownloading": "{count, plural, one{Pobieram {count} utwór…} few{Pobieram {count} utwory…} many{Pobieram {count} utworów…} other{Pobieram {count} utworu…}}",
+  "@songSelectionDownloading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songSelectionDownloaded": "{count, plural, one{Pobrano {count} utwór — zagra też bez internetu.} few{Pobrano {count} utwory — zagrają też bez internetu.} many{Pobrano {count} utworów — zagrają też bez internetu.} other{Pobrano {count} utworu — zagrają też bez internetu.}}",
+  "@songSelectionDownloaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songSelectionSongMenu": "Menu utworu"
 }

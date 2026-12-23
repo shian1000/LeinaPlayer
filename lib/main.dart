@@ -43,6 +43,7 @@ import 'src/data/hidden_songs.dart';
 import 'src/data/radio_sources.dart';
 import 'src/data/recommendation_settings.dart';
 import 'src/data/server_downloads.dart';
+import 'src/data/usb_storage.dart';
 import 'src/data/lyrics_transliteration.dart';
 import 'src/data/song_catalog.dart';
 import 'src/data/spectra.dart';
@@ -56,6 +57,7 @@ import 'src/data/youtube_library.dart';
 import 'src/data/youtube_search.dart';
 import 'src/l10n.dart';
 import 'src/playback/downloads.dart';
+import 'src/playback/usb_copy.dart';
 import 'src/playback/listening_tracker.dart';
 import 'src/playback/mood_recorder.dart';
 import 'src/playback/playback_queue.dart';
@@ -407,6 +409,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     resolve: (ref) =>
         resolveTrack(ref, _songCatalog, _localLibrary, _youTubeLibrary),
   );
+  late final _usbCopy = UsbCopy(_downloads, storage: UsbStorage());
   late final _moodFilter = MoodFilter(
     moodsOf: (hit) => _moodLibrary.moodKeysOfHit(hit),
     knownMoods: () => _moodLibrary.moodKeys,
@@ -828,6 +831,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     // The link sheet may have saved one meanwhile.
     unawaited(_laterLinks.load());
     unawaited(_downloads.resume());
+    unawaited(_usbCopy.refresh());
     unawaited(_attempt('Checking for an update', _appUpdates.checkIfDue()));
     await _databaseSync.syncIfDue();
     await _outboxSync.now();
@@ -1052,6 +1056,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     await _attempt('Starting the scheduled music', _scheduledMusic.start());
     // Downloads Android stopped last time.
     unawaited(_downloads.resume());
+    unawaited(_usbCopy.refresh());
   }
 
   Future<void> _startDatabaseSync() async {
@@ -1179,6 +1184,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _userBackup.dispose();
     _homeLayout.dispose();
     _playbackQueue.dispose();
+    _usbCopy.dispose();
     _downloads.dispose();
     _measurer.dispose();
     _spectra.dispose();
@@ -1217,6 +1223,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     (child) =>
         PlaylistBookmarksScope(notifier: _playlistBookmarks, child: child),
     (child) => DownloadsScope(notifier: _downloads, child: child),
+    (child) => UsbCopyScope(notifier: _usbCopy, child: child),
     (child) => YouTubeAccountScope(notifier: _youTubeAccount, child: child),
     (child) => CustomCoversScope(notifier: _customCovers, child: child),
     (child) => DatabaseSyncScope(notifier: _databaseSync, child: child),

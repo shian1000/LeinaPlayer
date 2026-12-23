@@ -851,6 +851,13 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('Więcej'));
       await settle(tester);
+      expect(
+        find.text('Zaznaczono: 1'),
+        findsOneWidget,
+        reason: 'ticked until something is picked',
+      );
+      await tester.tap(find.text('Menu utworu'));
+      await settle(tester);
       expect(find.textContaining('Zaznaczono'), findsNothing);
       expect(find.text('Dodaj do kolejki'), findsOneWidget);
       Navigator.of(tester.element(find.text('Dodaj do kolejki'))).pop();

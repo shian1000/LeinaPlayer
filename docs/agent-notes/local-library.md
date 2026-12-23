@@ -201,6 +201,22 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   That is why MP3 has 15 of the 20 parts of a download's circle (`Downloads._run`), and why it
   counts from 0 at once instead of guessing by time first: guessed, the circle jumped to ~90%
   and stood there for the whole conversion.
+- "Kopiuj na USB" (a song's menu and the ticked songs' bar, only while a USB drive is plugged
+  in; `playback/usb_copy.dart`, `data/usb_storage.dart`, `UsbStorage.kt`) copies songs as
+  "Artist - Title" to the folder set in Oszczędzanie danych › Folder na pamięci USB. Android gives
+  apps no path of a USB drive (all-files access included, on Android 10), so it goes through the
+  system's folder picker and `DocumentsContract`, not `dart:io`; that permission is for one drive,
+  so each has its own folder, kept natively (`usb_folders` preferences, not in the backup) by the
+  volume's id. No API says a removable volume is USB: it's one that gives the app no
+  `getExternalFilesDirs` folder (an SD card does), or whose name says "USB". Android announces
+  the USB device seconds before its storage is there, and never that storage, hence the repeated
+  looks (`lookSoon`). A song not kept on the phone is downloaded as "Pobierz" does (MP3 when
+  that's on), copied and taken off again — audio only cached from playing too, since it's
+  webm/opus. A file of the same name and size is skipped, another of that name stays and the new
+  one gets " (2)". Written as `.leina-part`, synced
+  every 512 KB or more (the progress counts only what's synced: Android takes a whole song into
+  memory at once, so the bar jumped to 100% and stood there), then renamed. `Downloads.holdNotification`
+  keeps one foreground service over the whole copy.
 - On the Huawei test phone the user picked the SD card's Music folder
   (`/storage/2023-3514/Music`), not internal `/storage/emulated/0/Music`.
 

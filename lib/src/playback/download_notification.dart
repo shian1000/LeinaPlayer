@@ -9,12 +9,19 @@ class DownloadNotification {
 
   static const _channel = MethodChannel('music_database_app/downloads');
 
-  /// Shows or updates it: [done] of [total] songs, [title] the one downloading now.
+  /// Shows or updates it: [done] of [total] songs, [title] the one downloading now — or, with
+  /// [toUsb], being copied by "Kopiuj na USB".
   Future<void> show({
     required int done,
     required int total,
     required String title,
-  }) => _call('show', {'done': done, 'total': total, 'title': title});
+    bool toUsb = false,
+  }) => _call('show', {
+    'done': done,
+    'total': total,
+    'title': title,
+    'toUsb': toUsb,
+  });
 
   Future<void> hide() => _call('hide');
 

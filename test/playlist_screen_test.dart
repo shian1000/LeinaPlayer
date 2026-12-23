@@ -795,6 +795,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Wszystkie'));
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Więcej'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Od znajomego'));
         await tester.pumpAndSettle();
       }

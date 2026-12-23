@@ -286,8 +286,9 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     the long press for the song menu) ticks it, as in any song list: taps then tick / untick,
     dragging sideways stops (the handle still moves a row), and the ticking bar takes the place
     of "Losowo" / "Nastroje" with Usuń (out of the queue, "Usunięto z kolejki" with Cofnij), Jako
-    następne, Na koniec (both keep the songs' order in the queue), Do playlisty, Do nastroju and
-    Więcej (only with one song ticked: **→ the song menu**). "Wszystkie" ticks every song to
+    następne, Na koniec (both keep the songs' order in the queue), Do playlisty, Pobierz, Na
+    USB (with a drive plugged in) and Więcej (a sheet: Do nastroju and, with one song ticked,
+    Menu utworu **→ the song menu**). "Wszystkie" ticks every song to
     come; a ticked song that starts playing is unticked.
 
 ## Bottom navigation (`lib/src/screens/app_shell.dart`)
@@ -799,6 +800,10 @@ import, Wyświetlanie, Dane, Aplikacja.
   "Pobieraj jako MP3" (on by default; `SourceSettings.downloadsAsMp3` — each new "Pobierz" that
   isn't MP3 is re-encoded as MP3 256 kbps with an ID3 tag, songs downloaded before stay as
   they are; see `local-library.md`),
+  "Folder na pamięci USB" (`UsbFolderTiles` in `widgets/usb_copy_sheet.dart`): one row per USB
+  drive plugged in or set before, with its folder; a tap opens the system's folder picker on the
+  drive (only while it's plugged in). While "Kopiuj na USB" works, a row with how far it is →
+  its dialog,
   Pamięć podręczna **→ Pamięć podręczna** (`cache_settings_screen.dart`; subtitle: MB used in
   total) — every cache setting, nowhere else ("Pamięć podręczna" is the one name used in the UI):
   - "Zajęte razem: X MB" (with the downloaded songs).
@@ -1058,7 +1063,9 @@ value its own way ("Skopiowano do schowka.").
     full player's "Informacje o utworze" card in a sheet — `showSongInfoSheet` in `song_info.dart`); above them, in a smaller
     block, Pobierz utwór (**implemented**, `downloadEntry`: hidden for a phone file; "Czeka na
     pobranie", then "Pobieram… N%" while it downloads, "Usuń z pobranych" once done; a note when it's done or failed — see
-    Playlista › Pobierz for what's kept), Wyłącznik czasowy (**implemented → sheet**, `sleep_timer_sheet.dart`:
+    Playlista › Pobierz for what's kept), Kopiuj na USB (**implemented**, `usbCopyEntry`: only while
+    a USB drive is plugged in; asks which drive when there are several, and for the folder the
+    first time; a dialog with the progress, "Przerwij" and "W tle", then a note), Wyłącznik czasowy (**implemented → sheet**, `sleep_timer_sheet.dart`:
     5–45 min, 1 godz., Koniec utworu, and Wyłącz while on; the entry shows what's left — "Wyłącznik
     czasowy: 12 min". The time fades the music out over 5 s and pauses; Koniec utworu leaves the
     next song waiting in the player, as after a restart; not kept across restarts), Ukryj utwór /
@@ -1084,7 +1091,10 @@ value its own way ("Skopiowano do schowka.").
     song row** ticks it and starts ticking — taps then tick / untick instead of playing, the ⋮
     and the swipe go away, and a bar under the list shows "Zaznaczono: N", ✕, "Wszystkie" /
     "Odznacz" (playlists and moods) and Do kolejki, Jako następne, Do playlisty
-    (→ "Dodaj do playlisty"), Do nastroju (→ "Nastrój dla wszystkich utworów"), Od znajomego
+    (→ "Dodaj do playlisty"), Pobierz (the ticked songs not on the phone yet, as a playlist's
+    Pobierz does), Na USB (only while a USB drive is plugged in — see Kopiuj na USB above),
+    Więcej — a sheet with the rest, the songs ticked until one is picked (user's choice: the bar
+    was too tight): Do nastroju (→ "Nastrój dla wszystkich utworów"), Od znajomego
     (→ "Kto polecił?": Nowa osoba, then every friend, "już oznaczone: N z M", ✓ on those who
     recommended all of them — tapped, it takes the songs out of their recommendations, links
     included —; not in Kolejka's bar); songs go in the

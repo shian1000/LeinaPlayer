@@ -357,6 +357,8 @@ List<(String, List<_SettingsEntry>)> get _sections => [
           l10n.settingsScreenKwDownloadFolder,
           l10n.dataSaverScreenMp3,
           l10n.settingsScreenKwSdCard,
+          l10n.usbFolderTitle,
+          l10n.usbCopyAction,
         ],
       ),
       _SettingsEntry(

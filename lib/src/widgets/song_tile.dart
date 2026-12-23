@@ -45,6 +45,7 @@ import 'swipe_actions.dart';
 import 'song_info.dart';
 import 'song_names.dart';
 import 'themed_icon.dart';
+import 'usb_copy_sheet.dart';
 
 /// Result title; the song in the player is highlighted like in the reference app.
 class CurrentTitle extends StatelessWidget {
@@ -624,7 +625,7 @@ class SourceIcons extends StatelessWidget {
 /// "Zapisz na później", "Polecone przez znajomego", "Przejdź do albumu" (only when the song has one), "Przejdź do
 /// wykonawców", "Udostępnij", "Wyświetl informacje o utworze". [extra] entries (e.g. "Usuń z tej
 /// playlisty") go after the queue ones.
-/// "Przejdź do radia utworu" (music.db songs). "Pobierz utwór", "Wyłącznik czasowy" and
+/// "Przejdź do radia utworu" (music.db songs). "Pobierz utwór", "Kopiuj na USB", "Wyłącznik czasowy" and
 /// "Ukryj utwór" sit in a smaller block above.
 Future<void> showSongMenu(
   BuildContext context,
@@ -645,6 +646,7 @@ Future<void> showSongMenu(
     ),
     quickEntries: [
       ?downloadEntry(context, hit),
+      ?usbCopyEntry(context, hit),
       ?sleepTimerEntry(context),
       ?hideEntry(context, hit),
       ...quickExtra,

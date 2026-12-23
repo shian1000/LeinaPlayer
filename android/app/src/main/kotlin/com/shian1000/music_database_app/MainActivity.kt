@@ -1,5 +1,6 @@
 package com.shian1000.music_database_app
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -52,6 +53,10 @@ class MainActivity : AudioServiceActivity() {
         if (ScheduledMusic.bridge?.messenger !== messenger) {
             ScheduledMusic.bridge = ScheduledMusicBridge(messenger, applicationContext)
         }
+        if (usb?.messenger !== messenger) {
+            usb?.dispose()
+            usb = UsbStorageBridge(messenger, applicationContext)
+        }
         if (screen?.messenger !== messenger) {
             screen = ScreenBridge(messenger)
         }
@@ -85,6 +90,16 @@ class MainActivity : AudioServiceActivity() {
     override fun onResume() {
         super.onResume()
         ScheduledMusic.visibleActivity = WeakReference(this)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == UsbStorageBridge.PICK_REQUEST) {
+            usb?.picked(resultCode, data)
+        } else {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -131,6 +146,10 @@ class MainActivity : AudioServiceActivity() {
         private var keepScreenOn = false
         private var shown: WeakReference<MainActivity>? = null
         private var links: LinksBridge? = null
+        private var usb: UsbStorageBridge? = null
+
+        /** The activity on the engine now, for what needs one (the system's folder picker). */
+        fun current(): Activity? = shown?.get()
 
         /**
          * Hands a video or track link to the Dart already running ("Odtwarzaj w tle"); false

@@ -780,6 +780,22 @@ class TrackPlayer {
     return videoId != null && youTubeLibrary.isPinned(_playableVideo(videoId));
   }
 
+  /// The file [download] kept for [hit]; `null` when it's not [isDownloaded] or the file is gone.
+  Future<File?> downloadedFile(SearchHit hit) async {
+    hit = _withRememberedVideo(hit);
+    if (hit.serverFile case final server?) {
+      if (await serverDownloads?.fileFor(server.id) case final file?) {
+        return file;
+      }
+    }
+    final videoId = hit.youtubeVideoId;
+    if (videoId == null || !youTubeLibrary.isPinned(_playableVideo(videoId))) {
+      return null;
+    }
+    final file = youTubeLibrary.cachedFileOf(_playableVideo(videoId));
+    return file != null && await file.exists() ? file : null;
+  }
+
   /// "Usuń z pobranych": a server file's copy is deleted, YouTube audio goes back to the cache.
   Future<void> removeDownload(SearchHit hit) async {
     hit = _withRememberedVideo(hit);

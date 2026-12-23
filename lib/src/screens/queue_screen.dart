@@ -204,17 +204,21 @@ class QueueScreen extends StatefulWidget {
         },
       ),
       ?SongSelectionAction.toPlaylist(context),
-      ?SongSelectionAction.toMood(context),
-      SongSelectionAction(
-        icon: Icons.more_vert,
-        label: l10n.queueScreenTickedMore,
-        onlyOne: true,
-        onPressed: (context, ticked) => showSongMenu(
-          context,
-          ticked.values.single,
-          idPrefix: 'Kolejka › Utwór › Menu (⋮)',
+      ?SongSelectionAction.download(context),
+      ?SongSelectionAction.toUsb(context),
+      ?SongSelectionAction.more([
+        ?SongSelectionAction.toMood(context),
+        SongSelectionAction(
+          icon: Icons.more_vert,
+          label: l10n.songSelectionSongMenu,
+          onlyOne: true,
+          onPressed: (context, ticked) => showSongMenu(
+            context,
+            ticked.values.single,
+            idPrefix: 'Kolejka › Utwór › Menu (⋮)',
+          ),
         ),
-      ),
+      ]),
     ];
   }
 

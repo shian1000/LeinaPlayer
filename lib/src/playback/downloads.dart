@@ -159,11 +159,13 @@ class Downloads extends ChangeNotifier {
         });
         _current = (key: key, progress: progress);
         notifyListeners();
-        await _notification.show(
-          done: done,
-          total: done + rows.length - (tried.length - 1 - done),
-          title: hit.title,
-        );
+        if (!_notificationHeld) {
+          await _notification.show(
+            done: done,
+            total: done + rows.length - (tried.length - 1 - done),
+            title: hit.title,
+          );
+        }
         var ok = false;
         try {
           ok =
@@ -194,7 +196,7 @@ class Downloads extends ChangeNotifier {
         notifyListeners();
       }
     } finally {
-      await _notification.hide();
+      if (!_notificationHeld) await _notification.hide();
       for (final waiting in _waiting.values) {
         if (!waiting.isCompleted) waiting.complete(false);
       }
@@ -203,6 +205,24 @@ class Downloads extends ChangeNotifier {
       _queued = const {};
       notifyListeners();
     }
+  }
+
+  bool _notificationHeld = false;
+
+  /// "Kopiuj na USB" downloads songs one by one between copies, under the same foreground service
+  /// with its own text: hiding it after each would leave the next without one, since Android 12+
+  /// won't start it again from the background.
+  void holdNotification() => _notificationHeld = true;
+  void releaseNotification() => _notificationHeld = false;
+
+  /// The file of [hit] that stays on the phone: its own or one "Pobierz" keeps, not audio only
+  /// cached from playing.
+  Future<File?> keptFileOf(SearchHit hit) async {
+    for (final own in hit.phoneFiles) {
+      final file = File(own.filePath);
+      if (await file.exists()) return file;
+    }
+    return _tracks.downloadedFile(hit);
   }
 
   /// The audio of [hit] the phone has apart from its own files — a downloaded server file or
