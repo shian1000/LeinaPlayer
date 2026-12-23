@@ -4026,6 +4026,149 @@ void main() {
       },
     );
 
+    test('old playlists of 2026-12-23: a pipe part after a radio station, "WIDEO", '
+        '" // ", "(Oficial)", a slogan, " . ", a lost letter', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE artists ADD COLUMN name_latin VARCHAR');
+      await db.execute('ALTER TABLE songs ADD COLUMN title_latin VARCHAR');
+      for (final (id, name, synonyms, latin) in [
+        (600, 'Frankie Goes to Hollywood', null, null),
+        (601, 'The Cure', null, null),
+        (602, 'Dawid Zły', null, null),
+        (603, 'Red Lips', null, null),
+        (604, 'Leszcze', null, null),
+        (605, 'Starfucker', 'STRFKR', null),
+        (606, 'WE BUTTER THE BREAD WITH BUTTER', null, null),
+        (607, 'Ola Bilińska', null, null),
+        (608, 'Retro Player One', null, null),
+        (609, 'Céu', null, null),
+        (610, 'Маргарыта Ляўчук', 'Margarita Levchuk', 'Marharyta Laŭčuk'),
+        (611, 'Nizkiz', null, null),
+        (612, 'Лявон Вольскі', null, 'Lavon Volski'),
+        (613, 'Андрэй Павук', null, null),
+        (614, 'Voo Voo', null, null),
+        (615, 'Other Band', null, null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+          'name_latin': latin,
+        });
+      }
+      for (final (id, title, artist, latin) in [
+        (700, 'Relax', 600, null),
+        (701, 'A Forest', 601, null),
+        (702, 'Wszëtce Lëdze', 602, null),
+        (703, 'Czarne i białe', 603, null),
+        (704, 'Ta dziewczyna', 604, null),
+        (705, 'Isabella of Castile', 605, null),
+        (706, 'N!CE', 606, null),
+        (707, 'A jingele, a mejdele', 607, null),
+        (708, 'Dead Air // Halloween 1998', 608, null),
+        (709, 'Malemolência', 609, null),
+        (710, 'Царыца Ночы (В.А.Моцарт)', 610, null),
+        (711, 'Палон', 612, 'Pałon'),
+        (712, 'ЗОРКА ВЕНЕРА', 610, null),
+        (713, 'Dzisiaj jest ładna pogoda', 614, null),
+        (714, 'Gdzie jest żona', 615, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'title_latin': latin,
+        });
+      }
+      await db.rawInsert(
+        'INSERT INTO additional_song_artists VALUES '
+        "(710, 611, 'main'), (711, 610, 'main'), (712, 613, 'main')",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+
+      const station = 'GTA: Vice City Stories - Wave 103';
+      expect(
+        video(
+          '$station | Frankie Goes to Hollywood - "Relax" (Poor quality)',
+          'GTA Soundtracks',
+        ),
+        700,
+      );
+      expect(
+        video('The Cure - A Forest | Frankie Goes to Hollywood - Relax', 'x'),
+        701,
+      );
+      expect(
+        video(
+          'Dawid Zły - Wszëtce Lëdze WIDEO | KaszubskiHipHop.pl',
+          'Dawid Zły',
+        ),
+        702,
+      );
+      expect(
+        video('RED LIPS - Czarne i białe ( official video ) NOWOŚĆ', 'x'),
+        703,
+      );
+      expect(
+        video('LESZCZE - Ta dziewczyna (orginal version)', 'berbecstudio'),
+        704,
+      );
+      expect(video('STRFKR // Isabella of Castile', 'STRFKR Music'), 705);
+      expect(
+        video(
+          'WE BUTTER THE BREAD WITH BUTTER - N!CE (2021) // Official Music '
+              'Video // AFM Records',
+          'AFM Records',
+        ),
+        706,
+      );
+      expect(
+        video('Ola Bilińska – A jingele, a mejdele // Berjozkele', 'x'),
+        707,
+      );
+      // Stored before " // " was read as a pipe.
+      expect(
+        catalog
+            .findByName(
+              title: 'A jingele, a mejdele // Berjozkele',
+              artist: 'Ola Bilińska',
+            )
+            ?.id,
+        707,
+      );
+      // music.db's own title holds the "//".
+      expect(video('Dead Air // Halloween 1998', 'Retro Player One'), 708);
+      expect(video('Malemolencia', 'Céu (Oficial)'), 709);
+      const slogan = 'Упершыню па-беларуску! Маргарыта Ляўчук feat. Nizkiz';
+      expect(video('$slogan - Царыца Ночы (В.А.Моцарт)', 'TuzinFM'), 710);
+      expect(
+        catalog
+            .findByName(title: 'Царыца Ночы (В.А.Моцарт)', artist: slogan)
+            ?.id,
+        710,
+      );
+      const soprano = 'Margarita Levchuk . Soprano';
+      expect(
+        video('PAŁON . Lavon Volski feat. Margarita Levchuk', soprano),
+        711,
+      );
+      expect(
+        video('ЗОРКА ВЕНЕРА . Маргарыта Ляўчук і Андрэй Павук', soprano),
+        712,
+      );
+      expect(video('Dzisiaj jest ?adna pogoda', 'Voo Voo - Topic'), 713);
+      // One letter only, the artist's own song, and a real question mark names no letter.
+      expect(video('Dzisiaj jest ?dna pogoda', 'Voo Voo - Topic'), isNull);
+      expect(video('Dzisiaj jest ?adna pogoda', 'Other Band'), isNull);
+      expect(video('Gdzie jest żon?', 'Other Band'), isNull);
+      expect(video('Gdzie jest żona?', 'Other Band'), 714);
+    });
+
     test('YouTube link: id, "N/A" annotation, or nothing stored', () async {
       await loadSample();
       CatalogSong song(String title) => catalog.search(title).first;

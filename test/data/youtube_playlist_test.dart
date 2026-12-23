@@ -2221,4 +2221,172 @@ void main() {
       ));
     });
   });
+
+  group('the old playlists of 2026-12-23', () {
+    const known = {
+      'Frankie Goes to Hollywood',
+      'Berlin',
+      'Clean Bandit',
+      'Daft Punk',
+      'Lavon Volski',
+      'Маргарыта Ляўчук',
+      'Андрэй Павук',
+      'Panic! At The Disco',
+      'Wham!',
+      'George Michael',
+      'Mariachi Vargas Oficial',
+    };
+    String? artistNamed(String name) {
+      for (final artist in known) {
+        if (normalizeForSearch(artist) == normalizeForSearch(name)) {
+          return artist;
+        }
+      }
+      return null;
+    }
+
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('a game\'s radio station before the pipe, the song after it', () {
+      expect(
+        p(
+          'GTA: Vice City Stories - Wave 103 | Frankie Goes to Hollywood - '
+              '"Relax" (Poor quality)',
+          'GTA Soundtracks',
+        ),
+        (artist: 'Frankie Goes to Hollywood', title: 'Relax (Poor quality)'),
+      );
+      // The first part's artist is known, on either side of the dash, or is the channel.
+      expect(p('Daft Punk - One More Time | Clean Bandit - Higher', 'x'), (
+        artist: 'Daft Punk',
+        title: 'One More Time',
+      ));
+      expect(p('One More Time - Daft Punk | Clean Bandit - Higher', 'x'), (
+        artist: 'Daft Punk',
+        title: 'One More Time',
+      ));
+      expect(p('Nobody - Song | Clean Bandit - Higher', 'Nobody Official'), (
+        artist: 'Nobody',
+        title: 'Song',
+      ));
+      expect(p('Nobody & Daft Punk - Song | Clean Bandit - Higher', 'x'), (
+        artist: 'Nobody & Daft Punk',
+        title: 'Song',
+      ));
+      // Nobody known after the pipe either.
+      expect(p('Some Game - Radio | Nobody - Higher', 'x'), (
+        artist: 'Some Game',
+        title: 'Radio',
+      ));
+    });
+
+    test('"WIDEO" / "NOWOŚĆ" at the end, "(orginal version)"', () {
+      expect(
+        p('Dawid Zły - Wszëtce Lëdze WIDEO | KaszubskiHipHop.pl', 'Dawid Zły'),
+        (artist: 'Dawid Zły', title: 'Wszëtce Lëdze'),
+      );
+      for (final word in ['NOWOŚĆ', 'nowość', 'wideo']) {
+        expect(p('RED LIPS - Czarne i białe ( official video ) $word', 'x'), (
+          artist: 'RED LIPS',
+          title: 'Czarne i białe',
+        ));
+      }
+      expect(
+        titlesToMatch('Ta dziewczyna (orginal version)'),
+        contains('Ta dziewczyna'),
+      );
+      expect(p('Band - Moje wideo', 'x').title, 'Moje wideo');
+      expect(p('Band - Piosenka (Live) wideo', 'x').title, contains('wideo'));
+      expect(p('Band - WIDEO', 'x').title, 'WIDEO');
+    });
+
+    test('" // " is a pipe', () {
+      expect(p('STRFKR // Isabella of Castile', 'STRFKR Music'), (
+        artist: 'STRFKR',
+        title: 'Isabella of Castile',
+      ));
+      expect(p('Daft Punk // One More Time', 'x'), (
+        artist: 'Daft Punk',
+        title: 'One More Time',
+      ));
+      expect(
+        p(
+          'WE BUTTER THE BREAD WITH BUTTER - N!CE (2021) // Official Music '
+              'Video // AFM Records',
+          'AFM Records',
+        ),
+        (artist: 'WE BUTTER THE BREAD WITH BUTTER', title: 'N!CE'),
+      );
+      expect(p('Ola Bilińska – A jingele, a mejdele // Berjozkele', 'x'), (
+        artist: 'Ola Bilińska',
+        title: 'A jingele, a mejdele',
+      ));
+      // Not where the cut would lose the artist or the title.
+      expect(p('Dead Air // Halloween 1998 - Daft Punk', 'x'), (
+        artist: 'Daft Punk',
+        title: 'Dead Air // Halloween 1998',
+      ));
+      expect(p('Daft Punk | Dead Air // Halloween 1998', 'x'), (
+        artist: 'Daft Punk',
+        title: 'Dead Air // Halloween 1998',
+      ));
+      // Only with spaces around it.
+      expect(p('Band - One//Two', 'x').title, 'One//Two');
+    });
+
+    test('a channel\'s "(Oficial)"', () {
+      for (final channel in [
+        'Céu (Oficial)',
+        'Céu [Official]',
+        'Céu Oficial',
+      ]) {
+        expect(p('Malemolencia', channel), (
+          artist: 'Céu',
+          title: 'Malemolencia',
+        ));
+      }
+      // The artist's name in music.db, and a word that only ends so.
+      expect(
+        p('Jarabe tapatío', 'Mariachi Vargas Oficial').artist,
+        'Mariachi Vargas Oficial',
+      );
+      expect(p('Song', 'Extraoficial').artist, 'Extraoficial');
+    });
+
+    test('a slogan before the artist', () {
+      expect(
+        p(
+          'Упершыню па-беларуску! Маргарыта Ляўчук feat. Nizkiz - Царыца Ночы '
+              '(В.А.Моцарт)',
+          'TuzinFM',
+        ),
+        (
+          artist: 'Маргарыта Ляўчук feat. Nizkiz',
+          title: 'Царыца Ночы (В.А.Моцарт)',
+        ),
+      );
+      expect(
+        p('Panic! At The Disco - Song', 'x').artist,
+        'Panic! At The Disco',
+      );
+      expect(withoutSlogan('Wham! George Michael', artistNamed), isNull);
+      expect(withoutSlogan('Wham! & George Michael', artistNamed), isNull);
+      expect(withoutSlogan('Nowość! Nobody', artistNamed), isNull);
+    });
+
+    test('" . " splits only beside a known artist', () {
+      const channel = 'Margarita Levchuk . Soprano';
+      expect(p('PAŁON . Lavon Volski feat. Margarita Levchuk', channel), (
+        artist: 'Lavon Volski feat. Margarita Levchuk',
+        title: 'PAŁON',
+      ));
+      expect(p('ЗОРКА ВЕНЕРА . Маргарыта Ляўчук і Андрэй Павук', channel), (
+        artist: 'Маргарыта Ляўчук і Андрэй Павук',
+        title: 'ЗОРКА ВЕНЕРА',
+      ));
+      expect(p('One . Two', 'x').title, 'One . Two');
+      expect(p('Daft Punk . One . Two', 'x').title, contains('One . Two'));
+    });
+  });
 }

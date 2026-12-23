@@ -352,7 +352,23 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    the one song with an exact title of two words and 12+ letters (`_byDistinctiveTitle`,
    "Ружовыя Акуляры" by "lyapisvideo"); a full album whose title's words are the video's but
    the artist's ("David Dean Burkhart Playlist | September 2021" — `_byFullAlbumWords`, video
-   title only: the stored title lost "September 2021" to the pipe). Left: "Lucky Star (Live)"
+   title only: the stored title lost "September 2021" to the pipe).
+   Eight old playlists (2026-12-23; 455 → 468 of 486 benchmark cases, wrong 2 → 1):
+   `_pipePartWithArtist` also takes the later "Artist - Title" part when the first part has a dash
+   but no known artist on either side of it, nor the channel's ("GTA: Vice City Stories - Wave
+   103 | Frankie Goes to Hollywood - "Relax"", which gave another song of that station; "Known
+   Artist - Song | Other Artist - X" stays the first one's); " // " is a pipe (`_doubleSlash`),
+   "`<channel's artist> | <title>`" reads like a known artist's (`_knownArtistPipe`), and
+   `findByVideoTitle` first tries the title with its "//" kept, for music.db's own "Dead Air //
+   Halloween 1998"; "WIDEO" / "NOWOŚĆ" at the end in capitals, or in any case after a junk
+   bracket (`_wordAfterJunk`) — never a lowercase "wideo" alone; "(orginal version)"; a channel's
+   "(Oficial)" / "Officiel" in brackets or after a space, unless music.db has the artist by the
+   channel's whole name only ("Mariachi Vargas Oficial", `_channelArtist`); a slogan before a
+   known artist (`withoutSlogan`, for stored artists too; "Panic! At The Disco" stays); " . " with
+   a known artist on exactly one side (`_splitSpacedDot`); a "?" before a letter as one lost
+   letter (`_byCensoredTitle`). Not done: "Performer - Song (Unknown Name Cover)" as the
+   performer's unmarked row — a fan's "Metallica - One (Drum Cover)" or "(<fan's name> Cover)"
+   reads the same and would name the original; MusicDatabase marks the row as a cover instead. Left: "Lucky Star (Live)"
    for a row not marked live (a live upload never names the studio row — MusicDatabase marked
    the row since), "Kto może mi to dać..." / "Kto może to dać" (a word more), Gorillaz's "Every
    Planet We Reach - Demon Days" (the album after a cut title) and "tonight" on "Release - Topic"

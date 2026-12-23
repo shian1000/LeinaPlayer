@@ -1383,6 +1383,9 @@ mixin _SongMatching on ChangeNotifier {
     }
     // '"Minsk-Mensk" - new video by N.R.M.', read before the parser knew it.
     if (withoutUploaderPhrase(artist) case final bare?) yield (title, bare);
+    if (withoutSlogan(artist, artistNamed) case final bare?) {
+      yield (title, withoutFeatCredits(bare) ?? bare);
+    }
     // "Группа КИНО" (the band's channel, playlist "Nowa rzeczywistość", 2026-12-19): the word
     // "band" before its name.
     if (_bandWord.firstMatch(artist.trim()) case final m? when !known) {
@@ -1730,18 +1733,23 @@ mixin _SongMatching on ChangeNotifier {
   /// several songs: the one censored at the same letters ("J_BIĘ TO WSZYSTKO", a file name's
   /// "_", beside "Jebię to wszystko"; playlist "Czornobajiwka", 2026-12-22), else none. By no
   /// [artist] (YouTube Music's "Release - Topic", which names none: "F**K PUTIN!"): the one song
-  /// of all censored at the same letters.
+  /// of all censored at the same letters. A "?" right before a letter is one letter an old upload
+  /// lost ("Dzisiaj jest ?adna pogoda" is Voo Voo's "Dzisiaj jest ładna pogoda", 2026-12-23),
+  /// only with an [artist].
   CatalogSong? _byCensoredTitle(String title, String? artist) {
-    if (!title.contains('*')) return null;
+    final lost = !title.contains('*');
+    if (lost && (artist == null || !title.contains(_lostLetter))) return null;
     final pattern = normalizeForSearch(
-      title.replaceAll('_', ' ').replaceAll(_censored, '_'),
+      title
+          .replaceAll('_', ' ')
+          .replaceAll(lost ? _lostLetter : _censored, '_'),
     );
     if (!pattern.contains('_') ||
         pattern.replaceAll(RegExp(r'[_\s]'), '').length < 3) {
       return null;
     }
     final censored = RegExp(
-      '^${pattern.split('_').map(RegExp.escape).join(r'[^ ]+')}\$',
+      '^${pattern.split('_').map(RegExp.escape).join(lost ? '[^ ]' : '[^ ]+')}\$',
     );
     final credits = [
       if (artist != null)
@@ -1764,6 +1772,7 @@ mixin _SongMatching on ChangeNotifier {
   }
 
   static final _censored = RegExp(r'\*+');
+  static final _lostLetter = RegExp(r'\?(?=\p{L})', unicode: true);
   static final _masks = RegExp('[*_]+');
 
   /// Whether [title] ("F__K PUTIN!" or "F**K PUTIN!") is censored where [pattern] ("f_k putin") is.
@@ -1992,6 +2001,14 @@ mixin _SongMatching on ChangeNotifier {
       artistNamed: artistNamed,
     );
     final readings = [
+      // "Dead Air // Halloween 1998": a title music.db has with its "//", before the part after
+      // it is cut as after a pipe.
+      if (videoTitle.contains('// '))
+        parseYouTubeTrack(
+          videoTitle.replaceAll('// ', '/ '),
+          channel,
+          artistNamed: artistNamed,
+        ),
       parsed,
       ...channelVideoReadings(videoTitle, channel, artistNamed),
       ?_quotedTitleOfArtist(videoTitle, parsed.artist),

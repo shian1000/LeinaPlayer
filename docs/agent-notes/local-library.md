@@ -57,7 +57,8 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   Rainych's cover of the same title isn't hers). Then the cores, also with spaces left out for
   eight letters or more (`_spacelessKey`: "rokenrol" is "rok en rol", same artist); a title
   censored with "*" (`_byCensoredTitle`: "hu***y" is "Hujozy" — each run one letter or more,
-  only the artist's own songs, three letters not censored, one song only); last, names an older
+  only the artist's own songs, three letters not censored, one song only; a "?" before a letter
+  is one lost letter, "?adna" is "ładna"); last, names an older
   import split at a title's dash (`_byJoinedNames`: "В Питере" — "пить" is Ленинград's "В Питере
   — пить"; the song's title must have the spaced dash, one song only, and an artist music.db
   knows must be credited by it). "〜", "～" and "/" between a title's parts are all a space once
