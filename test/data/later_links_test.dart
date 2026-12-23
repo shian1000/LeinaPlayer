@@ -269,5 +269,47 @@ void main() {
         );
       },
     );
+
+    test(
+      'songs marked by hand: in order, once each, links count too',
+      () async {
+        final ola = await store.addPerson('Ola');
+        final adam = await store.addPerson('Adam');
+        store.recommend(
+          url: 'https://youtu.be/aaaaaaaaaaa',
+          service: LinkService.youtube,
+          kind: 'Film z YouTube',
+          personId: ola,
+          at: DateTime(2026, 12, 1),
+        );
+        await later.load();
+        SearchHit song(String title, {String? video}) => SearchHit.youTubeOnly(
+          title: title,
+          artistLabel: 'Kino',
+          videoId: video,
+        );
+        final linked = song('Kukushka', video: 'aaaaaaaaaaa');
+        final songs = [
+          linked,
+          for (var i = 0; i < 40; i++) song('Song $i'),
+          song('Song 0'),
+        ];
+
+        expect(later.recommendedCounts(songs, (_) => null), {ola: 1});
+        await later.recommendSongs(ola, songs, (_) => null);
+        final sent = later.recommendationsOf(later.personById(ola)!);
+        expect(
+          [for (final r in sent) r.title],
+          [for (var i = 0; i < 40; i++) 'Song $i', null],
+        );
+        expect(sent.first.track!.artist, 'Kino');
+        expect(later.recommendedCounts(songs, (_) => null), {ola: 42});
+        expect(later.recommendersOf(song('Song 3'), (_) => null), hasLength(1));
+
+        await later.recommendSongs(adam, [linked], (_) => null);
+        await later.unrecommendSongs(ola, songs, (_) => null);
+        expect(later.recommendations.map((r) => r.personId), [adam]);
+      },
+    );
   });
 }

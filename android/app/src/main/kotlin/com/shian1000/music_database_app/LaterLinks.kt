@@ -9,7 +9,8 @@ import java.util.UUID
 /**
  * "Na później": links saved from [LinkChooserActivity] with the person who sent them, and the
  * friends' recommendations — every link the sheet was given with a person picked ("Od kogo"),
- * whatever it was opened in, and every link saved for later. Kept here rather than in Dart's
+ * whatever it was opened in, every link saved for later, and songs marked by hand in the app
+ * (those have no link: an empty `url` and a `track`). Kept here rather than in Dart's
  * local.db because the sheet saves without starting Flutter; Dart reads and changes them over
  * the links channel (`lib/src/data/later_links.dart`).
  */
@@ -176,10 +177,23 @@ object LaterLinks {
         write(context, RECOMMENDATIONS, recommendations)
     }
 
-    fun removeRecommendation(context: Context, id: String) {
+    /** Adds [items] (a JSON array of recommendations without an `id`): songs marked by hand. */
+    fun addRecommendations(context: Context, items: String) {
+        val added = JSONArray(items)
+        val recommendations = read(context, RECOMMENDATIONS)
+        for (i in 0 until added.length()) {
+            recommendations.add(
+                added.getJSONObject(i).put("id", UUID.randomUUID().toString()),
+            )
+        }
+        write(context, RECOMMENDATIONS, recommendations)
+    }
+
+    fun removeRecommendations(context: Context, ids: Collection<String>) {
+        val gone = ids.toSet()
         write(
             context, RECOMMENDATIONS,
-            read(context, RECOMMENDATIONS).filter { it.optString("id") != id },
+            read(context, RECOMMENDATIONS).filter { it.optString("id") !in gone },
         )
     }
 

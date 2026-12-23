@@ -24,6 +24,7 @@ import '../playback/track_player.dart';
 import '../theme.dart';
 import '../screens/feature_infos.dart';
 import 'feature_info.dart';
+import 'friend_picker.dart';
 import 'menu_sheet.dart';
 import 'mood_sheet.dart';
 import 'playing_bars.dart';
@@ -620,7 +621,7 @@ class SourceIcons extends StatelessWidget {
 
 /// The menu of a song — its ⋮, and a long press on its row outside a [SongSelectionArea]:
 /// "Dodaj do kolejki", "Odtwórz jako następny", "Dodaj do nastroju", "Dodaj do playlisty",
-/// "Zapisz na później", "Przejdź do albumu" (only when the song has one), "Przejdź do
+/// "Zapisz na później", "Polecone przez znajomego", "Przejdź do albumu" (only when the song has one), "Przejdź do
 /// wykonawców", "Udostępnij", "Wyświetl informacje o utworze". [extra] entries (e.g. "Usuń z tej
 /// playlisty") go after the queue ones.
 /// "Przejdź do radia utworu" (music.db songs). "Pobierz utwór", "Wyłącznik czasowy" and
@@ -674,6 +675,7 @@ Future<void> showSongMenu(
                 l10n.songTileSaveForLater,
                 onTap: () => saved.toggle(hit),
               ),
+      ?recommendedBySubmenuEntry(context, [hit]),
       if (hit.album case final album? when album.isNotEmpty)
         MenuSheetEntry(
           Icons.album_outlined,

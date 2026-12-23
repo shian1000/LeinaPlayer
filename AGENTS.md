@@ -213,7 +213,8 @@ saves it for later with the person who sent it (Ja › Na później,
 `later_links.dart`; kept natively in `LaterLinks.kt`, synced with the account from Dart — ADR 0013); its "Od kogo" row names the friend who sent it, prefilled with the one picked in the last 15
 minutes — the link's `si=` / `is=` change on every share, so the sender can't be read from it —
 and whatever it's opened in becomes their recommendation: Ja › Znajomi, "Polecili" in
-Informacje o utworze — `friends_screen.dart`, `Recommendation`; phone only for now, to sync like
+Informacje o utworze — `friends_screen.dart`, `Recommendation`; songs ticked in a list are marked
+as theirs by hand with "Od znajomego", `widgets/friend_picker.dart`; phone only for now, to sync like
 playlists later).
 
 ## Read order

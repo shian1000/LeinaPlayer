@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
+import 'package:music_database_app/src/data/later_links.dart';
 import 'package:music_database_app/src/data/library_folders.dart';
 import 'package:music_database_app/src/data/local_library.dart';
 import 'package:music_database_app/src/data/outbox.dart';
@@ -25,6 +26,7 @@ import 'package:music_database_app/src/playback/track_player.dart';
 import 'package:music_database_app/src/data/song_list_file.dart';
 import 'package:music_database_app/src/data/song_list_import.dart';
 import 'package:music_database_app/src/data/song_list_parser.dart';
+import 'package:music_database_app/src/screens/friends_screen.dart';
 import 'package:music_database_app/src/screens/library_screen.dart';
 import 'package:music_database_app/src/screens/song_list_import_screen.dart';
 import 'package:music_database_app/src/screens/song_search_screen.dart';
@@ -96,9 +98,11 @@ void main() {
   late LikedSongs liked;
   late PlaylistBookmarks bookmarks;
   late Outbox outbox;
+  late LaterLinks later;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    later = LaterLinks(MemoryLaterStore());
     fetched = [];
     youTubeApi = FakeYouTubeApi();
     youTubeAccount = YouTubeAccount(
@@ -109,6 +113,7 @@ void main() {
   });
 
   tearDown(() async {
+    later.dispose();
     outbox.dispose();
     bookmarks.dispose();
     queue.dispose();
@@ -270,9 +275,14 @@ void main() {
                                 notifier: bookmarks,
                                 child: OutboxScope(
                                   notifier: outbox,
-                                  child: MaterialApp(
-                                    theme: buildAppTheme(dummifyTheme),
-                                    home: const Scaffold(body: LibraryScreen()),
+                                  child: LaterLinksScope(
+                                    notifier: later,
+                                    child: MaterialApp(
+                                      theme: buildAppTheme(dummifyTheme),
+                                      home: const Scaffold(
+                                        body: LibraryScreen(),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -757,6 +767,73 @@ void main() {
       final tracks = await tester.runAsync(() => playlists.tracks(made.id));
       // In the order they were ticked.
       expect([for (final t in tracks!) t.title], ['Utwór', 'Małomiasteczkowy']);
+    },
+  );
+
+  testLibrary(
+    'a whole playlist is marked as recommended by a friend, and unmarked',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpLibrary(tester, before: importDoAuta);
+      await tester.tap(find.text('Do auta'));
+      await settle(tester, until: find.text('Utwór'));
+
+      Future<void> tickAll() async {
+        // The last note covers the bar until it goes.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await tester.longPress(find.text('Małomiasteczkowy'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Wszystkie'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Od znajomego'));
+        await tester.pumpAndSettle();
+      }
+
+      await tickAll();
+      await tester.tap(find.text('Nowa osoba'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Ola');
+      await tester.tap(find.text('Zapisz'));
+      await tester.pumpAndSettle();
+      expect(find.text('Oznaczono jako polecone, od: Ola'), findsOneWidget);
+      final ola = later.people.single;
+      expect(
+        [for (final r in later.recommendationsOf(ola)) r.title],
+        ['Małomiasteczkowy', 'Utwór'],
+      );
+
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).last,
+      );
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => FriendScreen(personId: ola.id),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SongTile), findsNWidgets(2));
+      await tester.drag(find.text('Utwór'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(later.recommendations.single.title, 'Małomiasteczkowy');
+      navigator.pop();
+      await tester.pumpAndSettle();
+
+      await tickAll();
+      expect(find.text('już oznaczone: 1 z 2'), findsOneWidget);
+      await tester.tap(find.text('Ola'));
+      await tester.pumpAndSettle();
+      expect(later.recommendations, hasLength(2));
+
+      await tickAll();
+      await tester.tap(find.text('Ola'));
+      await tester.pumpAndSettle();
+      expect(find.text('Usunięto z poleceń, od: Ola'), findsOneWidget);
+      expect(later.recommendations, isEmpty);
     },
   );
 

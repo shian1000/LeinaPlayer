@@ -15,6 +15,7 @@ import 'song_catalog.dart';
 import 'source_settings.dart';
 import 'spotify_playlist.dart';
 import 'text_normalizer.dart';
+import 'track_ref.dart';
 import 'video_link.dart';
 import 'youtube_library.dart';
 import 'youtube_search.dart';
@@ -94,8 +95,9 @@ class LaterLink {
 }
 
 /// A link a friend sent: given to the link sheet with them picked in "Od kogo", whatever it
-/// was opened in, or saved for later from them (Ja › Znajomi). Kept natively with the links
-/// saved for later (`LaterLinks.kt`); phone only for now.
+/// was opened in, or saved for later from them (Ja › Znajomi) — or a song marked by hand as
+/// theirs, with no link ([track]). Kept natively with the links saved for later
+/// (`LaterLinks.kt`); phone only for now.
 class Recommendation {
   Recommendation({
     required this.id,
@@ -108,6 +110,7 @@ class Recommendation {
     this.title,
     this.artist,
     this.songId,
+    this.track,
   });
 
   factory Recommendation.fromJson(Map<String, Object?> json) => Recommendation(
@@ -124,9 +127,17 @@ class Recommendation {
     title: json['title'] as String?,
     artist: json['artist'] as String?,
     songId: (json['songId'] as num?)?.toInt(),
+    track: switch (json['track']) {
+      final String track => TrackRef.fromJson(
+        jsonDecode(track) as Map<String, Object?>,
+      ),
+      _ => null,
+    },
   );
 
   final String id;
+
+  /// Empty for a song marked by hand ([track]).
   final String url;
   final LinkService service;
 
@@ -146,8 +157,23 @@ class Recommendation {
   /// [SongCatalog.current]); `null` when it isn't one or not known yet.
   final int? songId;
 
+  /// The song marked by hand as recommended ([LaterLinks.recommendSongs]); `null` for a link.
+  final TrackRef? track;
+
+  /// Every video and Spotify track known to be the song.
+  late final Set<String> mediaIds = {
+    ?mediaId,
+    ?track?.videoId,
+    ?track?.playlistVideoId,
+    ?track?.spotifyTrackId,
+  };
+
+  late final String? _nameKey = title == null
+      ? null
+      : normalizeForSearch('$title ${artist ?? ''}');
+
   /// The video's id or the Spotify track's, read from [url]; `null` for anything else.
-  String? get mediaId => switch (service) {
+  late final String? mediaId = switch (service) {
     LinkService.youtube => switch (parseYouTubeLink(url)) {
       YouTubeVideoLink(:final videoId) => videoId,
       _ => null,
@@ -188,7 +214,10 @@ abstract class LaterStore {
 
   /// [fields] as JSON values; `null` clears one.
   Future<void> updateRecommendation(String id, Map<String, Object?> fields);
-  Future<void> removeRecommendation(String id);
+
+  /// Stores new recommendations (JSON values, without an `id`), all at once.
+  Future<void> addRecommendations(List<Map<String, Object?>> items);
+  Future<void> removeRecommendations(List<String> ids);
 }
 
 /// `LaterLinks.kt` behind the links channel.
@@ -245,8 +274,12 @@ class ChannelLaterStore implements LaterStore {
       });
 
   @override
-  Future<void> removeRecommendation(String id) =>
-      _channel.invokeMethod<void>('removeRecommendation', {'id': id});
+  Future<void> addRecommendations(List<Map<String, Object?>> items) => _channel
+      .invokeMethod<void>('addRecommendations', {'items': jsonEncode(items)});
+
+  @override
+  Future<void> removeRecommendations(List<String> ids) =>
+      _channel.invokeMethod<void>('removeRecommendations', {'ids': ids});
 }
 
 /// Kept in memory only: off Android (nothing saves there) and in tests ([save] stands in for
@@ -418,8 +451,63 @@ class MemoryLaterStore implements LaterStore {
   }
 
   @override
-  Future<void> removeRecommendation(String id) async =>
-      _recommendations.removeWhere((r) => r['id'] == id);
+  Future<void> addRecommendations(List<Map<String, Object?>> items) async {
+    for (final item in items) {
+      _recommendations.add({...item, 'id': 'r${_next++}'});
+    }
+  }
+
+  @override
+  Future<void> removeRecommendations(List<String> ids) async =>
+      _recommendations.removeWhere((r) => ids.contains(r['id']));
+}
+
+/// Finds the recommendations that are a given song, for many songs at once (a whole playlist).
+class _RecommendationIndex {
+  _RecommendationIndex(this._all, CatalogSong? Function(int id) current) {
+    for (final r in _all) {
+      if (r.songId case final id?) {
+        if (current(id) case final song?) (_bySong[song.id] ??= []).add(r);
+      }
+      for (final id in r.mediaIds) {
+        (_byMedia[id] ??= []).add(r);
+      }
+      if (r._nameKey case final name?) (_byName[name] ??= []).add(r);
+    }
+  }
+
+  final List<Recommendation> _all;
+  final _bySong = <int, List<Recommendation>>{};
+  final _byMedia = <String, List<Recommendation>>{};
+  final _byName = <String, List<Recommendation>>{};
+
+  /// Newest first. A recommendation known to be a music.db song is compared
+  /// with music.db songs by that alone; names tell only what music.db doesn't have, or a song
+  /// marked by hand before music.db had it.
+  List<Recommendation> of(SearchHit hit) {
+    if (_all.isEmpty) return const [];
+    final mainSong = hit.mainSong;
+    final media = {
+      ?hit.phoneMatch,
+      ?hit.playlistVideoId,
+      ?hit.spotifyTrackId,
+      ?mainSong?.fromMusicDb.youtubeVideoId?.trim(),
+      ?mainSong?.spotifyTrackId,
+    };
+    final name = normalizeForSearch('${hit.title} ${hit.artistLabel}');
+    final found = {
+      ...?_bySong[mainSong?.id],
+      for (final id in media)
+        for (final r in _byMedia[id] ?? const <Recommendation>[])
+          if (mainSong == null || r.songId == null) r,
+      for (final r in _byName[name] ?? const <Recommendation>[])
+        if (mainSong == null || (r.songId == null && r.track != null)) r,
+    };
+    return found.length < 2
+        ? [...found]
+        : (found.toList()
+            ..sort((a, b) => b.receivedAt.compareTo(a.receivedAt)));
+  }
 }
 
 /// "Na później" (Ja › Na później): links people sent, saved from the link sheet. Re-read
@@ -483,27 +571,10 @@ class LaterLinks extends ItemSync {
     SearchHit hit,
     CatalogSong? Function(int id) current,
   ) {
-    final mainSong = hit.mainSong;
-    final ids = {
-      ?hit.phoneMatch,
-      ?hit.playlistVideoId,
-      ?hit.spotifyTrackId,
-      ?mainSong?.fromMusicDb.youtubeVideoId?.trim(),
-      ?mainSong?.spotifyTrackId,
-    };
-    final name = normalizeForSearch('${hit.title} ${hit.artistLabel}');
     final found = <({LaterPerson person, DateTime at})>[];
-    for (final r in _recommendations) {
+    for (final r in _RecommendationIndex(_recommendations, current).of(hit)) {
       final person = personById(r.personId);
-      if (person == null) continue;
-      final songId = r.songId;
-      final same = mainSong != null && songId != null
-          ? current(songId)?.id == mainSong.id
-          : (r.mediaId != null && ids.contains(r.mediaId)) ||
-                (mainSong == null &&
-                    r.title != null &&
-                    normalizeForSearch('${r.title} ${r.artist ?? ''}') == name);
-      if (same && !found.any((f) => f.person.id == person.id)) {
+      if (person != null && !found.any((f) => f.person.id == person.id)) {
         found.add((person: person, at: r.receivedAt));
       }
     }
@@ -610,7 +681,78 @@ class LaterLinks extends ItemSync {
   }
 
   Future<void> removeRecommendation(Recommendation recommendation) async {
-    await _store.removeRecommendation(recommendation.id);
+    await _store.removeRecommendations([recommendation.id]);
+    await load();
+  }
+
+  /// How many of [hits] each person recommended, by their id.
+  Map<String, int> recommendedCounts(
+    List<SearchHit> hits,
+    CatalogSong? Function(int id) current,
+  ) {
+    final index = _RecommendationIndex(_recommendations, current);
+    final counts = <String, int>{};
+    for (final hit in hits) {
+      for (final id in {for (final r in index.of(hit)) r.personId}) {
+        counts[id] = (counts[id] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  /// Marks [hits] by hand as recommended by [personId] ("Od znajomego"), leaving out those
+  /// already theirs. Unlike a link, it doesn't make them the person the link sheet suggests.
+  Future<void> recommendSongs(
+    String personId,
+    List<SearchHit> hits,
+    CatalogSong? Function(int id) current,
+  ) async {
+    final index = _RecommendationIndex([
+      for (final r in _recommendations)
+        if (r.personId == personId) r,
+    ], current);
+    final now = _now().millisecondsSinceEpoch;
+    final seen = <Object>{};
+    final items = <Map<String, Object?>>[];
+    for (final hit in hits) {
+      final key =
+          hit.mainSong?.id ??
+          hit.youtubeVideoId ??
+          normalizeForSearch('${hit.title} ${hit.artistLabel}');
+      if (index.of(hit).isNotEmpty || !seen.add(key)) continue;
+      items.add({
+        'url': '',
+        'service': LinkService.youtube.name,
+        'kind': '',
+        'personId': personId,
+        // A millisecond apart, so that newest first keeps their order.
+        'receivedAt': now - items.length,
+        'title': hit.title,
+        'artist': hit.artistLabel,
+        'songId': ?hit.mainSong?.id,
+        // As text: the native side only stores it.
+        'track': jsonEncode(TrackRef.of(hit).toJson()),
+      });
+    }
+    if (items.isEmpty) return;
+    await _store.addRecommendations(items);
+    await load();
+  }
+
+  /// Takes [hits] out of what [personId] recommended, links included.
+  Future<void> unrecommendSongs(
+    String personId,
+    List<SearchHit> hits,
+    CatalogSong? Function(int id) current,
+  ) async {
+    final index = _RecommendationIndex(_recommendations, current);
+    final ids = {
+      for (final hit in hits)
+        for (final r in index.of(hit))
+          if (r.personId == personId) r.id,
+    };
+    if (ids.isEmpty) return;
+    await _store.removeRecommendations([...ids]);
     await load();
   }
 

@@ -409,7 +409,10 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
   everything from them, asks first). A recommendation is a link given to the "Otwórz w…" sheet
   with someone picked in its "Od kogo" row (also on "Jak odtworzyć?"; whatever it was opened in) or saved for later from
   them (`Recommendation`, natively in `LaterLinks.kt` — phone only for now; links saved before
-  became ones once). Tap a person **→ their recommendations** (`FriendScreen`; name copies on a long
+  became ones once), or a song marked by hand: "Od znajomego" for ticked songs (a whole playlist:
+  "Wszystkie") or the song menu's "Polecone przez znajomego ›" (`friend_picker.dart`). Those have
+  no link and are song rows here (tap plays, the song menu with "Usuń z poleceń", the usual
+  swipes). Tap a person **→ their recommendations** (`FriendScreen`; name copies on a long
   press, ⋮ = the person's menu): rows newest first (service icon, title and artist looked up once
   when first shown and kept — a parser fix doesn't reach them —, else the kind; date). Tap opens it like a link given to the app; ⋮ / long press:
   Otwórz w Leina Player, Dodaj do kolejki, Odtwórz jako następny, Otwórz w aplikacji
@@ -1029,6 +1032,7 @@ value its own way ("Skopiowano do schowka.").
     <pozycja>`: Dodaj do kolejki (**implemented**), Odtwórz jako następny (**implemented**),
     Dodaj do playlisty (**implemented → sheet "Dodaj do playlisty"** below), Dodaj do nastroju
     (**implemented → sheet "Dodaj do nastroju"** below), Zapisz na później / Usuń z „Na później” (**implemented**),
+    Polecone przez znajomego › (**implemented**: the choices of "Kto polecił?", see Ticking songs),
     Przejdź do albumu (**implemented**: the album's songs in a song list, a full album of it
     first — `openAlbumSongs`, by the song's `songs.album_id` when it has one, else by name; left
     out for songs with no album; its ⋮: Dodaj do kolejki, Odtwórz jako następny, Udostępnij →
@@ -1077,7 +1081,10 @@ value its own way ("Skopiowano do schowka.").
     song row** ticks it and starts ticking — taps then tick / untick instead of playing, the ⋮
     and the swipe go away, and a bar under the list shows "Zaznaczono: N", ✕, "Wszystkie" /
     "Odznacz" (playlists and moods) and Do kolejki, Jako następne, Do playlisty
-    (→ "Dodaj do playlisty"), Do nastroju (→ "Nastrój dla wszystkich utworów"); songs go in the
+    (→ "Dodaj do playlisty"), Do nastroju (→ "Nastrój dla wszystkich utworów"), Od znajomego
+    (→ "Kto polecił?": Nowa osoba, then every friend, "już oznaczone: N z M", ✓ on those who
+    recommended all of them — tapped, it takes the songs out of their recommendations, links
+    included —; not in Kolejka's bar); songs go in the
     order they were ticked. Back (and ✕) unticks everything first. In search the ticks stay
     while the query changes. A list may give the bar buttons of its own
     (`SongSelectionArea.actions`, `SongSelectionAction`; Kolejka — see there).

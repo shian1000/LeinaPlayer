@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/combined_search.dart';
+import '../data/later_links.dart';
 import '../data/moods.dart';
 import '../data/playlist_library.dart';
 import '../theme.dart';
+import 'friend_picker.dart';
 import 'mood_sheet.dart';
 import 'playlist_picker.dart';
 import 'scrolling_text.dart';
@@ -94,7 +96,7 @@ class SongSelectionAction {
   /// Works on one song: greyed out while more are ticked.
   final bool onlyOne;
 
-  /// What any song list offers: queue, play next, playlist, mood.
+  /// What any song list offers: queue, play next, playlist, mood, a friend.
   static List<SongSelectionAction> defaults(BuildContext context) => [
     SongSelectionAction(
       icon: Icons.queue_music,
@@ -110,6 +112,7 @@ class SongSelectionAction {
     ),
     ?toPlaylist(context),
     ?toMood(context),
+    ?fromFriend(context),
   ];
 
   /// "Do playlisty"; `null` without Biblioteka's playlists.
@@ -134,11 +137,22 @@ class SongSelectionAction {
             ...ticked.values,
           ], title: l10n.songsCount(ticked.length)),
         );
+
+  /// "Od znajomego": marks the songs as recommended by a friend; `null` without Znajomi.
+  static SongSelectionAction? fromFriend(BuildContext context) =>
+      LaterLinksScope.maybeOf(context) == null
+      ? null
+      : SongSelectionAction(
+          icon: Icons.people_outline,
+          label: l10n.songSelectionFromFriend,
+          onPressed: (context, ticked) =>
+              showRecommendedBySheet(context, [...ticked.values]),
+        );
 }
 
 /// Lets the [SongTile]s in [child] be ticked: a long press on one starts it, and while any is
 /// ticked a bar under the list offers what can be done to all of them ([actions]; queue,
-/// playlist, mood by default). Back unticks them all before leaving the screen.
+/// playlist, mood, a friend by default). Back unticks them all before leaving the screen.
 class SongSelectionArea extends StatefulWidget {
   const SongSelectionArea({
     super.key,

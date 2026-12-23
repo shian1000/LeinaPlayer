@@ -10,6 +10,7 @@ import '../data/playlist_library.dart';
 import '../data/song_catalog.dart';
 import '../data/source_settings.dart';
 import '../data/text_normalizer.dart';
+import '../data/track_ref.dart';
 import '../data/youtube_library.dart';
 import '../data/youtube_search.dart';
 import '../l10n.dart';
@@ -17,6 +18,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/scrolling_text.dart';
+import '../widgets/song_names.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/swipe_actions.dart';
 import '../widgets/themed_icon.dart';
@@ -99,8 +101,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
   );
 }
 
-/// One friend's recommendations, newest first: opened, queued or removed like "Na później"'s
-/// links.
+/// One friend's recommendations, newest first: links opened, queued or removed like "Na
+/// później"'s, and songs marked by hand as theirs, which are song rows like anywhere else.
 class FriendScreen extends StatefulWidget {
   const FriendScreen({super.key, required this.personId, this.onOpen});
 
@@ -199,55 +201,102 @@ class _FriendScreenState extends State<FriendScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
-        children: [
-          if (sent.isEmpty)
-            Padding(
+      body: sent.isEmpty
+          ? Padding(
               padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
               child: Text(
                 l10n.laterLinksScreenNothingFromPerson,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: palette.textSecondary),
               ),
+            )
+          // Built as scrolled to: a whole playlist may be marked as theirs.
+          : ListView.builder(
+              padding: const EdgeInsets.only(bottom: 24),
+              itemCount: sent.length,
+              itemBuilder: (context, i) => switch (sent[i].track) {
+                final track? => _songRow(sent[i], track),
+                null => _linkRow(sent[i], swipeNext),
+              },
             ),
-          for (final item in sent)
-            SwipeActions(
-              key: ValueKey(item.id),
-              right: SwipeAction(
-                icon: swipeNext ? Icons.playlist_play : Icons.queue_music,
-                label: swipeNext ? l10n.commonPlayNext : l10n.commonAddToQueue,
-                onTriggered: () => _queue(item, next: swipeNext),
-              ),
-              left: removeSwipe(
-                context,
-                l10n.friendsScreenRemove,
-                () => _remove(item),
-              ),
-              child: ListTile(
-                contentPadding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
-                leading: LinkServiceIcon(service: item.service),
-                title: ScrollingText(
-                  item.title ?? item.kind,
-                  style: const TextStyle(fontSize: AppFontSize.listTitle),
-                ),
-                subtitle: ScrollingText(
-                  [
-                    ?item.artist,
-                    laterDateLabel(item.receivedAt, DateTime.now()),
-                  ].join(' • '),
-                ),
-                trailing: IconButton(
-                  tooltip: l10n.laterLinksScreenLinkMenu,
-                  icon: const ThemedIcon(Icons.more_vert),
-                  onPressed: () => _menu(item),
-                ),
-                onTap: () => _open(item),
-                onLongPress: () => _menu(item),
-              ),
-            ),
-        ],
+    );
+  }
+
+  Widget _linkRow(Recommendation item, bool swipeNext) => SwipeActions(
+    key: ValueKey(item.id),
+    right: SwipeAction(
+      icon: swipeNext ? Icons.playlist_play : Icons.queue_music,
+      label: swipeNext ? l10n.commonPlayNext : l10n.commonAddToQueue,
+      onTriggered: () => _queue(item, next: swipeNext),
+    ),
+    left: removeSwipe(context, l10n.friendsScreenRemove, () => _remove(item)),
+    child: ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
+      leading: LinkServiceIcon(service: item.service),
+      title: ScrollingText(
+        item.title ?? item.kind,
+        style: const TextStyle(fontSize: AppFontSize.listTitle),
       ),
+      subtitle: ScrollingText(
+        [
+          ?item.artist,
+          laterDateLabel(item.receivedAt, DateTime.now()),
+        ].join(' • '),
+      ),
+      trailing: IconButton(
+        tooltip: l10n.laterLinksScreenLinkMenu,
+        icon: const ThemedIcon(Icons.more_vert),
+        onPressed: () => _menu(item),
+      ),
+      onTap: () => _open(item),
+      onLongPress: () => _menu(item),
+    ),
+  );
+
+  Widget _songRow(Recommendation item, TrackRef track) {
+    final catalog = SongCatalogScope.of(context);
+    final songId = item.songId;
+    final hit = resolveTrack(
+      TrackRef(
+        title: track.title,
+        artist: track.artist,
+        mainDbId: songId == null ? null : catalog.current(songId)?.id,
+        filePath: track.filePath,
+        videoId: track.videoId,
+        playlistVideoId: track.playlistVideoId,
+        spotifyTrackId: track.spotifyTrackId,
+      ),
+      catalog,
+      LocalLibraryScope.of(context),
+      YouTubeLibraryScope.of(context),
+    );
+    void menu() => showSongMenu(
+      context,
+      hit,
+      idPrefix: '$_id › Utwór › Menu (⋮)',
+      extra: [
+        MenuSheetEntry(
+          Icons.delete_outline,
+          l10n.friendsScreenRemove,
+          onTap: () => _remove(item),
+        ),
+      ],
+    );
+    return SongTile(
+      key: ValueKey(item.id),
+      hit: hit,
+      subtitle: [
+        hit.shownArtist(context),
+        laterDateLabel(item.receivedAt, DateTime.now()),
+      ].join(' • '),
+      trailing: IconButton(
+        tooltip: l10n.commonSongMenu,
+        icon: const ThemedIcon(Icons.more_vert),
+        onPressed: menu,
+      ),
+      onLongPress: menu,
+      onSwipeRemove: () => _remove(item),
+      swipeRemoveLabel: l10n.friendsScreenRemove,
     );
   }
 
