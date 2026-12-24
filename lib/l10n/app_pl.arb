@@ -2088,23 +2088,65 @@
     }
   },
   "moodSheetAddToMood": "Dodaj do nastroju",
-  "moodSheetFilterTitle": "Filtr nastrojów",
-  "moodSheetFilterSubtitle": "Kolejka pomija i ukrywa utwory spoza zaznaczonych nastrojów.",
-  "moodSheetUntagged": "Utwory bez nastroju",
-  "moodSheetUntaggedSubtitle": "Też utwory spoza bazy danych MusicDatabase",
   "moodSheetYourMoods": "Twoje nastroje",
   "moodSheetGlobalMoods": "Globalne",
   "@moodSheetGlobalMoods": {
     "description": "Section of global moods"
   },
-  "moodSheetAddedOutside": "Utwór dodany spoza filtra",
-  "@moodSheetAddedOutside": {
+  "queueFilterTitle": "Filtr kolejki",
+  "queueFilterSubtitle": "Zaznacz, co ma grać",
+  "queueFilterWillPlay": "{total, plural, =1{Zagra {shown} z 1 następnego utworu} other{Zagra {shown} z {total} następnych utworów}}",
+  "@queueFilterWillPlay": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "queueFilterNonePlay": "Nic nie pasuje: muzyka się zatrzyma",
+  "queueFilterNothingToCome": "Brak następnych utworów",
+  "queueFilterClear": "Wyczyść",
+  "queueFilterLiked": "Polubione",
+  "queueFilterOffline": "Dostępne offline",
+  "queueFilterYears": "Lata",
+  "queueFilterGenres": "Gatunek",
+  "queueFilterLanguages": "Język",
+  "queueFilterMoods": "Nastroje",
+  "queueFilterNoYear": "Bez roku",
+  "queueFilterNoGenre": "Bez gatunku",
+  "queueFilterNoLanguage": "Nieznany język",
+  "queueFilterNoMood": "Bez nastroju",
+  "queueFilterCount": "{name} ({count})",
+  "@queueFilterCount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueFilterMore": "Więcej ({count})",
+  "@queueFilterMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueFilterLess": "Mniej",
+  "queueFilterAddedOutside": "Utwór dodany spoza filtra",
+  "@queueFilterAddedOutside": {
     "description": "Section: what happens when a song outside the filter is added to the queue"
   },
-  "moodSheetTurnOffFilter": "Wyłącz filtr",
-  "moodSheetTurnOffFilterSubtitle": "Odznacza wszystko — kolejka gra jak bez filtra",
-  "moodSheetSkipSong": "Pomiń utwór",
-  "moodSheetSkipSongSubtitle": "Trafia do kolejki, ale jest ukryty i pomijany",
+  "queueFilterTurnOffFilter": "Wyłącz filtr",
+  "queueFilterTurnOffFilterSubtitle": "Odznacza wszystko — kolejka gra jak bez filtra",
+  "queueFilterSkipSong": "Pomiń utwór",
+  "queueFilterSkipSongSubtitle": "Trafia do kolejki, ale jest ukryty i pomijany",
   "moodSheetNewMood": "Nowy nastrój",
   "moodSheetNewMoodHint": "Nazwa, np. Siłownia",
   "moodSheetMoodForAll": "Nastrój dla wszystkich utworów",
@@ -2223,8 +2265,8 @@
   "nowPlayingStopAfterSong": "Zatrzymaj po tym utworze",
   "nowPlayingStopAfterSongNote": "Zatrzymam po tym utworze",
   "commonOpenInYouTube": "Otwórz w YouTube",
-  "nowPlayingMoodFilterOn": "Filtr nastrojów: wł.",
-  "nowPlayingMoodFilterOff": "Filtr nastrojów: wył.",
+  "nowPlayingQueueFilterOn": "Filtr kolejki: wł.",
+  "nowPlayingQueueFilterOff": "Filtr kolejki: wył.",
   "nowPlayingQueue": "Kolejka",
   "nowPlayingMenu": "Menu odtwarzacza (⋮)",
   "nowPlayingLyrics": "Tekst",
@@ -3162,7 +3204,7 @@
   "queueScreenAllVisibleSongs": "Kolejka: wszystkie widoczne utwory",
   "queueScreenPrevious": "Poprzednie",
   "queueScreenNothingPlaying": "Nic nie jest odtwarzane",
-  "queueScreenEndFiltered": "Po tym utworze nic więcej nie zagra: filtr nastrojów pomija resztę kolejki.",
+  "queueScreenEndFiltered": "Po tym utworze nic więcej nie zagra: filtr pomija resztę kolejki.",
   "queueScreenEnd": "Po tym utworze nic więcej nie zagra. Dodaj coś przez „Dodaj do kolejki” w menu utworu albo przeciągając utwór w prawo.",
   "queueScreenRemovedCount": "Usunięto z kolejki: {count} utw.",
   "@queueScreenRemovedCount": {
@@ -3210,8 +3252,8 @@
       }
     }
   },
-  "queueScreenMoodsOn": "Nastroje: wł.",
-  "queueScreenMoodsOff": "Nastroje: wył.",
+  "queueScreenFilterOn": "Filtr: wł.",
+  "queueScreenFilterOff": "Filtr: wył.",
   "queueScreenRemoved": "Usunięto z kolejki: „{title}”",
   "@queueScreenRemoved": {
     "placeholders": {
@@ -4137,12 +4179,12 @@
   "@songTileFullAlbum": {
     "description": "Marks a song row that is a whole album in one recording"
   },
-  "songTileFilterOneTurnedOff": "Utwór dodany do kolejki jest poza filtrami nastroju: wyłączam filtr",
-  "songTileFilterOneSkipped": "Utwór dodany do kolejki jest poza filtrami nastroju: będzie pominięty",
-  "songTileFilterAllTurnedOff": "Utwory dodane do kolejki są poza filtrami nastroju: wyłączam filtr",
-  "songTileFilterAllSkipped": "Utwory dodane do kolejki są poza filtrami nastroju: będą pominięte",
-  "songTileFilterSomeTurnedOff": "Część utworów dodanych do kolejki jest poza filtrami nastroju: wyłączam filtr",
-  "songTileFilterSomeSkipped": "Część utworów dodanych do kolejki jest poza filtrami nastroju: będą pominięte",
+  "songTileFilterOneTurnedOff": "Utwór dodany do kolejki jest poza filtrem kolejki: wyłączam filtr",
+  "songTileFilterOneSkipped": "Utwór dodany do kolejki jest poza filtrem kolejki: będzie pominięty",
+  "songTileFilterAllTurnedOff": "Utwory dodane do kolejki są poza filtrem kolejki: wyłączam filtr",
+  "songTileFilterAllSkipped": "Utwory dodane do kolejki są poza filtrem kolejki: będą pominięte",
+  "songTileFilterSomeTurnedOff": "Część utworów dodanych do kolejki jest poza filtrem kolejki: wyłączam filtr",
+  "songTileFilterSomeSkipped": "Część utworów dodanych do kolejki jest poza filtrem kolejki: będą pominięte",
   "songTileAddedToQueue": "Dodano do kolejki",
   "songTilePlaysNext": "Zagra jako następny",
   "songTilePlaysNextFeminine": "Zagra jako następna",

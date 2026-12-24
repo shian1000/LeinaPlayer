@@ -11,7 +11,7 @@ import '../data/database_sync.dart';
 import '../l10n.dart';
 import '../data/incoming_links.dart';
 import '../data/local_library.dart';
-import '../data/mood_filter.dart';
+import '../data/queue_filter.dart';
 import '../data/playlist_library.dart';
 import '../data/song_catalog.dart';
 import '../data/source_settings.dart';
@@ -278,7 +278,7 @@ class AppShellState extends State<AppShell> {
     final library = LocalLibraryScope.of(context);
     final youTube = YouTubeLibraryScope.of(context);
     final queue = PlaybackQueueScope.of(context);
-    final filter = MoodFilterScope.maybeOf(context);
+    final filter = QueueFilterScope.maybeOf(context);
     final SearchHit hit;
     String? youTubeListId;
     if (text.contains('spotify.') || text.contains('spotify:')) {

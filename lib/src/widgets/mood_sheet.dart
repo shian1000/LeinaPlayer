@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../data/album_covers.dart';
 import '../data/combined_search.dart';
-import '../data/mood_filter.dart';
 import '../data/moods.dart';
 import '../data/text_normalizer.dart';
 import '../l10n.dart';
@@ -16,9 +15,6 @@ import 'themed_icon.dart';
 /// What stands for a mood (a "Nastrój") everywhere.
 const moodIcon = Icons.nightlight;
 
-/// "Utwory bez nastroju" in the mood filter.
-const noMoodIcon = Icons.nightlight_outlined;
-
 /// "Dodaj do nastroju" for a song's menu; `null` where there are no moods (widget tests).
 MenuSheetEntry? moodMenuEntry(BuildContext context, SearchHit hit) {
   if (MoodLibraryScope.maybeOf(context) == null) return null;
@@ -26,106 +22,6 @@ MenuSheetEntry? moodMenuEntry(BuildContext context, SearchHit hit) {
     moodIcon,
     l10n.moodSheetAddToMood,
     onTap: () => showMoodPicker(context, hit),
-  );
-}
-
-/// "Filtr nastrojów": the switch, "Bez nastroju" and every mood shown, each ticked when it's in
-/// the filter; changes apply to the queue right away.
-Future<void> showMoodFilterSheet(BuildContext context) {
-  final filter = MoodFilterScope.maybeOf(context)!;
-  final moods = MoodLibraryScope.of(context);
-  return showModalBottomSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    builder: (sheetContext) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.8,
-      ),
-      child: ListenableBuilder(
-        listenable: Listenable.merge([filter, moods]),
-        builder: (sheetContext, _) {
-          final palette = sheetContext.palette;
-          const padding = EdgeInsets.symmetric(horizontal: 20);
-          Widget tile(Mood mood) => CheckboxListTile(
-            contentPadding: padding,
-            secondary: const ThemedIcon(moodIcon),
-            title: Text(mood.name),
-            value: filter.moods.contains(mood.key),
-            onChanged: (ticked) => filter.setMood(mood.key, ticked!),
-          );
-          return ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 16),
-            children: [
-              SwitchListTile(
-                contentPadding: padding,
-                title: Text(
-                  l10n.moodSheetFilterTitle,
-                  style: const TextStyle(
-                    fontSize: AppFontSize.emphasis,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                subtitle: Text(
-                  l10n.moodSheetFilterSubtitle,
-                  style: TextStyle(color: palette.textSecondary),
-                ),
-                value: filter.enabled,
-                onChanged: filter.setEnabled,
-              ),
-              const Divider(),
-              CheckboxListTile(
-                contentPadding: padding,
-                secondary: const ThemedIcon(noMoodIcon),
-                title: Text(l10n.moodSheetUntagged),
-                subtitle: Text(
-                  l10n.moodSheetUntaggedSubtitle,
-                  style: TextStyle(color: palette.textSecondary),
-                ),
-                value: filter.untagged,
-                onChanged: (ticked) => filter.setUntagged(ticked!),
-              ),
-              if (moods.userMoods.isNotEmpty) ...[
-                SectionTitle(l10n.moodSheetYourMoods),
-                for (final mood in moods.userMoods) tile(mood),
-              ],
-              if (moods.globalMoods.isNotEmpty) ...[
-                SectionTitle(l10n.moodSheetGlobalMoods),
-                for (final mood in moods.globalMoods) tile(mood),
-              ],
-              SectionTitle(l10n.moodSheetAddedOutside),
-              RadioGroup<bool>(
-                groupValue: filter.offWhenAdded,
-                onChanged: (value) => filter.setOffWhenAdded(value!),
-                child: Column(
-                  children: [
-                    RadioListTile<bool>(
-                      contentPadding: padding,
-                      value: true,
-                      title: Text(l10n.moodSheetTurnOffFilter),
-                      subtitle: Text(
-                        l10n.moodSheetTurnOffFilterSubtitle,
-                        style: TextStyle(color: palette.textSecondary),
-                      ),
-                    ),
-                    RadioListTile<bool>(
-                      contentPadding: padding,
-                      value: false,
-                      title: Text(l10n.moodSheetSkipSong),
-                      subtitle: Text(
-                        l10n.moodSheetSkipSongSubtitle,
-                        style: TextStyle(color: palette.textSecondary),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    ),
   );
 }
 

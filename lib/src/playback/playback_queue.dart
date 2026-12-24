@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../data/combined_search.dart';
 import '../data/hidden_songs.dart';
-import '../data/mood_filter.dart';
+import '../data/queue_filter.dart';
 import '../data/track_ref.dart';
 import '../data/youtube_video.dart';
 import 'player_controller.dart';
@@ -242,8 +242,8 @@ class PlaybackQueue extends ChangeNotifier {
     return true;
   }
 
-  /// "Filtr nastrojów"; `null`: every song plays.
-  final MoodFilter? filter;
+  /// "Filtr kolejki"; `null`: every song plays.
+  final QueueFilter? filter;
 
   /// "Ukryj utwór": passed over like songs the [filter] hides; `null`: none.
   final HiddenSongs? hidden;
@@ -290,6 +290,7 @@ class PlaybackQueue extends ChangeNotifier {
   int _generation = 0;
   int _prefetchRun = 0;
   Timer? _prefetchTimer;
+  Timer? _refillTimer;
 
   SearchHit? get current => _current?.hit;
   QueueEntry? get currentEntry => _current;
@@ -336,6 +337,13 @@ class PlaybackQueue extends ChangeNotifier {
 
   /// Everything that plays after the current song, in order (without the songs [filter] hides).
   List<QueueEntry> get upcoming => List.unmodifiable(_upcoming.where(_shown));
+
+  /// The songs still to come, also the ones [filter] hides (not those hidden with "Ukryj
+  /// utwór"): what the filter's sheet counts.
+  List<SearchHit> get toCome => [
+    for (final e in _upcoming)
+      if (!(hidden?.contains(e.hit) ?? false)) e.hit,
+  ];
 
   /// What "Poprzedni" goes back through, oldest first: the songs played before the current one,
   /// and the main songs listed before the tapped one (without the songs [filter] hides).
@@ -602,6 +610,8 @@ class PlaybackQueue extends ChangeNotifier {
       for (final e in main.isEmpty ? played : main)
         if (seen.add(main.isEmpty ? TrackRef.of(e.hit).key : e.index!)) e,
     ];
+    // Nothing of it would play: adding it on every filter change would only pile up songs.
+    if (!again.any(_shown)) return;
     if (main.isNotEmpty) again.sort((a, b) => a.index!.compareTo(b.index!));
     if (_shuffle) again.shuffle(_random);
     final round =
@@ -646,7 +656,10 @@ class PlaybackQueue extends ChangeNotifier {
     final played = [..._history, ?_current];
     final heard = [
       for (final e in played)
-        if (identical(e.origin, origin)) e.hit,
+        // The ones the filter passed over weren't heard.
+        if (identical(e.origin, origin) &&
+            (identical(e, _current) || _shown(e)))
+          e.hit,
     ];
     final queued = [
       for (final e in [...played, ..._upcoming]) e.hit,
@@ -1196,6 +1209,20 @@ class PlaybackQueue extends ChangeNotifier {
     if (_current != null && !listEquals(_ahead(), _aheadPlanned)) {
       _prefetchAhead();
     }
+    _refillRadioLater();
+  }
+
+  /// A radio the filter left (almost) nothing of gets songs that fit — once the user is done
+  /// ticking, not after each tick.
+  void _refillRadioLater() {
+    _refillTimer?.cancel();
+    if (_current == null ||
+        extendRadio == null ||
+        _mainOrigin?.radioSeed == null ||
+        !(filter?.active ?? false)) {
+      return;
+    }
+    _refillTimer = Timer(prefetchDelay, _extendRadioSoon);
   }
 
   /// Caches the next songs one at a time, so they play from the phone even if the connection
@@ -1396,6 +1423,7 @@ class PlaybackQueue extends ChangeNotifier {
     _generation++;
     _prefetchRun++;
     _prefetchTimer?.cancel();
+    _refillTimer?.cancel();
     _sleepTimer?.cancel();
     filter?.removeListener(_filterChanged);
     hidden?.removeListener(_filterChanged);

@@ -10,7 +10,7 @@ import '../data/combined_search.dart';
 import '../data/kept_hits.dart';
 import '../data/local_library.dart';
 import '../data/hidden_songs.dart';
-import '../data/mood_filter.dart';
+import '../data/queue_filter.dart';
 import '../data/moods.dart';
 import '../data/song_catalog.dart';
 import '../data/source_settings.dart';
@@ -208,7 +208,7 @@ Future<bool> queueSongs(
   final messenger = ScaffoldMessenger.of(context);
   final queue = PlaybackQueueScope.of(context);
   final toast = QueueToastScope.maybeOf(context);
-  final filter = MoodFilterScope.maybeOf(context);
+  final filter = QueueFilterScope.maybeOf(context);
   // With nothing playing the first song starts right away, filter or not.
   final waiting = queue.current == null ? hits.skip(1) : hits;
   final outside = filter == null

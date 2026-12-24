@@ -786,6 +786,13 @@ class TrackPlayer {
     return videoId != null && youTubeLibrary.isPinned(_playableVideo(videoId));
   }
 
+  /// Whether [hit]'s audio is on the phone: its own file, [isDownloaded] or in the cache.
+  bool playsOffline(SearchHit hit) {
+    if (hit.onPhone || isDownloaded(hit)) return true;
+    final videoId = _withRememberedVideo(hit).youtubeVideoId;
+    return videoId != null && youTubeLibrary.isCached(_playableVideo(videoId));
+  }
+
   /// The file [download] kept for [hit]; `null` when it's not [isDownloaded] or the file is gone.
   Future<File?> downloadedFile(SearchHit hit) async {
     hit = _withRememberedVideo(hit);

@@ -28,7 +28,7 @@ import 'src/data/recording_trims.dart';
 import 'src/data/mp3_conversion.dart';
 import 'src/data/recordings.dart';
 import 'src/data/account.dart';
-import 'src/data/mood_filter.dart';
+import 'src/data/queue_filter.dart';
 import 'src/data/moods.dart';
 import 'src/data/outbox.dart';
 import 'src/data/play_history.dart';
@@ -398,7 +398,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
   );
   late final _playbackQueue = PlaybackQueue(
     _trackPlayer,
-    filter: _moodFilter,
+    filter: _queueFilter,
     hidden: _hiddenSongs,
   );
   late final _downloads = Downloads(
@@ -410,10 +410,18 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
         resolveTrack(ref, _songCatalog, _localLibrary, _youTubeLibrary),
   );
   late final _usbCopy = UsbCopy(_downloads, storage: UsbStorage());
-  late final _moodFilter = MoodFilter(
+  late final _queueFilter = QueueFilter(
     moodsOf: (hit) => _moodLibrary.moodKeysOfHit(hit),
     knownMoods: () => _moodLibrary.moodKeys,
+    isLiked: (hit) => _likedSongs.contains(hit),
+    isOffline: _trackPlayer.playsOffline,
     moodChanges: _moodLibrary,
+    likedChanges: _likedSongs,
+    offlineChanges: Listenable.merge([
+      _downloads,
+      _serverDownloads,
+      _youTubeLibrary,
+    ]),
   );
   late final _playlistLibrary = PlaylistLibrary(
     _localLibrary.database,
@@ -589,19 +597,25 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     List<SearchHit> queued,
   ) async {
     if (!_recommendationSettings.endlessRadio) return const [];
+    const wanted = 20;
+    final filtering = _queueFilter.active;
     final songs = await _radioSources.more(
       [for (final hit in heard) ?hit.mainSong?.id],
       exclude: [for (final hit in queued) ?hit.mainSong?.id],
+      // The queue filter would hide most of a usual batch, and the radio would end.
+      count: filtering ? 15 * wanted : wanted,
     );
-    return [
+    final hits = [
       for (final song in songs)
         if (withPhoneYouTube(
               SearchHit.main(song, _localLibrary.filesOf(song.id)),
               _youTubeLibrary,
             )
-            case final hit when !_hiddenSongs.contains(hit))
+            case final hit
+            when !_hiddenSongs.contains(hit) && _queueFilter.allows(hit))
           hit,
     ];
+    return hits.take(wanted).toList();
   }
 
   final _playlistBookmarks = PlaylistBookmarks();
@@ -704,7 +718,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       ..playRestored = _player.playRestored;
     _listen(_playbackQueue, _updateNotificationLike);
     _listen(_likedSongs, _updateNotificationLike);
-    _attempt('Loading the mood filter', _moodFilter.load());
+    _attempt('Loading the queue filter', _queueFilter.load());
     _attempt('Loading music source settings', _sourceSettings.load());
     _listen(_sourceSettings, _updateCrossfade);
     _listen(_sourceSettings, _updateLeveling);
@@ -1189,7 +1203,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _measurer.dispose();
     _spectra.dispose();
     _serverDownloads.dispose();
-    _moodFilter.dispose();
+    _queueFilter.dispose();
     _recordingTrims.dispose();
     _silenceWatch.dispose();
     _leveling?.dispose();
@@ -1234,7 +1248,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     (child) => YouTubeLibraryScope(notifier: _youTubeLibrary, child: child),
     (child) => PlaylistLibraryScope(notifier: _playlistLibrary, child: child),
     (child) => MoodLibraryScope(notifier: _moodLibrary, child: child),
-    (child) => MoodFilterScope(notifier: _moodFilter, child: child),
+    (child) => QueueFilterScope(notifier: _queueFilter, child: child),
     (child) => LyricsOffsetsScope(notifier: _lyricsOffsets, child: child),
     (child) => PlayHistoryScope(notifier: _playHistory, child: child),
     (child) => ListeningLogScope(notifier: _listeningLog, child: child),

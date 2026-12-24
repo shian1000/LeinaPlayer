@@ -33,7 +33,7 @@ fetching, title cleanup), `screens/playlist_import.dart`, `screens/playlist_scre
 ## Made on the phone (the queue saved, "Dodaj do playlisty", folders)
 
 Kolejka's app-bar button (`queue_screen.dart`) saves every song it lists, in its order: the shown
-"Poprzednie" (user's choice), the song playing, what comes next — songs the mood filter hides
+"Poprzednie" (user's choice), the song playing, what comes next — songs the queue filter hides
 stay out with `PlaylistLibrary.create`:
 `source` NULL (nothing to re-import or link to), synced like any other. A track keeps
 `main_db_id` and a video only when it has no MusicDatabase song (or a playlist video), so

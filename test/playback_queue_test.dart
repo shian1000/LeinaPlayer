@@ -9,7 +9,7 @@ import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/hidden_songs.dart';
 import 'package:music_database_app/src/data/local_library.dart';
-import 'package:music_database_app/src/data/mood_filter.dart';
+import 'package:music_database_app/src/data/queue_filter.dart';
 import 'package:music_database_app/src/data/playlist_library.dart';
 import 'package:music_database_app/src/data/recording_trims.dart';
 import 'package:music_database_app/src/data/saved_songs.dart';
@@ -26,6 +26,7 @@ import 'package:music_database_app/src/screens/now_playing.dart';
 import 'package:music_database_app/src/screens/queue_screen.dart';
 import 'package:music_database_app/src/theme.dart';
 import 'package:music_database_app/src/widgets/queue_toast.dart';
+import 'package:music_database_app/src/widgets/queue_filter_sheet.dart';
 import 'package:music_database_app/src/widgets/song_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -1768,9 +1769,9 @@ void main() {
     );
   });
 
-  group('mood filter', () {
+  group('queue filter', () {
     late Map<int, Set<String>> moodsOf;
-    late MoodFilter filter;
+    late QueueFilter filter;
     late PlaybackQueue filtered;
 
     /// A music.db song on the phone, in [moods].
@@ -1792,7 +1793,7 @@ void main() {
 
     setUp(() async {
       moodsOf = {};
-      filter = MoodFilter(
+      filter = QueueFilter(
         moodsOf: (hit) => moodsOf[hit.mainSong?.id] ?? const {},
         knownMoods: () => {'dance', 'gym', 'calm'},
       );
@@ -1824,8 +1825,8 @@ void main() {
       ], 0);
       expect(titles(filtered.upcoming), ['b', 'c', 'd', 'e']);
 
-      await filter.setMood('dance', true);
-      await filter.setMood('gym', true);
+      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
+      await filter.setTicked(QueueFilterGroup.moods, 'gym', true);
       expect(filter.active, isTrue);
       expect(titles(filtered.upcoming), ['c', 'd']);
 
@@ -1849,14 +1850,14 @@ void main() {
         song(4, 'd'),
         _file('e'),
       ], 0);
-      await filter.setUntagged(true);
+      await filter.setTicked(QueueFilterGroup.moods, QueueFilter.unknown, true);
       expect(titles(filtered.upcoming), ['d', 'e']);
-      await filter.setMood('dance', true);
+      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
       expect(titles(filtered.upcoming), ['c', 'd', 'e']);
     });
 
     test('a ticked mood that is gone does not count', () async {
-      await filter.setMood('deleted', true);
+      await filter.setTicked(QueueFilterGroup.moods, 'deleted', true);
       expect(filter.active, isFalse);
       await filtered.start([song(1, 'a'), song(2, 'b')], 0);
       expect(titles(filtered.upcoming), ['b']);
@@ -1868,7 +1869,7 @@ void main() {
         song(2, 'b'),
         song(3, 'c', {'dance'}),
       ], 0);
-      await filter.setMood('dance', true);
+      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
       await filtered.next();
       expect(filtered.current?.title, 'c');
       expect(filtered.hasNext, isFalse);
@@ -1887,12 +1888,122 @@ void main() {
         song(4, 'c', {'dance'}),
         song(5, 'd', {'dance'}),
       ], 0);
-      await filter.setMood('dance', true);
+      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
       final d = filtered.upcoming.last;
       filtered.move(d, 1);
       expect(titles(filtered.upcoming), ['b', 'd', 'c']);
       await filter.setEnabled(false);
       expect(titles(filtered.upcoming), ['b', 'd', 'hidden', 'c']);
+    });
+
+    test('repeating all adds nothing while no song fits', () async {
+      await filtered.start([song(1, 'a'), song(2, 'b')], 0);
+      filtered.setRepeat(QueueRepeat.all);
+      await filter.setTicked(QueueFilterGroup.years, '1990', true);
+      await filter.setTicked(QueueFilterGroup.years, '1980', true);
+      expect(filtered.upcoming, isEmpty);
+      expect(filtered.toCome, hasLength(1));
+      await filter.reset();
+      expect(titles(filtered.upcoming), ['b']);
+    });
+
+    test('a radio left with nothing gets songs that fit', () async {
+      final heard = <List<String>>[];
+      filtered.extendRadio = (hits, queued) async {
+        heard.add([for (final h in hits) h.title]);
+        return filter.active
+            ? [
+                song(9, 'r', {'dance'}),
+              ]
+            : const [];
+      };
+      await filtered.start([song(1, 'a'), song(2, 'b')], 0, radioSeed: 1);
+      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
+      await waitUntil(() => titles(filtered.upcoming).contains('r'));
+      expect(titles(filtered.upcoming), ['r']);
+      expect(heard.last, ['a']);
+    });
+
+    testWidgets('the sheet counts the songs to come and ticks its chips', (
+      tester,
+    ) async {
+      SearchHit rock(int id, int year) => SearchHit.main(
+        CatalogSong(
+          id: id,
+          title: '$id',
+          artistLabel: 'X',
+          year: year,
+          genre: 'rock',
+        ),
+        [
+          LocalSong(
+            id: id,
+            filePath: '/music/$id.mp3',
+            title: '$id',
+            mainDbId: id,
+            pending: false,
+          ),
+        ],
+      );
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(
+        () => filtered.start([
+          rock(1, 1991),
+          rock(2, 1992),
+          rock(3, 1985),
+          song(4, 'd'),
+        ], 0),
+      );
+      await tester.pumpWidget(
+        PlayerScope(
+          notifier: player,
+          child: PlaybackQueueScope(
+            notifier: filtered,
+            child: QueueFilterScope(
+              notifier: filter,
+              child: MaterialApp(
+                theme: buildAppTheme(dummifyTheme),
+                home: Scaffold(
+                  body: Builder(
+                    builder: (context) => Column(
+                      children: [
+                        TextButton(
+                          onPressed: () => showQueueFilterSheet(context),
+                          child: const Text('open'),
+                        ),
+                        const ActiveQueueFilters(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('rock (2)'), findsOneWidget);
+      expect(find.text('Bez gatunku (1)'), findsOneWidget);
+      await tester.tap(find.text('Lata 90. (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Zagra 1 z 3 następnych utworów'), findsOneWidget);
+      expect(titles(filtered.upcoming), ['2']);
+      await tester.tap(find.text('Bez gatunku (1)'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nic nie pasuje'), findsOneWidget);
+
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bez gatunku'));
+      await tester.pumpAndSettle();
+      expect(titles(filtered.upcoming), ['2']);
+      await tester.tap(find.text('Lata 90.'));
+      await tester.pumpAndSettle();
+      expect(filter.active, isFalse);
+      expect(filtered.upcoming, hasLength(3));
     });
 
     Future<void> showRow(WidgetTester tester, SearchHit hit) =>
@@ -1901,7 +2012,7 @@ void main() {
             notifier: player,
             child: PlaybackQueueScope(
               notifier: filtered,
-              child: MoodFilterScope(
+              child: QueueFilterScope(
                 notifier: filter,
                 child: MaterialApp(
                   theme: buildAppTheme(dummifyTheme),
@@ -1920,19 +2031,19 @@ void main() {
         await filtered.start([
           song(1, 'a', {'dance'}),
         ], 0);
-        await filter.setMood('dance', true);
+        await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
       });
       await showRow(tester, song(2, 'b'));
       await tester.drag(find.text('b'), const Offset(300, 0));
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Utwór dodany do kolejki jest poza filtrami nastroju: wyłączam filtr',
+          'Utwór dodany do kolejki jest poza filtrem kolejki: wyłączam filtr',
         ),
         findsOneWidget,
       );
       expect(filter.enabled, isFalse);
-      expect(filter.moods, isEmpty);
+      expect(filter.hasTicks, isFalse);
       expect(titles(filtered.upcoming), ['b']);
     });
 
@@ -1943,7 +2054,7 @@ void main() {
         await filtered.start([
           song(1, 'a', {'dance'}),
         ], 0);
-        await filter.setMood('dance', true);
+        await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
         await filter.setOffWhenAdded(false);
       });
       await showRow(tester, song(2, 'b'));
@@ -1951,7 +2062,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Utwór dodany do kolejki jest poza filtrami nastroju: '
+          'Utwór dodany do kolejki jest poza filtrem kolejki: '
           'będzie pominięty',
         ),
         findsOneWidget,
@@ -1967,7 +2078,7 @@ void main() {
         await filtered.start([
           song(1, 'a', {'dance'}),
         ], 0);
-        await filter.setMood('dance', true);
+        await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
       });
       await showRow(tester, song(2, 'b', {'dance'}));
       await tester.drag(find.text('b'), const Offset(300, 0));

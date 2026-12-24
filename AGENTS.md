@@ -134,7 +134,7 @@ MusicDatabase's server, else looked up by the phone on LRCLIB — [ADR 0017](doc
 `lyrics.dart`, in memory only; synced lines shifted ±0.5 s per recording, the shift sent to
 MusicDatabase — `lyrics_offsets.dart`, ADR 0017's addendum —, and opened on the whole screen,
 a pinch sizing the text — `widgets/lyrics_panel.dart`) are a card under the player, above
-"Informacje o utworze" (user's layout: bottom row YouTube, mood filter, share, queue, ⋮; a mood
+"Informacje o utworze" (user's layout: bottom row YouTube, queue filter, share, queue, ⋮; a mood
 button where "Polub" was); song menus unfold "Dodaj do playlisty ›" / "Przejdź do
 wykonawców ›" in place; Wyszukaj's "Przeglądaj" is grouped (moods, genres, decades, languages,
 countries).
@@ -202,9 +202,10 @@ SongRec's GPLv3 algorithm — verified against Shazam with real songs; keep its 
 are) and Dart asks Shazam's unofficial endpoint (`song_recognition.dart`) and saves each new
 song into a new playlist per switch-on or a picked one (`playback/nearby_music.dart`); not
 resumed after the app was killed (Android 14+ allows the microphone only from the screen;
-[`nearby-music.md`](docs/agent-notes/nearby-music.md)). A mood filter makes
-the queue hide and pass over songs outside the ticked moods (or with a mood, for "Utwory bez
-nastroju"); while it's on the full player shows a "Nastrój" button for the current song.
+[`nearby-music.md`](docs/agent-notes/nearby-music.md)). The queue filter
+("Filtr kolejki", `QueueFilter`) makes the queue hide and pass over songs that don't fit what's
+ticked: liked, playable offline, decades, genres, languages, moods — any value within one group,
+every group with something ticked; a radio's "Radio bez końca" then adds only songs that fit.
 YouTube and Spotify links shared to the app or opened with it import the playlist / album or play
 the video / track (a shared one asks first: now, next or at the end of the queue); a playlist with no link (made on the phone, a MusicDatabase folder) can be
 made on YouTube from its share sheet — the phone signs in to Google and uses the YouTube Data API
@@ -322,7 +323,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   queues a song — `queueSwipe`, as `SourceSettings.swipePlaysNext` says —, left takes it out —
   `removeSwipe`, `SongTile.onSwipeRemove`); `queueAllEntries` — "Dodaj do kolejki" / "Odtwórz
   jako następny" for a whole list of songs, for any new list's menu; `QueueToast` — the short note above the mini player after
-  adding to the queue; `mood_sheet.dart` — "Dodaj do nastroju", "Nastrój dla wszystkich utworów", the "Filtr nastrojów" sheet and `moodIcon` (the crescent moon used for moods everywhere); `SongInfoCard` — everything about a song under the full player (also from a song's menu, `showSongInfoSheet`); `SongCover` — a song's album cover, with the cover
+  adding to the queue; `mood_sheet.dart` — "Dodaj do nastroju", "Nastrój dla wszystkich utworów" and `moodIcon` (the crescent moon used for moods everywhere); `queue_filter_sheet.dart` — "Filtr kolejki" and its active chips in Kolejka; `SongInfoCard` — everything about a song under the full player (also from a song's menu, `showSongInfoSheet`); `SongCover` — a song's album cover, with the cover
   filters from `cover_filters.dart`; `CollectionCover` — a playlist's or mood's cover (picked or
   collage); `color_picker.dart`; `TextInputDialog` and
   `PlayerNavigation` in `player_navigation.dart` — a screen opened from the full player goes into the tab under it; `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) and `CopyableName` / `copyName` (a name copied on a long press) and `WindowTitleBar` (a theme's window title bar over the full player's cover) in `common.dart`; `listening_charts.dart` — the stats' hour and month charts;
@@ -349,7 +350,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   (`home_layout.dart`), the covers and texts Home's first cards and the mini player showed at the last start (`startup_covers.dart`) — all four phone only, syncing
 playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.sync`), moods
   (`moods.dart`: global ones from tag.db, the user's own synced like playlists), the queue's
-  mood filter (`mood_filter.dart`),
+  filter: liked, offline, years, genres, languages, moods (`queue_filter.dart`),
   a song's whole music.db / tag.db record (`song_details.dart`), covers the user picked for
   playlists and moods (`custom_covers.dart`),
   album covers and their cache
@@ -415,7 +416,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   each rebuild; a notifier's change such lists don't depend on is `notifyUncounted()`.
 - App-wide state is a `ChangeNotifier` created in `main.dart` and exposed through an
   `InheritedNotifier` scope (`RecommendationSettingsScope`, `ArtistChannelsScope`, `ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
-  `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `MoodFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `UsbCopyScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SyncEverythingScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `SavedQueuesScope`, `HomeLayoutScope`,
+  `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `QueueFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `UsbCopyScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SyncEverythingScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `SavedQueuesScope`, `HomeLayoutScope`,
   `AlbumCoversScope`, `CustomCoversScope`, `SpectraScope`,
   `PlayerScope`,
   `PlaybackQueueScope`, `MoodRecorderScope`, `ScheduledMusicScope`, `NearbyMusicScope`, `SourceSettingsScope`; plus
@@ -617,7 +618,8 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   Claude processes filled RAM and swap; the kernel killed the Claude app and the desktop froze
   until a reboot (the machine's own notes, outside the repo). Run
   `tool/check_resources.sh` before every Gradle build **and** before the full `flutter test`; on
-  exit 1 don't start — show the user its output (it names each heavy process's folder) and let
+  exit 1 (never pipe it through `head`: that hides the exit code, or with `pipefail` fails by
+  itself) don't start — show the user its output (it names each heavy process's folder) and let
   them decide; never kill processes that aren't this session's. One heavy thing at a time: no
   tests or analyze while a build runs.
 - Tests waiting for real background work (files, SQLite, isolates, a local HTTP server) wait

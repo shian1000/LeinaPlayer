@@ -11,7 +11,7 @@ import '../data/discover_deck.dart';
 import '../l10n.dart';
 import '../data/playlist_library.dart';
 import '../data/source_settings.dart';
-import '../data/mood_filter.dart';
+import '../data/queue_filter.dart';
 import '../data/moods.dart';
 import '../data/saved_songs.dart';
 import '../playback/playback_queue.dart';
@@ -31,6 +31,7 @@ import '../widgets/scrolling_text.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/share_sheet.dart';
 import '../widgets/mood_sheet.dart';
+import '../widgets/queue_filter_sheet.dart';
 import '../widgets/playlist_picker.dart';
 import '../widgets/song_cover.dart';
 import '../widgets/song_info.dart';
@@ -804,7 +805,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     final youTubeUri = queue.currentYouTubeUri;
     final musicVideoUri = queue.currentMusicVideoUri;
     final coverSize = _fullCoverSize(context);
-    final moodFilter = MoodFilterScope.maybeOf(context);
+    final queueFilter = QueueFilterScope.maybeOf(context);
     final themes = ThemeScope.maybeOf(context);
     final panelParts = themes?.shownCoverPanelParts ?? const [];
     final showPanel =
@@ -1103,18 +1104,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                     ),
                             ),
                             IconButton(
-                              tooltip: moodFilter?.active ?? false
-                                  ? l10n.nowPlayingMoodFilterOn
-                                  : l10n.nowPlayingMoodFilterOff,
+                              tooltip: queueFilter?.active ?? false
+                                  ? l10n.nowPlayingQueueFilterOn
+                                  : l10n.nowPlayingQueueFilterOff,
                               icon: ThemedIcon(
                                 Icons.filter_list,
-                                color: moodFilter?.active ?? false
+                                color: queueFilter?.active ?? false
                                     ? palette.accent
                                     : null,
                               ),
-                              onPressed: moodFilter == null
+                              onPressed: queueFilter == null
                                   ? null
-                                  : () => showMoodFilterSheet(context),
+                                  : () => showQueueFilterSheet(context),
                             ),
                             IconButton(
                               tooltip: l10n.commonShare,

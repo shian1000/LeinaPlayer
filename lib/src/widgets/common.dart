@@ -48,18 +48,29 @@ class PillChip extends StatelessWidget {
     super.key,
     required this.label,
     this.selected = false,
+    this.icon,
+    this.trailingIcon,
     this.onTap,
     this.onLongPress,
   });
 
   final String label;
   final bool selected;
+
+  /// Before and after the label, in its colour.
+  final IconData? icon;
+  final IconData? trailingIcon;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final color = selected ? palette.onAccent : palette.textPrimary;
+    final text = Text(
+      label,
+      style: TextStyle(fontSize: AppFontSize.small, color: color),
+    );
     return Material(
       color: selected ? palette.accent : palette.chip,
       shape: palette.pillShape,
@@ -69,13 +80,19 @@ class PillChip extends StatelessWidget {
         onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: AppFontSize.small,
-              color: selected ? palette.onAccent : palette.textPrimary,
-            ),
-          ),
+          child: icon == null && trailingIcon == null
+              ? text
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    if (icon case final icon?)
+                      ThemedIcon(icon, size: 16, color: color),
+                    Flexible(child: text),
+                    if (trailingIcon case final icon?)
+                      ThemedIcon(icon, size: 16, color: color),
+                  ],
+                ),
         ),
       ),
     );

@@ -132,7 +132,7 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     hand stay where they are. When a song ends the next one plays, skipping songs that can't
     be played (without opening the YouTube app). After each song starts, the next N songs are
     cached (see Oszczędzanie danych › Pamięć podręczna › Kolejka). A queue saved by an older
-    version is converted on start. With the mood filter on (**→ Filtr nastrojów**), songs it
+    version is converted on start. With the queue filter on (**→ Filtr kolejki**), songs it
     doesn't allow stay in the queue but are hidden and passed over — by the end of a song,
     Następny, Poprzedni and the notification; a song the user taps still plays, and switching
     the filter off shows them again where they were.
@@ -186,7 +186,7 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     its versions as song rows (`SongTile`; tap plays, ⋮ is
     `Informacje o utworze › Inne wersje › Utwór › Menu (⋮)`).
   - Bottom row, five icons spread evenly (user's order): Otwórz w YouTube (above), Filtr
-    nastrojów (**implemented**: filter icon, accent while on, **→ Filtr nastrojów**), Udostępnij
+    kolejki (**implemented**: filter icon, accent while on, **→ Filtr kolejki**), Udostępnij
     (**→ Udostępnij utwór**, see below; IDs `Odtwarzacz › Udostępnij › …`), Kolejka
     (**implemented**: opens the whole queue at once **→ Kolejka**; it used to show a short list
     in place of the cover first — removed, user's decision 2026-10-31), `Odtwarzacz › Menu (⋮)`
@@ -264,7 +264,7 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     2026-12-09): right queues the song once more as a new entry, as from any song list
     (`queueSwipe`), left takes it out of "Poprzednie" (`PlaybackQueue.removePlayed`, Cofnij puts it
     back); the song playing only swipes right — taking it out would stop the music. Tapping a row plays it (added songs before it are dropped, main songs before it
-    count as played). "Losowo: wł./wył.", "Nastroje: wł./wył." (**→ Filtr nastrojów**) and
+    count as played). "Losowo: wł./wył.", "Filtr: wł./wył." (**→ Filtr kolejki**; while on, what it lets through is a row of chips above the buttons, a tap takes one off) and
     "Nagraj nastrój" (**implemented**, `MoodRecorder`, user's request 2026-11-27) at the
     bottom; songs the filter hides aren't listed. "Nagraj nastrój" makes an empty mood of the
     user's own, "Nagrany nastrój <date>, <time>" (shown in Biblioteka at once, renamed on its
@@ -1122,9 +1122,9 @@ value its own way ("Skopiowano do schowka.").
     no title, short like the reference app (user's wish), with **Otwórz**
     (→ Kolejka). It goes after 3 s, or at once when the mini player or the bottom bar is
     touched, or the full player / Kolejka opens — it never stays over the full player.
-    A song added outside the mood filter says instead (for 5 s) "Utwór dodany do kolejki jest
-    poza filtrami nastroju: wyłączam filtr" (the default: the filter goes off and is cleared)
-    or "…: będzie pominięty" (added hidden) — as set in Filtr nastrojów; with several songs
+    A song added outside the queue filter says instead (for 5 s) "Utwór dodany do kolejki jest
+    poza filtrem kolejki: wyłączam filtr" (the default: the filter goes off and is cleared)
+    or "…: będzie pominięty" (added hidden) — as set in Filtr kolejki; with several songs
     "Utwory dodane… są…" / "Część utworów dodanych…". With nothing playing the first added song
     starts anyway and doesn't count.
   - **Udostępnij utwór** (`showSongShareSheet` in `share_sheet.dart`; also from the playlist
@@ -1287,14 +1287,19 @@ each mood ticked when all the songs are in it, a dash and "N z M" when some are.
 "Usunąć N utworów z…" — and changes them at once. "Nowy nastrój" makes one with all of them.
 Global moods leave out songs not in MusicDatabase (the sheet says how many).
 
-## Sheet "Filtr nastrojów" (`showMoodFilterSheet` in `mood_sheet.dart`)
+## Sheet "Filtr kolejki" (`showQueueFilterSheet` in `queue_filter_sheet.dart`)
 
-From the full player (filter icon) and Kolejka ("Nastroje: wł./wył."); kept across restarts.
-A switch, "Utwory bez nastroju" (also songs not in MusicDatabase), then every mood (own and
-global) with a checkbox; ticking anything switches the filter on, the ticks stay while it's
-off. The queue plays songs in any ticked mood, plus — with "Utwory bez nastroju" — songs in no
-mood; a ticked mood that's gone doesn't count. "Utwór dodany spoza filtra": **Wyłącz filtr**
-(default — switches off and clears the ticks) or **Pomiń utwór** (added hidden).
+From the full player (filter icon) and Kolejka ("Filtr: wł./wył."); kept across restarts. A
+switch with how many of the songs to come will play ("Zagra 23 z 118 następnych utworów", a
+warning in red when none does) and "Wyczyść" (switches off, clears the ticks). Then chips with
+how many of the songs to come each has: Polubione, Dostępne offline; Lata (decades, in order),
+Gatunek, Język, Nastroje (the most common first; ten, the rest under "Więcej") — only what those
+songs have, except moods, all of which are listed, and what's ticked. "Bez roku" / "Bez gatunku" /
+"Nieznany język" / "Bez nastroju" are songs without one (also songs not in MusicDatabase).
+Chips of one section add up ("rock or pop"), sections narrow each other down ("and the 90s");
+ticking anything switches the filter on, the ticks stay while it's off; a ticked mood that's gone
+doesn't count. "Utwór dodany spoza filtra" (folded): **Wyłącz filtr** (default — switches off and
+clears the ticks) or **Pomiń utwór** (added hidden).
 
 ## Playlista (`playlist_screen.dart`) — **implemented** for imported playlists
 

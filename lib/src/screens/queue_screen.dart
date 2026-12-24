@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../data/combined_search.dart';
-import '../data/mood_filter.dart';
+import '../data/queue_filter.dart';
 import '../data/moods.dart';
 import '../data/playlist_library.dart';
 import '../data/source_settings.dart';
@@ -19,6 +19,7 @@ import '../widgets/song_tile.dart';
 import '../data/album_covers.dart';
 import '../widgets/common.dart';
 import '../widgets/mood_sheet.dart';
+import '../widgets/queue_filter_sheet.dart';
 import '../widgets/queue_toast.dart';
 import '../widgets/song_cover.dart';
 import '../widgets/swipe_actions.dart';
@@ -361,8 +362,8 @@ class _QueueScreenState extends State<QueueScreen> {
     final current = queue.current;
     final upcoming = queue.upcoming;
     final previous = queue.history;
-    final moodFilter = MoodFilterScope.maybeOf(context);
-    final filtering = moodFilter?.active ?? false;
+    final queueFilter = QueueFilterScope.maybeOf(context);
+    final filtering = queueFilter?.active ?? false;
     final queues = SavedQueuesScope.maybeOf(context);
 
     // Headings and songs, as the list shows them: a folded group only by its heading. One list
@@ -499,7 +500,7 @@ class _QueueScreenState extends State<QueueScreen> {
                 IconButton(
                   tooltip: l10n.queueScreenMoodForAll,
                   icon: const ThemedIcon(moodIcon),
-                  // The songs listed: the ones the mood filter hides stay out.
+                  // The songs listed: the ones the queue filter hides stay out.
                   onPressed: () => showMoodPickerForAll(context, [
                     for (final entry in previous) entry.hit,
                     current,
@@ -677,47 +678,55 @@ class _QueueScreenState extends State<QueueScreen> {
                 : SafeArea(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          TextButton.icon(
-                            onPressed: () => queue.setShuffle(!queue.shuffle),
-                            icon: ThemedIcon(
-                              Icons.shuffle,
-                              color: queue.shuffle ? palette.accent : null,
-                            ),
-                            label: Text(
-                              queue.shuffle
-                                  ? l10n.nowPlayingShuffleOn
-                                  : l10n.nowPlayingShuffleOff,
-                              style: TextStyle(
-                                color: queue.shuffle
-                                    ? palette.accent
-                                    : palette.textPrimary,
-                              ),
-                            ),
-                          ),
-                          if (moodFilter != null)
-                            TextButton.icon(
-                              onPressed: () => showMoodFilterSheet(context),
-                              icon: ThemedIcon(
-                                Icons.filter_list,
-                                color: filtering ? palette.accent : null,
-                              ),
-                              label: Text(
-                                filtering
-                                    ? l10n.queueScreenMoodsOn
-                                    : l10n.queueScreenMoodsOff,
-                                style: TextStyle(
-                                  color: filtering
-                                      ? palette.accent
-                                      : palette.textPrimary,
+                          const ActiveQueueFilters(),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () =>
+                                    queue.setShuffle(!queue.shuffle),
+                                icon: ThemedIcon(
+                                  Icons.shuffle,
+                                  color: queue.shuffle ? palette.accent : null,
+                                ),
+                                label: Text(
+                                  queue.shuffle
+                                      ? l10n.nowPlayingShuffleOn
+                                      : l10n.nowPlayingShuffleOff,
+                                  style: TextStyle(
+                                    color: queue.shuffle
+                                        ? palette.accent
+                                        : palette.textPrimary,
+                                  ),
                                 ),
                               ),
-                            ),
-                          if (MoodRecorderScope.maybeOf(context) != null &&
-                              MoodLibraryScope.maybeOf(context) != null)
-                            const _RecordMoodButton(),
+                              if (queueFilter != null)
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      showQueueFilterSheet(context),
+                                  icon: ThemedIcon(
+                                    Icons.filter_list,
+                                    color: filtering ? palette.accent : null,
+                                  ),
+                                  label: Text(
+                                    filtering
+                                        ? l10n.queueScreenFilterOn
+                                        : l10n.queueScreenFilterOff,
+                                    style: TextStyle(
+                                      color: filtering
+                                          ? palette.accent
+                                          : palette.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              if (MoodRecorderScope.maybeOf(context) != null &&
+                                  MoodLibraryScope.maybeOf(context) != null)
+                                const _RecordMoodButton(),
+                            ],
+                          ),
                         ],
                       ),
                     ),

@@ -100,6 +100,10 @@ class StoredSongList extends ChangeNotifier {
   List<StoredSong> _all = const [];
   List<TrackRef>? _songs;
 
+  /// The [TrackRef.key]s of [_keysOf], looked up for every song of the queue by its filter.
+  Set<String> _keys = const {};
+  List<TrackRef>? _keysOf;
+
   /// The songs shown: phone-only ones and the logged-in account's, newest first.
   List<TrackRef> get songs => _songs ??= _visibleSongs();
 
@@ -158,8 +162,12 @@ class StoredSongList extends ChangeNotifier {
       .setString(_key, jsonEncode([for (final s in _all) s.toJson()]));
 
   bool contains(SearchHit hit) {
-    final key = TrackRef.of(hit).key;
-    return songs.any((s) => s.key == key);
+    final songs = this.songs;
+    if (!identical(songs, _keysOf)) {
+      _keys = {for (final s in songs) s.key};
+      _keysOf = songs;
+    }
+    return _keys.contains(TrackRef.of(hit).key);
   }
 
   /// Whether every one of [hits] is in the list (`false` for none).
