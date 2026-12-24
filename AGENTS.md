@@ -68,7 +68,7 @@ player's YouTube button asks song or music video; play history in
 [ADR 0012](docs/decisions/0012-listening-stats.md)): every play with how long it was really
 heard, counted from that version on and synced with the account; top songs / artists / albums
 and shares over 4 weeks – everything, the week's highlights, and Wrapped-like cards for each
-year and season (meteorological), the last one shared as a picture. Album covers from the server's or the phone's file, iTunes, Deezer or the YouTube
+year and season (meteorological) — boards in a music magazine's look of their own, each shared as a picture. Album covers from the server's or the phone's file, iTunes, Deezer or the YouTube
 thumbnail, cached on the phone, with optional cover filters (Wygląd › Filtry do albumów);
 playlists and moods show a collage of their songs' covers or a picture the user picked
 (synced with the account) ([`covers.md`](docs/agent-notes/covers.md)). Names in another
@@ -326,7 +326,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   adding to the queue; `mood_sheet.dart` — "Dodaj do nastroju", "Nastrój dla wszystkich utworów" and `moodIcon` (the crescent moon used for moods everywhere); `queue_filter_sheet.dart` — "Filtr kolejki" and its active chips in Kolejka; `SongInfoCard` — everything about a song under the full player (also from a song's menu, `showSongInfoSheet`); `SongCover` — a song's album cover, with the cover
   filters from `cover_filters.dart`; `CollectionCover` — a playlist's or mood's cover (picked or
   collage); `color_picker.dart`; `TextInputDialog` and
-  `PlayerNavigation` in `player_navigation.dart` — a screen opened from the full player goes into the tab under it; `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) and `CopyableName` / `copyName` (a name copied on a long press) and `WindowTitleBar` (a theme's window title bar over the full player's cover) in `common.dart`; `listening_charts.dart` — the stats' hour and month charts;
+  `PlayerNavigation` in `player_navigation.dart` — a screen opened from the full player goes into the tab under it; `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) and `CopyableName` / `copyName` (a name copied on a long press) and `WindowTitleBar` (a theme's window title bar over the full player's cover) in `common.dart`; `listening_charts.dart` — the stats' hour chart; `summary_boards.dart` — a year's or season's summary as boards drawn at a fixed size and saved as pictures, with their own colours and fonts in `summary_style.dart`;
   `PlayerPanel` — what a tap on the full player's cover shows (`player_panel.dart`, parts like `LcdDisplay`, `SpectrumAnalyser` and `EqualizerPanel`); `equalizer_bands.dart` — Korektor's upright sliders and its presets menu (`showEqualizerPresets`); `ScrollingText` — a text that slides when it does not fit; `showShareSheet` in `share_sheet.dart`; `sleep_timer_sheet.dart` — "Wyłącznik czasowy"; `lyrics_panel.dart` — the lyrics card under the full player and its full screen; `trim_sheet.dart` — "Ustaw początek i koniec" and `trimmed_track.dart` — a slider track with a trim's cut parts greyed out; `KeepScreenOn` — the screen kept on while it's shown (the lyrics' full screen; `ScreenBridge` in `MainActivity.kt`); `update_dialog.dart` — "Dostępna nowa wersja"; `feature_info.dart` — the long-press explanation sheet (`showFeatureInfo`, texts in `screens/feature_infos.dart`); `song_names.dart` — `shownTitle` / `shownArtist` /
   `shownAlbum`, a song's names as screens show them, with the Latin form when switched on).
 - `lib/src/data/` — data: downloading MusicDatabase's files from a server or GitHub (`database_sync.dart`), each synced function's sources and their order (`sync_sources.dart`), "Synchronizuj wszystko" (`sync_everything.dart`) and how far a sync is (`progress_value.dart`), reading
@@ -495,7 +495,8 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   Polish and is mapped for display ([`localization.md`](docs/agent-notes/localization.md)).
 - Icons are drawn with `ThemedIcon`, never `Icon`, so a theme's `iconStyle` reaches them; a new
   Material icon needs `tool/generate_icon_variants.py` rerun ([`theming.md`](docs/agent-notes/theming.md)).
-- Screens never hard-code colours or font sizes: `context.palette` and `AppFontSize`
+- Screens never hard-code colours or font sizes: `context.palette` and `AppFontSize` (the
+  one exception: the listening summary's boards, `widgets/summary_style.dart`)
   ([`theming.md`](docs/agent-notes/theming.md), [`ui-sizing.md`](docs/agent-notes/ui-sizing.md)).
 - A screen opened from the full player (an artist's page, an album) goes through
   `PlayerNavigation.push`, not `Navigator.push`: the player (on the root navigator) closes and
@@ -527,8 +528,8 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
 - A text that may not fit (anything dynamic: names, titles, details) is a `ScrollingText`
   (`widgets/scrolling_text.dart`), not `Text` with `TextOverflow.ellipsis` (user's rule, everywhere):
   it slides back and forth when too long; with `maxLines` above 1 it wraps while it fits and
-  scrolls on one line otherwise. The exception is what's saved as a picture (the stats' share
-  card), where a moment of the slide would be captured. It animates only while its route and
+  scrolls on one line otherwise. The exception is what's saved as a picture (the listening
+  summary's boards), where a moment of the slide would be captured. It animates only while its route and
   tab are shown, so an `IndexedStack` keeping something hidden needs `TickerMode` around that
   child (`app_shell.dart`), or hidden texts keep asking for frames.
 - A picture the app draws by itself (`RenderRepaintBoundary.toImage`, `Picture.toImage` — not

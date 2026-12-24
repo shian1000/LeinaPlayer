@@ -51,7 +51,6 @@ class ProfileScreen extends StatelessWidget {
     await ListeningSummaryScreen.open(
       context,
       ListeningSummary.of(listens, year.first, song: catalog?.current),
-      atShareCard: true,
     );
   }
 

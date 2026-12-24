@@ -89,18 +89,24 @@ the phone's own (MusicDatabase has no counterpart):
 (`listening_summary.dart`; seasons are meteorological — whole months: spring March–May, summer
 June–August, autumn September–November, winter December–February, "Zima 2025/26"). One still
 going on is summed up so far ("Trwa"). A tile opens `listening_summary_screen.dart`: full-screen
-cards after Spotify Wrapped, over the bottom bar (a tap on the right goes on, on the left back,
-swiping too):
+boards over the bottom bar (a tap on the right goes on, on the left back, swiping too), each
+shared as a 1080 × 1920 PNG (`RepaintBoundary` → a temp file → Android's share sheet via
+`share_plus`).
 
-- the period; minutes (as days / hours, a daily average, plays) with a month-by-month chart;
-  the song no. 1 and the top 5; the artist no. 1 and the top 5; the album no. 1 and the next
-  four; "Twoje brzmienie" (the top decade, language, artists' country with its share); the hours
-  of the day; new artists (first heard in the stats during the period — only when there are
-  plays before it); a last card with the top 5 artists and songs.
-- The last card is shared as a PNG (`RepaintBoundary` → a temp file → Android's share sheet via
-  `share_plus`).
-- Card colours come from the theme (`colorForSeed`, pulled towards the background like the
-  full player's tint), so every theme keeps its text readable.
+The boards' look is the owner's choice (2026-12-24, instead of the first Wrapped-like cards in
+the theme's colours): a music magazine with plain "//label_ … value" lines and no talking to
+the listener ("twój"). Their colours and fonts (Unbounded, Oswald, JetBrains Mono, OFL, in
+`assets/fonts/`) are their own, the same in every theme — `widgets/summary_style.dart`; drawn
+at a fixed 360 × 640 and scaled (`widgets/summary_boards.dart`):
+
+- the cover: the year or season, the top artist's picture, hours of sound, time, plays, songs,
+  artists, skips (under 30 s), days with music;
+- the top 5 artists as collector's cards;
+- the peak hour, the top 7 songs on a wall of covers, the record day, the share of plays heard
+  to the end (90 %);
+- the top 5 albums;
+- the sound: top decade, language, artists' country with its share, months, hours of the day,
+  new artists (first heard in the stats during the period — only with plays before it).
 
 ## Consequences
 

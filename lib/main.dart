@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'src/widgets/summary_style.dart';
 import 'src/app_name.dart';
 import 'src/data/account_sync.dart';
 import 'src/data/album_covers.dart';
@@ -126,6 +127,7 @@ Future<void> main() async {
   // Loaded before the first frame so the app doesn't flash the default theme on start.
   final themeController = ThemeController();
   LicenseRegistry.addLicense(themeController.licenses);
+  LicenseRegistry.addLicense(summaryFontLicenses);
   await _attempt('Loading appearance settings', themeController.load());
   // Before the first frame, which shows them.
   final startupCovers = StartupCovers();

@@ -105,7 +105,17 @@ class SummaryPeriod {
 /// What a year or a season's summary shows ("Twoje lato 2026"): the stats of its plays, how
 /// the listening went month by month, and the artists first heard in it.
 class ListeningSummary {
-  ListeningSummary._(this.period, this.stats, this.months, this.newArtists);
+  ListeningSummary._(
+    this.period,
+    this.stats,
+    this.months,
+    this.newArtists, {
+    required this.skips,
+    required this.finished,
+    required this.musicDays,
+    required this.days,
+    required this.recordDay,
+  });
 
   /// [listens] are every play (oldest first): the ones before [period] tell which artists are
   /// new in it.
@@ -113,6 +123,7 @@ class ListeningSummary {
     List<Listen> listens,
     SummaryPeriod period, {
     CatalogSong? Function(int id)? song,
+    DateTime? now,
   }) {
     final inside = [
       for (final l in listens)
@@ -152,9 +163,67 @@ class ListeningSummary {
             a,
       ];
     }
-    return ListeningSummary._(period, stats, [
-      for (final e in months.entries) (month: e.key, listened: e.value),
-    ], newArtists);
+    var skips = 0;
+    var measured = 0;
+    var whole = 0;
+    final byDay = <DateTime, Duration>{};
+    for (final l in inside) {
+      if (l.listened <= Duration.zero) continue;
+      if (l.listened < ListeningStats.playThreshold) skips++;
+      if (l.duration case final length? when length > Duration.zero) {
+        measured++;
+        if (l.listened >= length * finishedShare) whole++;
+      }
+      final at = l.startedAt;
+      byDay.update(
+        DateTime(at.year, at.month, at.day),
+        (d) => d + l.listened,
+        ifAbsent: () => l.listened,
+      );
+    }
+    ({DateTime day, Duration listened})? record;
+    for (final e in byDay.entries) {
+      if (record == null || e.value > record.listened) {
+        record = (day: e.key, listened: e.value);
+      }
+    }
+    return ListeningSummary._(
+      period,
+      stats,
+      [for (final e in months.entries) (month: e.key, listened: e.value)],
+      newArtists,
+      skips: skips,
+      finished: measured == 0 ? null : whole / measured,
+      musicDays: byDay.length,
+      days: _daysCounted(period, listens, now ?? DateTime.now()),
+      recordDay: record,
+    );
+  }
+
+  /// A play heard this much of its length was heard to the end.
+  static const finishedShare = 0.9;
+
+  /// The days [period] could have had music: from its start, or the first play ever recorded
+  /// if that came later, to its end or today.
+  static int _daysCounted(
+    SummaryPeriod period,
+    List<Listen> listens,
+    DateTime now,
+  ) {
+    final first = listens.firstOrNull?.startedAt;
+    final from = first != null && first.isAfter(period.from)
+        ? first
+        : period.from;
+    final to = now.isBefore(period.to)
+        ? now
+        : period.to.subtract(const Duration(days: 1));
+    // In UTC, so a change of clocks doesn't lose a day.
+    return DateTime.utc(
+          to.year,
+          to.month,
+          to.day,
+        ).difference(DateTime.utc(from.year, from.month, from.day)).inDays +
+        1;
   }
 
   final SummaryPeriod period;
@@ -166,4 +235,17 @@ class ListeningSummary {
   /// Artists first heard in the period, most played first; `null` when the stats began in it
   /// (no way to tell).
   final List<StatsEntry>? newArtists;
+
+  /// Plays given up before [ListeningStats.playThreshold].
+  final int skips;
+
+  /// The share of plays heard to the end, among those whose length is known.
+  final double? finished;
+
+  /// Days with anything played, of [days].
+  final int musicDays;
+  final int days;
+
+  /// The day with the most listening.
+  final ({DateTime day, Duration listened})? recordDay;
 }

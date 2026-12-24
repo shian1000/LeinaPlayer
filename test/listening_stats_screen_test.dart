@@ -164,7 +164,7 @@ void main() {
     expect(find.text('Lata 70.'), findsOneWidget);
     expect(find.text('2010–2019'), findsOneWidget);
 
-    // This year's summary, card by card to the one to share.
+    // This year's summary, board by board.
     final year = DateTime.now().subtract(const Duration(days: 1)).year;
     await tester.scrollUntilVisible(
       find.text('Rok $year'),
@@ -178,13 +178,13 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Rok $year'));
     await tester.pumpAndSettle();
-    expect(find.text('Twój rok $year'), findsOneWidget);
-    expect(find.text('Udostępnij'), findsNothing);
-    for (var i = 0; i < 12 && find.text('Udostępnij').evaluate().isEmpty; i++) {
+    expect(find.text('//CZAS SŁUCHANIA_'), findsOneWidget);
+    expect(find.text('Udostępnij'), findsOneWidget);
+    for (var i = 0; i < 4 && find.text('//DEKADA_').evaluate().isEmpty; i++) {
       await tester.tapAt(const Offset(700, 300));
       await tester.pumpAndSettle();
     }
-    expect(find.text('Udostępnij'), findsOneWidget);
-    expect(find.text('1. Małomiasteczkowy'), findsOneWidget);
+    expect(find.text('//DEKADA_'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

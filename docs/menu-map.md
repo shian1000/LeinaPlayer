@@ -339,14 +339,15 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
 
 - Profile card: avatar, the logged-in MusicDatabase user ("N playlist • M własnych nastrojów") or
   "Nie zalogowano" — tapping **→ Konto** (`account_screen.dart`); ✏ Edytuj profil (**→ Konto**)
-  and Udostępnij profil (**implemented**: the latest year's summary opened on its last card, the
-  one shared as a picture — `ListeningSummaryScreen(atShareCard:)`; a note when nothing has
-  been played yet).
+  and Udostępnij profil (**implemented**: the latest year's summary
+  (`listening_summary_screen.dart`, from its cover board; a note when nothing has been played
+  yet).
 - Statystyki słuchania **→ Statystyki słuchania** (`listening_stats_screen.dart`) —
   **implemented** (ADR 0012): "Ten tydzień" on top — the week's highlights as cards (milestones,
   Nowe odkrycie, Powrót, Utwór tygodnia, Na zapętleniu; a song's card plays it, an artist's opens
   their songs); "Podsumowania" — a tile per year and season with plays, opening their summary
-  (`listening_summary_screen.dart`: Wrapped-like cards, the last one shared as a picture); chips 4 tygodnie / 6 miesięcy / Rok / Od początku (rolling, ending
+  (`listening_summary_screen.dart`: magazine-like boards — cover, artists, songs, albums, sound
+  — turned by taps or swipes, each with Udostępnij as a picture); chips 4 tygodnie / 6 miesięcy / Rok / Od początku (rolling, ending
   now); a card with the minutes listened, plays (from 30 s), songs and artists, and since when
   it counts when that's inside the period; Utwory (top 5, "Pokaż więcej" up to 50, "Odtwórz"
   queues them), Wykonawcy and Albumy (top 10, sideways, opening the artist's / album's songs),

@@ -1726,144 +1726,6 @@
   "listeningSummaryScreenDecade": "Dekada",
   "listeningSummaryScreenLanguage": "Język",
   "listeningSummaryScreenCountry": "Kraj wykonawców",
-  "listeningSummaryScreenSummaryOf": "{kind, select, year{Podsumowanie roku} other{Podsumowanie sezonu}}",
-  "@listeningSummaryScreenSummaryOf": {
-    "description": "kind is year (a year's summary) or season",
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      }
-    }
-  },
-  "listeningSummaryScreenStillGoing": "{kind, select, year{Rok jeszcze trwa — to podsumowanie do dziś.} other{Sezon jeszcze trwa — to podsumowanie do dziś.}}",
-  "@listeningSummaryScreenStillGoing": {
-    "description": "kind is year (a year's summary) or season",
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      }
-    }
-  },
-  "listeningSummaryScreenTapToContinue": "Dotknij, aby przejść dalej",
-  "listeningSummaryScreenListeningTime": "Czas słuchania",
-  "listeningSummaryScreenPerDay": "średnio {time} dziennie",
-  "@listeningSummaryScreenPerDay": {
-    "description": "time e.g. 45 min",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "listeningSummaryScreenTopSong": "{kind, select, year{Utwór roku} other{Utwór sezonu}}",
-  "@listeningSummaryScreenTopSong": {
-    "description": "kind is year (a year's summary) or season",
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      }
-    }
-  },
-  "listeningSummaryScreenTopSongs": "Najczęściej słuchane utwory",
-  "listeningSummaryScreenTopArtist": "{kind, select, year{Wykonawca roku} other{Wykonawca sezonu}}",
-  "@listeningSummaryScreenTopArtist": {
-    "description": "kind is year (a year's summary) or season",
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      }
-    }
-  },
-  "listeningSummaryScreenTopArtists": "Najczęściej słuchani wykonawcy",
-  "listeningSummaryScreenTopAlbum": "{kind, select, year{Album roku} other{Album sezonu}}",
-  "@listeningSummaryScreenTopAlbum": {
-    "description": "kind is year (a year's summary) or season",
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      }
-    }
-  },
-  "listeningSummaryScreenYourSound": "Twoje brzmienie",
-  "listeningSummaryScreenShareOfTime": "{percent}% czasu słuchania",
-  "@listeningSummaryScreenShareOfTime": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "listeningSummaryScreenDiscoveries": "{kind, select, year{Odkrycia roku} other{Odkrycia sezonu}}",
-  "@listeningSummaryScreenDiscoveries": {
-    "description": "kind is year (a year's summary) or season",
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      }
-    }
-  },
-  "listeningSummaryScreenNewArtists": "{count, plural, one{{count} nowy wykonawca} few{{count} nowych wykonawców} many{{count} nowych wykonawców} other{{count} nowego wykonawcy}}",
-  "@listeningSummaryScreenNewArtists": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "listeningSummaryScreenNewArtistsNote": "Słuchani pierwszy raz w statystykach",
-  "listeningSummaryScreenMinutesListened": "{count, plural, one{{count} minuta słuchania} few{{count} minuty słuchania} many{{count} minut słuchania} other{{count} minuty słuchania}}",
-  "@listeningSummaryScreenMinutesListened": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "listeningSummaryScreenArtists": "Wykonawcy",
-  "listeningSummaryScreenSongs": "Utwory",
-  "listeningSummaryScreenPlaysAndTime": "{count, plural, one{{count} odtworzenie • {time}} few{{count} odtworzenia • {time}} many{{count} odtworzeń • {time}} other{{count} odtworzenia • {time}}}",
-  "@listeningSummaryScreenPlaysAndTime": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "listeningSummaryScreenDays": "{count, plural, one{To {count} dzień} few{To {count} dni} many{To {count} dni} other{To {count} dnia}}",
-  "@listeningSummaryScreenDays": {
-    "description": "Time listened: 'That's 2 days'",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "listeningSummaryScreenDaysAndHours": "{count, plural, one{To {count} dzień i {hours} godz.} few{To {count} dni i {hours} godz.} many{To {count} dni i {hours} godz.} other{To {count} dnia i {hours} godz.}}",
-  "@listeningSummaryScreenDaysAndHours": {
-    "description": "Time listened: 'That's 2 days and 5 hours'",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "hours": {
-        "type": "int"
-      }
-    }
-  },
-  "listeningSummaryScreenHoursAndMinutes": "To {hours} godz. {minutes} min",
-  "@listeningSummaryScreenHoursAndMinutes": {
-    "placeholders": {
-      "hours": {
-        "type": "int"
-      },
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
   "localMusicScreenNoAccess": "Bez dostępu do plików muzycznych nie da się ich skanować.",
   "localMusicScreenSettings": "Ustawienia",
   "@localMusicScreenSettings": {
@@ -4809,7 +4671,6 @@
   "@youtubeSearchApiCannot": {
     "description": "Why the YouTube Data API was passed over: it can't search channels or read a channel's tabs (a reason inside youtubeSearchFailed)."
   },
-
   "youtubeSearchNoApiKey": "brak kodu YouTube API",
   "@youtubeSearchNoApiKey": {
     "description": "After \"API: \""
@@ -5226,39 +5087,111 @@
   "appearancePlayerBackground": "Jednolite tło odtwarzacza",
   "appearancePlayerBackgroundSubtitle": "Odtwarzacz i miniodtwarzacz w kolorach motywu, bez koloru z okładki",
   "themeSuggestionsTitle": "Ustawienia do motywu {name}",
-  "@themeSuggestionsTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@themeSuggestionsTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "themeSuggestionsIntro": "Ten motyw wygląda najlepiej z tymi ustawieniami wyglądu. Odznacz te, których nie chcesz zmieniać.",
   "themeSuggestionsChange": "Teraz: {now} → {proposed}",
-  "@themeSuggestionsChange": {"placeholders": {"now": {"type": "String"}, "proposed": {"type": "String"}}},
+  "@themeSuggestionsChange": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "proposed": {
+        "type": "String"
+      }
+    }
+  },
   "themeSuggestionsReject": "Nie zmieniaj",
   "themeSuggestionsApply": "Zmień zaznaczone",
   "themeSuggestionsPlayerBackground": "Tło odtwarzacza",
   "themeSuggestionsBackgroundCover": "Kolor z okładki",
   "themeSuggestionsBackgroundSolid": "Jednolite",
   "themeSuggestionsFilterStrength": "{filter}, intensywność {percent}%",
-  "@themeSuggestionsFilterStrength": {"placeholders": {"filter": {"type": "String"}, "percent": {"type": "int"}}},
+  "@themeSuggestionsFilterStrength": {
+    "placeholders": {
+      "filter": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "themeSuggestionsPanelStart": "Panel pod okładką – zaczynaj od",
   "profileScreenFriendsEmpty": "Utwory, które polecili Ci znajomi",
   "profileScreenFriendsSummary": "Osób: {people} • poleceń: {count}",
-  "@profileScreenFriendsSummary": {"placeholders": {"people": {"type": "int"}, "count": {"type": "int"}}},
+  "@profileScreenFriendsSummary": {
+    "placeholders": {
+      "people": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "friendsScreenTitle": "Znajomi",
   "friendsScreenEmpty": "Nikt jeszcze niczego nie polecił.\n\nGdy ktoś przyśle Ci link z YouTube albo Spotify, stuknij go i w okienku „Otwórz w…” wskaż w „Od kogo”, kto go przysłał — potem otwórz go, gdzie chcesz. Przez kolejne 15 minut okienko samo podpowie tę osobę.\n\nLinki zapisane od kogoś „Na później” też tu są.\n\nUtwory, które już masz, oznaczysz ręcznie: przytrzymaj utwór na liście, zaznacz kolejne i wybierz „Od znajomego”.",
   "friendsScreenCount": "{count, plural, one{1 polecenie} few{{count} polecenia} many{{count} poleceń} other{{count} polecenia}}",
-  "@friendsScreenCount": {"placeholders": {"count": {"type": "int"}}},
+  "@friendsScreenCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "friendsScreenLast": "ostatnio {date}",
-  "@friendsScreenLast": {"placeholders": {"date": {"type": "String"}}},
+  "@friendsScreenLast": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "friendsScreenRemove": "Usuń z poleceń",
   "friendsScreenRemoved": "Usunięto z poleceń: {title}",
-  "@friendsScreenRemoved": {"placeholders": {"title": {"type": "String"}}},
+  "@friendsScreenRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "friendsScreenPersonMenu": "Menu osoby (⋮)",
   "friendPickerRecommendedBy": "Polecone przez znajomego",
   "friendPickerWho": "Kto polecił?",
   "friendPickerMarked": "Oznaczono jako polecone, od: {person}",
-  "@friendPickerMarked": {"placeholders": {"person": {"type": "String"}}},
+  "@friendPickerMarked": {
+    "placeholders": {
+      "person": {
+        "type": "String"
+      }
+    }
+  },
   "friendPickerUnmarked": "Usunięto z poleceń, od: {person}",
-  "@friendPickerUnmarked": {"placeholders": {"person": {"type": "String"}}},
+  "@friendPickerUnmarked": {
+    "placeholders": {
+      "person": {
+        "type": "String"
+      }
+    }
+  },
   "friendPickerSomeMarked": "już oznaczone: {held} z {songs}",
-  "@friendPickerSomeMarked": {"placeholders": {"held": {"type": "int"}, "songs": {"type": "int"}}},
+  "@friendPickerSomeMarked": {
+    "placeholders": {
+      "held": {
+        "type": "int"
+      },
+      "songs": {
+        "type": "int"
+      }
+    }
+  },
   "friendsScreenRemovePersonWarning": "Znikną też jej polecenia i linki zapisane od niej „Na później”.",
   "songInfoSectionRecommendedBy": "Polecili",
   "recordingTrimRange": "{start} – {end}",
@@ -5307,8 +5240,12 @@
   "@trimSheetPoint": {
     "description": "\"Początek: 0:12\" in the trim sheet",
     "placeholders": {
-      "label": {"type": "String"},
-      "value": {"type": "String"}
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
     }
   },
   "recommendationSettingsTitle": "Radio i Odkrywaj",
@@ -5425,73 +5362,159 @@
   "recommendationSettingsResetDiscover": "Wszystkie ustawienia Odkrywaj wrócą do domyślnych.",
   "recommendationSettingsResetConfirm": "Przywróć",
   "artistScreenTopSongs": "Najczęściej słuchane przez Ciebie",
-  "@artistScreenTopSongs": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenTopSongs": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenAllSongs": "Wszystkie utwory",
-  "@artistScreenAllSongs": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenAllSongs": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenGuestOn": "Występuje też w",
-  "@artistScreenGuestOn": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenGuestOn": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenRadio": "Radio wykonawcy",
-  "@artistScreenRadio": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenRadio": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenRadioSubtitle": "Utwory podobne do utworów wykonawcy",
-  "@artistScreenRadioSubtitle": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenRadioSubtitle": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenRadioTitle": "Radio: {name}",
-  "@artistScreenRadioTitle": {"description": "Artist page (artist_screen.dart).", "placeholders": {"name": {"type": "String"}}},
+  "@artistScreenRadioTitle": {
+    "description": "Artist page (artist_screen.dart).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "artistScreenAlbums": "Albumy",
-  "@artistScreenAlbums": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenAlbums": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenEps": "EP-ki",
-  "@artistScreenEps": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenEps": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenSingles": "Single",
-  "@artistScreenSingles": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenSingles": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenCompilations": "Kompilacje",
-  "@artistScreenCompilations": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenCompilations": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenSoundtracks": "Ścieżki dźwiękowe",
-  "@artistScreenSoundtracks": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenSoundtracks": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenAbout": "O wykonawcy",
-  "@artistScreenAbout": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenAbout": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenOrigin": "Pochodzenie",
-  "@artistScreenOrigin": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenOrigin": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenLatinName": "Zapis łacińskimi literami",
-  "@artistScreenLatinName": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenLatinName": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenOtherNames": "Inne nazwy",
-  "@artistScreenOtherNames": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenOtherNames": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenSearchYouTube": "Szukaj na YouTube",
-  "@artistScreenSearchYouTube": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenSearchYouTube": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenSearchSpotify": "Szukaj na Spotify",
-  "@artistScreenSearchSpotify": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenSearchSpotify": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenFromChannel": "Z kanału {channel}",
-  "@artistScreenFromChannel": {"description": "Artist page (artist_screen.dart).", "placeholders": {"channel": {"type": "String"}}},
+  "@artistScreenFromChannel": {
+    "description": "Artist page (artist_screen.dart).",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
   "artistScreenFromSearch": "Z wyszukiwania",
-  "@artistScreenFromSearch": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenFromSearch": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenFromSpotify": "Ze Spotify",
-  "@artistScreenFromSpotify": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenFromSpotify": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenChannelReleases": "Wydania",
-  "@artistScreenChannelReleases": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenChannelReleases": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenChannelPlaylists": "Playlisty kanału",
-  "@artistScreenChannelPlaylists": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenChannelPlaylists": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenIsThisChannel": "Czy „{channel}” to kanał wykonawcy {artist}?",
-  "@artistScreenIsThisChannel": {"description": "Artist page (artist_screen.dart).", "placeholders": {"channel": {"type": "String"}, "artist": {"type": "String"}}},
+  "@artistScreenIsThisChannel": {
+    "description": "Artist page (artist_screen.dart).",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      },
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
   "artistScreenChannelYes": "Tak",
-  "@artistScreenChannelYes": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenChannelYes": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenChannelNo": "Nie",
-  "@artistScreenChannelNo": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenChannelNo": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenChannelPickOther": "Wybierz inny",
-  "@artistScreenChannelPickOther": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenChannelPickOther": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenNoChannelFound": "Nie znaleziono kanału nazwanego jak wykonawca.",
-  "@artistScreenNoChannelFound": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenNoChannelFound": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenPickChannel": "Wybierz kanał",
-  "@artistScreenPickChannel": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenPickChannel": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenChangeChannel": "Zmień kanał YouTube",
-  "@artistScreenChangeChannel": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenChangeChannel": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenNoChannel": "Bez kanału",
-  "@artistScreenNoChannel": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenNoChannel": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenForgetChannel": "Zapomnij kanał YouTube",
-  "@artistScreenForgetChannel": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenForgetChannel": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenNothingNew": "Nic, czego nie ma już na tej stronie.",
-  "@artistScreenNothingNew": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenNothingNew": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenNotOnSpotify": "Nie znaleziono tego wykonawcy na Spotify.",
-  "@artistScreenNotOnSpotify": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenNotOnSpotify": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "artistScreenOpenArtist": "Przejdź do wykonawcy",
-  "@artistScreenOpenArtist": {"description": "Artist page (artist_screen.dart)."},
+  "@artistScreenOpenArtist": {
+    "description": "Artist page (artist_screen.dart)."
+  },
   "savedQueuesTitle": "Kolejki",
   "savedQueuesSave": "Zapisz kolejkę",
   "savedQueuesStop": "Przestań zapisywać kolejkę",
@@ -5679,5 +5702,54 @@
       }
     }
   },
-  "songSelectionSongMenu": "Menu utworu"
+  "songSelectionSongMenu": "Menu utworu",
+  "listeningSummaryBoardIssue": "nr {number}",
+  "@listeningSummaryBoardIssue": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "listeningSummaryBoardArtistNo1": "wykonawca nr 1",
+  "listeningSummaryBoardHours": "{count, plural, one{godzina dźwięku} few{godziny dźwięku} many{godzin dźwięku} other{godziny dźwięku}}",
+  "@listeningSummaryBoardHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listeningSummaryBoardMinutes": "{count, plural, one{minuta dźwięku} few{minuty dźwięku} many{minut dźwięku} other{minuty dźwięku}}",
+  "@listeningSummaryBoardMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listeningSummaryBoardTime": "czas słuchania",
+  "listeningSummaryBoardPlays": "odtworzenia",
+  "listeningSummaryBoardSongs": "utwory",
+  "listeningSummaryBoardArtists": "wykonawcy",
+  "listeningSummaryBoardAlbums": "albumy",
+  "listeningSummaryBoardSkips": "pominięcia",
+  "listeningSummaryBoardMusicDays": "dni z muzyką",
+  "listeningSummaryBoardStillGoing": "trwa",
+  "listeningSummaryBoardHoursLabel": "godziny",
+  "listeningSummaryBoardPeakHour": "godzina szczytu",
+  "listeningSummaryBoardRecordDay": "rekordowy dzień · {day}",
+  "@listeningSummaryBoardRecordDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "listeningSummaryBoardFinished": "dosłuchane do końca",
+  "listeningSummaryBoardTopSongsFile": "utwory.top",
+  "listeningSummaryBoardSound": "brzmienie",
+  "listeningSummaryBoardMonths": "miesiące",
+  "listeningSummaryBoardTimesOfDay": "pory dnia",
+  "listeningSummaryBoardDiscoveries": "nowi wykonawcy"
 }
