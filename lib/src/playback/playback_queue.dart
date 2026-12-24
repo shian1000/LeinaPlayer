@@ -555,14 +555,39 @@ class PlaybackQueue extends ChangeNotifier {
   /// Off takes out the songs queued again by [QueueRepeat.all].
   void setRepeat(QueueRepeat mode) {
     if (mode == _repeat) return;
+    _setRepeat(mode);
+    notifyListeners();
+    _prefetchAhead();
+  }
+
+  /// The repeat button's tap: off → stop after this song ([sleepAfterSong]) → all → one → off.
+  /// Stopping isn't a [QueueRepeat]: it works once and isn't saved with the queue. A timer set
+  /// with [sleepIn] keeps running.
+  void cycleRepeat() {
+    if (_sleepAfterSong) {
+      _sleepAfterSong = false;
+      _setRepeat(QueueRepeat.all);
+    } else {
+      switch (_repeat) {
+        case QueueRepeat.off:
+          _sleepAfterSong = true;
+        case QueueRepeat.all:
+          _setRepeat(QueueRepeat.one);
+        case QueueRepeat.one:
+          _setRepeat(QueueRepeat.off);
+      }
+    }
+    notifyListeners();
+    _prefetchAhead();
+  }
+
+  void _setRepeat(QueueRepeat mode) {
     _repeat = mode;
     if (mode != QueueRepeat.all) {
       final playing = _current?.round;
       _upcoming.removeWhere((e) => e.repeated && e.round != playing);
     }
     _repeatAtEnd();
-    notifyListeners();
-    _prefetchAhead();
   }
 
   /// [QueueRepeat.all] with nothing left to play: the songs played go to the queue again — the
@@ -676,9 +701,11 @@ class PlaybackQueue extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// "Wyłącznik czasowy" › "Koniec utworu".
+  /// "Wyłącznik czasowy" › "Koniec utworu"; the repeat button shows it as its own mode, so
+  /// repeating goes off.
   void sleepAfterCurrent() {
     _cancelSleep();
+    if (_repeat != QueueRepeat.off) _setRepeat(QueueRepeat.off);
     _sleepAfterSong = true;
     notifyListeners();
   }

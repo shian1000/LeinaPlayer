@@ -102,7 +102,10 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     (counted from where the song's trim starts) the previous song in the queue, otherwise — or with nothing before it — the song from the start), play/pause
     (**implemented**), Następny (**implemented**: the next song in the queue; disabled at its
     end), Powtarzaj (**implemented**, `PlaybackQueue.setRepeat`, kept with the saved queue): each tap
-    goes off → wszystkie → utwór (green while on). Wszystkie: with nothing left, the queue's main
+    goes off → zatrzymaj po tym utworze → wszystkie → utwór (green while on). Zatrzymaj po tym
+    utworze (`PlaybackQueue.cycleRepeat`, a stop icon and a short note; user's request,
+    2026-12-24): the same state as the sleep timer's Koniec utworu — the next song waits in the
+    player and the button goes back to off by itself; not kept with the queue. Wszystkie: with nothing left, the queue's main
     songs (or, with none, everything played) go to its end again, in order or shuffled — ahead
     of time, so they crossfade and are cached; switched off, the rounds not started yet are taken
     out. Utwór: the song plays again when it ends (no crossfade), "Następny" still moves on. The
@@ -1068,7 +1071,8 @@ value its own way ("Skopiowano do schowka.").
     first time; a dialog with the progress, "Przerwij" and "W tle", then a note), Wyłącznik czasowy (**implemented → sheet**, `sleep_timer_sheet.dart`:
     5–45 min, 1 godz., Koniec utworu, and Wyłącz while on; the entry shows what's left — "Wyłącznik
     czasowy: 12 min". The time fades the music out over 5 s and pauses; Koniec utworu leaves the
-    next song waiting in the player, as after a restart; not kept across restarts), Ukryj utwór /
+    next song waiting in the player, as after a restart, switches Powtarzaj off and shows on its
+    button; not kept across restarts), Ukryj utwór /
     Przestań ukrywać (**implemented**, `HiddenSongs` in `data/hidden_songs.dart`, phone only:
     the queue passes over a hidden song when it moves on by itself — a tapped one still plays —
     Odkrywaj and a song's radio leave it out, its rows are dimmed; a note with Cofnij; the list

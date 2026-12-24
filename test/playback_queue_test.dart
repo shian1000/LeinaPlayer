@@ -1564,6 +1564,50 @@ void main() {
       },
     );
 
+    test('the repeat button goes through it, once', () async {
+      await queue.start([_file('a'), _file('b'), _file('c')], 0);
+      queue.cycleRepeat();
+      expect(queue.sleepAfterSong, isTrue);
+      expect(queue.repeat, QueueRepeat.off);
+
+      backend.finish();
+      await flush();
+      expect(queue.current?.title, 'b');
+      expect(player.restored, isTrue);
+      expect(queue.sleepAfterSong, isFalse);
+      expect(queue.repeat, QueueRepeat.off);
+
+      await player.togglePlay();
+      backend.finish();
+      await flush();
+      expect(backend.opened.last, '/music/c.mp3');
+    });
+
+    test('the repeat button goes on to repeating, keeping a timer', () async {
+      await queue.start([_file('a'), _file('b')], 0);
+      queue.sleepIn(const Duration(minutes: 30));
+      queue.cycleRepeat();
+      expect(queue.sleepAfterSong, isTrue);
+      queue.cycleRepeat();
+      expect(queue.sleepAfterSong, isFalse);
+      expect(queue.repeat, QueueRepeat.all);
+      queue.cycleRepeat();
+      expect(queue.repeat, QueueRepeat.one);
+      queue.cycleRepeat();
+      expect(queue.repeat, QueueRepeat.off);
+      expect(queue.sleepAfterSong, isFalse);
+      expect(queue.sleepAt, isNotNull);
+      queue.cancelSleep();
+    });
+
+    test('"Koniec utworu" switches repeating off', () async {
+      await queue.start([_file('a'), _file('b')], 0);
+      queue.setRepeat(QueueRepeat.one);
+      queue.sleepAfterCurrent();
+      expect(queue.repeat, QueueRepeat.off);
+      expect(queue.sleepAfterSong, isTrue);
+    });
+
     test('switched off, nothing stops', () async {
       await queue.start([_file('a'), _file('b')], 0);
       queue.sleepIn(const Duration(milliseconds: 10));

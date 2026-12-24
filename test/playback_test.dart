@@ -397,6 +397,18 @@ void main() {
       await tester.tap(find.byTooltip('Losowo: wył.'));
       await tester.pump();
       expect(queue.shuffle, isTrue);
+
+      await tester.tap(find.byTooltip('Powtarzaj: wył.'));
+      await tester.pumpAndSettle();
+      expect(queue.sleepAfterSong, isTrue);
+      expect(find.byTooltip('Zatrzymaj po tym utworze'), findsOneWidget);
+      expect(find.text('Zatrzymam po tym utworze'), findsOneWidget);
+
+      // The note leaves the button within reach, and goes when the mode does.
+      await tester.tap(find.byTooltip('Zatrzymaj po tym utworze'));
+      await tester.pumpAndSettle();
+      expect(queue.repeat, QueueRepeat.all);
+      expect(find.text('Zatrzymam po tym utworze'), findsNothing);
     },
   );
 }

@@ -810,6 +810,8 @@
   "nowPlayingRepeatOff": "Repeat: off",
   "nowPlayingRepeatAll": "Repeat: all",
   "nowPlayingRepeatOne": "Repeat: song",
+  "nowPlayingStopAfterSong": "Stop after this song",
+  "nowPlayingStopAfterSongNote": "Music will stop after this song",
   "commonOpenInYouTube": "Open in YouTube",
   "nowPlayingMoodFilterOn": "Mood filter: on",
   "nowPlayingMoodFilterOff": "Mood filter: off",

@@ -776,6 +776,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     _LastPanel.remember(value);
   }
 
+  void _cycleRepeat(BuildContext context, PlaybackQueue queue) {
+    queue.cycleRepeat();
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (!queue.sleepAfterSong) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.nowPlayingStopAfterSongNote),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -1049,21 +1061,27 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             // The sleep timer moved to the song's menu.
                             _PlayerKey(
                               toggle: true,
-                              tooltip: switch (queue.repeat) {
-                                QueueRepeat.off => l10n.nowPlayingRepeatOff,
-                                QueueRepeat.all => l10n.nowPlayingRepeatAll,
-                                QueueRepeat.one => l10n.nowPlayingRepeatOne,
-                              },
+                              tooltip: queue.sleepAfterSong
+                                  ? l10n.nowPlayingStopAfterSong
+                                  : switch (queue.repeat) {
+                                      QueueRepeat.off =>
+                                        l10n.nowPlayingRepeatOff,
+                                      QueueRepeat.all =>
+                                        l10n.nowPlayingRepeatAll,
+                                      QueueRepeat.one =>
+                                        l10n.nowPlayingRepeatOne,
+                                    },
                               icon: _ToggleIcon(
-                                queue.repeat == QueueRepeat.one
+                                queue.sleepAfterSong
+                                    ? Icons.stop_circle_outlined
+                                    : queue.repeat == QueueRepeat.one
                                     ? Icons.repeat_one
                                     : Icons.repeat,
-                                on: queue.repeat != QueueRepeat.off,
+                                on:
+                                    queue.sleepAfterSong ||
+                                    queue.repeat != QueueRepeat.off,
                               ),
-                              onPressed: () => queue.setRepeat(
-                                QueueRepeat.values[(queue.repeat.index + 1) %
-                                    QueueRepeat.values.length],
-                              ),
+                              onPressed: () => _cycleRepeat(context, queue),
                             ),
                           ],
                         ),

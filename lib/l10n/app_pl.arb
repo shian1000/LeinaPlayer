@@ -2220,6 +2220,8 @@
   "nowPlayingRepeatOff": "Powtarzaj: wył.",
   "nowPlayingRepeatAll": "Powtarzaj: wszystkie",
   "nowPlayingRepeatOne": "Powtarzaj: utwór",
+  "nowPlayingStopAfterSong": "Zatrzymaj po tym utworze",
+  "nowPlayingStopAfterSongNote": "Zatrzymam po tym utworze",
   "commonOpenInYouTube": "Otwórz w YouTube",
   "nowPlayingMoodFilterOn": "Filtr nastrojów: wł.",
   "nowPlayingMoodFilterOff": "Filtr nastrojów: wył.",

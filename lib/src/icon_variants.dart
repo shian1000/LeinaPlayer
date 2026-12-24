@@ -1062,6 +1062,12 @@ const iconVariants = <int, (IconData, IconData, IconData, IconFill)>{
     Symbols.star_sharp,
     IconFill.themed,
   ), // star_outline
+  0xf3e9: (
+    Symbols.stop_circle,
+    Symbols.stop_circle_rounded,
+    Symbols.stop_circle_sharp,
+    IconFill.themed,
+  ), // stop_circle_outlined
   0xe609: (
     Symbols.storage,
     Symbols.storage_rounded,
@@ -1421,6 +1427,7 @@ const iconVariantNames = {
   'smartphone_outlined',
   'speed',
   'star_outline',
+  'stop_circle_outlined',
   'storage',
   'storage_outlined',
   'swap_vert',

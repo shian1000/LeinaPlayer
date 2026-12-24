@@ -171,7 +171,7 @@ on the next start (`user_backup.dart`) — for people without a MusicDatabase ac
 New versions come as GitHub releases of this repo; a build with `tool/release.env` checks them
 once a day and offers a newer one in a dialog, downloaded through the browser
 ([`releases.md`](docs/agent-notes/releases.md), `app_updates.dart`).
-Playback extras: Powtarzaj (off / wszystkie / utwór, `PlaybackQueue.setRepeat`), Wyłącznik
+Playback extras: Powtarzaj (off / zatrzymaj po tym utworze — once, the sleep timer's "Koniec utworu" — / wszystkie / utwór, `PlaybackQueue.cycleRepeat`), Wyłącznik
 czasowy (song menu), a song's radio (phone-side alikeness by artist, genre — music.db's
 `songs.genre`, [hand-off](docs/handoffs/musicdatabase-genres.md) — moods, language, country,
 decade, album, cover ↔ original, soundtrack work, the playlists and own moods songs share —
