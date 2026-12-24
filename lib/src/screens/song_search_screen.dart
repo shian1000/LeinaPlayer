@@ -116,6 +116,14 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
       if (_online?.query != _query.text.trim()) _online = null;
     });
     _scheduleSearch(now: now);
+    // Ready by the time "Wyszukaj na YouTubie" is tapped: starting it there kept the first
+    // results waiting ~10 s on the Huawei.
+    final query = _query.text.trim();
+    if (query.isNotEmpty &&
+        _missing(query) == 0 &&
+        SourceSettingsScope.of(context).youTubeSearchEnabled) {
+      _catalog.prepareVideoReader();
+    }
   }
 
   /// Searches the query once typing pauses, or at once with [now]; a query too short to search
@@ -177,6 +185,9 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
     );
     setState(() => _online = pending);
 
+    final catalog = SongCatalogScope.of(context);
+    if (pending.videos != null) catalog.prepareVideoReader();
+
     Future<void> run<T>(_Pending<T>? slot, Future<T> Function() work) async {
       if (slot == null) return;
       try {
@@ -194,7 +205,14 @@ class _SongSearchScreenState extends State<SongSearchScreen> {
     }
 
     await Future.wait([
-      run(pending.videos, () => search.search(query, settings)),
+      run(pending.videos, () async {
+        final videos = await search.search(query, settings);
+        // Before they're shown: a row recognises its video while it's drawn.
+        await catalog.readVideos([
+          for (final v in videos) (title: v.title, channel: v.channel),
+        ]);
+        return videos;
+      }),
       run(
         pending.youTubePlaylists,
         () => search.searchPlaylists(query, settings),

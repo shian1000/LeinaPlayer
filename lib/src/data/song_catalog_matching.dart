@@ -32,6 +32,13 @@ mixin _SongMatching on ChangeNotifier {
   Map<String, List<CatalogSong>>? _titleHalfIndex;
   Map<String, List<CatalogSong>>? _songsByArtist;
 
+  @visibleForTesting
+  bool get videoReaderStarted => _videoReader != null;
+
+  /// Whether a name was looked up on the main isolate, building the slow indexes there.
+  @visibleForTesting
+  bool get nameIndexesBuilt => _artistByName != null || _titleCoreIndex != null;
+
   /// music.db was read again: the indexes are built from it when next needed.
   void _dropIndexes() {
     _byTitle = null;
@@ -537,6 +544,94 @@ mixin _SongMatching on ChangeNotifier {
     }
     return (found, steps ?? const <(String, int)>[]);
   });
+
+  /// What the videos' titles and channels were read as, by "title\u0000channel", with the
+  /// music.db file they were looked up in. Kept when music.db is read again: rows on the screen
+  /// would otherwise build the new indexes while drawn; [readVideos] asks the new file.
+  final _videoReadings = <String, ({String? database, VideoReading reading})>{};
+  _VideoReader? _videoReader;
+
+  static const _videoReadingsKept = 1000;
+
+  static String _videoKey(String title, String channel) =>
+      '$title\u0000$channel';
+
+  /// The song (`null`: none) and the names a YouTube video's title and channel give
+  /// ([findByVideoTitle], [parseYouTubeTrack]). What [readVideos] hasn't read is worked out here
+  /// and now: with the first one the name indexes, 6–7 s of a frozen Huawei (40k songs).
+  VideoReading readVideo(String title, String channel) {
+    final key = _videoKey(title, channel);
+    if (_videoReadings[key] case final kept?) return kept.reading;
+    final reading = _readVideoNow(title, channel);
+    _keepVideoReading(key, reading);
+    return reading;
+  }
+
+  void _keepVideoReading(String key, VideoReading reading) {
+    _videoReadings.remove(key);
+    _videoReadings[key] = (database: _nameMatchesDatabase, reading: reading);
+    if (_videoReadings.length > _videoReadingsKept) {
+      _videoReadings.remove(_videoReadings.keys.first);
+    }
+  }
+
+  VideoReading _readVideoNow(String title, String channel) {
+    final parsed = parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+    return (
+      songId: findByVideoTitle(title, channel)?.id,
+      title: parsed.title,
+      artist: parsed.artist,
+    );
+  }
+
+  /// Starts the isolate [readVideos] uses ahead of the videos (Wyszukaj: once a query is typed).
+  void prepareVideoReader() => _readerOfVideos();
+
+  _VideoReader? _readerOfVideos() {
+    final path = _musicDbPath;
+    if (path == null || _disposed) return null;
+    final reader = _videoReader;
+    if (reader != null &&
+        !reader.closed &&
+        reader.database == _nameMatchesDatabase) {
+      return reader;
+    }
+    reader?.close();
+    return _videoReader = _VideoReader(
+      path,
+      _filesDbPath,
+      _nameMatchesDatabase,
+    );
+  }
+
+  /// Reads [videos] for [readVideo] in an isolate of its own: awaited before a list of them is
+  /// shown.
+  Future<void> readVideos(
+    Iterable<({String title, String channel})> videos,
+  ) async {
+    final database = _nameMatchesDatabase;
+    final missing = [
+      for (final v in videos)
+        if (_videoReadings[_videoKey(v.title, v.channel)] case final kept
+            when kept == null || kept.database != database)
+          v,
+    ];
+    if (missing.isEmpty) return;
+    final reader = _readerOfVideos();
+    if (reader == null) return;
+    try {
+      final readings = await PerfLog.spanAsync(
+        'filmy w isolate (${missing.length})',
+        () => reader.read(missing),
+      );
+      if (_disposed || database != _nameMatchesDatabase) return;
+      for (final (i, v) in missing.indexed) {
+        _keepVideoReading(_videoKey(v.title, v.channel), readings[i]);
+      }
+    } catch (e) {
+      if (!_disposed) debugPrint('Reading videos in the background failed: $e');
+    }
+  }
 
   /// [findByName]'s answers for the music.db file [_nameMatchesDatabase] (its time and size —
   /// not [DatabaseSync.lastSync], often not read yet when the catalog loads on start) — a song's
@@ -2429,4 +2524,97 @@ class _LibraryFile {
   );
 
   static final _extension = RegExp(r'\.[^.]*$');
+}
+
+/// What a YouTube video's title and channel name ([_SongMatching.readVideo]).
+typedef VideoReading = ({int? songId, String title, String artist});
+
+/// An isolate with music.db and its name indexes, reading videos' titles. Kept for a while after
+/// the last question: getting ready takes seconds, and one search is often followed by another.
+class _VideoReader {
+  _VideoReader(String musicDb, String filesDb, this.database) {
+    _answers.listen(_answered);
+    unawaited(_start(musicDb, filesDb));
+  }
+
+  /// The music.db file it read ([_SongMatching._nameMatchesDatabase]).
+  final String? database;
+
+  static const _keptFor = Duration(minutes: 2);
+
+  final _answers = ReceivePort();
+  final _questions = Completer<SendPort>();
+  final _waiting = <int, Completer<List<VideoReading>>>{};
+  var _asked = 0;
+  Isolate? _isolate;
+  bool closed = false;
+
+  Future<void> _start(String musicDb, String filesDb) async {
+    try {
+      final isolate = await Isolate.spawn(
+        _run,
+        (_answers.sendPort, musicDb, filesDb),
+        onError: _answers.sendPort,
+        onExit: _answers.sendPort,
+      );
+      if (closed) return isolate.kill(priority: Isolate.immediate);
+      _isolate = isolate;
+    } catch (e) {
+      close(e);
+    }
+  }
+
+  Future<List<VideoReading>> read(
+    List<({String title, String channel})> videos,
+  ) {
+    final id = _asked++;
+    final answer = _waiting[id] = Completer<List<VideoReading>>();
+    _questions.future.then((port) => port.send((id, videos)));
+    return answer.future;
+  }
+
+  void _answered(Object? message) {
+    switch (message) {
+      case final SendPort port:
+        _questions.complete(port);
+      case (final int id, final List<VideoReading> readings):
+        _waiting.remove(id)?.complete(readings);
+      // An uncaught error, or `null` when the isolate ended.
+      default:
+        close(message is List ? message.first : 'the isolate ended');
+    }
+  }
+
+  void close([Object? error]) {
+    if (closed) return;
+    closed = true;
+    _answers.close();
+    _isolate?.kill(priority: Isolate.immediate);
+    for (final answer in _waiting.values) {
+      answer.completeError(error ?? 'closed');
+    }
+    _waiting.clear();
+  }
+
+  static Future<void> _run((SendPort, String, String) start) async {
+    final (answers, musicDb, filesDb) = start;
+    final questions = ReceivePort();
+    final catalog = SongCatalog._matching(DatabaseSync())
+      .._use(await _CatalogReader._readCatalog(musicDb, filesDb));
+    // Builds the indexes: a title no step knows goes through all of them.
+    catalog._readVideoNow('zzqx vvkw - qqzx wwkv', 'zzqx');
+    answers.send(questions.sendPort);
+    // Ends the isolate, which tells [_answered].
+    var idle = Timer(_keptFor, questions.close);
+    await for (final message in questions) {
+      final (id, videos) =
+          message as (int, List<({String title, String channel})>);
+      idle.cancel();
+      answers.send((
+        id,
+        [for (final v in videos) catalog._readVideoNow(v.title, v.channel)],
+      ));
+      idle = Timer(_keptFor, questions.close);
+    }
+  }
 }

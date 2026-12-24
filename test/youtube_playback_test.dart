@@ -228,12 +228,21 @@ void main() {
   group('caching the queue ahead', () {
     late HttpServer server;
     late List<String> served;
+    late List<String> resolved;
+    late Set<String> refusedOnce;
+    late bool offline;
 
     setUp(() async {
       served = [];
+      resolved = [];
+      refusedOnce = {};
+      offline = false;
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
         served.add(request.uri.path);
+        if (refusedOnce.remove(request.uri.path)) {
+          request.response.statusCode = HttpStatus.forbidden;
+        }
         request.response.add(List.filled(100, 7));
         await request.response.close();
       });
@@ -252,12 +261,16 @@ void main() {
         youTubeLibrary: library,
         youTubeAudio: YouTubeAudio(
           newPipeAvailable: true,
-          newPipe: (id) async => [
-            YouTubeAudioStream(
-              url: 'http://127.0.0.1:${server.port}/$id',
-              itag: 251,
-            ),
-          ],
+          newPipe: (id) async {
+            resolved.add(id);
+            if (offline) throw PlatformException(code: 'UnknownHostException');
+            return [
+              YouTubeAudioStream(
+                url: 'http://127.0.0.1:${server.port}/$id',
+                itag: 251,
+              ),
+            ];
+          },
         ),
         youTubeSearch: YouTubeSearch(),
         openExternal: (uri) async => true,
@@ -298,6 +311,33 @@ void main() {
         for (final e in queue.upcoming.take(2)) e.hit.youtubeVideoId!,
       ];
       await expectCached(8, {'v3', ...next});
+      queue.dispose();
+    });
+
+    test('an address YouTube refuses is resolved once more', () async {
+      refusedOnce = {'/v0', '/v1'};
+      final queue = queueOf();
+      await settings.setQueuePrefetch(1);
+      await queue.start(videos(2), 0);
+      await expectCached(2, {'v0', 'v1'});
+      expect(resolved.where((id) => id == 'v0'), hasLength(2));
+      expect(resolved.where((id) => id == 'v1'), hasLength(2));
+      queue.dispose();
+    });
+
+    test('no connection: the first song fails, the rest wait', () async {
+      final queue = queueOf(prefetchDelay: const Duration(milliseconds: 200));
+      await queue.start(videos(5), 0);
+      offline = true;
+      resolved.clear();
+      await waitUntil(() => resolved.isNotEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(resolved, ['v1']);
+
+      // The queue's next change, back online.
+      offline = false;
+      await queue.playNext(videos(6).skip(5).toList());
+      await waitUntil(() => cachedNow(6).containsAll({'v5', 'v1', 'v2'}));
       queue.dispose();
     });
 

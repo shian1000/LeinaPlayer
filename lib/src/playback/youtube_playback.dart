@@ -212,6 +212,7 @@ class YouTubePlayback {
                       stream.url,
                       stream.extension,
                       settings.cacheKeep,
+                      freshUrl: () => audio.freshUrl(method, videoId, stream),
                     ),
                   );
                 }

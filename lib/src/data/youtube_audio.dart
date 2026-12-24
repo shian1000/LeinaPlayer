@@ -174,6 +174,17 @@ class YouTubeAudio {
     }
   }
 
+  /// Another address of [refused]'s audio from the same [method], for
+  /// `YouTubeLibrary.download`; `null` when it now comes in another format.
+  Future<String?> freshUrl(
+    YouTubePlaybackMethod method,
+    String videoId,
+    YouTubeAudioStream refused,
+  ) async {
+    final stream = await streamFrom(method, videoId);
+    return stream.extension == refused.extension ? stream.url : null;
+  }
+
   static String _shortName(YouTubePlaybackMethod m) => switch (m) {
     YouTubePlaybackMethod.cache => l10n.youtubeAudioMethodCache,
     YouTubePlaybackMethod.newPipe => 'NewPipe',

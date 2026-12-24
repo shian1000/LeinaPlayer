@@ -147,6 +147,11 @@ Future<Uint8List?> fetchServerFileHead(Uri uri) async {
   }
 }
 
+/// [TrackPlayer.prefetch] found no connection: the queue's other songs needn't be tried now.
+class PrefetchOffline implements Exception {
+  const PrefetchOffline();
+}
+
 /// Plays one song from the first source in the user's order that has it
 /// ([SourceSettings.activePlaybackOrder] — switched-off sources are never used): a phone file, a file on MusicDatabase's server, or
 /// YouTube ([YouTubePlayback]); when the phone file or the server can't play it, the next
@@ -654,7 +659,8 @@ class TrackPlayer {
   /// Downloads [hit]'s YouTube audio to the cache ahead of time (Pamięć podręczna › Kolejka), finding
   /// the video first when the phone doesn't know it yet. Does nothing for songs another source
   /// plays first, while the cache is off, or off Wi-Fi when the user saves mobile data. Returns
-  /// whether the song is ready in the cache.
+  /// whether the song is ready in the cache; throws [PrefetchOffline] when there is no connection
+  /// to get it with.
   Future<bool> prefetch(SearchHit hit) async {
     if (!settings.playbackMethods.contains(YouTubePlaybackMethod.cache)) {
       return false;
@@ -830,6 +836,7 @@ class TrackPlayer {
         videoId = (await findVideo(hit))?.id;
       } on YouTubeSearchException catch (e) {
         debugPrint('Caching ahead: searching "${hit.title}" failed: $e');
+        if (e.offline && !pin) throw const PrefetchOffline();
       }
     }
     if (videoId == null) return false;
@@ -847,11 +854,13 @@ class TrackPlayer {
       if (pin) await youTubeLibrary.setPinned(videoId, true, name: name);
       return true;
     }
+    var offline = false;
     for (final method in settings.activePlaybackMethods.where(
       (m) => m.streams,
     )) {
       try {
-        final stream = await youTubeAudio.streamFrom(method, videoId);
+        final id = videoId;
+        final stream = await youTubeAudio.streamFrom(method, id);
         progress?.stage(DownloadStage.download);
         if (await youTubeLibrary.download(
           videoId,
@@ -861,11 +870,13 @@ class TrackPlayer {
           pin: pin,
           name: name,
           onProgress: progress?.report,
+          freshUrl: () => youTubeAudio.freshUrl(method, id, stream),
         )) {
           return true;
         }
       } on YouTubeAudioException catch (e) {
         debugPrint('Caching ahead: ${method.name} for $videoId failed: $e');
+        offline |= e.offline;
         if (e.ageRestricted && !youTubeLibrary.isAgeRestricted(videoId)) {
           // Found out before it plays: its stand-in is looked for (and cached) now. A stand-in
           // that is age-restricted too is marked, so this ends.
@@ -885,6 +896,7 @@ class TrackPlayer {
         }
       }
     }
+    if (offline && !pin) throw const PrefetchOffline();
     return false;
   }
 

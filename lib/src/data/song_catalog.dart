@@ -1429,6 +1429,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   void dispose() {
     _sync.removeListener(_onSyncChanged);
     _nameMatchesSave?.cancel();
+    _videoReader?.close();
     _disposed = true;
     super.dispose();
   }

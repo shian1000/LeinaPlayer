@@ -5028,7 +5028,7 @@
   "nearbyMusicScreenLastSameSong": "wciąż ten sam utwór",
   "nearbyMusicScreenLastNothing": "nic nie rozpoznano",
   "nearbyMusicScreenLastFailed": "nie udało się (brak połączenia?)",
-  "nearbyMusicScreenLastRateLimited": "Shazam prosi o przerwę – wydłuż odstęp",
+  "nearbyMusicScreenLastRateLimited": "Shazam prosi o przerwę – zapytam o tę próbkę później",
   "nearbyMusicScreenNoMicrophone": "Bez dostępu do mikrofonu nie da się nasłuchiwać.",
   "nearbyMusicScreenOpenSettings": "Ustawienia",
   "nearbyMusicScreenNotStarted": "Android nie pozwolił włączyć nasłuchu. Spróbuj ponownie.",
@@ -5070,7 +5070,7 @@
   "nearbyMusicScreenHowSample": "Co wybrany odstęp telefon nagrywa 12 sekund i od razu, na telefonie, zamienia je w „odcisk” utworu – listę najgłośniejszych częstotliwości w czasie, z której nie da się odtworzyć dźwięku. Nagranie jest zaraz potem usuwane. Nasłuch trwa w tle (z powiadomieniem), także przy wyłączonym ekranie, aż go wyłączysz – tutaj albo przyciskiem „Zatrzymaj” w powiadomieniu. Po zamknięciu aplikacji nie wraca sam.",
   "nearbyMusicScreenHowSaving": "Utwór, który jest w bazie MusicDatabase, trafia na playlistę jako ten utwór z bazy. Inny jest zapisywany pod nazwą od Shazama i odtwarzany z YouTube – na playliście można potem poprosić MusicDatabase o jego dodanie.",
   "nearbyMusicScreenHowPrivacy": "Do Shazama idzie tylko odcisk, nie nagranie, bez Twojego konta i bez lokalizacji. Shazam widzi adres IP telefonu i godzinę zapytania.",
-  "nearbyMusicScreenHowLimits": "Rozpoznawanie działa tak jak w otwartej aplikacji SongRec: bez oficjalnego klucza, więc Shazam może je kiedyś zmienić albo zablokować. Przy zbyt częstych zapytaniach Shazam prosi o przerwę. Rozpoznaje nagrania studyjne, gorzej koncerty na żywo i muzykę zagłuszaną rozmową.",
+  "nearbyMusicScreenHowLimits": "Rozpoznawanie działa tak jak w otwartej aplikacji SongRec: bez oficjalnego klucza, więc Shazam może je kiedyś zmienić albo zablokować. Przy zbyt częstych zapytaniach Shazam prosi o przerwę: próbki czekają wtedy w telefonie i aplikacja pyta o nie później. Rozpoznaje nagrania studyjne, gorzej koncerty na żywo i muzykę zagłuszaną rozmową.",
   "nearbyMusicPlaylistName": "Muzyka w pobliżu {date} {time}",
   "@nearbyMusicPlaylistName": {
     "placeholders": {
@@ -5101,7 +5101,7 @@
       }
     }
   },
-  "privacyScreenShazamText": "„Muzyka w pobliżu” (Ja): co kilka minut telefon wysyła do Shazama odcisk 12 sekund nagrania z mikrofonu (listę częstotliwości, nie dźwięk), żeby poznać grający utwór. Bez konta i lokalizacji; Shazam widzi adres IP i godzinę. Tylko wtedy, gdy sam włączysz ten tryb.",
+  "privacyScreenShazamText": "„Muzyka w pobliżu” (Ja): co kilka minut telefon wysyła do Shazama odcisk 12 sekund nagrania z mikrofonu (listę częstotliwości, nie dźwięk), żeby poznać grający utwór. Bez konta i lokalizacji; Shazam widzi adres IP i godzinę. Tylko wtedy, gdy sam włączysz ten tryb; gdy Shazam poprosi o przerwę, odciski, które na nią czekają, idą później, także po jego wyłączeniu (zamknięcie aplikacji je usuwa).",
   "privacyScreenStatusNearbyMusic": "rozpoznawanie muzyki w pobliżu",
   "privacyScreenGoNearbyMusic": "Muzyka w pobliżu",
   "coverPanelTitle": "Panel pod okładką",

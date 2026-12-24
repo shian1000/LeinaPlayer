@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/audio_quality.dart';
 import 'package:music_database_app/src/data/youtube_audio.dart';
@@ -19,6 +20,17 @@ void main() {
       ),
       (text: 'AAC (YouTube, itag 140)', short: 'AAC'),
     );
+  });
+
+  test('a song shown before it is loaded has no file to read', () {
+    final printed = <String>[];
+    final before = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+    addTearDown(() => debugPrint = before);
+    playingQuality(
+      const NowPlaying(title: 'T', artist: 'A', source: '', coverSeed: 's'),
+    );
+    expect(printed, isEmpty);
   });
 
   test('a file shows its format and average bitrate', () {

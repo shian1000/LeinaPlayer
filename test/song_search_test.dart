@@ -269,12 +269,18 @@ void main() {
   ) async {
     await pumpSearch(tester);
 
+    expect(catalog.videoReaderStarted, isFalse);
     await type(tester, 'California');
     expect(find.text('Wyszukaj na YouTubie'), findsOneWidget);
     expect(searches, isEmpty);
+    expect(catalog.videoReaderStarted, isTrue);
 
     await tester.tap(find.text('Wyszukaj na YouTubie'));
-    await tester.pumpAndSettle();
+    // The videos are recognised in an isolate before they show.
+    await settle(
+      tester,
+      until: () => find.text('YouTube: 1').evaluate().isNotEmpty,
+    );
     expect(searches, ['California', 'playlists: California']);
     expect(find.text('YouTube: 1'), findsOneWidget);
     expect(find.text('Playlisty na YouTube: 1'), findsOneWidget);
@@ -297,6 +303,7 @@ void main() {
     await pumpSearch(tester, youTube: false);
     await type(tester, 'California');
     expect(find.text('Wyszukaj na YouTubie'), findsNothing);
+    expect(catalog.videoReaderStarted, isFalse);
   });
 
   testWidgets(
@@ -451,7 +458,10 @@ void main() {
       expect(find.text('Rockowe hity'), findsNothing);
       // Nor does the button look for playlists any more.
       await tester.tap(find.text('Wyszukaj na YouTubie'));
-      await tester.pumpAndSettle();
+      await settle(
+        tester,
+        until: () => find.text('YouTube: 1').evaluate().isNotEmpty,
+      );
       expect(searches, ['rockowe']);
       expect(find.textContaining('Playlisty na'), findsNothing);
     },
@@ -470,7 +480,9 @@ void main() {
       await tester.tap(find.text('Wyszukaj na YouTubie i Spotify'));
       await settle(
         tester,
-        until: () => find.text('Playlisty na Spotify: 2').evaluate().isNotEmpty,
+        until: () =>
+            find.text('Playlisty na Spotify: 2').evaluate().isNotEmpty &&
+            find.text('YouTube: 1').evaluate().isNotEmpty,
       );
       expect(find.text('Rock Classics'), findsOneWidget);
       expect(find.text('Playlisty na YouTube: 1'), findsOneWidget);

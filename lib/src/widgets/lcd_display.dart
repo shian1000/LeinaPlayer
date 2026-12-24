@@ -59,7 +59,7 @@ class _LcdDisplayState extends State<LcdDisplay> {
     if (source == _formatOf) return;
     _formatOf = source;
     _format = null;
-    if (widget.track.isStream) return;
+    if (source.isEmpty || widget.track.isStream) return;
     readAudioFormat(source).then((format) {
       if (mounted && _formatOf == source) setState(() => _format = format);
     });

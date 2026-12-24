@@ -790,6 +790,8 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
   /// Returns whether the audio is cached now. With [pin] ("Pobierz") the audio is kept outside
   /// the limit, also when it's cached already or another download of it is under way; [name]
   /// names it in the user's download folder; [onProgress] with the bytes so far and all of them.
+  /// YouTube sometimes refuses one address (HTTP 403) and accepts a freshly resolved one:
+  /// [freshUrl] is then asked once for another, `null` when it has none of the same format.
   Future<bool> download(
     String videoId,
     String url,
@@ -798,6 +800,7 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
     bool pin = false,
     String? name,
     void Function(int done, int total)? onProgress,
+    Future<String?> Function()? freshUrl,
   }) async {
     if (_cache.containsKey(videoId)) {
       if (pin) await setPinned(videoId, true, name: name);
@@ -807,8 +810,8 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
     if (onProgress != null) {
       (_progressListeners[videoId] ??= []).add(onProgress);
     }
-    return _downloads[videoId] ??= _download(videoId, url, extension, limit)
-        .whenComplete(() {
+    return _downloads[videoId] ??=
+        _download(videoId, url, extension, limit, freshUrl).whenComplete(() {
           // A block: `=> remove(…)` would return this very future, which then waits for itself.
           _downloads.remove(videoId);
           _progressListeners.remove(videoId);
@@ -820,6 +823,7 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
     String url,
     String extension,
     int limit,
+    Future<String?> Function()? freshUrl,
   ) async {
     final file = await newCacheFile(videoId, extension);
     final part = File('${file.path}.part');
@@ -830,10 +834,12 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
       // try/catch, and a failed download must never crash anything.
       final out = await part.open(mode: FileMode.write);
       try {
+        var address = url;
+        var renewed = false;
         var offset = 0;
         int? total;
         while (true) {
-          final request = await client.getUrl(Uri.parse(url));
+          final request = await client.getUrl(Uri.parse(address));
           request.headers.set(
             HttpHeaders.rangeHeader,
             'bytes=$offset-${offset + _chunkSize - 1}',
@@ -841,6 +847,21 @@ class YouTubeLibrary extends ChangeNotifier with ChangeCount {
           final response = await request.close().timeout(
             const Duration(seconds: 20),
           );
+          if (response.statusCode == HttpStatus.forbidden &&
+              !renewed &&
+              freshUrl != null) {
+            renewed = true;
+            await response.drain<void>();
+            if (await freshUrl() case final fresh?) {
+              address = fresh;
+              // From the start: the new address may be of another encoding of the audio.
+              await out.setPosition(0);
+              await out.truncate(0);
+              offset = 0;
+              total = null;
+              continue;
+            }
+          }
           final partial = response.statusCode == HttpStatus.partialContent;
           if (!partial && response.statusCode != HttpStatus.ok) {
             throw HttpException('HTTP ${response.statusCode}');

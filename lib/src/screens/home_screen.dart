@@ -1085,6 +1085,10 @@ class _StartupSnapshotState extends State<_StartupSnapshot> {
     final startup = AlbumCoversScope.maybeOf(context)?.startup;
     final boundary = _boundary.currentContext?.findRenderObject();
     if (startup == null || boundary is! RenderRepaintBoundary) return;
+    // Never drawn yet (a tab or a row not on the screen): there's no picture to take, and
+    // [RenderRepaintBoundary.toImage] throws. The next rebuild asks again.
+    // ignore: invalid_use_of_protected_member
+    if (boundary.layer == null) return;
     final key = _key;
     if (!_taken.add(key)) return;
     final (slot, what, title, subtitle) = (

@@ -134,8 +134,17 @@ class _ArtistScreenState extends State<ArtistScreen> {
     final channels = ArtistChannelsScope.maybeOf(context);
     final results = _YouTubeResults();
     setState(() => _youTube = results);
+    catalog.prepareVideoReader();
     final work = [
-      _run(results.search, () => search.searchSongs(artist.name, settings)),
+      _run(results.search, () async {
+        final found = await search.searchSongs(artist.name, settings);
+        await catalog.readVideos([
+          for (final v
+              in found.musicSongs ? asTopicUploads(found.videos) : found.videos)
+            (title: v.title, channel: v.channel),
+        ]);
+        return found;
+      }),
     ];
     if (channels != null && channels.knows(artist)) {
       results.channel = channels.channelOf(artist);
@@ -177,6 +186,8 @@ class _ArtistScreenState extends State<ArtistScreen> {
   }) {
     final search = YouTubeScope.searchOf(context);
     final settings = SourceSettingsScope.of(context);
+    final catalog = SongCatalogScope.of(context);
+    final artist = _artist(context);
     final part = results.contents = _Part.single('artistChannel', 4);
     if (mounted) setState(() {});
     return _run(part, () async {
@@ -189,6 +200,11 @@ class _ArtistScreenState extends State<ArtistScreen> {
           YouTubeChannelTab.playlists,
         },
       );
+      // As [artistVideoHits] reads a channel that is the artist's.
+      await catalog.readVideos([
+        for (final v in videos ?? read.videos)
+          (title: v.title, channel: artist.name),
+      ]);
       return YouTubeChannelContents(
         channel: channel,
         videos: videos ?? read.videos,

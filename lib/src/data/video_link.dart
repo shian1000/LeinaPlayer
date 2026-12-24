@@ -8,7 +8,6 @@ import 'song_catalog.dart';
 import 'source_settings.dart';
 import 'spotify_playlist.dart';
 import 'youtube_library.dart';
-import 'youtube_playlist.dart';
 import 'youtube_search.dart';
 
 /// The song a YouTube video link is, the way a playlist import recognises a video
@@ -53,7 +52,9 @@ Future<SearchHit> hitForVideoLink(
       playlistVideoId: playlistVideoId,
     );
   }
-  final song = catalog.findByVideoTitle(video.title, video.channel);
+  await catalog.readVideos([(title: video.title, channel: video.channel)]);
+  final read = catalog.readVideo(video.title, video.channel);
+  final song = read.songId == null ? null : catalog.current(read.songId!);
   if (song != null) {
     // Not over MusicDatabase's own answer, including "not on YouTube" (N/A).
     if (song.youTube == YouTubeLink.unknown &&
@@ -62,14 +63,9 @@ Future<SearchHit> hitForVideoLink(
     }
     return hitOf(song);
   }
-  final parsed = parseYouTubeTrack(
-    video.title,
-    video.channel,
-    artistNamed: catalog.artistNamed,
-  );
   return SearchHit.youTubeOnly(
-    title: parsed.title,
-    artistLabel: parsed.artist,
+    title: read.title,
+    artistLabel: read.artist,
     videoId: videoId,
     playlistVideoId: playlistVideoId,
   );
@@ -128,7 +124,8 @@ SearchHit hitForSearchedVideo(
       phoneMatch: known.youtubeVideoId == null ? video.id : null,
     );
   }
-  final song = catalog.findByVideoTitle(video.title, video.channel);
+  final read = catalog.readVideo(video.title, video.channel);
+  final song = read.songId == null ? null : catalog.current(read.songId!);
   if (song != null) {
     // Not over MusicDatabase's own answer, including "not on YouTube" (N/A).
     final useVideo =
@@ -140,14 +137,9 @@ SearchHit hitForSearchedVideo(
       phoneMatch: useVideo ? video.id : null,
     );
   }
-  final parsed = parseYouTubeTrack(
-    video.title,
-    video.channel,
-    artistNamed: catalog.artistNamed,
-  );
   return SearchHit.youTubeOnly(
-    title: parsed.title,
-    artistLabel: parsed.artist,
+    title: read.title,
+    artistLabel: read.artist,
     videoId: video.id,
   );
 }

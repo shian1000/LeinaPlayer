@@ -576,13 +576,19 @@ void main() {
       honourRange = true;
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
-        if (request.uri.path != '/a') {
+        if (!{'/a', '/refused', '/expiring'}.contains(request.uri.path)) {
           request.response.statusCode = HttpStatus.notFound;
           await request.response.close();
           return;
         }
         final range = request.headers.value(HttpHeaders.rangeHeader);
         ranges.add(range);
+        if (request.uri.path == '/refused' ||
+            request.uri.path == '/expiring' && ranges.length > 1) {
+          request.response.statusCode = HttpStatus.forbidden;
+          await request.response.close();
+          return;
+        }
         final match = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(range ?? '');
         if (!honourRange || match == null) {
           request.response.add(audio);
@@ -638,6 +644,63 @@ void main() {
       await library.download('v', url(), 'webm', 25);
       expect(ranges, hasLength(1));
       expect(await (await library.cachedFile('v'))!.readAsBytes(), audio);
+    });
+
+    test('a refused address is resolved once more, from the start', () async {
+      final library = newLibrary();
+      await library.load();
+      var asked = 0;
+      Future<String?> fresh() async {
+        asked++;
+        return url();
+      }
+
+      final base = 'http://${server.address.address}:${server.port}';
+      expect(
+        await library.download(
+          'v',
+          '$base/refused',
+          'webm',
+          25,
+          freshUrl: fresh,
+        ),
+        isTrue,
+      );
+      expect(asked, 1);
+      expect(await (await library.cachedFile('v'))!.readAsBytes(), audio);
+
+      // Refused half-way through.
+      ranges.clear();
+      expect(
+        await library.download(
+          'w',
+          '$base/expiring',
+          'webm',
+          25,
+          freshUrl: fresh,
+        ),
+        isTrue,
+      );
+      expect(asked, 2);
+      expect(await (await library.cachedFile('w'))!.readAsBytes(), audio);
+
+      // The fresh one refused too: given up.
+      asked = 0;
+      expect(
+        await library.download(
+          'x',
+          '$base/refused',
+          'webm',
+          25,
+          freshUrl: () async {
+            asked++;
+            return '$base/refused';
+          },
+        ),
+        isFalse,
+      );
+      expect(asked, 1);
+      expect(library.isCached('x'), isFalse);
     });
 
     test('a failed download leaves nothing behind', () async {

@@ -112,6 +112,14 @@ guessed — measure again before moving things.
   `songOfListedNames`; imports and phone files call `findByName` directly). Tests wait with
   `SongCatalog.namesLookedUp()` — also in a `tearDown` that closes local.db, else the reload
   the answers start hits a closed database.
+- **YouTube videos are recognised in an isolate too** (`SongCatalog.readVideos`, awaited before a
+  list of videos is shown; rows then ask `readVideo`, which only looks the answer up). Wyszukaj's
+  rows used to call `findByVideoTitle` while they were drawn: the first one built the name indexes
+  on the main isolate, 6–7.5 s of a frozen Huawei (error log's recorder, 2026-12-23, 40k songs).
+  The isolate (`_VideoReader`) stays for 2 minutes after the last question, and
+  `prepareVideoReader` starts it once a query is typed (with YouTube search on): getting ready
+  takes ~10 s there, a question after that 0.2 s. Something new that shows or
+  recognises videos awaits `readVideos` first.
 - **A downloaded file is read again only when it's another file** (`DatabaseSync.fileVersion`:
   time and size): `SongCatalog` (music.db + files.db) and `MoodLibrary` (tag.db) used to compare
   `DatabaseSync.lastSync`, and `DatabaseSync` notifies for much more (a sync starting or

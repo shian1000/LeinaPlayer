@@ -1219,6 +1219,9 @@ class PlaybackQueue extends ChangeNotifier {
       if (run != _prefetchRun) return;
       try {
         await _tracks.prefetch(entry.hit);
+      } on PrefetchOffline {
+        // The songs after it would fail the same way; the queue's next change tries again.
+        return;
       } catch (e) {
         debugPrint('Caching ahead "${entry.hit.title}" failed: $e');
       }

@@ -411,7 +411,8 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   another (several "Odtwórz jako następny" in a row) used to start a download each, most
   pushed out of the songs cached ahead by the next one, and the finished ones pushed recently
   played songs out of the cache. A download under way is finished, not broken off (user's
-  choice). Tests pass `prefetchDelay: Duration.zero` — then it starts at once, with no `Timer`
+  choice). With no connection it stops at the first song (`PrefetchOffline`) until the queue
+  next changes. Tests pass `prefetchDelay: Duration.zero` — then it starts at once, with no `Timer`
   left pending at the end of a widget test.
 - The NewPipe method-channel bridge is created once per Flutter engine (`MainActivity`
   companion), not per activity: the engine outlives the activity while music plays in the

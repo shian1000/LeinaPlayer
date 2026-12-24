@@ -452,7 +452,9 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   `playlistHit`) goes through `playlistSongByName`, whose `orLater` defaults to true: an
   unknown name is answered in a background isolate and the screens notified — the first lookup
   builds name indexes over all of music.db, ~9 s of a frozen Huawei. What the user waits for
-  (an import) passes `orLater: false` or calls `findByName` directly. Something a `build` works
+  (an import) passes `orLater: false` or calls `findByName` directly. YouTube videos to show
+  or recognise go through `await catalog.readVideos(…)` first, then `readVideo`, never
+  `findByVideoTitle` in a `build`. Something a `build` works
   out from all of `catalog.songs` goes through `SongCatalog.derived` (once per music.db read)
   ([`startup.md`](docs/agent-notes/startup.md)).
 - Screens show a song's title / artist / album through `shownTitle` / `shownArtist` /

@@ -60,6 +60,52 @@ void main() {
       await catalog.ensureLoaded();
     }
 
+    test('videos are read in the background, without indexes here', () async {
+      await loadSample();
+      const videos = [
+        (
+          title: 'Led Zeppelin - Going to California (Official Audio)',
+          channel: 'Led Zeppelin',
+        ),
+        (title: 'Nieznany Zespół - Piosenka (Official Video)', channel: 'ktoś'),
+      ];
+      catalog.prepareVideoReader();
+      await catalog.readVideos(videos);
+      final read = [
+        for (final v in videos) catalog.readVideo(v.title, v.channel),
+      ];
+      expect(catalog.nameIndexesBuilt, isFalse);
+      expect(catalog.byId(read[0].songId!)?.title, 'Going to California');
+      expect(read[1], (
+        songId: null,
+        title: 'Piosenka',
+        artist: 'Nieznany Zespół',
+      ));
+
+      // The same answers as worked out here.
+      final here = SongCatalog(sync);
+      addTearDown(here.dispose);
+      await here.ensureLoaded();
+      expect([
+        for (final v in videos) here.readVideo(v.title, v.channel),
+      ], read);
+      expect(here.nameIndexesBuilt, isTrue);
+
+      // A second question goes to the same isolate.
+      await catalog.readVideos([(title: 'Other - Thing', channel: 'x')]);
+      expect(catalog.readVideo('Other - Thing', 'x').title, 'Thing');
+      expect(catalog.nameIndexesBuilt, isFalse);
+    });
+
+    test('closing the catalog ends a reading of videos under way', () async {
+      await writeMusicDb((await sync.localFile('music.db')).path);
+      final closed = SongCatalog(sync);
+      await closed.ensureLoaded();
+      final reading = closed.readVideos([(title: 'A - B', channel: 'x')]);
+      closed.dispose();
+      await reading.timeout(const Duration(seconds: 20));
+    });
+
     test('reports a missing database instead of failing', () async {
       await catalog.ensureLoaded();
       expect(catalog.status, CatalogStatus.noDatabase);

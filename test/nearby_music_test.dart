@@ -68,10 +68,13 @@ void main() {
   late Map<int, List<String>> playlists;
   late Map<int, String> names;
   late NearbyMusic nearby;
+  late DateTime now;
+  late int asked;
 
   NearbyMusic make() => NearbyMusic(
     platform: platform,
     recognize: (_) async {
+      asked++;
       final answer = answers.removeAt(0);
       if (answer is Exception) throw answer;
       return answer is RecognizedSong ? answer : null;
@@ -94,7 +97,7 @@ void main() {
       songs.add(hit.title);
       return NearbyAdd.added;
     },
-    now: () => DateTime(2026, 12, 2, 22, 40),
+    now: () => now,
   );
 
   Future<void> hear([int minute = 0]) async {
@@ -109,6 +112,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     platform = _FakePlatform();
     answers = [];
+    asked = 0;
+    now = DateTime(2026, 12, 2, 22, 40);
     playlists = {};
     names = {};
     nearby = make();
@@ -191,18 +196,62 @@ void main() {
     expect(platform.interval, const Duration(minutes: 10));
   });
 
-  test(
-    'Shazam failing or asking for a break is shown, nothing saved',
-    () async {
-      await nearby.start();
-      answers = [const ShazamRateLimited(), Exception('offline')];
-      await hear(1);
-      expect(nearby.lastOutcome, NearbyOutcome.rateLimited);
-      await hear(4);
-      expect(nearby.lastOutcome, NearbyOutcome.failed);
-      expect(playlists, isEmpty);
-    },
-  );
+  test('Shazam failing is shown, nothing saved', () async {
+    await nearby.start();
+    answers = [Exception('offline')];
+    await hear(1);
+    expect(nearby.lastOutcome, NearbyOutcome.failed);
+    expect(playlists, isEmpty);
+  });
+
+  testWidgets('samples wait out the break Shazam asks for, longer each time, '
+      'and are asked about one by one, also once switched off', (tester) async {
+    // Made in the test's fake time, else its work runs outside it.
+    nearby = make();
+    Future<void> pass(Duration time) async {
+      now = now.add(time);
+      await tester.pump(time);
+      await tester.pump();
+    }
+
+    await nearby.start();
+    answers = [const ShazamRateLimited()];
+    platform.onSample(_sample(1));
+    await tester.pump();
+    expect(nearby.lastOutcome, NearbyOutcome.rateLimited);
+    expect(asked, 1);
+
+    // The next one isn't asked about during the break.
+    await pass(const Duration(minutes: 3));
+    platform.onSample(_sample(4));
+    await tester.pump();
+    expect(asked, 1);
+
+    // Still too many: twice the break.
+    answers = [const ShazamRateLimited()];
+    await pass(const Duration(minutes: 2));
+    expect(asked, 2);
+    await pass(const Duration(minutes: 9));
+    expect(asked, 2);
+
+    await nearby.stop();
+    expect(nearby.samplesWaiting, isTrue);
+    answers = [
+      _song('Kaizers Orchestra', 'Evig Pint'),
+      _song('Taco Hemingway', 'Nostalgia'),
+    ];
+    await pass(const Duration(minutes: 1));
+    expect(playlists, {
+      1: ['Evig Pint'],
+    });
+    await pass(NearbyMusic.waitingGap);
+    expect(playlists, {
+      1: ['Evig Pint', 'Nostalgia'],
+    });
+    expect(nearby.heard.map((h) => h.at.minute), [4, 1]);
+    expect(nearby.samplesWaiting, isFalse);
+    nearby.dispose();
+  });
 
   test('Android refusing leaves it off', () async {
     platform.allowed = false;

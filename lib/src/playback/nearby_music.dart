@@ -200,6 +200,28 @@ class NearbyMusic extends ChangeNotifier {
   /// Samples are answered one by one, in the order heard.
   Future<void> _work = Future.value();
 
+  /// Samples not answered yet, oldest first: Shazam asked for a break before they got an answer.
+  final List<NearbySample> _waiting = [];
+
+  /// Shazam will still be asked, maybe after the listening was switched off.
+  bool get samplesWaiting => _waiting.isNotEmpty;
+
+  /// Breaks Shazam asked for in a row: each makes the next one twice as long.
+  int _breaks = 0;
+  DateTime? _askAgainAt;
+  Timer? _askTimer;
+
+  /// How long Shazam is left alone after "too many requests", doubled up to [longestBreak] while
+  /// it keeps saying so.
+  static const firstBreak = Duration(minutes: 5);
+  static const longestBreak = Duration(minutes: 30);
+
+  /// Between samples that waited: all at once would bring the next break.
+  static const waitingGap = Duration(seconds: 20);
+
+  /// About 5 hours at the default interval; the oldest are given up beyond it.
+  static const _mostWaiting = 100;
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
@@ -238,6 +260,8 @@ class NearbyMusic extends ChangeNotifier {
     _outcome = null;
     _lastAt = null;
     _lastKey = null;
+    // Heard the last time it was on: they don't belong in this time's playlist.
+    _waiting.clear();
     notifyListeners();
     await (await SharedPreferences.getInstance()).remove(sessionKey);
     return true;
@@ -278,32 +302,67 @@ class NearbyMusic extends ChangeNotifier {
   }
 
   Future<void> _heardSample(NearbySample sample) {
-    final work = _work.then((_) => _answer(sample));
+    _waiting.add(sample);
+    if (_waiting.length > _mostWaiting) _waiting.removeAt(0);
+    return _askWaiting();
+  }
+
+  Future<void> _askWaiting() {
+    final work = _work.then((_) => _answerWaiting());
     _work = work.catchError((_) {});
     return work;
   }
 
-  Future<void> _answer(NearbySample sample) async {
+  /// Asks about the samples waiting, unless Shazam wants a break: then a timer comes back to
+  /// them, also after the listening was switched off.
+  Future<void> _answerWaiting() async {
+    while (_waiting.isNotEmpty && !_disposed) {
+      final now = _now();
+      if (_askAgainAt case final at? when now.isBefore(at)) {
+        _askTimer?.cancel();
+        _askTimer = Timer(at.difference(now), () => unawaited(_askWaiting()));
+        return;
+      }
+      final sample = _waiting.first;
+      if (await _answer(sample)) {
+        _waiting.remove(sample);
+        final afterBreak = _askAgainAt != null;
+        _breaks = 0;
+        _askAgainAt = afterBreak && _waiting.isNotEmpty
+            ? _now().add(waitingGap)
+            : null;
+        // For [samplesWaiting]: the answer's own notice came before the sample left the list.
+        if (_waiting.isEmpty && !_disposed) notifyListeners();
+      } else {
+        final pause = firstBreak * (1 << _breaks);
+        if (pause < longestBreak) _breaks++;
+        _askAgainAt = _now().add(pause < longestBreak ? pause : longestBreak);
+      }
+    }
+  }
+
+  /// False when Shazam asked for a break, so [sample] has to be asked about again.
+  Future<bool> _answer(NearbySample sample) async {
     RecognizedSong? song;
     try {
       song = await recognize(sample);
     } on ShazamRateLimited catch (e) {
       debugPrint('Nearby music: $e');
       _finish(NearbyOutcome.rateLimited);
-      return;
+      return false;
     } catch (e) {
       debugPrint('Recognising nearby music failed: $e');
       _finish(NearbyOutcome.failed);
-      return;
+      return true;
     }
     if (song == null) {
       _finish(NearbyOutcome.nothing);
-      return;
+      return true;
     }
     final key = songRequestKey(song.artist, song.title);
     if (key == _lastKey) {
       _finish(NearbyOutcome.sameSong);
-      return;
+      return true;
     }
     _lastKey = key;
     final hit = hitFor(song);
@@ -316,6 +375,7 @@ class NearbyMusic extends ChangeNotifier {
     _heard.insert(0, NearbyHeard(hit, sample.at, added: added));
     _finish(NearbyOutcome.recognized);
     await platform.update(_notificationText());
+    return true;
   }
 
   /// Into the picked playlist, else this time's new one (made with the first song).
@@ -351,6 +411,7 @@ class NearbyMusic extends ChangeNotifier {
   }
 
   void _finish(NearbyOutcome outcome) {
+    if (_disposed) return;
     _outcome = outcome;
     _lastAt = _now();
     notifyListeners();
@@ -365,6 +426,15 @@ class NearbyMusic extends ChangeNotifier {
       last.hit.artistLabel,
       last.hit.title,
     );
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _askTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _save() async {

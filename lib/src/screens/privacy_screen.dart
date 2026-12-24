@@ -214,7 +214,8 @@ class PrivacyScreen extends StatelessWidget {
           text(l10n.privacyScreenShazamText),
           if (nearby != null)
             statusOf([
-              if (nearby.listening) l10n.privacyScreenStatusNearbyMusic,
+              if (nearby.listening || nearby.samplesWaiting)
+                l10n.privacyScreenStatusNearbyMusic,
             ]),
           goTo(
             l10n.privacyScreenGoNearbyMusic,

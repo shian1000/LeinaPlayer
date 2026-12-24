@@ -199,7 +199,8 @@ re-upload MusicDatabase picked), 5% none; MusicDatabase's video wasn't in the re
   build fails without them.
 - YouTube regularly answers 403 for one video's stream address for a while (seen often, also
   after many requests for the same video from one IP) while a freshly resolved address works:
-  `YouTubePlayback` resolves and tries once more before giving up. Test with varied videos.
+  `YouTubePlayback` resolves and tries once more before giving up, and so does a download to the
+  cache (`YouTubeLibrary.download`'s `freshUrl`). Test with varied videos.
 - Age-restricted videos (NewPipe's `AgeRestrictedContentException`, `isAgeRestricted`) can't
   be streamed without a signed-in Google account, and NewPipe has no login: yt-dlp with every
   player client (embedded, TV, iOS, VR, creator…) got the same "Sign in to confirm your age"

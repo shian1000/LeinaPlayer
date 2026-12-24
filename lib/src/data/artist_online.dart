@@ -159,7 +159,10 @@ int channelMatches(
     final song =
         catalog.findByYouTubeId(video.id) ??
         (phoneMatched == null ? null : catalog.byId(phoneMatched)) ??
-        catalog.findByVideoTitle(video.title, video.channel);
+        switch (catalog.readVideo(video.title, video.channel).songId) {
+          final found? => catalog.current(found),
+          null => null,
+        };
     if (song != null && song.artistIds.contains(id)) matched.add(song.id);
   }
   return matched.length;
@@ -244,6 +247,9 @@ Future<ChannelRecognition> recogniseChannel({
       debugPrint('Reading the videos of channel ${channel.id} failed: $e');
       continue;
     }
+    await catalog.readVideos([
+      for (final v in videos) (title: v.title, channel: v.channel),
+    ]);
     final matches = channelMatches(videos, artist, catalog, youTube);
     // A big artist's official channel shows its newest uploads first, so its older songs —
     // often all music.db has — may be far past the videos read; YouTube's own check mark on a

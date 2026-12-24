@@ -73,6 +73,13 @@ AudioQuality playingQuality(
   if (track.isStream) {
     return _fileQuality(serverPath ?? Uri.parse(track.source).path);
   }
+  // Shown before it's loaded ([PlaybackQueue.shown]): nothing known of it yet.
+  if (track.source.isEmpty) {
+    return _fileQuality(
+      serverPath ?? '',
+      fromYouTube: track.youtubeVideoId != null,
+    );
+  }
   int? size;
   try {
     size = File(track.source).lengthSync();

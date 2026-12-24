@@ -372,7 +372,7 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
 - Muzyka w pobliżu ("Nasłuchuje co 3 min" / "Wyłączone") **→** `NearbyMusicScreen`
   (`nearby_music_screen.dart`) — **implemented**: "Włącz" (asks for the microphone, then
   notifications; the line under it says when the last sample was and how it went — rozpoznano /
-  wciąż ten sam utwór / nic / nie udało się / Shazam prosi o przerwę), the playlist the songs go
+  wciąż ten sam utwór / nic / nie udało się / Shazam prosi o przerwę, the sample asked about later), the playlist the songs go
   into this time (opens it), Zapisuj do: "Zawsze do nowej playlisty" ("Muzyka w pobliżu
   2.12.2026 22:40", made with the first song) / "Do wybranej playlisty" (→ list), Nasłuchiwanie:
   "Co ile nasłuchiwać" (1, 2, 3 — default —, 5, 10, 15 min; 12 s recorded each time),

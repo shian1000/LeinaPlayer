@@ -23,7 +23,11 @@ server; Android only.
   logs through the error log and is unit-tested. Unofficial: no key; HTTP 429 means asked too often.
 - `playback/nearby_music.dart` — on/off, the interval, where songs go (a new playlist made with
   the first song of each switch-on, or a picked one; a deleted pick falls back to a new one), the
-  same song twice in a row or already in the playlist isn't added again.
+  same song twice in a row or already in the playlist isn't added again. After an HTTP 429 (seen
+  for most samples of an evening at the default 3 min) the sample waits, in memory only, and
+  Shazam is left alone for 5 min, doubled up to 30 while it keeps refusing; then the waiting ones
+  are asked about 20 s apart, oldest first, also after switching off (PRIVACY.md and
+  Prywatność i połączenia say so). A new start drops them.
 
 Not resumed after the app was killed: Android 14+ starts a microphone service only while the app
 is on screen, and a microphone switching itself back on would surprise (decided here, not asked).
