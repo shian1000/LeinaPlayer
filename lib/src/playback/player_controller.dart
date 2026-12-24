@@ -123,6 +123,15 @@ class NowPlaying {
 /// headset or the car.
 enum MediaSkip { previous, next }
 
+/// A song gave way to a newer pick while it was loading: neither played nor failed, so nothing
+/// else (another source, a message) may be tried for it.
+class PlaySuperseded implements Exception {
+  const PlaySuperseded();
+
+  @override
+  String toString() => 'PlaySuperseded';
+}
+
 /// The bits of an audio player the app uses; [JustAudioBackend] in the app, a fake in tests.
 abstract class AudioBackend {
   Stream<Duration> get position;
@@ -465,6 +474,25 @@ class JustAudioBackend implements AudioBackend {
       StreamController<({bool playing, bool completed})>.broadcast();
   NowPlaying? _track;
 
+  /// Bumped by each song put on; an older one still loading gives up ([PlaySuperseded]).
+  /// Without it a slower look-up before the load ([_loading]) could set the older song's source
+  /// last, or a crossfade go on over a song the user picked meanwhile.
+  int _run = 0;
+
+  /// The player a crossfade is loading its song on.
+  AudioPlayer? _incoming;
+
+  int _newRun() {
+    final incoming = _incoming;
+    _incoming = null;
+    if (incoming != null) unawaited(incoming.stop());
+    return ++_run;
+  }
+
+  void _checkRun(int run) {
+    if (run != _run) throw const PlaySuperseded();
+  }
+
   static ({bool playing, bool completed}) _stateOf(PlayerState s) => (
     playing: s.playing,
     completed: s.processingState == ProcessingState.completed,
@@ -518,15 +546,21 @@ class JustAudioBackend implements AudioBackend {
 
   @override
   Future<void> open(NowPlaying track) async {
+    final run = _newRun();
     _endFade();
     _showTrack(track);
     await _player.setVolume(1);
     await _loading(_player, track);
+    _checkRun(run);
     await _player.setAudioSource(_sourceOf(track));
+    _checkRun(run);
   }
 
   @override
-  void showParked(NowPlaying track) => _showTrack(track);
+  void showParked(NowPlaying track) {
+    _newRun();
+    _showTrack(track);
+  }
 
   @override
   Future<void> crossfadeTo(
@@ -534,20 +568,29 @@ class JustAudioBackend implements AudioBackend {
     Duration fade, {
     Duration start = Duration.zero,
   }) async {
+    final run = _newRun();
     _endFade();
     final outgoing = _player;
     final incoming = _other;
-    await incoming.setVolume(0);
-    await _loading(incoming, track);
+    _incoming = incoming;
     try {
+      await incoming.setVolume(0);
+      await _loading(incoming, track);
+      _checkRun(run);
       await incoming.setAudioSource(
         _sourceOf(track),
         initialPosition: start > Duration.zero ? start : null,
       );
+      _checkRun(run);
     } catch (_) {
-      unawaited(incoming.stop());
+      // Superseded, the player was stopped already and may be loading a newer song.
+      if (run == _run) {
+        _incoming = null;
+        unawaited(incoming.stop());
+      }
       rethrow;
     }
+    _incoming = null;
     // Started before it takes over, so the media session never sees a moment without music
     // (see PlayerController's completion handling).
     unawaited(incoming.play());
@@ -618,10 +661,12 @@ class JustAudioBackend implements AudioBackend {
   @override
   Future<void> fadeOutAndPause(Duration fade) async {
     _endFade();
+    final run = _run;
     final player = _player;
     final steps = fade.inMilliseconds ~/ _fadeStep.inMilliseconds;
     for (var i = 1; i <= steps && player.playing; i++) {
       await Future<void>.delayed(_fadeStep);
+      if (run != _run) return;
       await player.setVolume(1 - i / steps);
     }
     await player.pause();
@@ -730,6 +775,9 @@ class PlayerController extends ChangeNotifier {
   Duration? _resumeAt;
   Duration? _duration;
   String? _lastError;
+
+  /// Bumped by each [play] and [park]; an older one still under way gives up.
+  int _run = 0;
 
   NowPlaying? get current => _current;
   bool get playing => _playing;
@@ -844,6 +892,12 @@ class PlayerController extends ChangeNotifier {
   /// The next song will start at once rather than fade in: the user picked it.
   void cancelFade() => _fadePending = false;
 
+  /// Another song than the [restored] one is about to play: it doesn't start where that one was.
+  void forgetResumePosition() {
+    _resumeAt = null;
+    if (_resume != null) _position = Duration.zero;
+  }
+
   /// Shows [track] — the song the app was on last time — paused at [position], without loading
   /// anything (a YouTube stream would need the network just to start the app). The first play
   /// calls [resume], which really plays it, from [currentPosition].
@@ -877,9 +931,14 @@ class PlayerController extends ChangeNotifier {
     _fadePending = false;
     final backend = _backend;
     if (backend == null || !_completed) return;
+    // A song picked meanwhile isn't to be touched.
+    final run = _run;
     await backend.pause();
+    if (run != _run) return;
     await backend.seek(trim.start ?? Duration.zero);
+    if (run != _run) return;
     await backend.setMuted(false);
+    if (run != _run) return;
     // Played again, it ends again.
     _completed = false;
     _nearEndAsked = false;
@@ -895,15 +954,24 @@ class PlayerController extends ChangeNotifier {
     Duration? duration,
   }) async {
     _fadePending = false;
+    final run = ++_run;
     await _backend?.pause();
+    if (run != _run) return;
     _backend?.showParked(track);
     showRestored(track, position: position, duration: duration, resume: resume);
   }
 
   /// Loads and starts [track]; returns whether it could be opened. Called by the queue
   /// moving on before the song ended ([onNearEnd]), it fades the two songs into each other
-  /// over what's left of the song (still playing if the new one fails).
+  /// over what's left of the song (still playing if the new one fails). Throws
+  /// [PlaySuperseded] when another [play] or [park] came before this one was done: the player
+  /// is that one's now.
   Future<bool> play(NowPlaying track) async {
+    final run = ++_run;
+    void check() {
+      if (run != _run) throw const PlaySuperseded();
+    }
+
     _resume = null;
     final backend = _ensureBackend();
     final end = _end;
@@ -922,11 +990,16 @@ class PlayerController extends ChangeNotifier {
         await backend.crossfadeTo(track, left, start: start);
       } else {
         await backend.open(track);
+        check();
         // Seeking before play, not after: the playing state arrives from the platform a while
         // after play() returns, and the song shouldn't be heard from its start first.
-        if (at > Duration.zero) await backend.seek(at);
+        if (at > Duration.zero) {
+          await backend.seek(at);
+          check();
+        }
         await backend.play();
       }
+      check();
       _fadePending = false;
       _nearEndAsked = false;
       _completed = false;
@@ -934,6 +1007,8 @@ class PlayerController extends ChangeNotifier {
       _resumeAt = null;
       return true;
     } catch (e) {
+      // just_audio breaks off a load when another starts ("Loading interrupted"): no failure.
+      check();
       // A phone file by its name only: its folders may name people, and the report goes to
       // someone else.
       final shown = track.serverFileId != null || track.isStream

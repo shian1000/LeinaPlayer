@@ -49,6 +49,10 @@ class VolumeLeveling {
   /// The loudness of the recording loaded on each player, by its index.
   final _loudness = <int, Loudness>{};
 
+  /// The song last set to load on each player: a slower look-up for the one before it must not
+  /// give this one that song's gain.
+  final _latest = <int, NowPlaying>{};
+
   /// By the player's index.
   final _sessions = <int, int>{};
   double? _strength;
@@ -86,6 +90,7 @@ class VolumeLeveling {
   /// Called before [track] loads on the player at index [player], so its gain is set before
   /// it's heard. The lookup is the phone's own table; a slow one is given up on.
   Future<void> trackLoading(int player, NowPlaying track) async {
+    _latest[player] = track;
     Loudness? found;
     try {
       found = await _loudnessOf
@@ -94,6 +99,7 @@ class VolumeLeveling {
     } catch (e) {
       debugPrint('Looking up the loudness failed: $e');
     }
+    if (!identical(_latest[player], track)) return;
     if (found == null) {
       if (_loudness.remove(player) == null) return;
     } else {

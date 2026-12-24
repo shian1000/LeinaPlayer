@@ -621,7 +621,10 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   exit 1 (never pipe it through `head`: that hides the exit code, or with `pipefail` fails by
   itself) don't start — show the user its output (it names each heavy process's folder) and let
   them decide; never kill processes that aren't this session's. One heavy thing at a time: no
-  tests or analyze while a build runs.
+  tests or analyze while a build runs. `OK` only describes that moment: another session's compiler
+  started beside a build and the kernel killed the Claude app again (2026-12-24), so also check that
+  none runs (`pgrep -f "cc1plus|ninja"`) and build in a capped unit of its own (the
+  `run-on-physical-phone` skill, step 3).
 - Tests waiting for real background work (files, SQLite, isolates, a local HTTP server) wait
   for the condition with `waitUntil` / `pumpUntil` from `test/support/waiting.dart` — never a
   fixed number of short sleeps: with the whole suite in parallel on this machine those timed out
@@ -649,7 +652,10 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   screen looks right. Use the `run-on-physical-phone` skill (release build on the USB Huawei, with
   the Gradle memory precautions; the Huawei is for debugging only, so a build with temporary
   probes may stay on it) or `share-build-tailscale` for the user's Pixel 7a; check screens
-  with `adb exec-out screencap`. A green frame around the screen after `input keyevent` / `input
+  with `adb exec-out screencap`. Before each tap of a series check that this app is on top
+  (`dumpsys window | grep mCurrentFocus`): a song only the YouTube app can play opens it, and blind
+  taps then landed on an ad and in a shop's offer. For quick "Następny" / "Poprzedni" use
+  `input keyevent 87 87 87` / `88 88`, which can't open another app. A green frame around the screen after `input keyevent` / `input
   text` is Android's focus highlight, not the app; a tap clears it. A grey band across a row at the same
   height in every screenshot is the hover of the mouse cursor resting in scrcpy's window. To check a gesture mid-way, hold it with
   `input motionevent DOWN/MOVE … ` and screenshot before `UP` (each adb call takes ~0.2 s, so

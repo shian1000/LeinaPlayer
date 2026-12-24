@@ -31,20 +31,33 @@ class PlayOutcome {
     : played = true,
       external = false,
       offline = false,
+      superseded = false,
       goneVideo = null;
   const PlayOutcome.failed(this.message, {this.offline = false, this.goneVideo})
     : played = false,
+      superseded = false,
       external = false;
+
+  /// Another song was picked before this one started: nothing to say or to try instead.
+  const PlayOutcome.superseded()
+    : played = false,
+      external = false,
+      offline = false,
+      superseded = true,
+      goneVideo = null,
+      message = null;
 
   /// Handed to the YouTube app: playing, but not in this app's player.
   const PlayOutcome.external(this.message)
     : played = true,
       external = true,
       offline = false,
+      superseded = false,
       goneVideo = null;
 
   final bool played;
   final bool external;
+  final bool superseded;
 
   /// Failed for want of a network connection (the song itself may be fine).
   final bool offline;
@@ -249,6 +262,8 @@ class TrackPlayer {
   /// [onStatus] gets short progress messages ("Łączę z YouTube…"); [allowExternal] lets the
   /// YouTube app be the last resort (only when the user tapped something). [youTubeListId]: the
   /// YouTube playlist the song is played from, for the YouTube app ([youTubeUri]).
+  /// [superseded] says another song was picked since: this one gives up at its next step
+  /// ([PlayOutcome.superseded]) — finding it may take seconds, and it would start over the newer.
   Future<PlayOutcome> play(
     SearchHit hit, {
     String? searchQuery,
@@ -256,6 +271,39 @@ class TrackPlayer {
     String? youTubeListId,
     bool allowExternal = true,
     void Function(String status)? onStatus,
+    bool Function()? superseded,
+  }) async {
+    void checkTurn() {
+      if (superseded?.call() ?? false) throw const PlaySuperseded();
+    }
+
+    try {
+      return await _play(
+        hit,
+        searchQuery: searchQuery,
+        playlistName: playlistName,
+        youTubeListId: youTubeListId,
+        allowExternal: allowExternal,
+        onStatus: onStatus == null
+            ? null
+            : (status) {
+                if (!(superseded?.call() ?? false)) onStatus(status);
+              },
+        checkTurn: checkTurn,
+      );
+    } on PlaySuperseded {
+      return const PlayOutcome.superseded();
+    }
+  }
+
+  Future<PlayOutcome> _play(
+    SearchHit hit, {
+    required String? searchQuery,
+    required String? playlistName,
+    required String? youTubeListId,
+    required bool allowExternal,
+    required void Function(String status)? onStatus,
+    required void Function() checkTurn,
   }) async {
     unawaited(_requestIfMissing(hit));
     // Switched off since the video was picked: the song's other sources play it.
@@ -270,6 +318,7 @@ class TrackPlayer {
       youTubeListId: youTubeListId,
       allowExternal: allowExternal,
       onStatus: onStatus,
+      checkTurn: checkTurn,
     );
     final gone = outcome.goneVideo;
     if (gone == null) return outcome;
@@ -283,13 +332,15 @@ class TrackPlayer {
           ? l10n.trackPlayerLinkExpired
           : l10n.trackPlayerVideoGoneSearching,
     );
-    return play(
+    checkTurn();
+    return _play(
       hit,
       searchQuery: searchQuery,
       playlistName: playlistName,
       youTubeListId: youTubeListId,
       allowExternal: allowExternal,
       onStatus: onStatus,
+      checkTurn: checkTurn,
     );
   }
 
@@ -300,8 +351,10 @@ class TrackPlayer {
     String? youTubeListId,
     required bool allowExternal,
     void Function(String status)? onStatus,
+    required void Function() checkTurn,
     Set<PlaybackSource> skip = const {},
   }) async {
+    checkTurn();
     final source = settings.activePlaybackOrder
         .where((s) => !skip.contains(s))
         .where(hit.playableFrom)
@@ -314,6 +367,7 @@ class TrackPlayer {
           searchQuery: searchQuery,
           playlistName: playlistName,
           onStatus: onStatus,
+          checkTurn: checkTurn,
         );
         if (outcome.played) return outcome;
         // Away from home without the tailnet, or the drive unplugged: the next source plays it.
@@ -324,6 +378,7 @@ class TrackPlayer {
           youTubeListId: youTubeListId,
           allowExternal: allowExternal,
           onStatus: onStatus,
+          checkTurn: checkTurn,
           skip: {...skip, PlaybackSource.server},
         );
         return fallback.played || fallback.goneVideo != null
@@ -332,7 +387,9 @@ class TrackPlayer {
       case PlaybackSource.phone:
         final file = hit.phoneFiles.first.filePath;
         final String? failure;
-        if (await _phoneFileGone(file)) {
+        final fileGone = await _phoneFileGone(file);
+        checkTurn();
+        if (fileGone) {
           failure = l10n.trackPlayerPhoneFileGone(file.split('/').last);
         } else if (await player.play(
           NowPlaying.of(
@@ -354,6 +411,7 @@ class TrackPlayer {
           youTubeListId: youTubeListId,
           allowExternal: allowExternal,
           onStatus: onStatus,
+          checkTurn: checkTurn,
           skip: {...skip, PlaybackSource.phone},
         );
         return fallback.played || fallback.goneVideo != null
@@ -368,6 +426,7 @@ class TrackPlayer {
           allowExternal: allowExternal,
           onStatus: onStatus,
           externalUri: youTubeUri(hit, listId: youTubeListId),
+          checkTurn: checkTurn,
         );
       case null:
         if (!settings.enabledSources.contains(PlaybackSource.youtube)) {
@@ -387,6 +446,7 @@ class TrackPlayer {
           playlistName: playlistName,
           allowExternal: allowExternal,
           onStatus: onStatus,
+          checkTurn: checkTurn,
         );
     }
   }
@@ -416,6 +476,7 @@ class TrackPlayer {
     String? searchQuery,
     String? playlistName,
     void Function(String status)? onStatus,
+    required void Function() checkTurn,
   }) async {
     NowPlaying track(String source) => NowPlaying.of(
       hit,
@@ -426,6 +487,7 @@ class TrackPlayer {
     );
     // Downloaded with "Pobierz": no server needed.
     if (await serverDownloads?.fileFor(file.id) case final copy?) {
+      checkTurn();
       if (await player.play(track(copy.path))) {
         return const PlayOutcome.played();
       }
@@ -439,6 +501,7 @@ class TrackPlayer {
     for (final base in addresses) {
       final uri = serverFileUri(base, file);
       final status = await _probeServer(uri);
+      checkTurn();
       if (status == null) continue;
       if (status != HttpStatus.ok) {
         refused ??= status;
@@ -472,6 +535,7 @@ class TrackPlayer {
     String? playlistName,
     required bool allowExternal,
     void Function(String status)? onStatus,
+    required void Function() checkTurn,
   }) async {
     if (!settings.youTubeSearchEnabled) {
       return PlayOutcome.failed(l10n.trackPlayerYouTubeSearchOff);
@@ -494,6 +558,7 @@ class TrackPlayer {
       allowExternal: allowExternal,
       onStatus: onStatus,
       foundVideo: video,
+      checkTurn: checkTurn,
     );
   }
 
@@ -917,6 +982,7 @@ class TrackPlayer {
     void Function(String status)? onStatus,
     YouTubeVideo? foundVideo,
     Uri? externalUri,
+    void Function()? checkTurn,
   }) async {
     YouTubeVideo? standIn;
     final playback = YouTubePlayback(
@@ -942,6 +1008,7 @@ class TrackPlayer {
         onStatus: onStatus,
         allowExternal: allowExternal,
         externalUri: externalUri,
+        checkTurn: checkTurn,
         findStandIn: !settings.ageRestrictedStandIn
             ? null
             : () async {

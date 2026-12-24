@@ -95,6 +95,20 @@ found"). `./gradlew --stop` only stops daemons running on the same JVM, so with 
 system Java it prints nothing useful and leaves the ~2 GB daemon alive. Confirm it reports
 `1 Daemon stopped` (or that `pgrep -af GradleDaemon` is empty afterwards).
 
+When other Claude sessions are open, run the build as a unit of its own with a memory cap, first in
+line for the kernel's OOM killer: a build started from the session once got the whole Claude app
+killed (another project was compiling at the same time). Wait until no other compiler runs
+(`pgrep -f "cc1plus|ninja"`), then:
+
+```bash
+systemd-run --user --collect --unit=leina-build -p MemoryMax=3600M -p MemorySwapMax=1200M \
+  -p OOMPolicy=continue -p WorkingDirectory="$PWD" -E JAVA_HOME="$JAVA_HOME" -E PATH="$PATH" -E HOME="$HOME" \
+  choom -n 900 -- bash -c 'tool/build_release_apk.sh > <scratchpad>/build.log 2>&1; echo "build=$?" >> <scratchpad>/build.log; (cd android && ./gradlew --stop)'
+```
+
+It is done when `systemctl --user is-active leina-build` stops saying `active` (~10 min); install
+only when the log ends with `build=0`.
+
 Stop the Gradle daemon right after the build: it otherwise keeps ~2 GB resident in the background,
 which is exactly what squeezed the next build out of memory.
 

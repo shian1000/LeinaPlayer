@@ -108,6 +108,8 @@ class YouTubePlayback {
   /// A video YouTube plays only to a signed-in adult ([YouTubeLibrary.isAgeRestricted]) gives
   /// way to the other upload of the song [findStandIn] gives, played with the streaming methods
   /// alone; only when that fails too does the YouTube app open the video itself.
+  ///
+  /// [checkTurn] throws [PlaySuperseded] once another song was picked; asked after each wait.
   Future<YouTubePlayedVia> play(
     String videoId,
     NowPlaying Function(
@@ -121,6 +123,7 @@ class YouTubePlayback {
     bool allowExternal = true,
     Uri? externalUri,
     Future<YouTubeVideo?> Function()? findStandIn,
+    void Function()? checkTurn,
   }) async {
     final errors = <String>[];
     var offline = false;
@@ -133,10 +136,16 @@ class YouTubePlayback {
       onConnecting?.call();
     }
 
+    Future<bool> playFrom(String source, {AudioQuality? streamQuality}) {
+      checkTurn?.call();
+      return player.play(track(videoId, source, streamQuality: streamQuality));
+    }
+
     Future<YouTubePlayedVia?> playStandIn() async {
       if (standInTried || findStandIn == null) return null;
       standInTried = true;
       final standIn = await findStandIn();
+      checkTurn?.call();
       if (standIn == null) return null;
       try {
         return await play(
@@ -145,6 +154,7 @@ class YouTubePlayback {
           onConnecting: connect,
           onStatus: onStatus,
           allowExternal: false,
+          checkTurn: checkTurn,
         );
       } on YouTubePlaybackException catch (e) {
         debugPrint('Stand-in ${standIn.id} for $videoId failed: $e');
@@ -155,7 +165,7 @@ class YouTubePlayback {
     // Downloaded with "Pobierz": played from the phone whatever the methods are.
     if (library.isPinned(videoId)) {
       final file = await library.cachedFile(videoId);
-      if (file != null && await player.play(track(videoId, file.path))) {
+      if (file != null && await playFrom(file.path)) {
         return YouTubePlayedVia.cache;
       }
     }
@@ -166,11 +176,12 @@ class YouTubePlayback {
       switch (method) {
         case YouTubePlaybackMethod.cache:
           final file = await library.cachedFile(videoId);
-          if (file != null && await player.play(track(videoId, file.path))) {
+          if (file != null && await playFrom(file.path)) {
             return YouTubePlayedVia.cache;
           }
         case YouTubePlaybackMethod.youtubeApp:
           if (!allowExternal) continue;
+          checkTurn?.call();
           connect();
           onStatus?.call(
             ageRestricted
@@ -196,12 +207,9 @@ class YouTubePlayback {
           for (var attempt = 1; attempt <= 2; attempt++) {
             try {
               final stream = await audio.streamFrom(method, videoId);
-              if (await player.play(
-                track(
-                  videoId,
-                  stream.url,
-                  streamQuality: youTubeStreamQuality(stream),
-                ),
+              if (await playFrom(
+                stream.url,
+                streamQuality: youTubeStreamQuality(stream),
               )) {
                 if (settings.playbackMethods.contains(
                   YouTubePlaybackMethod.cache,
@@ -225,6 +233,7 @@ class YouTubePlayback {
                 );
               }
             } on YouTubeAudioException catch (e) {
+              checkTurn?.call();
               // Gone for every method — and not worth opening in the YouTube app either.
               if (e.gone) {
                 throw YouTubePlaybackException(

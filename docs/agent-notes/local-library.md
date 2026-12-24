@@ -374,10 +374,19 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   (`PlaybackQueue.offlineRetries`) instead of skipping it — it used to race through dozens of
   songs in a second, each "unplayable" — and then stops on it (`PlayerController.park`: shown
   paused, "Odtwórz" tries again). Only real refusals (a video YouTube won't serve, N/A) skip.
-- Queue model: the context (`_context`, the playlist / results as listed), `_order` (positions in
-  play order — identity or shuffled) with `_pos`, plus `_added` ("Dodaj do kolejki") which always
-  plays first. `_generation` is bumped by every user action so an auto-advance started earlier
-  gives up; caching ahead has its own run counter (a queue edit restarts it in the new order
+- Queue model: `_history` (played, oldest first), `_current` and `_upcoming`, each entry with the
+  origin it was queued from. `_generation` is bumped by every user action so whatever started
+  earlier gives up. That holds all the way down: a song is looked for and loaded over seconds, and
+  when "Następny" is pressed quickly several are under way at once. `TrackPlayer.play` gets
+  `superseded` and asks it (`checkTurn`) after each wait, before anything that plays or opens the
+  YouTube app; `PlayerController.play` and `JustAudioBackend` count their own runs and throw
+  `PlaySuperseded`. A new way of playing a song (a source, a method) must do the same: just_audio
+  breaks off a load when another starts, and taken for a failure that sent the skipped song to its
+  next source, over the new one. `_starting` marks the generation still loading: meanwhile the old
+  song's end doesn't move the queue on, "Poprzedni" ignores the old song's position, and "Następny"
+  outside the app past the last song is ignored (it would call off the last song's load). A song
+  picked while another loads waits `skipSettle` (0.3 s) first, so songs passed quickly aren't
+  asked for at all. `test/fast_skipping_test.dart`. Caching ahead has its own run counter (a queue edit restarts it in the new order
   without cancelling playback). A queue holds `SearchHit`s as they were when it was filled, so
   `TrackPlayer` re-checks `YouTubeLibrary.matchFor` before playing — otherwise a video found
   while caching ahead would be searched again.

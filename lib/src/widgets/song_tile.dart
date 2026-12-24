@@ -104,6 +104,9 @@ String formatDuration(Duration d) {
       : '${d.inMinutes}:$seconds';
 }
 
+/// Counts [runQueueAction]s, so one that gave way to a newer pick leaves that one's note alone.
+int _queueActions = 0;
+
 /// Runs a queue action started by a tap ([PlaybackQueue.start], next, previous) and tells the
 /// user how it went: progress while YouTube is contacted, then what was found or why it failed.
 Future<PlayOutcome?> runQueueAction(
@@ -111,6 +114,7 @@ Future<PlayOutcome?> runQueueAction(
   Future<PlayOutcome?> Function(void Function(String status) onStatus) action,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
+  final run = ++_queueActions;
   // Clearing the queue too: a fast answer would otherwise wait behind "Szukam…".
   // The screen may be gone by the time YouTube answers (its messenger with it).
   void say(String text, {Duration duration = const Duration(seconds: 4)}) {
@@ -125,6 +129,7 @@ Future<PlayOutcome?> runQueueAction(
     announced = true;
     say(status, duration: const Duration(seconds: 30));
   });
+  if (run != _queueActions && (outcome?.superseded ?? false)) return outcome;
   final message = outcome?.message;
   if (message != null) {
     say(message);

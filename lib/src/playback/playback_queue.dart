@@ -225,8 +225,12 @@ class PlaybackQueue extends ChangeNotifier {
       Duration(seconds: 30),
     ],
     this.prefetchDelay = const Duration(seconds: 5),
+    this.skipSettle = const Duration(milliseconds: 300),
   }) : _random = random ?? Random() {
-    _completions = _tracks.player.completions.listen((_) => _advance());
+    _completions = _tracks.player.completions.listen((_) {
+      // The user picked another song, still loading: the old one ending mustn't skip it.
+      if (!_isStarting) _advance();
+    });
     _skips = _tracks.player.skips.listen(
       (skip) => skip == MediaSkip.next ? _skipToNext() : previous(),
     );
@@ -237,7 +241,12 @@ class PlaybackQueue extends ChangeNotifier {
 
   /// "Przenikanie utworów": the song is about to end, so the next one starts now and fades in.
   bool _nearEnd() {
-    if (!hasNext || _repeat == QueueRepeat.one || _sleepAfterSong) return false;
+    if (_isStarting ||
+        !hasNext ||
+        _repeat == QueueRepeat.one ||
+        _sleepAfterSong) {
+      return false;
+    }
     unawaited(_advance());
     return true;
   }
@@ -257,6 +266,10 @@ class PlaybackQueue extends ChangeNotifier {
   /// another would each start a download, most of them pushed out of the songs cached ahead
   /// by the next one, and the finished downloads would push useful songs out of the cache.
   final Duration prefetchDelay;
+
+  /// A song picked while another is still loading waits this long before it's looked for:
+  /// "Następny" pressed many times in a row asked the server and YouTube for every song passed.
+  final Duration skipSettle;
 
   /// Within this much of a song's start (where its trim starts, if set), "Poprzedni" goes to the
   /// previous song; later it restarts the current one.
@@ -288,6 +301,10 @@ class PlaybackQueue extends ChangeNotifier {
   /// Bumped by every user action, so an automatic move (or caching ahead) started earlier gives
   /// up.
   int _generation = 0;
+
+  /// The [_generation] whose song is being looked for or loaded; `null` when none is.
+  int? _starting;
+  bool get _isStarting => _starting == _generation;
   int _prefetchRun = 0;
   Timer? _prefetchTimer;
   Timer? _refillTimer;
@@ -441,7 +458,7 @@ class PlaybackQueue extends ChangeNotifier {
   }) async {
     if (savedId == null || savedId != _savedId) _putAside();
     final back = queue.ended ? queue.fromStart() : queue;
-    _generation++;
+    final generation = ++_generation;
     _apply(back._state, savedId: savedId);
     PlayOutcome? outcome;
     final player = _tracks.player;
@@ -451,6 +468,7 @@ class PlaybackQueue extends ChangeNotifier {
       position: back.position,
       duration: back.duration,
     );
+    if (generation != _generation) return const PlayOutcome.superseded();
     await player.togglePlay();
     return outcome;
   }
@@ -1052,6 +1070,8 @@ class PlaybackQueue extends ChangeNotifier {
   /// isn't opened from the background. [next] gave up on the first one and left the
   /// notification loading for good.
   Future<void> _skipToNext() async {
+    // Pressed past the last song while it loads: it would give up and the old one play on.
+    if (_isStarting && !hasNext) return;
     _tracks.player.cancelFade();
     await _playOn(++_generation);
   }
@@ -1080,8 +1100,11 @@ class PlaybackQueue extends ChangeNotifier {
     void Function(String status)? onStatus,
   }) async {
     final player = _tracks.player;
+    // While a song loads the player is still at the old one's position.
+    final starting = _isStarting;
     final heard = player.currentPosition - (player.trim.start ?? Duration.zero);
-    if (!hasPrevious || (restart && heard > restartThreshold)) {
+    if (!hasPrevious && starting) return null;
+    if (!hasPrevious || (restart && !starting && heard > restartThreshold)) {
       await player.seek(Duration.zero);
       return null;
     }
@@ -1101,23 +1124,40 @@ class PlaybackQueue extends ChangeNotifier {
     QueueEntry entry, {
     required bool allowExternal,
     void Function(String status)? onStatus,
+    bool hurried = false,
   }) async {
     // A user's pick (allowExternal) starts at once, even over a song already fading out.
     if (allowExternal) _tracks.player.cancelFade();
+    if (!identical(entry, _current)) _tracks.player.forgetResumePosition();
     _current = entry;
     _ended = false;
     _repeatAtEnd();
     _extendRadioSoon();
     notifyListeners();
     final generation = _generation;
-    final outcome = await _tracks.play(
-      entry.hit,
-      playlistName: entry.origin?.playlistName,
-      youTubeListId: entry.origin?.youTubeListId,
-      searchQuery: entry.origin?.searchQuery,
-      allowExternal: allowExternal,
-      onStatus: onStatus,
-    );
+    // [_playOn] keeps it for all the songs it tries.
+    final nested = _isStarting;
+    hurried |= !nested && _starting != null;
+    _starting = generation;
+    final PlayOutcome outcome;
+    try {
+      if (hurried && skipSettle > Duration.zero) {
+        await Future<void>.delayed(skipSettle);
+      }
+      outcome = generation != _generation
+          ? const PlayOutcome.superseded()
+          : await _tracks.play(
+              entry.hit,
+              playlistName: entry.origin?.playlistName,
+              youTubeListId: entry.origin?.youTubeListId,
+              searchQuery: entry.origin?.searchQuery,
+              allowExternal: allowExternal,
+              onStatus: onStatus,
+              superseded: () => generation != _generation,
+            );
+    } finally {
+      if (!nested && _starting == generation) _starting = null;
+    }
     if (outcome.played) {
       _played.add((
         hit: entry.hit,
@@ -1133,6 +1173,11 @@ class PlaybackQueue extends ChangeNotifier {
         await _tracks.player.park(shown(entry), () => playCurrent());
       }
       if (generation == _generation) _prefetchAhead();
+    } else if (allowExternal &&
+        generation == _generation &&
+        _tracks.player.completed) {
+      // The old song ended while this one was tried: nobody else moves the queue on.
+      unawaited(_advance());
     }
     return outcome;
   }
@@ -1166,10 +1211,22 @@ class PlaybackQueue extends ChangeNotifier {
   /// Plays the next song that can be played, skipping the ones that can't; with no connection
   /// it tries the song again, then stops on it.
   Future<void> _playOn(int generation) async {
+    // A song before this one still loading: pressed quickly ([skipSettle]).
+    final hurried = _starting != null && _starting != generation;
+    _starting = generation;
+    try {
+      await _playOnNow(generation, hurried: hurried);
+    } finally {
+      if (_starting == generation) _starting = null;
+    }
+  }
+
+  Future<void> _playOnNow(int generation, {required bool hurried}) async {
     while (generation == _generation) {
       final entry = _moveNext();
       if (entry == null) break;
-      var outcome = await _play(entry, allowExternal: false);
+      var outcome = await _play(entry, allowExternal: false, hurried: hurried);
+      hurried = false;
       for (final wait in offlineRetries) {
         if (outcome.played || !outcome.offline) break;
         debugPrint(
