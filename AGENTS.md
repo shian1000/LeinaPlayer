@@ -86,7 +86,8 @@ Latin text comes with the lyrics (`Lyrics.latin` / `latinAlternatives`, `lyrics_
 transliteracji › Ukraiński" picks Narodowa (the server's usual one, the national system of 2010) or Słowiańska (its `uk-slavic`) for the lyrics and for artists' names and song / album titles (music.db's `name_transliterations`, also searched — `SongCatalog.latinAlternatives`);
 the phone's own is only an [idea](docs/ideas/lyrics-transliteration.md) ("Work in progress :)"). Ustawienia › Synchronizacja gives the catalog, the account's library, requests for
 MusicDatabase and problem reports each their own sources, switched and ordered (the private
-server, GitHub for the catalog, a future "Serwer Leina" — "Work in progress :)"), with the
+server, GitHub for the catalog, a future "Serwer Leina" — "Work in progress :)", to take requests only,
+[ADR 0020](docs/decisions/0020-leina-server-requests.md)), with the
 phone's own data apart ([ADR 0018](docs/decisions/0018-sync-sources.md)). Every cache setting is in one screen, Oszczędzanie
 danych i tryb offline › Pamięć podręczna. YouTube: searching it on request, showing which songs
 MusicDatabase links to a video, matching songs without a link on the phone, and streaming the

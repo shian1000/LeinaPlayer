@@ -44,4 +44,5 @@ its own, and plans a shared "Leina" server next to the user's private MusicDatab
   question also reads; the new keys are `sync_sources.<function>.<source>_on` and
   `sync_sources.<function>.order`, backed up with the rest of `shared_preferences`.
 - When the Leina server exists, it gets a row that works and its own connection — a new ADR and
-  an entry in Prywatność i połączenia / `PRIVACY.md`.
+  an entry in Prywatność i połączenia / `PRIVACY.md`. The ADR is
+  [0020](0020-leina-server-requests.md): requests only.

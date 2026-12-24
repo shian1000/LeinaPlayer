@@ -481,7 +481,8 @@ import, Wyświetlanie, Dane, Aplikacja.
   paczkę").
   - Sources: Baza danych — Prywatny serwer, GitHub, Serwer Leina (default order); the other three
     — Prywatny serwer, Serwer Leina. **Serwer Leina** doesn't exist yet: off, its switch and row
-    show "Work in progress :)" (user's text); so does Raportowanie błędów › Prywatny serwer —
+    show "Work in progress :)" (user's text; decided for Prośby do bazy danych only —
+    [ADR 0020](decisions/0020-leina-server-requests.md)); so does Raportowanie błędów › Prywatny serwer —
     MusicDatabase has no place for problem reports (`SyncSources.works`).
   - What the switches do: Baza danych tries its switched-on sources top down until one gives the
     catalog (GitHub giving nothing newer than the phone's copy counts as nothing and the next is
