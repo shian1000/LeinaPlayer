@@ -1288,6 +1288,8 @@ mixin _SongMatching on ChangeNotifier {
   /// four letters or more, and several songs fitting (at different cuts) is none, where
   /// MusicDatabase takes the longest. Never for a version ("Superstition (Todd Terje Edit)" isn't
   /// "Superstition"), names reading a project, or words after the cut naming a version or cover.
+  /// "Thriller - Wanna Be Startin' Somethin'" (2026-12-25) names the album first
+  /// ([_afterAlbumName]).
   CatalogSong? _byTitlePrefix(String title, String artist) {
     if (readVersion(title) != null ||
         readProject(artist, title, _projects) != null) {
@@ -1303,6 +1305,14 @@ mixin _SongMatching on ChangeNotifier {
       'rdzenie tytułów',
       _titleCoresOf,
     );
+    if (_afterAlbumName(title, artist, credits) case final track?) {
+      if (_versionWords.hasMatch(track)) return null;
+      final songs = {
+        for (final song in byCore[titleCoreKey(track)] ?? const <CatalogSong>[])
+          if (credits.any((c) => c(song))) song,
+      };
+      return songs.length == 1 ? songs.single : null;
+    }
     final found = <CatalogSong>{};
     for (final (head, rest) in readings) {
       if (_versionWords.hasMatch(rest)) return null;
@@ -1313,6 +1323,39 @@ mixin _SongMatching on ChangeNotifier {
       }
     }
     return found.length == 1 ? found.single : null;
+  }
+
+  /// What follows the first dash of "`<album> - <track>`": the part before it is an album (of
+  /// more than its title song) by [artist] ([credits]), and the part after it neither one nor
+  /// an upload's own words ("Thriller - Official Video"). `null` for any other title.
+  String? _afterAlbumName(
+    String title,
+    String artist,
+    List<bool Function(CatalogSong song)> credits,
+  ) {
+    final dash = _spacedDash.firstMatch(title);
+    if (dash == null) return null;
+    final head = normalizeForSearch(title.substring(0, dash.start));
+    final track = title.substring(dash.end).trim();
+    final rest = normalizeForSearch(track);
+    if (head.isEmpty ||
+        rest.isEmpty ||
+        titlePrefixReadings('x $track').any((r) => r.$1 == 'x')) {
+      return null;
+    }
+    final named = artistNamed(withoutFeatCredits(artist) ?? artist);
+    final byArtist = _songsByArtist ??= _indexBy(
+      'wykonawcy utworów',
+      (s) => s._normalizedArtists,
+    );
+    final songs = byArtist[normalizeForSearch(named ?? artist)] ?? const [];
+    bool isAlbum(String name) => songs.any(
+      (s) =>
+          normalizeForSearch(s.album) == name &&
+          s._normalizedTitle != name &&
+          credits.any((c) => c(s)),
+    );
+    return isAlbum(head) && !isAlbum(rest) ? track : null;
   }
 
   // Words after a title that make it another recording than the song itself.
@@ -2126,6 +2169,9 @@ mixin _SongMatching on ChangeNotifier {
           }
         }
       }
+    }
+    for (final r in soundtrackPipeReadings(videoTitle, channel, artistNamed)) {
+      if (_creditedToWork(r.title, r.artist) case final song?) return song;
     }
     if (_byTopicArtistWord(parsed, channel) case final song?) return song;
     if (_byTitlePart(parsed.title, parsed.artist) case final song?) {

@@ -195,6 +195,7 @@ String _lettersKey(String name) =>
 /// "thericeburner" is "bo jesli tak ma byc" by Renata Przemyk), longest name first, also past a
 /// second artist joined to it ("Łona i Webber Wyślij sobie pocztówkę" by a label), and an
 /// artist in the trailing bracket ("Wonderful Life (Smith & Burrows)" by "Peaky Blinders").
+/// First, for a channel that isn't a known artist, "The Entertainer by Scott Joplin".
 /// [artistNamed] says which artist goes by a name (`SongCatalog.artistNamed`): only a name
 /// music.db knows counts, so a title's first words aren't taken for an artist otherwise.
 List<({String artist, String title})> channelVideoReadings(
@@ -206,6 +207,17 @@ List<({String artist, String title})> channelVideoReadings(
   if (!read.fromChannel) return const [];
   final readings = <({String artist, String title})>[];
   final words = read.title.split(' ');
+  // A name of eight letters or more, so "Killed by Death" or "Strangers by Nature" stay titles.
+  if (_byWord.allMatches(read.title).lastOrNull case final by?
+      when by.start > 0 && artistNamed(read.artist) == null) {
+    final name = read.title
+        .substring(by.end)
+        .replaceFirst(_trailingBracket, '');
+    if (artistNamed(name) case final artist?
+        when _lettersKey(name).length >= 8 && !words.any(_playsWord.hasMatch)) {
+      readings.add((artist: artist, title: read.title.substring(0, by.start)));
+    }
+  }
   for (var i = words.length - 1; i > 0; i--) {
     if (artistNamed(words.take(i).join(' ')) case final artist?) {
       final rest = words.skip(i).toList();
@@ -305,6 +317,17 @@ _readYouTubeTrack(
     final song,
   )) {
     title = '$artist - $song';
+  } else if (_songOfSoundtrackPipe(title, channel, artistNamed) case (
+    :final work,
+    :final left,
+    :final right,
+  )) {
+    // These uploads name the song first ("Don't Look Back - Kotomi & Ryan Elder").
+    title = right == null
+        ? '$work - $left'
+        : artistNamed != null && _namesKnownArtist(left, artistNamed)
+        ? '$left - $right'
+        : '$right - $left';
   } else if (artistNamed != null) {
     title =
         _coverBetweenPipes(title, channel, artistNamed) ??
@@ -461,9 +484,10 @@ _readYouTubeTrack(
     song = song.substring(0, guest.start).trim();
   }
   song = stripTrailingJunkSuffix(
-    _stripJunkTail(song)
-        .replaceFirst(_uploadNote, '')
-        .replaceFirst(_trailingOfficial, ''),
+    _stripJunkTail(
+      song,
+      artist,
+    ).replaceFirst(_uploadNote, '').replaceFirst(_trailingOfficial, ''),
   ).replaceAll(_doubleQuotes, '').trim();
   // "MINMI - imacoco MINMI feat.T-SPICE official Music Video" (playlist "Ну пиздець!",
   // 2026-12-18): the artist named again after the title, with the guest.
@@ -790,11 +814,12 @@ List<String> nicknameReadings(String name) {
 /// parser keeps its title until the next import ("ゆらゆら（Official Music Video）" from before
 /// full-width brackets were read, "Đurđevdan - (Audio 1994)", "Bosanac -"), and the request
 /// shouldn't ask for the junk. Only the junk brackets, the credits after one and the junk at the
-/// end ([_stripJunkTail]) go; [title] itself when nothing would be left.
-String requestTitleOfVideo(String title) {
+/// end ([_stripJunkTail], by [artist]) go; [title] itself when nothing would be left.
+String requestTitleOfVideo(String title, [String artist = '']) {
   final cut = _stripJunkTail(
     _withoutUploadJunk(_withoutJunkBrackets(withoutEmoji(title)))
         .replaceAll(_spaces, ' '),
+    artist,
   );
   return cut.isEmpty ? title : cut;
 }
@@ -1132,6 +1157,83 @@ bool _namesKnownArtist(
           false);
 }
 
+// "Official Soundtrack", "OST", "Official Music Video", once normalised — not "Score" or "Motion
+// Picture Soundtrack", which are songs (Slyder's, Radiohead's).
+final _genericTitle = RegExp(
+  r'^(?:the )?(?:(?:(?:official|original|unofficial|full|complete) )*(?:soundtracks?|ost)'
+  r'|(?:official |original )+(?:(?:motion picture|movie|film|game|video game|tv|anime) )?'
+  r'(?:soundtracks?|score)'
+  r'|(?:official |music |lyrics? )+(?:video|audio))$',
+);
+
+/// Whether [title] says only what an upload is ("Official Soundtrack"), so it names no song:
+/// videos sharing it aren't one song ([requestNameKey]).
+bool isGenericTitle(String title) =>
+    _genericTitle.hasMatch(normalizeForSearch(title));
+
+/// "Rick and Morty Official Soundtrack | Don't Look Back - Kotomi & Ryan Elder | Rick and Morty"
+/// (playlists of 2026-12-25, three videos all read as "Official Soundtrack"): a work's soundtrack
+/// before the first pipe, the song's names after it — in two parts around a dash, else only the
+/// title ([right] `null`), when the work is an artist music.db knows ([artistNamed]) or the
+/// channel's. `null` for any other title.
+({String work, String left, String? right})? _songOfSoundtrackPipe(
+  String title,
+  String channel,
+  String? Function(String name)? artistNamed,
+) {
+  final parts = title.split(_pipe).map((p) => p.trim()).toList();
+  if (parts.length < 2 || !_compilationName.hasMatch(parts.first)) return null;
+  var work = parts.first;
+  if (_splitSpaced(work) case (final name, final rest)) {
+    // "Time - Inception Soundtrack | Hans Zimmer" names the song before the pipe.
+    if (!isGenericTitle(rest)) return null;
+    work = '$name $rest';
+  }
+  if (isGenericTitle(work)) return null;
+  final names = parts[1].replaceFirst(_leadingTrackNumber, '');
+  if (_splitSpaced(names) case (final left, final right)) {
+    if (versionKindOf(right) != null) {
+      return (work: work, left: '$left ($right)', right: null);
+    }
+    return _isJunkOnly(right, left, channel)
+        ? (work: work, left: left, right: null)
+        : (work: work, left: left, right: right);
+  }
+  final song = normalizeForSearch(names);
+  final channelKey = normalizeForSearch(_cleanChannel(channel));
+  final bareWork = soundtrackArtistKey(work)
+      ?.replaceFirst(RegExp(r' ost$'), '');
+  final known =
+      bareWork != null &&
+      ('$channelKey '.startsWith('$bareWork ') ||
+          artistNamed?.call(bareWork) != null ||
+          artistNamed?.call(work) != null);
+  if (!known ||
+      song.isEmpty ||
+      song == channelKey ||
+      isGenericTitle(song) ||
+      withoutFullReleaseMarker('x $names') != null ||
+      normalizeForSearch(names.replaceAll(_junkOnlyWords, ' ')).isEmpty ||
+      artistNamed?.call(names) != null) {
+    return null;
+  }
+  return (work: work, left: names, right: null);
+}
+
+/// The song of a work's soundtrack credited to the work ("Rick and Morty Official Soundtrack" —
+/// "Don't Look Back"), as music.db often has it, for `SongCatalog.findByVideoTitle`: either side
+/// of the dash as the title; empty for a title [_songOfSoundtrackPipe] doesn't read.
+List<({String artist, String title})> soundtrackPipeReadings(
+  String videoTitle,
+  String channel,
+  String? Function(String name) artistNamed,
+) => switch (_songOfSoundtrackPipe(videoTitle, channel, artistNamed)) {
+  (:final work, :final left, :final right) => [
+    for (final title in [left, ?right]) (artist: work, title: title),
+  ],
+  null => const [],
+};
+
 final _spacedDot = RegExp(r'\s+\.\s+');
 
 /// "PAŁON . Lavon Volski feat. Margarita Levchuk" (2026-12-23): two parts around the title's one
@@ -1322,9 +1424,10 @@ const _subtitleWords = {
   'translated',
   'lyric',
   'lyrics',
-  'and',
-  'with',
+  ..._subtitleJoiners,
 };
+// "with Lyrics", "w/ Lyrics", "w Lyrics" (playlist of 2026-12-25).
+const _subtitleJoiners = {'and', 'with', 'w'};
 
 /// [title] without a last " - " part made only of subtitle words ([_subtitleWords]) when what
 /// is left still reads "`<a> - <b>`": "Chou - Amano Tsukiko - English Sub & Singable Lyrics"
@@ -1435,11 +1538,11 @@ String? _withoutTrailingLyricsWords(String title) {
 // A bracket whole, or a word outside one.
 final _wordOrBracket = RegExp(r'[(\[【（［][^()\[\]【】（）［］]*[)\]】）］]|[^\s(\[【（［]+');
 
-/// [text] is made only of [_subtitleWords], not only of "and" / "with".
+/// [text] is made only of [_subtitleWords], not only of [_subtitleJoiners].
 bool _isSubtitleJunk(String text) {
   final words = normalizeForSearch(text).split(' ');
   return words.every(_subtitleWords.contains) &&
-      words.any((w) => w != 'and' && w != 'with');
+      !words.every(_subtitleJoiners.contains);
 }
 
 final _leadingSquareBracket = RegExp(
@@ -1561,7 +1664,7 @@ final _videoVersion = RegExp(
 // Junk words a stored title may still end with, only cut for matching ("Bloom lyrics"):
 // MusicDatabase never cuts a bare "lyrics" from a title, which a real one may end with.
 final _matchingJunkSuffix = RegExp(
-  r'\s*\b(?:(?:with\s+)?lyrics|lyric|official|original)\.?$',
+  r'\s*\b(?:(?:with\s+|w(?:/\s*|\s+))?lyrics|lyric|official|original)\.?$',
   caseSensitive: false,
 );
 // "Sing For Absolution - Video": a junk word alone after a separator — never a bare "video",
@@ -1645,6 +1748,11 @@ List<String> titlesToMatch(String title) {
     if (_withoutEdge(clean, _albumTrack) case final track?
         when versionKindOf(track) == null)
       track,
+    if (_partWord.hasMatch(clean))
+      clean.replaceAllMapped(
+        _partWord,
+        (m) => m.group(1) == null ? 'Part ' : 'Pt. ',
+      ),
   }.toList();
 }
 
@@ -1661,6 +1769,11 @@ final _leadingYear = RegExp(r'^(?:19|20)\d{2}\s*[-–—]\s+(?=\S)');
 // "Heavi Metal #06 - Furiat" (Fisz Emade, 2026-12-24): the album and the track's two-digit number
 // before the title — not "Symphony #5 - …".
 final _albumTrack = RegExp(r'^\S.*?\s#\d{2}\s+[-–—]\s+(?=\S)');
+// "Oxygene, Pt. 4", "Oxygène (Part 4)": the word before a part's number, spelled either way.
+final _partWord = RegExp(
+  r'\b(?:(part)|pt)\b\.?\s*(?=(?:\d+|[ivx]+)\b)',
+  caseSensitive: false,
+);
 // "Believe Zero056": a label's catalogue number after the title — letters, then three digits
 // or more, glued.
 final _catalogNumber = RegExp(r'(?<=\S)\s+[A-Za-z]{2,}\d{3,}$');
@@ -2055,13 +2168,32 @@ String stripTrailingJunkSuffix(String title) {
   }
 }
 
-String _stripJunkSuffix(String title) {
+// "(Top Of The Pops, 1977)", "(From Kiss eXposed)": where a take of its own was recorded.
+final _tvShowName = RegExp(
+  r'\b(?:top\s+of\s+the\s+pops|totp)\b',
+  caseSensitive: false,
+);
+
+/// Whether a bracket's [content] names a take apart from the studio song (2026-12-25): a TV
+/// show's, or one from a release or film named after [artist] ("From Kiss eXposed" by Kiss) — kept
+/// in the title for MusicDatabase's owner to see, while [titlesToMatch] still cuts it. "(From
+/// Shrek)", "(FIFA 12 Soundtrack)" only say where the song was used.
+bool _namesOwnTake(String content, String artist) {
+  if (_tvShowName.hasMatch(content)) return true;
+  final name = normalizeForSearch(withoutFeatCredits(artist) ?? artist);
+  final words = '${normalizeForSearch(content)} ';
+  return name.isNotEmpty &&
+      (words.startsWith('from $name ') || words.startsWith('from the $name '));
+}
+
+String _stripJunkSuffix(String title, String artist) {
   var result = title.trim();
   while (true) {
     final match = _trailingBracket.firstMatch(result);
     if (match == null) return result;
     final content = match.group(1)!.trim();
     if (_versionMarker.hasMatch(content) ||
+        _namesOwnTake(content, artist) ||
         (!_junkPhrases.contains(content.toLowerCase()) &&
             !_junkSuffixWords.hasMatch(content))) {
       return result;
@@ -2086,10 +2218,11 @@ final _danglingDash = RegExp(r'\s+[-–—]+$');
 /// TV show it was shown in ([_tvShow]), a release year after a dash and the dash either leaves
 /// dangling — "Đurđevdan - (Audio 1994)" and "Kalashnjikov - (audio) - 1995" are "Đurđevdan" and
 /// "Kalashnjikov". Never empty for a non-empty [title]: what would leave nothing stays.
-String _stripJunkTail(String title) {
+/// With [artist] a take of its own keeps its bracket ([_namesOwnTake]).
+String _stripJunkTail(String title, [String artist = '']) {
   var result = title.trim();
   while (true) {
-    final next = _stripJunkSuffix(result)
+    final next = _stripJunkSuffix(result, artist)
         .replaceFirst(_tvShow, '')
         .replaceFirst(_dashedYear, '')
         .replaceFirst(_danglingDash, '')

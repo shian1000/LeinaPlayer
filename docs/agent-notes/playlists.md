@@ -183,7 +183,8 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    "T-Rex", "Hip-Hop", "Half-Breed", "Spider-Man" (`_compoundEnds`). "`<title> Lyrics
    <artist>`" (either way round) splits when exactly one side is a known artist
    (`_splitAroundLyrics`). "Top of the Pops `<year>`" / "TOTP" at the end is junk (`_tvShow`,
-   in `_stripJunkTail` and `titlesToMatch`; the Kinks' "Top of the Pops" stays), and a "Title -
+   in `_stripJunkTail` and `titlesToMatch`; the Kinks' "Top of the Pops" stays; in a bracket it
+   stays in the title, see 2026-12-25 below), and a "Title -
    Artist" upload also swaps when the right part is a joined credit one of whose names music.db
    knows ("I Got You Babe - Sonny and Cher …" with only Cher known: "Sonny and Cher" as written).
    `SongCatalog.artistNamed` reads "&" / "+" as "and" when the plain name isn't found ("Sonny
@@ -373,7 +374,21 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    Club Mix)" — the original recording, `namesRelease`); "Dubwise" is a remix's word; "[Full
    Length]" is junk; "Artist - Title • Channel" by that channel, the artist known
    (`bulletedTitle`); " ー " is a dash; "Heavi Metal #06 - Furiat" is also tried as "Furiat"
-   (`_albumTrack`: two digits, for matching only — a request keeps the whole title). Not done:
+   (`_albumTrack`: two digits, for matching only — a request keeps the whole title). Old playlists
+   of 2026-12-25 (batch 3: 362 → 366 of 387 benchmark cases, wrong 1 → 0; batch 2 unchanged):
+   "`<album> - <track>`" is never the album's title song (`_afterAlbumName`: "Thriller - Wanna Be
+   Startin' Somethin'"; the track, or nothing when music.db lacks it; "Billie Jean - Thriller"
+   stays the first part); "`<work> Soundtrack | <title> - <artist>`" (`_songOfSoundtrackPipe`: the
+   title first, unless the left side is a known artist; for matching also credited to the work,
+   none when two songs of the work share the title); "Pt. 4" / "Part 4" (`_partWord`, matching
+   only); "w Lyrics" / "w/ Lyrics"; "The Entertainer by Scott Joplin" on an unknown channel, a
+   known artist of 8+ letters. A bracket with "Top of the Pops" or "From `<the artist's name>` …"
+   ("From Kiss eXposed") stays in the stored and requested title (`_namesOwnTake`), as another
+   take; matching still cuts it, so a song music.db has is found. A title that names no song
+   ("Official Soundtrack", `isGenericTitle`) never identifies a video's request, rejection or
+   settled song by name (`requestNameKey`), only by the video. Not done: "Kiss Strutter",
+   "Boston-Smokin" with an artist music.db doesn't know — nothing says which words are the name.
+   Not done:
    "Performer - Song (Unknown Name Cover)" as the
    performer's unmarked row — a fan's "Metallica - One (Drum Cover)" or "(<fan's name> Cover)"
    reads the same and would name the original; MusicDatabase marks the row as a cover instead. Left: "Lucky Star (Live)"

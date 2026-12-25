@@ -232,6 +232,7 @@ void main() {
         ('ledzeppelin', 'Going 2 California', 'gtc12345678', null, 2),
         ('Someone', 'Wrong one', 'wrong123456', null, 4),
         ('Nobody', 'On Spotify', null, 'sp1', 5),
+        ('Rick and Morty', 'Official Soundtrack', 'AoC3l1N6ntw', null, 3),
       ]) {
         await db.insert('settled_song_requests', {
           'artist': artist,
@@ -284,6 +285,22 @@ void main() {
             ?.id,
         5,
       );
+      // This very video wins over another request's names; without one the names count.
+      CatalogSong? california(String video) => catalog.findSettledRequest(
+        title: 'Going 2 California',
+        artist: 'ledzeppelin',
+        videoId: video,
+      );
+      expect(california('AoC3l1N6ntw')?.id, 3);
+      expect(california('another1234')?.id, 2);
+      // A title naming no song says nothing about another video.
+      CatalogSong? soundtrack(String video) => catalog.findSettledRequest(
+        title: 'Official Soundtrack',
+        artist: 'Rick and Morty',
+        videoId: video,
+      );
+      expect(soundtrack('AoC3l1N6ntw')?.id, 3);
+      expect(soundtrack('1l3iLpOiSHQ'), isNull);
       // Not by a video MusicDatabase marked wrong for that song; its names still count.
       expect(
         catalog.findSettledRequest(title: 'Other', videoId: 'wrong123456'),
@@ -4292,6 +4309,79 @@ void main() {
           'Defected Records',
         ),
         707,
+      );
+    });
+
+    test('old playlists of 2026-12-25: an album before the title, "Pt.", '
+        '"w Lyrics", a soundtrack before a pipe', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final (id, name) in [
+        (800, 'Michael Jackson'),
+        (801, 'Jean‐Michel Jarre'),
+        (802, 'The Rembrandts'),
+        (803, 'Rick and Morty'),
+        (804, 'Rick and Morty OST'),
+      ]) {
+        await db.insert('artists', {'id': id, 'name': name});
+      }
+      for (final (id, title, artist, album) in [
+        (900, 'Thriller', 800, 'Thriller'),
+        (901, "Wanna Be Startin' Somethin'", 800, 'Thriller'),
+        (902, 'Billie Jean', 800, 'Thriller'),
+        (903, 'Oxygène (Part 4)', 801, 'Oxygène'),
+        (904, "I'll Be There for You", 802, 'L.P.'),
+        (905, "Turnin' Turkey", 804, 'Rick and Morty OST'),
+        (906, "Don't Look Back", 803, 'Rick and Morty OST'),
+        (907, "Don't Look Back", 804, 'Rick and Morty OST'),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'album': album,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+
+      const thriller = 'Michael Jackson - Thriller';
+      expect(
+        video("$thriller - Wanna Be Startin' Somethin'", 'Sccuderia'),
+        901,
+      );
+      expect(video('$thriller - A Song Not There', 'x'), isNull);
+      expect(video('$thriller - Official Video - 4K upload', 'x'), 900);
+      // The album after the title.
+      expect(video('Michael Jackson - Billie Jean - Thriller', 'x'), 902);
+      expect(
+        video('Jean-Michel Jarre - Oxygene, Pt. 4', 'Jean Michel Jarre'),
+        903,
+      );
+      expect(video('Jean-Michel Jarre - Oxygene, Pt. 2', 'x'), isNull);
+      expect(
+        video("The Rembrandts - I'll Be There For You w Lyrics", 'x'),
+        904,
+      );
+      const work = 'Rick and Morty Official Soundtrack';
+      const channel = 'Rick and Morty - Official Music Channel';
+      expect(
+        video(
+          "$work | Turnin' Turkey - Jason Paige & Ryan Elder | Rick and Morty",
+          channel,
+        ),
+        905,
+      );
+      // Two songs of the work share the title: neither.
+      expect(
+        video(
+          "$work | Don't Look Back - Kotomi & Ryan Elder | Rick and Morty",
+          channel,
+        ),
+        isNull,
       );
     });
 

@@ -435,9 +435,9 @@ class Outbox extends ChangeNotifier {
         _ => const [],
       };
 
-  /// A song is known by its names and by its video.
+  /// A song is known by its names, unless they name none ([requestNameKey]), and by its video.
   static Iterable<Object> _songKeys(SongRequest song) => [
-    song.key,
+    ?song.key,
     if (song.youtubeVideoId case final video?) (video: video),
   ];
 

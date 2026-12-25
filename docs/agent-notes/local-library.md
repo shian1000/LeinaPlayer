@@ -72,7 +72,8 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   plus upload junk (`_byTitlePrefix`, `titlePrefixReadings()`: cut at " - ", " -", "(", "[",
   ": ", " ft." or before a junk word — "Hora Din Moldova - … Eurovision 2009", "-The Long Face
   -Icelandic …"; core of 4 letters or more, one song only, never when the title or the cut-off
-  rest reads a version: "Superstition (Todd Terje Edit)" stays apart from "Superstition").
+  rest reads a version: "Superstition (Todd Terje Edit)" stays apart from "Superstition"; a part
+  before the dash that is the artist's album is no title — `_afterAlbumName`).
   Then, only when the cleaned artist is one music.db knows, other readings of the artist
   (`_byOtherReadings` / `_artistReadings`): a Latin gloss in brackets dropped
   (`withoutLatinGloss`: "Тінь Сонця (Tin' Sontsya)"), junk after ":" / "|" / " -" ("Kollektivet:

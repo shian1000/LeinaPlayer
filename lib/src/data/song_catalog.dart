@@ -878,9 +878,10 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   SettledSongRequests _settledSongRequests = SettledSongRequests.none;
 
   /// The song MusicDatabase settled a request with these names, YouTube video or Spotify track
-  /// as (`settled_song_requests`): the request's artist and title first, then the video (not
-  /// one MusicDatabase marked wrong for that song), then the Spotify track; `null` for none, or
-  /// a song gone since. [SongRequest.unknownArtist] counts as no artist, as in a request.
+  /// as (`settled_song_requests`): the very video first (not one MusicDatabase marked wrong for
+  /// that song), then the artist and title — the same song asked for from another video —, then
+  /// the Spotify track; `null` for none, or a song gone since. [SongRequest.unknownArtist]
+  /// counts as no artist, as in a request.
   CatalogSong? findSettledRequest({
     required String title,
     String? artist,
@@ -890,13 +891,14 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
     final settled = _settledSongRequests;
     final byVideo = videoId == null ? null : settled.videos[videoId];
     final id =
-        settled.keys[songRequestKey(
-          artist == SongRequest.unknownArtist ? null : artist,
-          title,
-        )] ??
         (byVideo == null || _badVideos.isWrongFor(byVideo, videoId!)
             ? null
             : byVideo) ??
+        settled.keys[requestNameKey(
+          artist == SongRequest.unknownArtist ? null : artist,
+          title,
+          videoId,
+        )] ??
         (spotifyTrackId == null ? null : settled.spotifyTracks[spotifyTrackId]);
     return id == null ? null : current(id);
   }

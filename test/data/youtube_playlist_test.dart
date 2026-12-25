@@ -2445,4 +2445,131 @@ void main() {
       }
     });
   });
+
+  group('the old playlists of 2026-12-25', () {
+    const known = {
+      'Rick and Morty',
+      'Tennis',
+      'Scott Joplin',
+      'Nature',
+      'Hey',
+      'Hans Zimmer',
+    };
+    String? artistNamed(String name) => known
+        .where((a) => normalizeForSearch(a) == normalizeForSearch(name))
+        .firstOrNull;
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('the song named after a soundtrack and a pipe', () {
+      const channel = 'Rick and Morty - Official Music Channel';
+      const work = 'Rick and Morty Official Soundtrack';
+      expect(
+        p(
+          "$work | Don't Look Back - Kotomi & Ryan Elder | Rick and Morty",
+          channel,
+        ),
+        (artist: 'Kotomi & Ryan Elder', title: "Don't Look Back"),
+      );
+      expect(p('$work | Borrowed Time - Tennis | Rick and Morty', channel), (
+        artist: 'Tennis',
+        title: 'Borrowed Time',
+      ));
+      // An artist music.db knows named first stays the artist.
+      expect(p('$work | Tennis - Borrowed Time', channel), (
+        artist: 'Tennis',
+        title: 'Borrowed Time',
+      ));
+      expect(p("$work | Turnin' Turkey | Rick and Morty", channel), (
+        artist: work,
+        title: "Turnin' Turkey",
+      ));
+      // A track number and a version aren't names.
+      expect(p("$work | 05 - Turnin' Turkey", channel).title, "Turnin' Turkey");
+      expect(p("$work | Turnin' Turkey - Extended", channel), (
+        artist: work,
+        title: "Turnin' Turkey (Extended)",
+      ));
+      // Not a song: an artist, the whole release, an unknown work's anything.
+      for (final rest in ['Hans Zimmer', 'Full Album', 'OST', '1 Hour']) {
+        expect(
+          p('Inception Soundtrack | $rest', 'x').title,
+          'Inception Soundtrack',
+        );
+      }
+      expect(
+        p('Time - Inception Soundtrack | Hans Zimmer', 'x').artist,
+        'Time',
+      );
+    });
+
+    test('a title that names no song', () {
+      for (final title in [
+        'Official Soundtrack',
+        'Soundtrack',
+        'Original Motion Picture Soundtrack',
+        'OST',
+        'Official Music Video',
+      ]) {
+        expect(isGenericTitle(title), isTrue, reason: title);
+      }
+      // Radiohead's, Slyder's, Madonna's, India.Arie's.
+      for (final title in [
+        'Motion Picture Soundtrack',
+        'Score',
+        'Music',
+        'Video',
+        'The Chronicles of Myrtana Official Soundtrack',
+      ]) {
+        expect(isGenericTitle(title), isFalse, reason: title);
+      }
+    });
+
+    test('"w Lyrics" goes as "with Lyrics" does', () {
+      for (final tail in ['w Lyrics', 'w/ Lyrics', 'with Lyrics']) {
+        final title = "I'll Be There For You $tail";
+        expect(
+          p('The Rembrandts - $title', 'x').title,
+          "I'll Be There For You",
+        );
+        expect(titlesToMatch(title), contains("I'll Be There For You"));
+      }
+      expect(p('Koda Kumi - W', 'x').title, 'W');
+    });
+
+    test('a part\'s number, "Pt." or "Part", for matching', () {
+      expect(titlesToMatch('Oxygene, Pt. 4'), contains('Oxygene, Part 4'));
+      expect(
+        titlesToMatch('Synesthesia, Part 3'),
+        contains('Synesthesia, Pt. 3'),
+      );
+      expect(titlesToMatch('Part of Me'), ['Part of Me']);
+    });
+
+    test('a TV show\'s take and one from the artist\'s own film keep their '
+        'bracket', () {
+      const show = 'Good Old Fashioned Lover Boy (Top Of The Pops, 1977)';
+      expect(p('Queen - $show', 'Queen Official').title, show);
+      expect(requestTitleOfVideo(show, 'Queen'), show);
+      const film = 'Rock And Roll All Nite (From Kiss eXposed)';
+      expect(p('Kiss - $film', 'KISS').title, film);
+      expect(requestTitleOfVideo(film, 'Kiss'), film);
+      // The song itself still counts when music.db has it.
+      expect(titlesToMatch(show), contains('Good Old Fashioned Lover Boy'));
+      // Only where the song was used.
+      for (final from in ['(From Shrek)', '(FIFA 12 Soundtrack)', '(1977)']) {
+        expect(p('Kiss - Strutter $from', 'x').title, 'Strutter');
+      }
+    });
+
+    test('"Title by Artist" on a fan\'s channel', () {
+      expect(p('The Entertainer by Scott Joplin', 'karenkek2kek'), (
+        artist: 'Scott Joplin',
+        title: 'The Entertainer',
+      ));
+      // A short name may be the title's own word; a known artist's channel plays it itself.
+      expect(p('Strangers by Nature', 'fan').title, 'Strangers by Nature');
+      expect(p('The Entertainer by Scott Joplin', 'Tennis').artist, 'Tennis');
+    });
+  });
 }

@@ -198,6 +198,25 @@ void main() {
     expect(waiting.duration, const Duration(seconds: 1939));
   });
 
+  test('videos sharing a title that names no song are asked for each '
+      '(playlist of 2026-12-25)', () async {
+    final outbox = newOutbox();
+    SongRequest soundtrack(String id) =>
+        SongRequest.of(video('Official Soundtrack', 'Rick and Morty', id))!;
+    expect(
+      await outbox.requestSongs([
+        soundtrack('AoC3l1N6ntw'),
+        soundtrack('1l3iLpOiSHQ'),
+        soundtrack('AoC3l1N6ntw'),
+      ]),
+      [true, true, false],
+    );
+    expect(
+      await outbox.allSongsRequested([soundtrack('Cqtvm_2exk8')]),
+      isFalse,
+    );
+  });
+
   test('a song is asked for once, by name or by its video', () async {
     final outbox = newOutbox();
 
@@ -324,6 +343,11 @@ void main() {
         '(title, spotify_track_id, rejected_at) VALUES (?, ?, ?)',
         ['Some track', 'sp9', '2026-10-18T10:00:00+02:00'],
       );
+      db.execute(
+        'INSERT INTO rejected_song_requests '
+        '(artist, title, youtube_video_id, rejected_at) VALUES (?, ?, ?, ?)',
+        ['Rick and Morty', 'Official Soundtrack', 'v5', '2026-12-25T10:00:00'],
+      );
       final rejected = RejectedSongRequests.read(db);
       db.close();
 
@@ -342,6 +366,9 @@ void main() {
         isTrue,
       );
       expect(rejects(video('Chromatic', 'Elise Trouw', 'v3')), isFalse);
+      const generic = 'Official Soundtrack';
+      expect(rejects(video(generic, 'Rick and Morty', 'v5')), isTrue);
+      expect(rejects(video(generic, 'Rick and Morty', 'v6')), isFalse);
     },
   );
 }

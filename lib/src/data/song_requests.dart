@@ -45,7 +45,7 @@ class SongRequest {
         ? SongRequestSource.spotify
         : SongRequestSource.youtube;
     var title = source == SongRequestSource.youtube
-        ? requestTitleOfVideo(hit.title)
+        ? requestTitleOfVideo(hit.title, artist ?? '')
         : hit.title;
     if (source == SongRequestSource.youtube &&
         artist != null &&
@@ -83,12 +83,27 @@ class SongRequest {
   /// The video's length, when the phone knows it (`duration_s`).
   final Duration? duration;
 
-  /// Same song: same artist and title, as search compares them.
-  String get key => songRequestKey(artist, title);
+  /// Same song: same artist and title, as search compares them; `null` for a video whose title
+  /// names no song ([requestNameKey]).
+  String? get key => requestNameKey(artist, title, youtubeVideoId);
 }
+
+/// [songRequestKey] of a request, `null` for a video with a title that names no song ("Official
+/// Soundtrack" — [isGenericTitle]): only the video tells such requests apart. Three Rick and
+/// Morty songs were one request by that title (2026-12-25).
+String? requestNameKey(String? artist, String title, String? videoId) =>
+    videoId != null && isGenericTitle(title)
+    ? null
+    : songRequestKey(artist, title);
 
 String songRequestKey(String? artist, String title) =>
     '${normalizeForSearch(artist)}|${normalizeForSearch(title)}';
+
+String? _nameKeyOf(Row row) => requestNameKey(
+  row['artist'] as String?,
+  row['title']! as String,
+  row['youtube_video_id'] as String?,
+);
 
 enum SongRequestSource {
   youtube('youtube'),
@@ -139,9 +154,7 @@ class RejectedSongRequests {
       'SELECT artist, title, youtube_video_id, spotify_track_id '
       'FROM rejected_song_requests',
     )) {
-      keys.add(
-        songRequestKey(row['artist'] as String?, row['title']! as String),
-      );
+      if (_nameKeyOf(row) case final key?) keys.add(key);
       if (row['youtube_video_id'] case final String v) videos.add(v);
       if (row['spotify_track_id'] case final String t) tracks.add(t);
     }
@@ -187,8 +200,7 @@ class SettledSongRequests {
       'FROM settled_song_requests ORDER BY id',
     )) {
       final song = row['song_id']! as int;
-      keys[songRequestKey(row['artist'] as String?, row['title']! as String)] =
-          song;
+      if (_nameKeyOf(row) case final key?) keys[key] = song;
       if (row['youtube_video_id'] case final String v) videos[v] = song;
       if (row['spotify_track_id'] case final String t) tracks[t] = song;
     }
