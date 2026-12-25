@@ -4215,6 +4215,86 @@ void main() {
       expect(video('Gdzie jest żona?', 'Other Band'), 714);
     });
 
+    test('old playlists of 2026-12-24: "(Radio Mix)", "(Original Club Mix)", '
+        '"Dubwise", a track number', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE songs ADD COLUMN version_kind VARCHAR');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_label VARCHAR');
+      await db.execute('ALTER TABLE songs ADD COLUMN version_of INTEGER');
+      for (final (id, name, synonyms) in [
+        (600, 'Lana Del Rey', null),
+        (601, 'Last Rhythm', null),
+        (602, 'Massive Attack', null),
+        (603, 'Archive', null),
+        (604, 'Fisz', 'Fisz Emade'),
+        (605, 'Soulsearcher', null),
+        (606, 'Freemasons', null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+        });
+      }
+      for (final (id, title, artist, label) in [
+        (700, 'Summertime Sadness', 600, null),
+        (701, 'Last Rhythm', 601, 'Parham & Dominic Plaza Remix'),
+        (702, 'Last Rhythm', 601, null),
+        (703, 'Inertia Creeps', 602, null),
+        (704, 'Get Out', 603, null),
+        (705, 'Get Out (radio mix)', 603, null),
+        (706, 'Furiat', 604, null),
+        (707, "Can't Get Enough", 605, 'Vocal Club Mix'),
+        (708, 'Rain Down Love', 606, null),
+        (709, 'Rain Down Love', 606, 'original club mix'),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'version_kind': label == null ? null : 'remix',
+          'version_label': label,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+
+      expect(
+        video('Lana Del Rey - Summertime Sadness (Radio Mix)', 'Allyson Jonny'),
+        700,
+      );
+      expect(
+        video(
+          'Last Rhythm - Last Rhythm (Original Club Mix)',
+          'LastRhythmOfficial',
+        ),
+        702,
+      );
+      expect(
+        video('Inertia Creeps (Floating On Dubwise)', 'Massive Attack'),
+        isNull,
+      );
+      // A row titled or marked so comes first.
+      expect(video('Archive - Get Out (Radio Mix)', 'x'), 705);
+      expect(video('Archive - Get Out', 'x'), 704);
+      expect(
+        video('Freemasons - Rain Down Love (Original Club Mix)', 'x'),
+        709,
+      );
+      expect(video('Fisz Emade - Heavi Metal #06 - Furiat', 'kacperek92'), 706);
+      expect(
+        video(
+          "Soulsearcher - Can't Get Enough (Vocal Club Mix) [Full Length] 1999",
+          'Defected Records',
+        ),
+        707,
+      );
+    });
+
     test('YouTube link: id, "N/A" annotation, or nothing stored', () async {
       await loadSample();
       CatalogSong song(String title) => catalog.search(title).first;

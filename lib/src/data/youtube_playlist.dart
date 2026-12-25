@@ -257,7 +257,9 @@ _readYouTubeTrack(
     ),
   );
   // "WE BUTTER THE BREAD WITH BUTTER - N!CE (2021) // Official Music Video // AFM Records".
-  videoTitle = _doubleSlashAsPipe(videoTitle);
+  videoTitle = _doubleSlashAsPipe(videoTitle)
+      // "MASS OF THE FERMENTING DREGS ー Sugar": a long vowel mark standing alone is a dash.
+      .replaceAll(' ー ', ' - ');
   channel = foldStyledLetters(_orIfEmpty(withoutEmoji(channel), channel));
   var title = videoTitle
       .replaceAllMapped(_doubledBracket, (m) => '(${m.group(1)!})')
@@ -1022,6 +1024,14 @@ final _bullet = RegExp(r'(?:^|\s+)[•·●∙⋅](?:\s+|$)');
     i = parts.indexWhere((part) => artistNamed(part) != null);
   }
   if (i < 0) return null;
+  // "Leo Sayer - When I Need You • TopPop" by TopPop (2026-12-24): the channel naming itself
+  // after the whole "Artist - Title".
+  if (i == 1 && parts.length == 2) {
+    if (_splitSpaced(parts.first) case (final artist, final song)
+        when artistNamed?.call(artist) != null) {
+      return (artist: artist, title: song);
+    }
+  }
   return (artist: parts[i], title: i == 0 ? parts[1] : parts.take(i).join(' '));
 }
 
@@ -1038,7 +1048,9 @@ final _videoCut = RegExp(
 /// " - ", the left one an artist music.db knows ([artistNamed]) or the channel's ("STRFKR //
 /// Isabella of Castile" by "STRFKR Music") — as "artist - title", the
 /// title without a trailing note in quotes or a bracket that only says which upload or cut of
-/// the video it is (a version's stays, as a bracket). `null` for any other title, and when the
+/// the video it is (a version's stays, as a bracket). Parts after them that are only junk go
+/// first ("Robert Plant | 'Darkness Darkness' | Official Music Video", 2026-12-24). `null` for
+/// any other title, and when the
 /// right part is the channel's own name or nothing but such junk.
 String? _knownArtistPipe(
   String title,
@@ -1047,6 +1059,10 @@ String? _knownArtistPipe(
 ) {
   if (_splitSpaced(title) != null) return null;
   final parts = title.split(_pipe).map((p) => p.trim()).toList();
+  while (parts.length > 2 &&
+      normalizeForSearch(parts.last.replaceAll(_junkOnlyWords, ' ')).isEmpty) {
+    parts.removeLast();
+  }
   if (parts.length != 2 || parts.any((p) => p.isEmpty)) return null;
   if (artistNamed(parts.first) == null &&
       normalizeForSearch(parts.first) !=
@@ -1523,6 +1539,10 @@ final _matchingJunkPhrases = {
   for (final phrase in _junkPhrases)
     if (!RegExp(r'\b(?:edit|mix|version|explicit)\b').hasMatch(phrase)) phrase,
   'original',
+  // The song itself unless music.db has a row titled or marked so, which is tried first:
+  // "Summertime Sadness (Radio Mix)", "Last Rhythm (Original Club Mix)" (2026-12-24).
+  'radio mix',
+  'original club mix',
 };
 // "(Explicit)", "(Explicit Version)", "(Clean Version)": the same recording, its words bleeped
 // or not — "Enter The Ninja (Explicit Version)" is Die Antwoord's "Enter the Ninja".
@@ -1622,6 +1642,9 @@ List<String> titlesToMatch(String title) {
       clean.replaceFirst(_leadingTrackNumber, ''),
     ?_withoutEdge(clean, _leadingYear),
     ?_withoutEdge(clean, _catalogNumber),
+    if (_withoutEdge(clean, _albumTrack) case final track?
+        when versionKindOf(track) == null)
+      track,
   }.toList();
 }
 
@@ -1635,6 +1658,9 @@ String? _withoutEdge(String title, RegExp edge) {
 // "Numero Uno - 1984 - Tora Tora Tora" (playlist "Nowa rzeczywistość", 2026-12-19): the release
 // year before the title.
 final _leadingYear = RegExp(r'^(?:19|20)\d{2}\s*[-–—]\s+(?=\S)');
+// "Heavi Metal #06 - Furiat" (Fisz Emade, 2026-12-24): the album and the track's two-digit number
+// before the title — not "Symphony #5 - …".
+final _albumTrack = RegExp(r'^\S.*?\s#\d{2}\s+[-–—]\s+(?=\S)');
 // "Believe Zero056": a label's catalogue number after the title — letters, then three digits
 // or more, glued.
 final _catalogNumber = RegExp(r'(?<=\S)\s+[A-Za-z]{2,}\d{3,}$');
@@ -1953,6 +1979,7 @@ const _junkPhrases = {
   'clean version',
   'edit',
   'full song',
+  'full length',
   'opening theme',
   'ending theme',
   'opening song',
@@ -2547,16 +2574,9 @@ String _stripArtist(String song, String artist) {
     final bare = rest.replaceFirst(_leadingBracket, '').trim();
     // "Skinshape - Skinshape LP [Full Album]": a release named after the artist keeps its name.
     if (_releaseWord.hasMatch(bare)) return song;
-    // "Defekt Muzgó - Defekt Muzgó (HQ)" (playlist "Ну пиздець!", 2026-12-18): a self-titled
-    // song with only the upload's junk after it, never the junk as its title.
-    final junk = bare.isEmpty ? _anyBracket.firstMatch(rest) : null;
-    if (junk != null &&
-        junk.start == 0 &&
-        junk.end == rest.length &&
-        _isMatchingJunk(junk[1]!)) {
-      return song.substring(0, artist.length);
-    }
-    return bare.isEmpty ? rest : bare;
+    // "Defekt Muzgó - Defekt Muzgó (HQ)", "Last Rhythm - Last Rhythm (Original Club Mix)"
+    // (2026-12-24): a self-titled song, never the bracket as its title.
+    return bare.isEmpty ? song : bare;
   }
   return song;
 }

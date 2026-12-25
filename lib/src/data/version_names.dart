@@ -66,7 +66,7 @@ const _kindWords = [
   (VersionKind.karaoke, r'karaoke'),
   (VersionKind.instrumental, r'instrumental|instrumentalna'),
   (VersionKind.demo, r'demo'),
-  (VersionKind.remix, r'remix|rmx|rework|bootleg|mashup|mix|dub'),
+  (VersionKind.remix, r'remix|rmx|rework|bootleg|mashup|mix|dub|dubwise'),
   (VersionKind.extended, r'extended|long version|long mix'),
   (VersionKind.edit, r'edit'),
   (VersionKind.other, r'version|wersja'),
@@ -77,7 +77,7 @@ final _kindRes = [
 ];
 // Which release, not which recording
 final _sameRecording = RegExp(
-  r'^(?:\d{4} )?(?:radio|album|single|original|clean|explicit|explicit album|mono|stereo|lp|ep'
+  r'^(?:\d{4} )?(?:radio|album|single|original|original club|clean|explicit|explicit album|mono|stereo|lp|ep'
   r'|directors edit)'
   r'(?: (?:edit|version|mix|cut))?$|remaster',
 );

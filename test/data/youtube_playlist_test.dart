@@ -2389,4 +2389,60 @@ void main() {
       expect(p('Daft Punk . One . Two', 'x').title, contains('One . Two'));
     });
   });
+
+  group('the old playlists of 2026-12-24', () {
+    const known = {'Robert Plant', 'Johnny Cash', 'Hurt', 'Leo Sayer'};
+    String? artistNamed(String name) => known
+        .where((a) => normalizeForSearch(a) == normalizeForSearch(name))
+        .firstOrNull;
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('artist and title between pipes, only junk after them', () {
+      const title = "Robert Plant | 'Darkness Darkness' | Official Music Video";
+      expect(p(title, 'Robert Plant'), (
+        artist: 'Robert Plant',
+        title: 'Darkness Darkness',
+      ));
+      // The title first, though a band has that name: the channel is the artist.
+      expect(p('Hurt | Johnny Cash | Official Video', 'Johnny Cash'), (
+        artist: 'Johnny Cash',
+        title: 'Hurt',
+      ));
+    });
+
+    test('a self-titled song never has only its bracket as the title', () {
+      expect(
+        p(
+          'Last Rhythm - Last Rhythm (Original Club Mix)',
+          'LastRhythmOfficial',
+        ),
+        (artist: 'Last Rhythm', title: 'Last Rhythm (Original Club Mix)'),
+      );
+    });
+
+    test('a channel naming itself after a bullet', () {
+      expect(p('Leo Sayer - When I Need You • TopPop', 'TopPop'), (
+        artist: 'Leo Sayer',
+        title: 'When I Need You',
+      ));
+      // Nobody music.db knows before the dash: the last part stays the artist.
+      expect(p('One - Two • Somebody', 'Somebody').artist, 'Somebody');
+    });
+
+    test('a long vowel mark standing alone is a dash', () {
+      expect(p('MASS OF THE FERMENTING DREGS ー Sugar', 'StargazerHoshi'), (
+        artist: 'MASS OF THE FERMENTING DREGS',
+        title: 'Sugar',
+      ));
+      expect(p('シンリズム - スーパー', 'x').title, 'スーパー');
+    });
+
+    test('an album and a track number before the title, for matching', () {
+      expect(titlesToMatch('Heavi Metal #06 - Furiat'), contains('Furiat'));
+      for (final title in ['Symphony #5 - Allegro', 'Funk #49 - Live']) {
+        expect(titlesToMatch(title), [title]);
+      }
+    });
+  });
 }

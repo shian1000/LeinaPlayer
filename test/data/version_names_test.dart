@@ -18,6 +18,10 @@ void main() {
       readVersion('Matylda (na żywo, akustycznie)')?.kind,
       VersionKind.live,
     );
+    expect(
+      readVersion('Inertia Creeps (Floating On Dubwise)')?.kind,
+      VersionKind.remix,
+    );
     expect(readVersion('Engel (extended version)')?.kind, VersionKind.extended);
     expect(readVersion('Song [Demo]')?.kind, VersionKind.demo);
     expect(readVersion('Song（Acoustic）')?.kind, VersionKind.acoustic);
@@ -39,6 +43,8 @@ void main() {
     () {
       for (final title in [
         'Song (Radio Edit)',
+        'Song (Radio Mix)',
+        'Last Rhythm (Original Club Mix)',
         'Song (Album Version)',
         'Song (2011 Remastered)',
         'Dziwny jest ten świat (Bonus track)',

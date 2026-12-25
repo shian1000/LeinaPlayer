@@ -248,7 +248,8 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    `findByName` tries every reading with the songs' own titles, then again with `title_latin` and
    `other_titles` ("Shunkan Sentimental" is #3802 "瞬間センチメンタル"; `findExact` stays own-title
    only, for files' tags), and each stored title also as `titlesToMatch()` cuts it: junk brackets
-   but the edits ("(Radio Edit)" still keeps a title apart), "(Original)", "(Version II)" (a second
+   but the edits ("(Radio Edit)" still keeps a title apart; "(Radio Mix)" and "(Original Club
+   Mix)" don't, after a row titled or marked so), "(Original)", "(Version II)" (a second
    music video — `readVersion` still reads it as an `other` version, tried first), a doubled
    "((Videoclip))", "{Official Music Video}", "[HD Upgrade]", "prod. X", a file's extension
    (".wmv"), a bare trailing "lyrics" / "official" or " - Video" (matching only —
@@ -366,7 +367,14 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    channel's whole name only ("Mariachi Vargas Oficial", `_channelArtist`); a slogan before a
    known artist (`withoutSlogan`, for stored artists too; "Panic! At The Disco" stays); " . " with
    a known artist on exactly one side (`_splitSpacedDot`); a "?" before a letter as one lost
-   letter (`_byCensoredTitle`). Not done: "Performer - Song (Unknown Name Cover)" as the
+   letter (`_byCensoredTitle`). Four old playlists (2026-12-24; 564 → 573 of 612 benchmark cases,
+   false hits 1 → 0): junk-only pipe parts after "Artist | 'Title'" go first (`_knownArtistPipe`);
+   a self-titled song keeps its name before a bracket (`_stripArtist`: "Last Rhythm (Original
+   Club Mix)" — the original recording, `namesRelease`); "Dubwise" is a remix's word; "[Full
+   Length]" is junk; "Artist - Title • Channel" by that channel, the artist known
+   (`bulletedTitle`); " ー " is a dash; "Heavi Metal #06 - Furiat" is also tried as "Furiat"
+   (`_albumTrack`: two digits, for matching only — a request keeps the whole title). Not done:
+   "Performer - Song (Unknown Name Cover)" as the
    performer's unmarked row — a fan's "Metallica - One (Drum Cover)" or "(<fan's name> Cover)"
    reads the same and would name the original; MusicDatabase marks the row as a cover instead. Left: "Lucky Star (Live)"
    for a row not marked live (a live upload never names the studio row — MusicDatabase marked

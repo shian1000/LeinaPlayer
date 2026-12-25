@@ -126,5 +126,5 @@ void main() {
     await File('$source/result.txt').writeAsString('${lines.join('\n')}\n');
     // ignore: avoid_print
     print(lines.last);
-  });
+  }, timeout: const Timeout(Duration(minutes: 10)));
 }
