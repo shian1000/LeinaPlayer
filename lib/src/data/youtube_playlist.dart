@@ -121,7 +121,9 @@ String? extractPlaylistId(String raw) {
 /// ([_channelSpellingMinSimilarity]) but not equal, the shorter one with at least
 /// [_channelSpellingMinLetters] letters ("Kina" / "Kino" stay). A guest's "feat. X" stays.
 /// `null` otherwise — an unrelated channel ("Zas - Cepelinai" on "Dat Guy"), an artist music.db
-/// knows, the artist's own Topic / VEVO channel. MusicDatabase's `channel_spelling_reading()`.
+/// knows, the artist's own Topic / VEVO channel, a channel music.db doesn't know that is the
+/// artist's name with more after it ("Whitesnake TV"). MusicDatabase's
+/// `channel_spelling_reading()`.
 String? _channelSpelling(
   String artist,
   String channel,
@@ -153,7 +155,14 @@ String? _channelSpelling(
   if (levenshteinSimilarity(asked, named) < _channelSpellingMinSimilarity) {
     return null;
   }
-  final spelled = artistNamed(name) ?? name;
+  final channelArtist = artistNamed(name);
+  if (channelArtist == null &&
+      '${normalizeForSearch(withoutTvSuffix(name) ?? name)} '.startsWith(
+        '${normalizeForSearch(main)} ',
+      )) {
+    return null;
+  }
+  final spelled = channelArtist ?? name;
   return guest == null ? spelled : '$spelled${guest.group(0)!}';
 }
 
@@ -338,6 +347,7 @@ _readYouTubeTrack(
   }
   title = _pipeVersionAsBracket(title).replaceAll(_pipeSuffix, '');
   title = _withoutUploadJunk(_withoutJunkBrackets(title));
+  title = _withoutDoubleDashNote(title) ?? title;
   final withHashtags = title;
   final hashtags = [
     for (final tag in _hashtag.allMatches(withHashtags))
@@ -667,14 +677,20 @@ final _starredQuality = RegExp(
   r'\*[^*]*\b(?:quality|hq|hd|\d{3,4}p)\b[^*]*\*',
   caseSensitive: false,
 );
-// An uploader's note at a title's end: "Losing Time / Grande Finale + Lyrics", "+ tekst", the
+// An uploader's note at a title's end: "Losing Time / Grande Finale + Lyrics", "(+podkład)", the
 // pitch it was retuned to ("Bezpowrotnie 432 Hz"), "ORIGINAL VERSION", a browser tab's
 // "- YouTube", the file's codec with all after it ("- 1961 - H264 - Bibloteka").
 final _uploadNote = RegExp(
-  r'(?:\s*\+\s*(?:lyrics?|tekst(?:em)?)\.?|(?<=\S)\s+432\s*hz'
+  r'(?:\s*[(\[]?\+\s*(?:lyrics?|tekst(?:em)?|podkład(?:em)?)\.?[)\]]?|(?<=\S)\s+432\s*hz'
   r'|(?<=\S)\s+ori?ginal\s+version|(?<=\S)\s+[-–—]\s+youtube'
   r'|(?<=\S)(?:\s+[-–—]\s+(?:19|20)\d{2})?\s+[-–—]\s+[hx]\.?26[45]\b.*)\s*$',
   caseSensitive: false,
+);
+// "OH MY DAYUM ft. @Daym Drops": a guest named by a channel's handle; "(Live @ Odra)" stays.
+final _handleMark = RegExp(
+  r'(?<=\b(?:ft|feat|featuring)\b\.?\s+)@(?=\p{L})',
+  caseSensitive: false,
+  unicode: true,
 );
 // "Czerwone Gitary   Anna Maria   YouTube": the dashes a re-upload's file name lost; read as
 // such only after an artist music.db knows.
@@ -688,6 +704,7 @@ final _spacedDashAnywhere = RegExp(r'\s[-–—]\s');
 String _withoutUploadJunk(String title) => _orIfEmpty(
   title
       .replaceAll(_starredQuality, ' ')
+      .replaceAll(_handleMark, '')
       .replaceFirst(_uploadNote, '')
       .replaceFirst(_mediaExtension, '')
       .replaceAll(_spaces, ' ')
@@ -1074,9 +1091,10 @@ final _videoCut = RegExp(
 /// Isabella of Castile" by "STRFKR Music") — as "artist - title", the
 /// title without a trailing note in quotes or a bracket that only says which upload or cut of
 /// the video it is (a version's stays, as a bracket). Parts after them that are only junk go
-/// first ("Robert Plant | 'Darkness Darkness' | Official Music Video", 2026-12-24). `null` for
-/// any other title, and when the
-/// right part is the channel's own name or nothing but such junk.
+/// first ("Robert Plant | 'Darkness Darkness' | Official Music Video", 2026-12-24). The artist
+/// may follow a radio station's bracket ("GTA V Radio [Channel X] The Adolescents | Amoeba",
+/// 2026-12-25). `null` for any other title, and when the right part is the channel's own name or
+/// nothing but such junk.
 String? _knownArtistPipe(
   String title,
   String channel,
@@ -1089,10 +1107,19 @@ String? _knownArtistPipe(
     parts.removeLast();
   }
   if (parts.length != 2 || parts.any((p) => p.isEmpty)) return null;
-  if (artistNamed(parts.first) == null &&
-      normalizeForSearch(parts.first) !=
+  var artist = parts.first;
+  if (artistNamed(artist) == null &&
+      normalizeForSearch(artist) !=
           normalizeForSearch(_channelArtist(channel, title, artistNamed))) {
-    return null;
+    final m = _artistAfterStation.firstMatch(artist);
+    if (m == null || _isMatchingJunk(m[1]!) || versionKindOf(m[1]!) != null) {
+      return null;
+    }
+    artist = m[2]!;
+    if (artistNamed(artist) == null &&
+        artistNamed(artist.replaceFirst(_leadingThe, '')) == null) {
+      return null;
+    }
   }
   var song = parts.last.replaceFirstMapped(_trailingQuotedNote, (m) {
     final note = m.group(1)!.trim();
@@ -1111,8 +1138,12 @@ String? _knownArtistPipe(
           normalizeForSearch(song).replaceAll(' ', '') == name)) {
     return null;
   }
-  return '${parts.first} - $song';
+  return '$artist - $song';
 }
+
+// "GTA V Radio [Channel X] The Adolescents": where it was heard, then the artist.
+final _artistAfterStation = RegExp(r'^[^\[\]]+\[([^\[\]]+)\]\s+([^\[\]]+)$');
+final _leadingThe = RegExp(r'^the\s+', caseSensitive: false);
 
 /// "If Minecraft was a Rhythm Game | Clean Bandit - Higher feat. iann dior" by DoodleChaos
 /// (playlist of 2026-12-18): the uploader's own words first, the song as "Artist - Title" in a
@@ -1356,6 +1387,23 @@ final _lyricsBetween = RegExp(
   final rest = _splitSpaced(song);
   if (rest != null) song = rest.$1;
   return artist.isEmpty || song.isEmpty ? null : (artist, song);
+}
+
+/// "Behind Blue Eyes - Limp Bizkit -- Tradução PT-BR e Clip." (2026-12-25): a title that already
+/// reads "`<a> - <b>`" before its " -- ", without the note after it — one with a translation's or
+/// an upload's word; `null` otherwise.
+String? _withoutDoubleDashNote(String title) {
+  final at = _outsideBrackets(title, ' -- ');
+  if (at <= 0) return null;
+  final left = title.substring(0, at).trim();
+  final note = title.substring(at + 4);
+  return _splitSpaced(left) != null &&
+          (_junkOnlyWords.hasMatch(note) ||
+              normalizeForSearch(note)
+                  .split(' ')
+                  .any(_lyricsMarkerWords.contains))
+      ? left
+      : null;
 }
 
 /// [artist] without a label's channel joined to it ("White House Records & Fisz" by White House
@@ -2080,6 +2128,7 @@ const _junkPhrases = {
   'lyrics',
   'hd',
   'hq',
+  'link',
   'videoclip',
   'musicvideo',
   'video clip',
@@ -2135,6 +2184,11 @@ const _titleJunkSuffixes = [
   'opening song',
   'ending song',
   'oficjalny odsłuch',
+  // The phone's own (2026-12-25): 'happysad - "Zanim pójdę" - oficjalne video'.
+  'oficjalne video',
+  'oficjalne wideo',
+  'oficjalny teledysk',
+  'oficjalny klip',
   'hd',
   'hq',
   '4k',

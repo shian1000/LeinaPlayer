@@ -2454,6 +2454,8 @@ void main() {
       'Nature',
       'Hey',
       'Hans Zimmer',
+      'Adolescents',
+      'Limp Bizkit',
     };
     String? artistNamed(String name) => known
         .where((a) => normalizeForSearch(a) == normalizeForSearch(name))
@@ -2570,6 +2572,64 @@ void main() {
       // A short name may be the title's own word; a known artist's channel plays it itself.
       expect(p('Strangers by Nature', 'fan').title, 'Strangers by Nature');
       expect(p('The Entertainer by Scott Joplin', 'Tennis').artist, 'Tennis');
+    });
+
+    test('a channel that is the artist and more doesn\'t replace it', () {
+      const video = 'Whitesnake - Here I Go Again (Official Music Video)';
+      for (final channel in ['Whitesnake TV', 'WhitesnakeTV']) {
+        expect(p(video, channel), (
+          artist: 'Whitesnake',
+          title: 'Here I Go Again',
+        ));
+      }
+      // The channel spelling the name better still does.
+      expect(
+        p('Whitesnaké - Here I Go Again', 'White Snakes').artist,
+        'White Snakes',
+      );
+    });
+
+    test('an artist after a radio station\'s bracket, before a pipe', () {
+      expect(
+        p(
+          'GTA V Radio [Channel X] The Adolescents | Amoeba',
+          'GrandTheftRadioFM',
+        ),
+        (artist: 'The Adolescents', title: 'Amoeba'),
+      );
+      // An artist music.db doesn't know, and a song's own bracket.
+      expect(
+        p('GTA V Radio [Channel X] Youth Brigade | Sink', 'fan').artist,
+        'fan',
+      );
+      expect(p('Teksański [Live] Hey | Woodstock', 'fan').artist, 'fan');
+    });
+
+    test('"oficjalne video" goes as "official video" does', () {
+      expect(p('happysad - "Zanim pójdę" - oficjalne video', 'SP Records'), (
+        artist: 'happysad',
+        title: 'Zanim pójdę',
+      ));
+      expect(stripTrailingJunkSuffix('Hera oficjalny teledysk'), 'Hera');
+    });
+
+    test('a translation\'s note after " -- "', () {
+      expect(
+        p('Behind Blue Eyes - Limp Bizkit -- Tradução PT-BR e Clip.', 'x'),
+        (artist: 'Limp Bizkit', title: 'Behind Blue Eyes'),
+      );
+      expect(p('Pink Floyd - The Wall -- Hey You', 'x').title, 'Hey You');
+    });
+
+    test('a guest\'s handle and the upload\'s "(LINK) (+podkład)"', () {
+      expect(
+        p('OH MY DAYUM ft. @Daym Drops', 'schmoyoho').title,
+        'OH MY DAYUM ft. Daym Drops',
+      );
+      expect(p('Hey - List @Odra', 'x').title, 'List @Odra');
+      const title = 'Piosenka o Długopisie (LINK) (+podkład)';
+      expect(p(title, 'Dem3000').title, 'Piosenka o Długopisie');
+      expect(requestTitleOfVideo(title), 'Piosenka o Długopisie');
     });
   });
 }

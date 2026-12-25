@@ -388,6 +388,16 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    ("Official Soundtrack", `isGenericTitle`) never identifies a video's request, rejection or
    settled song by name (`requestNameKey`), only by the video. Not done: "Kiss Strutter",
    "Boston-Smokin" with an artist music.db doesn't know — nothing says which words are the name.
+   Batch 4 (444 → 445 of 469, wrong 4; batches 2 and 3 unchanged): a channel music.db doesn't
+   know that is the artist and more ("Whitesnake TV") doesn't replace the title's artist
+   (`_channelSpelling`); "`<words> [<station>] <known artist> | <title>`" (`_knownArtistPipe`; a
+   leading "The" not counting, never after a junk or version bracket); "oficjalne video" /
+   "oficjalny teledysk" at the end; "`<a> - <b> -- <translation or upload words>`" loses the note
+   (`_withoutDoubleDashNote`); "(LINK)", "(+podkład)", a guest's "@". Not done: "KOF
+   XIV｜Main Theme｜FOLLOW ME" (the song is all three parts; one such video). A song crediting an
+   artist the video doesn't name stays a match: 30 of 31 such matches in batches 2–4 are right,
+   the wrong one (Rod Stewart's 1978 "Da Ya Think I'm Sexy?" as his row with DNCE) has no other
+   row to prefer and nearly the same length (279 / 288 s).
    Not done:
    "Performer - Song (Unknown Name Cover)" as the
    performer's unmarked row — a fan's "Metallica - One (Drum Cover)" or "(<fan's name> Cover)"
