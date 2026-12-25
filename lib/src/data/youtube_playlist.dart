@@ -1906,10 +1906,12 @@ String? _slashAsBracket(String title) {
 }
 
 bool _isMatchingJunk(String content) {
-  final inside = content.trim();
+  // "[Full ver.]" as "[Full version]".
+  final inside = content.trim().replaceFirst(_shortVersionEnd, ' version');
   if (_versionMarker.hasMatch(inside)) return false;
   return _junkAnywhere.hasMatch(inside) ||
       _releaseVersion.hasMatch(inside) ||
+      namesRegionalRelease(inside) ||
       _studioVersion.hasMatch(inside) ||
       _junkSuffixWords.hasMatch(inside) ||
       _uploadQuality.hasMatch(inside) ||
@@ -1920,6 +1922,8 @@ bool _isMatchingJunk(String content) {
       _fullVersion.hasMatch(inside) ||
       _subtitlesOrShow.hasMatch(inside);
 }
+
+final _shortVersionEnd = RegExp(r'\s+ver\.?$', caseSensitive: false);
 
 // "I Wanna Be Your Lover (Single Version)" (playlist "Nowa rzeczywistość", 2026-12-19): which
 // release the recording is on — the song itself, for matching only. "(Radio Edit)" or "(Original

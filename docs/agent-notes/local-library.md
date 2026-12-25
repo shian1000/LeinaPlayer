@@ -110,7 +110,8 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   `readVersion` can't tell where the title ends, so it names the version whose title and marker
   together normalize to it, after any row titled so. A release's marker
   ("Radio Edit", "Album Version", "Remastered", "Bonus track") is no version, and a plain
-  "(Version)" narrows nothing (a version with that marker, else a row titled so). Before 0022
+  "(Version)" narrows nothing (a version with that marker, else a row titled so). "Ver." reads
+  as "version" (`versionMarkerKey`), "(UK Radio Edit)" as a release. Before 0022
   the columns are missing and there are no versions.
 - Projects (music.db's `songs.project_id` and `projects` dictionary, MusicDatabase's migration
   0019, hand-off `projects-for-musicdatabaseapp.md`): a Tiny Desk / Męskie Granie recording is

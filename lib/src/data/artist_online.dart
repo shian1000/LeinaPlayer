@@ -392,7 +392,7 @@ List<SearchHit> artistSpotifyHits(
     final known = [
       for (final t in {track.title, title})
         for (final a in {track.artists.join(', '), ...track.artists})
-          ?catalog.findByName(title: t, artist: a),
+          ?catalog.findByName(title: t, artist: a, duration: track.duration),
     ];
     if (known.isNotEmpty) continue;
     final key = songKeyOf(title);

@@ -61,8 +61,14 @@ void main() {
         channel: channel.isEmpty ? null : channel,
       );
       final song =
-          (title.isEmpty ? null : catalog.findByVideoTitle(title, channel)) ??
-          catalog.findByName(title: parsed.title, artist: parsed.artist) ??
+          (title.isEmpty
+              ? null
+              : catalog.findByVideoTitle(title, channel, duration: duration)) ??
+          catalog.findByName(
+            title: parsed.title,
+            artist: parsed.artist,
+            duration: duration,
+          ) ??
           byFile;
       final storedByFile = catalog.findByLibraryFile(
         title: c['req_title'] as String,
@@ -96,6 +102,7 @@ void main() {
           catalog.findByName(
             title: c['req_title'] as String,
             artist: c['req_artist'] as String,
+            duration: duration,
           ) ??
           storedByFile;
       if (stored?.id == expected) {

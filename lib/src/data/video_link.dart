@@ -53,7 +53,11 @@ Future<SearchHit> hitForVideoLink(
     );
   }
   await catalog.readVideos([(title: video.title, channel: video.channel)]);
-  final read = catalog.readVideo(video.title, video.channel);
+  final read = catalog.readVideo(
+    video.title,
+    video.channel,
+    duration: video.duration,
+  );
   final song = read.songId == null ? null : catalog.current(read.songId!);
   if (song != null) {
     // Not over MusicDatabase's own answer, including "not on YouTube" (N/A).
@@ -124,7 +128,11 @@ SearchHit hitForSearchedVideo(
       phoneMatch: known.youtubeVideoId == null ? video.id : null,
     );
   }
-  final read = catalog.readVideo(video.title, video.channel);
+  final read = catalog.readVideo(
+    video.title,
+    video.channel,
+    duration: video.duration,
+  );
   final song = read.songId == null ? null : catalog.current(read.songId!);
   if (song != null) {
     // Not over MusicDatabase's own answer, including "not on YouTube" (N/A).

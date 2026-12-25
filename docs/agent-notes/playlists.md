@@ -398,6 +398,24 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    artist the video doesn't name stays a match: 30 of 31 such matches in batches 2–4 are right,
    the wrong one (Rod Stewart's 1978 "Da Ya Think I'm Sexy?" as his row with DNCE) has no other
    row to prefer and nearly the same length (279 / 288 s).
+   Batch 5 (336 → 343 of 360, wrong 5 → 4, false hits 1 → 0; batch 4: wrong 4 → 3; batches 2
+   and 3 unchanged): **a whole album and its title song are told apart by the recording's length**
+   (`_asLongAs`, for every `findByName` / `findByVideoTitle` / `readVideo` given a `duration`):
+   under 20 minutes never a `full_album` row, from 20 minutes the album first; "(Full Album)" in the
+   title wins over the length, and without a length the song comes before the album ("TOTORRO -
+   Come to Mexico", 264 s, was the 46-minute album; "Gde ćeš"). "ver." is "version"
+   (`versionMarkerKey`: "(Deadwing ver.)" is the row marked "Deadwing version", never the plain
+   song; not Spanish "Volver a ver"). "(UK Radio Edit)" — a country before radio / album / single
+   edit or version — is the song (`namesRegionalRelease`, MusicDatabase's words), for a stored
+   title too, where a plain "(Radio Edit)" still keeps it apart (a video's parse cuts that one).
+   "`<band with &>, <artist>`" is the band's song (`_byOneJoinedArtist`), unless a version of it
+   credits the other name ("Lilly Wood and The Prick, Robin Schulz" — "Prayer in C" is his remix).
+   Members listed in a bracket after a known artist go (`_listedMembers`). A Topic channel named
+   after a year's line-up holds other years' songs too ("Wataha" on "Męskie Granie Orkiestra 2023
+   - Topic" is 2016's, `_byTopicArtistWord`; on no other channel). Not done, only music.db can say
+   it: an artist's other names ("Allj" is Элджей, "Humble Buzz"), "Лиш вона..." for "Вона", and
+   "Justice" for "Justice VS Simian" (a mashup "A vs B" isn't A's song of that title). An official
+   upload on "Free Band" keeps that artist: the description naming it isn't fetched (see below).
    Not done:
    "Performer - Song (Unknown Name Cover)" as the
    performer's unmarked row — a fan's "Metallica - One (Drum Cover)" or "(<fan's name> Cover)"

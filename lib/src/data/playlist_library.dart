@@ -173,17 +173,19 @@ CatalogSong? playlistSongByName(
     spotifyTrackId: track.spotifyTrackId,
   );
   if (settled != null || artist == null) return settled;
+  final videoId = track.youtubeVideoId;
+  final duration = track.duration ?? catalog.videoDuration(videoId);
   final named = catalog.findByName(
     title: track.title,
     artist: artist,
+    duration: duration,
     orLater: orLater,
   );
-  final videoId = track.youtubeVideoId;
   if (named != null || videoId == null) return named;
   return catalog.findByLibraryFile(
     title: track.title,
     artist: artist,
-    duration: track.duration ?? catalog.videoDuration(videoId),
+    duration: duration,
     videoId: videoId,
     orLater: orLater,
   );
@@ -1254,7 +1256,11 @@ class PlaylistLibrary extends AccountSync {
     final artists = {track.artists.join(', '), ...track.artists};
     for (final title in titles) {
       for (final artist in artists) {
-        final song = _catalog.findByName(title: title, artist: artist);
+        final song = _catalog.findByName(
+          title: title,
+          artist: artist,
+          duration: track.duration,
+        );
         if (song != null) return song;
       }
     }
@@ -1273,7 +1279,11 @@ class PlaylistLibrary extends AccountSync {
       final song = _catalog.byId(phoneMatched);
       if (song != null) return song;
     }
-    final named = _catalog.findByVideoTitle(video.title, video.channel);
+    final named = _catalog.findByVideoTitle(
+      video.title,
+      video.channel,
+      duration: video.duration,
+    );
     if (named != null) return named;
     final parsed = parseYouTubeTrack(
       video.title,

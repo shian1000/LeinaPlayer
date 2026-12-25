@@ -31,6 +31,17 @@ void main() {
       label: 'Acoustic Version',
     ));
     expect(readVersion('Song (Live) (Remastered)')?.kind, VersionKind.live);
+    expect(readVersion('Shesmovedon (Deadwing ver.)'), (
+      title: 'Shesmovedon',
+      kind: VersionKind.other,
+      label: 'Deadwing ver.',
+    ));
+    expect(versionMarkerKey('Deadwing ver.'), 'deadwing version');
+    expect(readVersion('Song (UK Mix)')?.kind, VersionKind.remix);
+    expect(
+      readVersion('Song (German Single Version)')?.kind,
+      VersionKind.other,
+    );
     expect(readVersion('Creep (Live) (Radiohead cover)'), (
       title: 'Creep (Radiohead cover)',
       kind: VersionKind.live,
@@ -46,6 +57,10 @@ void main() {
         'Song (Radio Mix)',
         'Last Rhythm (Original Club Mix)',
         'Song (Album Version)',
+        'Song (Album ver.)',
+        'Dance with Somebody (UK Radio Edit)',
+        'Song (US Album Version)',
+        'Song - Volver a ver',
         'Song (2011 Remastered)',
         'Dziwny jest ten świat (Bonus track)',
         'Creep (Radiohead cover)',

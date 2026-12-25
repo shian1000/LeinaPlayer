@@ -4385,6 +4385,140 @@ void main() {
       );
     });
 
+    test('old playlists of 2026-12-25, batch 5: an album or its title song by '
+        'length, "ver.", a regional radio edit, a credit saying more', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final column in [
+        'version_kind VARCHAR',
+        'version_label VARCHAR',
+        'version_of INTEGER',
+        'kind VARCHAR',
+        'project_id INTEGER',
+      ]) {
+        await db.execute('ALTER TABLE songs ADD COLUMN $column');
+      }
+      await db.execute(
+        'CREATE TABLE projects (id INTEGER PRIMARY KEY, name VARCHAR, '
+        'aliases VARCHAR, channels VARCHAR)',
+      );
+      await db.insert('projects', {'id': 1, 'name': 'Męskie Granie'});
+      for (final (id, name) in [
+        (820, 'Totorro'),
+        (821, 'Repetitor'),
+        (822, 'Porcupine Tree'),
+        (823, 'Mando Diao'),
+        (824, 'Big Brother & the Holding Company'),
+        (825, 'Janis Joplin'),
+        (826, 'Męskie Granie Orkiestra 2016'),
+        (827, 'Męskie Granie Orkiestra 2023'),
+        (828, 'Lilly Wood and The Prick'),
+        (829, 'Robin Schulz'),
+      ]) {
+        await db.insert('artists', {'id': id, 'name': name});
+      }
+      for (final (id, title, artist, more) in [
+        (920, 'Come to Mexico', 820, {'kind': 'full_album'}),
+        (921, 'Gde ćeš', 821, {'kind': 'full_album'}),
+        (922, 'Gde ćeš', 821, <String, Object>{}),
+        (923, 'Shesmovedon', 822, <String, Object>{}),
+        (
+          924,
+          'Shesmovedon',
+          822,
+          {'version_kind': 'other', 'version_label': 'Deadwing version'},
+        ),
+        (925, 'Dance with Somebody', 823, <String, Object>{}),
+        (926, 'Piece of My Heart', 824, <String, Object>{}),
+        (927, 'Mercedes Benz', 825, <String, Object>{}),
+        (928, 'Wataha', 826, {'project_id': 1}),
+        (929, 'Supermoce', 827, {'project_id': 1}),
+        (930, 'Prayer in C', 828, <String, Object>{}),
+        (
+          931,
+          'Prayer in C',
+          829,
+          {'version_kind': 'remix', 'version_label': 'Robin Schulz remix'},
+        ),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          ...more,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel, [int? seconds]) => catalog
+          .findByVideoTitle(
+            title,
+            channel,
+            duration: seconds == null ? null : Duration(seconds: seconds),
+          )
+          ?.id;
+
+      // Only the album is in music.db: never the song's 264 s, else as its names say.
+      const totorro = 'TOTORRO - Come to Mexico';
+      expect(video(totorro, 'TOTORRO', 264), isNull);
+      expect(video(totorro, 'TOTORRO', 2764), 920);
+      expect(video('$totorro (Full Album)', 'TOTORRO', 264), 920);
+      expect(video(totorro, 'TOTORRO'), 920);
+      // Both are: the one as long, the song when the length isn't known.
+      expect(video('Gde ćeš', 'Repetitor', 207), 922);
+      expect(video('Gde ćeš', 'Repetitor', 1738), 921);
+      expect(video('Gde ćeš', 'Repetitor'), 922);
+      for (final (seconds, id) in [(207, 922), (1738, 921)]) {
+        final duration = Duration(seconds: seconds);
+        expect(
+          catalog.readVideo('Gde ćeš', 'Repetitor', duration: duration).songId,
+          id,
+        );
+        final track = PlaylistTrack(
+          position: 0,
+          title: 'Gde ćeš',
+          artist: 'Repetitor',
+          duration: duration,
+        );
+        expect(playlistSongByName(track, catalog, orLater: false)?.id, id);
+      }
+
+      const tree = 'Porcupine Tree - Shesmovedon';
+      expect(video('$tree (Deadwing ver.)', 'OneOfTheLostOnes'), 924);
+      expect(video(tree, 'x'), 923);
+      expect(video('$tree (Other ver.)', 'x'), isNull);
+
+      const dance = 'Dance with Somebody';
+      expect(video('$dance (UK Radio Edit)', 'Mando Diao'), 925);
+      expect(video('$dance (UK Mix)', 'Mando Diao'), isNull);
+
+      expect(
+        video(
+          'Big Brother & The Holding Company, Janis Joplin - Piece of My Heart '
+              '(Official Audio)',
+          'Janis Joplin',
+        ),
+        926,
+      );
+      // His remix, though the title doesn't say so.
+      expect(
+        video('Lilly Wood and The Prick, Robin Schulz - Prayer in C', 'x'),
+        isNull,
+      );
+
+      expect(
+        video(
+          'Męskie Granie Orkiestra 2016 (Organek, O.S.T.R., Podsiadło) - Wataha',
+          'MeskieGranie',
+        ),
+        928,
+      );
+      // The Topic channel took the newest line-up's name; any other uploader names the year.
+      expect(video('Wataha', 'Męskie Granie Orkiestra 2023 - Topic'), 928);
+      expect(video('Męskie Granie Orkiestra 2023 - Wataha', 'x'), isNull);
+    });
+
     test('YouTube link: id, "N/A" annotation, or nothing stored', () async {
       await loadSample();
       CatalogSong song(String title) => catalog.search(title).first;

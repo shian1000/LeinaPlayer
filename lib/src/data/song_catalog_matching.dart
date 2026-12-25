@@ -254,7 +254,7 @@ mixin _SongMatching on ChangeNotifier {
           ...?byMarkedTitle[yearless]?.where((song) => song.project == project),
       ];
     }
-    final marker = normalizeForSearch(wanted.label ?? wanted.kind.label);
+    final marker = versionMarkerKey(wanted.label ?? wanted.kind.label);
     final language = wanted.kind == VersionKind.other
         ? _languageOfVersion(wanted.label)
         : null;
@@ -288,7 +288,7 @@ mixin _SongMatching on ChangeNotifier {
   /// The language code a plain "version" marker [label] names ("English Version", "wersja
   /// polska" → eng, pol), `null` when it names none.
   static String? _languageOfVersion(String? label) {
-    final words = normalizeForSearch(label).split(' ')
+    final words = versionMarkerKey(label).split(' ')
       ..removeWhere((w) => w.isEmpty || w == 'version' || w == 'wersja');
     if (words.length != 1) return null;
     final code = languageValueOfTyped(words.single);
@@ -304,7 +304,7 @@ mixin _SongMatching on ChangeNotifier {
   /// "version" one of [_editionWords]. A language's version ("English Version") may be sung
   /// otherwise, so it isn't one.
   static bool _namesEdition(String? label) {
-    final words = normalizeForSearch(label).split(' ')
+    final words = versionMarkerKey(label).split(' ')
       ..removeWhere((w) => w.isEmpty || w == 'version' || w == 'wersja');
     return words.isNotEmpty && words.every(_editionWords.contains);
   }
@@ -408,11 +408,50 @@ mixin _SongMatching on ChangeNotifier {
   /// playlist's tracks): the first lookup builds the name indexes, ~9 s of the main isolate on
   /// the Huawei on the first start with a new music.db. What the user waits for (an import)
   /// asks without it.
+  /// [duration], when known, tells a whole album from its title song ([_asLongAs]).
   CatalogSong? findByName({
     required String title,
     required String artist,
+    Duration? duration,
     bool orLater = false,
-  }) => _kept('$artist\u0000$title', orLater: orLater);
+  }) => _asLongAs(
+    duration,
+    title,
+    _kept('$artist\u0000$title', orLater: orLater),
+  );
+
+  /// [song], found by [title], unless it is a whole album and the recording a song, or the other
+  /// way round: then the artist's row of the same title that fits ("TOTORRO - Come to Mexico",
+  /// 264 s, was taken for their 46-minute album; 2026-12-25). A recording of 20 minutes
+  /// ([fullAlbumMinutes]) or more, or a title saying so ([withoutFullReleaseMarker]), is an album.
+  /// Without such a row: a long recording stays the song (a long file may be a mix kept as one),
+  /// a short one is never the album, and one of unknown length still is — the phone's own, as
+  /// the names say nothing else; MusicDatabase's `songs_for_entry()`
+  /// (`src/utils/database/song_kinds.py`) gives none. A project's whole sets go by the title alone.
+  CatalogSong? _asLongAs(Duration? duration, String title, CatalogSong? song) {
+    if (song == null ||
+        song.version != null ||
+        song.project != null ||
+        withoutFullReleaseMarker(title) != null) {
+      return song;
+    }
+    final known = duration != null && duration > Duration.zero;
+    final whole = known && duration.inMinutes >= fullAlbumMinutes;
+    if (song.isFullAlbum == whole) return song;
+    // Not by an index: this also runs while a screen is drawn.
+    final fitting = _songs
+        .where(
+          (s) =>
+              s.isFullAlbum == whole &&
+              s.version == null &&
+              s.project == null &&
+              s.coverOf == null &&
+              s.artistIds.any(song.artistIds.contains) &&
+              s._normalizedTitle == song._normalizedTitle,
+        )
+        .firstOrNull;
+    return fitting ?? (known && song.isFullAlbum ? null : song);
+  }
 
   /// The kept answer for [key] ([_nameMatches]), else worked out now or, with [orLater], in the
   /// background.
@@ -559,12 +598,21 @@ mixin _SongMatching on ChangeNotifier {
   /// The song (`null`: none) and the names a YouTube video's title and channel give
   /// ([findByVideoTitle], [parseYouTubeTrack]). What [readVideos] hasn't read is worked out here
   /// and now: with the first one the name indexes, 6–7 s of a frozen Huawei (40k songs).
-  VideoReading readVideo(String title, String channel) {
+  /// The song is one as long as [duration], when known ([_asLongAs]).
+  VideoReading readVideo(String title, String channel, {Duration? duration}) {
     final key = _videoKey(title, channel);
-    if (_videoReadings[key] case final kept?) return kept.reading;
-    final reading = _readVideoNow(title, channel);
-    _keepVideoReading(key, reading);
-    return reading;
+    var reading = _videoReadings[key]?.reading;
+    if (reading == null) {
+      reading = _readVideoNow(title, channel);
+      _keepVideoReading(key, reading);
+    }
+    final songId = reading.songId;
+    if (duration == null || songId == null) return reading;
+    return (
+      songId: _asLongAs(duration, title, current(songId))?.id,
+      title: reading.title,
+      artist: reading.artist,
+    );
   }
 
   void _keepVideoReading(String key, VideoReading reading) {
@@ -805,13 +853,16 @@ mixin _SongMatching on ChangeNotifier {
   /// "Version" alone counts only when nothing else says which ("Extended version" is "Extended").
   static Set<String> _versionWordsOf(String title) {
     final version = readVersion(title);
+    final marker = version?.label ?? version?.kind.label ?? '';
     final words = {
-      if (version != null) ..._nameWords(version.label ?? version.kind.label),
+      // "[Full ver.]" is the song itself.
+      if (_nameWords(marker.replaceAll(_releaseWords, ' ')).isNotEmpty)
+        ..._nameWords(marker),
       for (final m in _versionWords.allMatches(
         title.replaceAll(_releaseWords, ' '),
       ))
         ..._nameWords(m[0]!),
-    }.difference(const {'remaster', 'remastered', 'cover'});
+    }.difference(const {'remaster', 'remastered', 'cover', 'ver'});
     return _withoutBareVersion(words);
   }
 
@@ -835,7 +886,7 @@ mixin _SongMatching on ChangeNotifier {
 
   static final _releaseWords = RegExp(
     r'\b(?:radio|album|single|original|official|full|clean|explicit)\s+'
-    r'(?:edit|version|mix)\b',
+    r'(?:edit|version|ver|mix)\b',
     caseSensitive: false,
   );
 
@@ -1415,21 +1466,24 @@ mixin _SongMatching on ChangeNotifier {
   /// of them and the credit names its every main artist. "Artur Rojek i Afina" isn't Artur Rojek
   /// & CatchUp's "Pusty" (CatchUp not named), nor "Tiësto & The Weeknd" either one's "Secrets".
   CatalogSong? _byOneJoinedArtist(String title, String artist) {
-    final parts = {
-      for (final part
-          in artistCreditParts(withoutFeatCredits(artist) ?? artist) ??
-              const <String>[])
-        if (_withoutThe(normalizeForSearch(part)) case final key
+    final credit = withoutFeatCredits(artist) ?? artist;
+    Set<String> keysOf(Iterable<String> names) => {
+      for (final name in names)
+        if (_withoutThe(normalizeForSearch(name)) case final key
             when key.replaceAll(' ', '').length >= 3)
           key,
     };
+    final parts = keysOf(artistCreditParts(credit) ?? const []);
     if (parts.isEmpty) return null;
-    final credits = [for (final part in parts) _creditsArtist(part)];
-    bool namedEach(CatalogSong song) =>
+    // "Big Brother & The Holding Company, Janis Joplin" (2026-12-25): a band's own "&", told by
+    // the commas.
+    final listed = parts.union(keysOf(credit.split(', ')));
+    final credits = [for (final name in listed) _creditsArtist(name)];
+    bool namedEach(CatalogSong song, Set<String> names) =>
         song.youTubeTarget.mainArtists.isNotEmpty &&
         song.youTubeTarget.mainArtists.every(
           (a) => a.names.any(
-            (name) => parts.contains(_withoutThe(normalizeForSearch(name))),
+            (name) => names.contains(_withoutThe(normalizeForSearch(name))),
           ),
         );
     for (final everyTitle in [false, true]) {
@@ -1439,7 +1493,18 @@ mixin _SongMatching on ChangeNotifier {
             if (credits.any((c) => c(song))) song,
       };
       if (found.isEmpty) continue;
-      return found.length == 1 && namedEach(found.single) ? found.single : null;
+      if (found.length > 1) return null;
+      final song = found.single;
+      if (namedEach(song, parts)) return song;
+      if (!namedEach(song, listed)) return null;
+      // "Lilly Wood and The Prick, Robin Schulz" — "Prayer in C" is his remix, though its title
+      // doesn't say so: a version of the song credits a name the song doesn't.
+      final others = credits.where((c) => !c(song)).toList();
+      return _byTitle![song._normalizedTitle]!.any(
+            (s) => s.version != null && others.any((c) => c(s)),
+          )
+          ? null
+          : song;
     }
     return null;
   }
@@ -1524,6 +1589,10 @@ mixin _SongMatching on ChangeNotifier {
     if (withoutSlogan(artist, artistNamed) case final bare?) {
       yield (title, withoutFeatCredits(bare) ?? bare);
     }
+    // "Męskie Granie Orkiestra 2016 (Organek, O.S.T.R., Podsiadło)" (2026-12-25): who plays in it.
+    if (_listedMembers.firstMatch(artist.trim()) case final m? when !known) {
+      yield (title, m.group(1)!);
+    }
     // "Группа КИНО" (the band's channel, playlist "Nowa rzeczywistość", 2026-12-19): the word
     // "band" before its name.
     if (_bandWord.firstMatch(artist.trim()) case final m? when !known) {
@@ -1601,6 +1670,9 @@ mixin _SongMatching on ChangeNotifier {
     return null;
   }
 
+  static final _listedMembers = RegExp(
+    r'^(.*\S)\s*[(\[][^()\[\]]+,[^()\[\]]+[)\]]$',
+  );
   static final _bandWord = RegExp(
     r'^(?:группа|гурт|гурту|group|grupa|gruppa|zespół|zespol|band)\s+(?=\S)',
     caseSensitive: false,
@@ -2132,7 +2204,14 @@ mixin _SongMatching on ChangeNotifier {
   /// (`songs.youtube_video_id`, a match the phone made) is looked up first, by the caller: a
   /// name never overrides a song the video names. Last, [findByName]'s readings of names saying
   /// more ("JENNIFER PAIGE 'CRUSH' - Original Version"), but never a guess by the title alone.
-  CatalogSong? findByVideoTitle(String videoTitle, String channel) {
+  /// [duration] as in [findByName].
+  CatalogSong? findByVideoTitle(
+    String videoTitle,
+    String channel, {
+    Duration? duration,
+  }) => _asLongAs(duration, videoTitle, _byVideoTitle(videoTitle, channel));
+
+  CatalogSong? _byVideoTitle(String videoTitle, String channel) {
     final parsed = parseYouTubeTrack(
       videoTitle,
       channel,
@@ -2185,10 +2264,7 @@ mixin _SongMatching on ChangeNotifier {
             : null) ??
         // 'ПАД ДУБАМ ("The Hanging Tree" cover)': the original's title, not an artist's cover.
         (_quotedCover.hasMatch(videoTitle)
-            ? findByVideoTitle(
-                videoTitle.replaceFirst(_quotedCover, ''),
-                channel,
-              )
+            ? _byVideoTitle(videoTitle.replaceFirst(_quotedCover, ''), channel)
             : null);
   }
 
@@ -2288,24 +2364,38 @@ mixin _SongMatching on ChangeNotifier {
   /// her Latin forms "Hikaru Utada" / "Utada Hikaru" (playlist "Ну пиздець!", 2026-12-18). A
   /// Topic channel's name is the artist YouTube credits, so a part of a name is safe enough
   /// there, with the title to agree; a name under four letters, or several artists: none.
+  /// A yearly line-up's channel is renamed each year, its old uploads too: "Wataha" on "Męskie
+  /// Granie Orkiestra 2023 - Topic" (2026-12-25) is "Męskie Granie Orkiestra 2016"'s. So a
+  /// name with a year at its end is also the same one with another year.
   CatalogSong? _byTopicArtistWord(
     ({String artist, String title}) parsed,
     String channel,
   ) {
-    if (!_topicChannel.hasMatch(channel) ||
-        artistNamed(parsed.artist) != null) {
+    if (!_topicChannel.hasMatch(channel)) return null;
+    final artistKey = normalizeForSearch(parsed.artist);
+    final key = artistKey.replaceFirst(_yearAtEnd, '');
+    final yearly = key != artistKey;
+    if (key.replaceAll(' ', '').length < 4 ||
+        !yearly && artistNamed(parsed.artist) != null) {
       return null;
     }
-    final key = normalizeForSearch(parsed.artist);
-    if (key.replaceAll(' ', '').length < 4) return null;
     bool namesPart(CatalogSong s) => s._normalizedArtists.any(
-      (name) => name.startsWith('$key ') || name.endsWith(' $key'),
+      (name) => yearly
+          ? name != key && name.replaceFirst(_yearAtEnd, '') == key
+          : name.startsWith('$key ') || name.endsWith(' $key'),
     );
+    final title = parsed.title;
+    final project = yearly
+        ? readProject(parsed.artist, title, _projects)?.project.name
+        : null;
     for (final everyTitle in [false, true]) {
-      for (final title in titlesToMatch(parsed.title)) {
+      for (final title in {
+        ...titlesToMatch(title),
+        if (yearly) ?withoutFeatCredits(title),
+      }) {
         final found = _titled(
           title,
-          null,
+          project,
           everyTitle: everyTitle,
         ).where(namesPart).toList();
         if (found.isEmpty) continue;
@@ -2317,6 +2407,7 @@ mixin _SongMatching on ChangeNotifier {
     return null;
   }
 
+  static final _yearAtEnd = RegExp(r' (?:19|20)\d{2}$');
   static final _topicChannel = RegExp(r'\s-\s*topic$', caseSensitive: false);
 
   /// The one version ([CatalogSong.version]) of a reading's title and artist whose own label

@@ -42,8 +42,8 @@ class SongVersion {
   /// "Live", "Cid Rim Remix".
   String get marker => label ?? kind.label;
 
-  /// [marker] for comparing: "Live" and "live" are the same marker.
-  String get markerKey => normalizeForSearch(marker);
+  /// [marker] for comparing ([versionMarkerKey]).
+  String get markerKey => versionMarkerKey(marker);
 }
 
 /// "Boję się (Live)", or just [title] when it isn't a version.
@@ -75,6 +75,26 @@ final _kindRes = [
   for (final (kind, words) in _kindWords)
     (kind, RegExp('(?:^| )(?:$words)(?: |\$)')),
 ];
+// "ver." after a word: "(Deadwing ver.)", "(Rock ver.2)" — not Spanish "Volver a ver".
+final _shortVersionWord = RegExp(r'(?<=\S )(?<!(?:^| )a )ver(?= |\d|$)');
+
+/// A version's marker for comparing: "Live" and "live" are the same, "Deadwing ver." is
+/// "Deadwing version".
+String versionMarkerKey(String? marker) =>
+    normalizeForSearch(marker).replaceAll(_shortVersionWord, 'version');
+
+// "Dance with Somebody (UK Radio Edit)": a country's release of the song — not "UK Mix", nor a
+// word that is a language too ("German Single Version" may be sung in it). The same words as
+// MusicDatabase's `_SAME_RECORDING_RE` (`src/utils/common/version_names.py`).
+final _regionalRelease = RegExp(
+  r'^(?:uk|us|usa|u s|u k|eu|euro|european|american|british|australian|canadian)'
+  r' (?:radio|album|single) (?:edit|version)$',
+);
+
+/// Whether [marker] names a region's release of the same recording ("UK Radio Edit").
+bool namesRegionalRelease(String marker) =>
+    _regionalRelease.hasMatch(versionMarkerKey(marker));
+
 // Which release, not which recording
 final _sameRecording = RegExp(
   r'^(?:\d{4} )?(?:radio|album|single|original|original club|clean|explicit|explicit album|mono|stereo|lp|ep'
@@ -91,10 +111,8 @@ final _trimmed = RegExp(r'^[\s\-–—.,]+|[\s\-–—.,]+$');
 /// The kind of version a marker ("Live Session", "Cid Rim Remix") names, `null` when it names
 /// none or only a release ("Radio Edit", "Remastered", "Bonus track").
 VersionKind? versionKindOf(String marker) {
-  final key = normalizeForSearch(marker);
-  if (key.isEmpty ||
-      _sameRecording.hasMatch(key) ||
-      _otherCredit.hasMatch(key)) {
+  final key = versionMarkerKey(marker);
+  if (key.isEmpty || namesRelease(marker) || _otherCredit.hasMatch(key)) {
     return null;
   }
   for (final (kind, words) in _kindRes) {
@@ -104,9 +122,10 @@ VersionKind? versionKindOf(String marker) {
 }
 
 /// Whether [marker] names only a release of the same recording ("Radio Edit", "Album Version",
-/// "2011 Remaster"), not another version.
+/// "UK Radio Edit", "2011 Remaster"), not another version.
 bool namesRelease(String marker) =>
-    _sameRecording.hasMatch(normalizeForSearch(marker));
+    _sameRecording.hasMatch(versionMarkerKey(marker)) ||
+    namesRegionalRelease(marker);
 
 VersionReading? _reading(String title, int start, int end, String marker) {
   final kind = versionKindOf(marker);
