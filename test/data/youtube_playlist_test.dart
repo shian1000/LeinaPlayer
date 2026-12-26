@@ -1391,10 +1391,11 @@ void main() {
           artist: 'Sonny & Cher',
           title: 'I Got You Babe',
         ));
-        // music.db knowing only Cher: the duo as written.
+        // music.db knowing only Cher: one name of one word doesn't make it a credit ("Kiss and
+        // Make Up", 2026-12-26).
         expect(
           parseYouTubeTrack(title, 'James Spisak', artistNamed: onlyCher),
-          (artist: 'Sonny and Cher', title: 'I Got You Babe'),
+          (artist: 'I Got You Babe', title: 'Sonny and Cher'),
         );
         // Without music.db the junk still goes.
         expect(parseYouTubeTrack(title, 'James Spisak'), (
@@ -2630,6 +2631,355 @@ void main() {
       const title = 'Piosenka o Długopisie (LINK) (+podkład)';
       expect(p(title, 'Dem3000').title, 'Piosenka o Długopisie');
       expect(requestTitleOfVideo(title), 'Piosenka o Długopisie');
+    });
+  });
+
+  group('old playlists of 2026-12-25, batch 6', () {
+    String? artistNamed(String name) => const {
+      'rihanna': 'Rihanna',
+      'rolling keys': 'Rolling Keys',
+      'stray kids': 'Stray Kids',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test(
+      '"| X Cover" after a known artist\'s song is a cover, not the original',
+      () {
+        const music = "Rihanna - Don't Stop The Music";
+        expect(p('$music | Rolling Keys Cover', 'Jonny Ross Music'), (
+          artist: 'Rihanna',
+          title: "Don't Stop The Music (Cover by Rolling Keys)",
+        ));
+        expect(p('$music | Piano Cover', 'x'), (
+          artist: 'Rihanna',
+          title: "Don't Stop The Music (Piano Cover)",
+        ));
+        // On the artist's own channel the pipe part names who is covered.
+        expect(p('Rolling Keys - Umbrella | Rihanna Cover', 'Rolling Keys'), (
+          artist: 'Rolling Keys',
+          title: 'Umbrella',
+        ));
+      },
+    );
+
+    test("the artist's name again in another alphabet, then the title", () {
+      expect(
+        p("Stray Kids (스트레이키즈) '특 S-Class' Official Audio", 'JXS_BP Official'),
+        (artist: 'Stray Kids', title: '특 S-Class'),
+      );
+      // A version's bracket, or one in the same alphabet, stays.
+      expect(p('Stray Kids (Skz) Maniac', 'x').title, '(Skz) Maniac');
+    });
+  });
+
+  group('old playlists of 2026-12-26, batch 7', () {
+    String? artistNamed(String name) => const {
+      'dua lipa': 'Dua Lipa',
+      'blackpink': 'BLACKPINK',
+      'kiss': 'Kiss',
+      'cher': 'Cher',
+      'do as infinity': 'Do As Infinity',
+      'beauty queen': 'Beauty Queen',
+      'tori amos': 'Tori Amos',
+      'puddle of mudd': 'Puddle of Mudd',
+      'ego': 'Ego',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('"and" in a title is no credit of the artist before it', () {
+      expect(p('Dua Lipa & BLACKPINK - Kiss and Make Up', 'Dua Lipa'), (
+        artist: 'Dua Lipa & BLACKPINK',
+        title: 'Kiss and Make Up',
+      ));
+      // Nobody before the dash is known: one known word after it isn't enough.
+      expect(p('Nowi & Inni - Kiss and Make Up', 'x').artist, 'Nowi & Inni');
+      expect(p('Kiss and Make Up - Dua Lipa & BLACKPINK', 'x'), (
+        artist: 'Dua Lipa & BLACKPINK',
+        title: 'Kiss and Make Up',
+      ));
+    });
+
+    test('an instrument before "cover by"', () {
+      expect(p('Pokemon - Littleroot Town (guitar cover by 怪盗v)', 'x'), (
+        artist: '怪盗v',
+        title: 'Littleroot Town',
+      ));
+      expect(p('Littleroot Town | Piano Cover by X', 'y').artist, 'X');
+      expect(p('Air Guitar cover by X', 'x').title, 'Air Guitar');
+    });
+
+    test('the artist after the title on their "TV" channel', () {
+      const title = 'Live It Up - Nicky Jam feat. Will Smith & Era Istrefi';
+      expect(p('$title (Official Audio)', 'NickyJamTV'), (
+        artist: 'Nicky Jam feat. Will Smith & Era Istrefi',
+        title: 'Live It Up',
+      ));
+      expect(p(title, 'x').artist, 'Live It Up');
+      expect(p('Kiss - Nicky Jam', 'NickyJamTV').artist, 'Kiss');
+      expect(p('She Hates Me', 'Puddle Of Mudd TV').artist, 'Puddle of Mudd');
+      // One word before "TV" may be any channel's.
+      expect(p('She Hates Me', 'EGO TV').artist, 'EGO TV');
+    });
+
+    test('a last bracket naming the channel with others is the artist', () {
+      const channel = 'Wojtek Szumanski';
+      expect(p('Zegarek (Wojtek Szumański i MINT.)', channel), (
+        artist: 'Wojtek Szumański i MINT.',
+        title: 'Zegarek',
+      ));
+      expect(
+        p('Zegarek (Wojtek Szumański & MINT. Remix)', channel).artist,
+        channel,
+      );
+      expect(p('Zegarek (feat. MINT.)', channel).artist, channel);
+    });
+
+    test('a label\'s bracket, "odsłuch albumu", "HD" before a bracket', () {
+      const bitches = 'The Prince Karma - Later Bitches [Ultra Music]';
+      expect(p(bitches, 'Ultra Records').title, 'Later Bitches');
+      expect(p(bitches, 'x').title, 'Later Bitches [Ultra Music]');
+      expect(
+        p('11. A - Pierwszego (oficjalny odsłuch albumu)', 'A').title,
+        'Pierwszego',
+      );
+      expect(
+        p('Miki Matsubara - Stay With Me HD (Club Mix)', 'x').title,
+        'Stay With Me (Club Mix)',
+      );
+    });
+
+    test('"<artist> / <title>" with one side a known artist', () {
+      expect(p('Do As Infinity / Fukai Mori（Deep into the Forest）', 'avex'), (
+        artist: 'Do As Infinity',
+        title: 'Fukai Mori（Deep into the Forest）',
+      ));
+      // A medley on a known artist's channel, its part also some band's name.
+      expect(p('Beauty Queen / Horses', 'Tori Amos'), (
+        artist: 'Tori Amos',
+        title: 'Beauty Queen / Horses',
+      ));
+      expect(slashReading('Kiss / Horses', artistNamed), isNull);
+      expect(slashReading('Dua Lipa / Kiss', artistNamed), isNull);
+    });
+
+    test('a show and its episode in capitals, a quote never closed', () {
+      expect(
+        p(
+          'The Runaways - Dead end Justice    STRANGER THINGS [S2-E7]  OST',
+          'x',
+        ).title,
+        'Dead end Justice',
+      );
+      expect(p('„Margaret - „Byle Jak”', 'x'), (
+        artist: 'Margaret',
+        title: 'Byle Jak',
+      ));
+    });
+  });
+
+  group('old playlists of 2026-12-26, batch 8', () {
+    String? artistNamed(String name) => const {
+      'grimes': 'Grimes',
+      'lizzy wizzy': 'Lizzy Wizzy',
+      'ezra furman': 'Ezra Furman',
+      'dawid podsiadlo': 'Dawid Podsiadło',
+      'johnny cash': 'Johnny Cash',
+      'big thief': 'Big Thief',
+      'mary': 'Mary',
+      'death': 'Death',
+      'the weeknd': 'The Weeknd',
+      'mariya takeuchi': '竹内まりや',
+      '竹内まりや': '竹内まりや',
+      '星野源': '星野源',
+      'кино': 'Кино',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('a soundtrack, the episode, then title and artist', () {
+      const umbrella = 'The Umbrella Academy Soundtrack';
+      expect(p('$umbrella | S01E01 | The Walker | FITZ |', 'Ugly Tuber'), (
+        artist: 'FITZ',
+        title: 'The Walker',
+      ));
+      // Both known: the title is still first.
+      expect(p('$umbrella | S01E05 | Mary | BIG THIEF |', 'Ugly Tuber'), (
+        artist: 'BIG THIEF',
+        title: 'Mary',
+      ));
+      expect(p('$umbrella | S01E05 | Big Thief | Not', 'x'), (
+        artist: 'Big Thief',
+        title: 'Not',
+      ));
+      expect(
+        p(
+          'Sex Education SoundTrack | S02E04&08 I Can Change by Ezra Furman | '
+              'SoundTrack Series',
+          'SoundTrack Series',
+        ),
+        (artist: 'Ezra Furman', title: 'I Can Change'),
+      );
+      // The part after the title is the channel or junk, no artist.
+      expect(
+        p('$umbrella | S01E05 | Mary | Ugly Tuber', 'Ugly Tuber').artist,
+        isNot('Mary'),
+      );
+      expect(
+        p('$umbrella | S01E05 | One | Official Video', 'x').artist,
+        isNot('Official Video'),
+      );
+    });
+
+    test('"<title> by <artist>" after a soundtrack\'s name', () {
+      const game = 'CYBERPUNK 2077 SOUNDTRACK';
+      expect(
+        p(
+          '$game - DELICATE WEAPON by Grimes & Lizzy Wizzy (Official Video)',
+          'Lakeshore Records',
+        ),
+        (artist: 'Grimes & Lizzy Wizzy', title: 'DELICATE WEAPON'),
+      );
+      expect(p('$game - Killed by Death', 'x').title, 'Killed by Death');
+      expect(
+        p(
+          'Cyberpunk: Edgerunners — Ending Theme | Let You Down by Dawid '
+              'Podsiadło | Netflix',
+          'Cyberpunk 2077',
+        ),
+        (artist: 'Dawid Podsiadło', title: 'Let You Down'),
+      );
+      // Someone else playing it.
+      expect(p('Some Band - Hurt by Johnny Cash', 'x').artist, 'Some Band');
+      expect(
+        p('Some Band - Hurt | Hurt by Johnny Cash', 'x').artist,
+        isNot('Johnny Cash'),
+      );
+    });
+
+    test('music.db\'s own title keeps its year', () {
+      expect(
+        titleCoreKey('Blue Monday 1988', keepYear: true),
+        'blue monday 1988',
+      );
+      expect(titleCoreKeys('SKALINADA 1986'), ['skalinada 1986', 'skalinada']);
+      expect(titleCoreKeys('Skalinada'), ['skalinada']);
+    });
+
+    test('outtakes and roughs are another recording, sessions alone not', () {
+      expect(titleCoreKey('Dreams (Sessions, Roughs & Outtakes)'), isNull);
+      expect(titleCoreKey('Dreams (Outtake)'), isNull);
+      expect(titleCoreKey('Dreams (Rough Mix)'), isNull);
+      expect(titleCoreKey('Dreams (The Sessions)'), 'dreams');
+      expect(
+        p('A - Dreams (Outtake 1976)', 'x').title,
+        'Dreams (Outtake 1976)',
+      );
+    });
+
+    test(
+      'a cover whose performer is in the leading bracket or after a pipe',
+      () {
+        const lights =
+            'Blinding Lights - The Weeknd | Japanese version (cover)';
+        expect(p('【Rainych】 $lights', 'Rainych Ran'), (
+          artist: 'Rainych',
+          title: 'Blinding Lights (The Weeknd cover)',
+        ));
+        expect(
+          p('【Vocaloid】 $lights', 'Rainych Ran').artist,
+          isNot('Vocaloid'),
+        );
+
+        const love = 'Plastic Love - Mariya Takeuchi (Cover)';
+        expect(p('$love | Millie Snow', 'MadpuppetStudio'), (
+          artist: 'Millie Snow',
+          title: 'Plastic Love (竹内まりや cover)',
+        ));
+        // Never the original, whoever plays it.
+        expect(p(love, 'x').title, 'Plastic Love (cover)');
+        expect(p('$love | Official Video', 'x').artist, '竹内まりや');
+        expect(
+          p('Some Band - Plastic Love (Cover) | Sofar London', 'x').artist,
+          'Some Band',
+        );
+        expect(p("'Plastic Love' - 竹内まりや Cover by Riku Taira", 'x'), (
+          artist: 'Riku Taira',
+          title: "'Plastic Love' (竹内まりや cover)",
+        ));
+      },
+    );
+
+    test(
+      '"||", a repeated name, "w/", AMV, a site, a channel in two alphabets',
+      () {
+        expect(p('КИНО || ПЕРЕМЕН!!!', 'mrPhakel'), (
+          artist: 'КИНО',
+          title: 'ПЕРЕМЕН!!!',
+        ));
+        expect(
+          p('Hanumankind, Kalmi - Hanumankind – Big Dawgs | Prod. Kalmi', 'x'),
+          (artist: 'Hanumankind, Kalmi', title: 'Big Dawgs'),
+        );
+        expect(p('sixteen666 - LOST w/ Polaroid Papi', 'x'), (
+          artist: 'sixteen666 feat. Polaroid Papi',
+          title: 'LOST',
+        ));
+        expect(p('sixteen666 - LOST w/ Lyrics', 'x').artist, 'sixteen666');
+        expect(p('A x B - STAY (LYRIC) AMV CYBERPUNK', 'x').title, 'STAY');
+        expect(p('Łona - Kaloryfer [www.example.net]', 'x').title, 'Kaloryfer');
+        expect(p('Gen Hoshino - Pop Virus', '星野源 Gen Hoshino').artist, '星野源');
+        expect(
+          p('Gen Hoshino - Pop Virus', 'Gen Hoshino TV').artist,
+          'Gen Hoshino',
+        );
+        expect(
+          withoutFullReleaseMarker('World Is Yours (Full Album/Ep)'),
+          'World Is Yours',
+        );
+      },
+    );
+  });
+
+  group('old playlists of 2026-12-26, batch 9', () {
+    String? artistNamed(String name) => const {
+      'gala': 'Gala',
+      'death': 'Death',
+      'the anderson shelter': 'The Anderson Shelter',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('a short artist after an episode, only when nothing follows', () {
+      const series = 'Sex Education SoundTrack';
+      expect(p('$series | S02E06 Freed From Desire by Gala', 'x'), (
+        artist: 'Gala',
+        title: 'Freed From Desire',
+      ));
+      expect(p('$series | S02E06 Stand by Me', 'x').title, isNot('Stand'));
+      expect(p('$series | S02E06 Killed by Death | Motörhead', 'x'), (
+        artist: 'Motörhead',
+        title: 'Killed by Death',
+      ));
+      // Without an episode "by" may be the title's.
+      expect(p('$series | Killed by Death', 'x').title, isNot('Killed'));
+    });
+
+    test('a pipe part naming where it was played live', () {
+      expect(
+        p('SunSay - Love Manifest | Live at Orange Room, Kyiv 2022', 'x').title,
+        'Love Manifest (Live at Orange Room, Kyiv 2022)',
+      );
+    });
+
+    test('"MV" before corner brackets, an artist without its "The"', () {
+      expect(p('天野月子 MV『蝶』', 'x'), (artist: '天野月子', title: '蝶'));
+      expect(p('Anderson Shelter  -Do It Again', 'Fan'), (
+        artist: 'Anderson Shelter',
+        title: 'Do It Again',
+      ));
+      expect(p('Someone Else  -Do It Again', 'Fan').artist, 'Fan');
     });
   });
 }

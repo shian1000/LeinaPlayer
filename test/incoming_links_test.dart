@@ -139,6 +139,28 @@ void main() {
       expect(youTube.matchFor(h.mainSong!.id), 'aaaaaaaaaaa');
     });
 
+    test('a whole album matched earlier only for a video as long', () async {
+      final sync = DatabaseSync(storageRoot: () async => root);
+      final path = (await sync.localFile('music.db')).path;
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute('ALTER TABLE songs ADD COLUMN kind VARCHAR');
+      await db.update('songs', {'kind': 'full_album'}, where: 'id = 2');
+      await db.close();
+      const id = 'ccccccccccc';
+      YouTubeVideo video(int minutes) => YouTubeVideo(
+        id: id,
+        title: 'Going to California',
+        channel: 'Led Zeppelin',
+        duration: Duration(minutes: minutes),
+      );
+      await youTube.saveMatch(2, video(4));
+      const link = 'https://youtu.be/$id';
+      expect((await hit(link, {id: video(4)})).mainSong, isNull);
+      expect((await hit(link, {id: video(40)})).mainSong?.id, 2);
+      // YouTube doesn't answer: the earlier match.
+      expect((await hit(link, {})).mainSong?.id, 2);
+    });
+
     test('not in the database: the video, titled from YouTube', () async {
       final h = await hit('https://youtu.be/bbbbbbbbbbb?list=PL9', {
         'bbbbbbbbbbb': const YouTubeVideo(

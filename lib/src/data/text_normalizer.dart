@@ -185,6 +185,12 @@ final _cyrillicToLatin = {
 };
 final _word = RegExp(r'[\p{L}\p{M}\p{N}_]+', unicode: true);
 final _latin = RegExp(r'\p{Script=Latin}', unicode: true);
+final _greek = RegExp(r'\p{Script=Greek}', unicode: true);
+const _greekToLatin = {
+  'Α': 'A', 'Β': 'B', 'Ε': 'E', 'Ζ': 'Z', 'Η': 'H', 'Ι': 'I', 'Κ': 'K', //
+  'Μ': 'M', 'Ν': 'N', 'Ο': 'O', 'Ρ': 'P', 'Τ': 'T', 'Υ': 'Y', 'Χ': 'X',
+  'ο': 'o',
+};
 final _cyrillic = RegExp(r'\p{Script=Cyrillic}', unicode: true);
 final _letter = RegExp(r'\p{L}', unicode: true);
 
@@ -192,16 +198,31 @@ final _letter = RegExp(r'\p{L}', unicode: true);
 /// alphabet most of its letters use: "Наc" with a Latin "c" (Тартак's "Ніхто Крім Наc" as
 /// YouTube sent it, 2026-12-16) is "Нас", "Вjörk" "Björk" — MusicDatabase's
 /// `fix_mixed_script_words()`, which its `normalize()` runs. A tie ("COVERКАВЕР"), a letter with
-/// no look-alike or a third script ("ИΔΤVИ") leaves the word as it is.
+/// no look-alike or a third script ("ИΔΤVИ") leaves the word as it is. A Latin word with Greek
+/// look-alikes ("eΧ dream" with a Chi, 2026-12-26) is Latin whatever the count, as Greek has
+/// other letters too — the phone's own, MusicDatabase's function knows only Cyrillic.
 String _fixMixedScriptWords(String text) {
-  var latin = false, cyrillic = false;
+  var latin = false, cyrillic = false, greek = false;
   for (final unit in text.codeUnits) {
     if (unit >= 0x400 && unit <= 0x4ff) {
       cyrillic = true;
+    } else if (unit >= 0x370 && unit <= 0x3ff) {
+      greek = true;
     } else if ((unit | 0x20) >= 0x61 && (unit | 0x20) <= 0x7a ||
         unit >= 0xc0 && unit <= 0x24f) {
       latin = true;
     }
+  }
+  if (latin && greek) {
+    text = text.replaceAllMapped(_word, (m) {
+      final word = m[0]!;
+      if (!_latin.hasMatch(word) || _cyrillic.hasMatch(word)) return word;
+      final fixed = word.replaceAllMapped(
+        _greek,
+        (g) => _greekToLatin[g[0]] ?? g[0]!,
+      );
+      return _greek.hasMatch(fixed) ? word : fixed;
+    });
   }
   if (!latin || !cyrillic) return text;
   return text.replaceAllMapped(_word, (m) {

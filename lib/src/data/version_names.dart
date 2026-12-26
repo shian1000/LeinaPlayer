@@ -69,7 +69,8 @@ const _kindWords = [
   (VersionKind.remix, r'remix|rmx|rework|bootleg|mashup|mix|dub|dubwise'),
   (VersionKind.extended, r'extended|long version|long mix'),
   (VersionKind.edit, r'edit'),
-  (VersionKind.other, r'version|wersja'),
+  // "(Sessions, Roughs & Outtakes)", "[16BIT]" (2026-12-26): not the released recording.
+  (VersionKind.other, r'version|wersja|outtakes?|roughs|(?:8|16) ?bit'),
 ];
 final _kindRes = [
   for (final (kind, words) in _kindWords)

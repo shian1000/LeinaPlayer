@@ -4519,6 +4519,408 @@ void main() {
       expect(video('Męskie Granie Orkiestra 2023 - Wataha', 'x'), isNull);
     });
 
+    test('old playlists of 2026-12-25, batch 6: a bracket after the artist, a '
+        'cover after a pipe or on the performer\'s channel, a sequel\'s '
+        'soundtrack', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute(
+        'ALTER TABLE songs ADD COLUMN covered_artist_id INTEGER',
+      );
+      await db.execute(
+        'CREATE TABLE soundtrack_works (id INTEGER PRIMARY KEY, name VARCHAR, '
+        'aliases VARCHAR)',
+      );
+      for (final work in ['Persona 5', 'Persona 5 Strikers', 'Persona 3']) {
+        await db.insert('soundtrack_works', {'name': work});
+      }
+      for (final (id, name, synonyms) in [
+        (840, '大貫妙子', 'Taeko Onuki, Taehko ohnuki'),
+        (841, 'Cody Lee', 'CodyLee'),
+        (842, 'Michael Sembello', null),
+        (843, 'Rihanna', null),
+        (844, 'Rolling Keys', null),
+        (845, 'La Roux', null),
+        (846, 'Pomplamoose', 'PomplamooseMusic'),
+        (847, 'Stray Kids', null),
+        (848, 'Persona 5 Strikers OST', null),
+        (849, 'Persona 3 OST', null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+        });
+      }
+      for (final (id, title, artist, covered) in [
+        (940, '4:00A.M.', 840, null),
+        (941, '我愛你', 841, null),
+        (942, "涙を隠して(Boys Don't Cry)", 841, null),
+        (943, 'Maniac', 842, null),
+        (944, 'Don’t Stop the Music', 843, null),
+        (945, "Don't Stop The Music", 844, 843),
+        (946, 'Diamonds', 843, null),
+        (947, 'Bulletproof', 845, null),
+        (948, 'Bulletproof', 846, 845),
+        (949, 'In for the Kill', 845, null),
+        (950, '특 (S-Class)', 847, null),
+        (951, 'Last Surprise', 848, null),
+        (952, 'Mass Destruction', 849, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'covered_artist_id': covered,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+      int? named(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+
+      expect(
+        video('Taeko Ōnuki (大貫妙子) - 4:00 AM [Lyrics Kan/Rom/Eng]', 'Reidhaha'),
+        940,
+      );
+      expect(named('Unknown Romaji (大貫妙子)', '4:00 AM'), 940);
+      const cody = 'Cody・Lee(李) official';
+      expect(video('Cody・Lee(李) - 我愛你(MusicVideo)', cody), 941);
+      expect(video("Boys Don't Cry", cody), 942);
+      expect(video('Maniac', 'Michael Sembello (The Master)'), 943);
+      expect(named('Michael Sembello (Live)', 'Maniac'), isNull);
+      expect(named('Michael Sembello (cover)', 'Maniac'), isNull);
+
+      const music = "Rihanna - Don't Stop The Music";
+      expect(video('$music | Rolling Keys Cover', 'Jonny Ross Music'), 945);
+      expect(video('$music | Piano Cover', 'Jonny Ross Music'), isNull);
+      expect(video(music, 'Jonny Ross Music'), 944);
+      // music.db has no such cover: nothing, not the original.
+      expect(
+        video('Rihanna - Diamonds | Rolling Keys Cover', 'Jonny Ross Music'),
+        isNull,
+      );
+
+      // By the names an import stores too, and none for a song only the original has.
+      expect(
+        named('Rihanna', "Don't Stop The Music (Cover by Rolling Keys)"),
+        945,
+      );
+      expect(video('Rolling Keys - Diamonds | Rihanna Cover', 'x'), isNull);
+      // The performer first: music.db tells which of the two covers the other.
+      expect(
+        video("Rolling Keys - Don't Stop The Music | Rihanna Cover", 'x'),
+        945,
+      );
+
+      const pomplamoose = 'PomplamooseMusic';
+      expect(video('Bulletproof - La Roux - Pomplamoose', pomplamoose), 948);
+      expect(video('Bulletproof - La Roux', 'x'), 947);
+      // Not named in the title, or a song they have no cover of.
+      expect(video('La Roux - Bulletproof', pomplamoose), 947);
+      expect(
+        video('In for the Kill - La Roux - Pomplamoose (Live)', pomplamoose),
+        isNull,
+      );
+
+      expect(
+        video(
+          "Stray Kids (스트레이키즈) '특 S-Class' Official Audio",
+          'JXS_BP Official',
+        ),
+        950,
+      );
+
+      expect(video('Persona 5 - Last Surprise', 'Tails The Fox'), isNull);
+      expect(video('Persona 5 Strikers - Last Surprise', 'x'), 951);
+      expect(video('Persona 3 - Mass Destruction', 'x'), 952);
+    });
+
+    test('old playlists of 2026-12-26, batch 7: swapped credits, a joined '
+        'credit is no channel, a handle, look-alike letters', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final (id, name, latin) in [
+        (860, 'Dua Lipa', null),
+        (861, 'BLACKPINK', null),
+        (862, 'Kiss', null),
+        (863, 'Bob Moses', null),
+        (864, 'MONDO GROSSO', null),
+        (865, 'Myuji', null),
+        (866, 'The Runaways', null),
+        (867, 'Margaret', null),
+        (868, 'Florence + the Machine', null),
+        (869, 'Молчат Дома', 'Molchat Doma'),
+        (870, 'Puddle of Mudd', null),
+        (871, 'avex', null),
+      ]) {
+        await db.insert('artists', {'id': id, 'name': name, 'synonyms': latin});
+      }
+      for (final (id, title, artist) in [
+        (960, 'Kiss and Make Up', 860),
+        (961, 'Dua Lipa', 862),
+        (962, 'The Only Thing We Know', 863),
+        (963, 'Labyrinth', 864),
+        (964, 'eX dream', 865),
+        (965, 'Dead End Justice', 866),
+        (966, 'Byle Jak', 867),
+        (967, 'Tiny Dancer', 868),
+        (968, 'Volny', 869),
+        (969, 'She Hates Me', 870),
+        (970, 'Initial D', 871),
+        (971, 'New Rules', 861),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+      int? named(String artist, String title) =>
+          catalog.findByName(title: title, artist: artist)?.id;
+
+      expect(
+        video('Dua Lipa & BLACKPINK - Kiss and Make Up (Official Audio)', 'x'),
+        960,
+      );
+      const farben = 'Alle Farben & YouNotUs & Kelvin Jones';
+      expect(named(farben, 'Only Thing We Know'), isNull);
+      // A channel's handle still leaves the title to tell.
+      expect(named('KianLowes', 'Only Thing We Know'), 962);
+
+      expect(video('Labyrinth / MONDO GROSSO', 'avex'), 963);
+      expect(video('eΧ dream', 'Myuji - Topic'), 964);
+      const runaways = 'Dead end Justice    STRANGER THINGS [S2-E7]  OST';
+      expect(video('The Runaways - $runaways', 'TV Series OST'), 965);
+      expect(
+        named('The Runaways', 'Dead end Justice STRANGER THINGS [S2-E7] OST'),
+        965,
+      );
+      expect(
+        video('„Margaret - „Byle Jak”  (shorter version)', 'Margaret'),
+        966,
+      );
+      expect(video('Tiny Dancer', 'florencemachine'), 967);
+      expect(catalog.artistNamed('florencemachine'), 'Florence + the Machine');
+      expect(catalog.artistNamed('Florence Machine Gun'), isNull);
+      expect(
+        video(
+          'Molchat Doma - Volny (Official Lyrics Video) молчат дома - волны',
+          'Molchat Doma',
+        ),
+        968,
+      );
+      expect(video('She Hates Me', 'Puddle Of Mudd TV'), 969);
+    });
+
+    test('old playlists of 2026-12-26, batch 8: a year in music.db\'s title, a '
+        'cover\'s performer in a bracket, a game before the names, a project '
+        'in a cut bracket', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      await addProjects(
+        path,
+        {4: ('Męskie Granie', null, null)},
+        {
+          980: ('Blue Monday 1988', 880, null),
+          981: ('Skalinada', 881, null),
+          982: ('Plastic Love', 882, null),
+          984: ('Afterlife', 884, null),
+          985: ('Automaty', 885, 4),
+          986: ('Dreams', 886, null),
+          987: ('Peron', 887, 4),
+          988: ('Automat', 885, null),
+          989: ('Stay With Me', 882, null),
+        },
+        artists: {
+          880: 'New Order',
+          881: 'Oliver Dragojević',
+          882: 'Mariya Takeuchi',
+          883: '16BIT',
+          884: 'Thai McGrath',
+          885: 'Lao Che',
+          886: 'Fleetwood Mac',
+          887: 'Męskie Granie Orkiestra 2018',
+        },
+      );
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.execute(
+        'ALTER TABLE songs ADD COLUMN covered_artist_id INTEGER',
+      );
+      await db.insert('songs', {
+        'id': 983,
+        'title': 'Plastic Love',
+        'artist_id': 883,
+        'covered_artist_id': 882,
+      });
+      await db.execute(
+        'CREATE TABLE soundtrack_works (id INTEGER PRIMARY KEY, name VARCHAR, '
+        'aliases VARCHAR)',
+      );
+      await db.insert('soundtrack_works', {'name': 'Cyberpunk 2077'});
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, String channel) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+
+      expect(video('New Order - Blue Monday (Lyric Video)', 'x'), isNull);
+      expect(video('New Order - Blue Monday 1988 (12 inch)', 'x'), 980);
+      expect(video('Oliver Dragojević - SKALINADA 1986', 'x'), 981);
+
+      expect(video('Fleetwood Mac - Dreams (2004 Remaster)', 'x'), 986);
+      expect(
+        video('Dreams (Sessions, Roughs & Outtakes)', 'Fleetwood Mac'),
+        isNull,
+      );
+
+      expect(video('[16BIT] Plastic Love - Mariya Takeuchi', 'x'), 983);
+      expect(video('Plastic Love - Mariya Takeuchi', 'x'), 982);
+      // music.db has no such cover: nothing, not the original.
+      expect(video('[16BIT] Stay With Me - Mariya Takeuchi', 'x'), isNull);
+      expect(
+        video('Stay With Me - Mariya Takeuchi (Cover) | Millie Snow', 'x'),
+        isNull,
+      );
+
+      expect(
+        video(
+          'Cyberpunk 2077 — Afterlife by Thai McGrath ft. Someone (89.7 FM)',
+          'Cyberpunk 2077',
+        ),
+        984,
+      );
+
+      const album = '(z albumu "Męskie Granie 2019")';
+      expect(video('Lao Che - Automaty $album', 'x'), 985);
+      expect(video('Lao Che - Automat $album', 'x'), isNull);
+      expect(video('Lao Che - Automat', 'x'), 988);
+      // "ę" as "e" and a combining mark.
+      expect(
+        video(
+          'Me\u0328skie Granie Orkiestra 2018 (wokal: Kortez) - Peron',
+          'x',
+        ),
+        987,
+      );
+    });
+
+    test('old playlists of 2026-12-26, batch 9: a live take after a pipe, a '
+        'first name with songs of its own, a capital X, a cover named by its '
+        'performer', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final column in [
+        'version_kind VARCHAR',
+        'version_label VARCHAR',
+        'version_of INTEGER',
+        'covered_artist_id INTEGER',
+      ]) {
+        await db.execute('ALTER TABLE songs ADD COLUMN $column');
+      }
+      for (final (id, name, synonyms) in [
+        (890, 'SunSay', null),
+        (891, 'Wes', null),
+        (892, 'Robin Schulz', null),
+        (893, 'Chic', null),
+        (894, 'Nile Rodgers', null),
+        (895, 'Daft Punk', null),
+        (896, 'Coldplay', null),
+        (897, 'BTS', null),
+        (898, 'Alina Gingertail', 'Gingertail'),
+        (899, 'Toshio Masuda', null),
+        (900, "Guns N' Roses", null),
+        (901, 'The Black Keys', null),
+      ]) {
+        await db.insert('artists', {
+          'id': id,
+          'name': name,
+          'synonyms': synonyms,
+        });
+      }
+      for (final (id, title, artist, more) in [
+        (1000, 'Love Manifest', 890, <String, Object>{}),
+        (1001, 'In The Same Boat', 890, <String, Object>{}),
+        (
+          1002,
+          'In The Same Boat',
+          890,
+          {
+            'version_kind': 'live',
+            'version_label': 'Live at Orange Room, Kyiv 2022',
+          },
+        ),
+        (1003, 'Alane', 891, <String, Object>{}),
+        (1004, 'Sugar', 892, <String, Object>{}),
+        (1005, 'Good Times', 893, <String, Object>{}),
+        (1006, 'Get Lucky', 895, <String, Object>{}),
+        (1007, 'My Universe', 896, <String, Object>{}),
+        (1008, 'Sadness and Sorrow', 898, {'covered_artist_id': 899}),
+        (1009, 'Welcome to the Jungle', 900, <String, Object>{}),
+        (1010, 'Everlasting Light', 901, <String, Object>{}),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          ...more,
+        });
+      }
+      await db.rawInsert(
+        "INSERT INTO additional_song_artists VALUES (1006, 894, 'feat'), "
+        "(1007, 897, 'main')",
+      );
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title, [String channel = 'x']) =>
+          catalog.findByVideoTitle(title, channel)?.id;
+
+      const live = 'Live at Orange Room, Kyiv 2022';
+      expect(video('SunSay - Love Manifest | $live', 'sunsaymusic'), isNull);
+      expect(video('SunSay - In The Same Boat | $live', 'sunsaymusic'), 1002);
+
+      // His own take isn't in music.db; Nile Rodgers is only a guest there.
+      const alane = 'Robin Schulz & Wes - Alane (Official Music Video)';
+      expect(video(alane, 'Robin Schulz'), isNull);
+      expect(
+        catalog.findByName(title: 'Alane', artist: 'Robin Schulz & Wes'),
+        isNull,
+      );
+      expect(video('Wes - Alane'), 1003);
+      expect(video('Nile Rodgers & CHIC - Good Times'), 1005);
+
+      expect(video('Coldplay X BTS - My Universe (Official Video)'), 1007);
+      expect(video('Coldplay X Wes - My Universe'), isNull);
+
+      const cover = 'Naruto - Sadness And Sorrow';
+      expect(video('$cover (Gingertail Cover)', 'Alina Gingertail'), 1008);
+      expect(video('$cover (Metal Cover)', 'Alina Gingertail'), isNull);
+
+      expect(
+        video(
+          "Guns N' Roses - Welcome to the Jungle ( Studio Version ) High "
+          'Quality.',
+        ),
+        1009,
+      );
+      expect(
+        video(
+          'The Black Keys "Everlasting Light" Remastered 10th Anniversary '
+              'Edition [Official Audio]',
+          'The Black Keys',
+        ),
+        1010,
+      );
+    });
+
     test('YouTube link: id, "N/A" annotation, or nothing stored', () async {
       await loadSample();
       CatalogSong song(String title) => catalog.search(title).first;

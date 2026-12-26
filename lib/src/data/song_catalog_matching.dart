@@ -158,7 +158,9 @@ mixin _SongMatching on ChangeNotifier {
         s._normalizedArtists.any((name) => _withoutThe(name) == bare) ||
         (spaceless != null &&
             s._normalizedArtists.any(
-              (name) => spacelessNameKey(name) == spaceless,
+              (name) =>
+                  spacelessNameKey(name) == spaceless ||
+                  _joinerlessNameKey(name) == spaceless,
             )) ||
         (soundtrack != null &&
             s._normalizedArtists.any(
@@ -176,6 +178,16 @@ mixin _SongMatching on ChangeNotifier {
     return key.length < 6 ? null : key;
   }
 
+  /// A name's [spacelessNameKey] without the "and" / "the" inside it, for a channel's handle:
+  /// "florencemachine" is "Florence + the Machine" (2026-12-26); `null` for a name without such a
+  /// word, or under ten letters.
+  static String? _joinerlessNameKey(String normalized) {
+    final bare = normalized.replaceAll(_innerJoiner, '');
+    final key = bare == normalized ? null : spacelessNameKey(bare);
+    return key == null || key.length < 10 ? null : key;
+  }
+
+  static final _innerJoiner = RegExp(r'(?<=\S)\s(?:and|the)(?=\s)');
   static final _spaceOrUnderscore = RegExp(r'[\s_]+');
 
   static String _withoutThe(String normalized) =>
@@ -452,6 +464,12 @@ mixin _SongMatching on ChangeNotifier {
         .firstOrNull;
     return fitting ?? (known && song.isFullAlbum ? null : song);
   }
+
+  /// The song [id] the phone matched to a video earlier (`YouTubeLibrary.songForVideo`) — by its
+  /// [title] and [duration] now, as a match remembered before [_asLongAs] may be a whole album
+  /// for one track ("Out Of Time" by Hugo Kant, 346 s, was the 56-minute one; 2026-12-26).
+  CatalogSong? matchedEarlier(int? id, String title, Duration? duration) =>
+      id == null ? null : _asLongAs(duration, title, byId(id));
 
   /// The kept answer for [key] ([_nameMatches]), else worked out now or, with [orLater], in the
   /// background.
@@ -1207,21 +1225,59 @@ mixin _SongMatching on ChangeNotifier {
 
   /// "Abba - Gimme Gimme Gimme Cover in Attic Greek (BRONZECORE)" on "the_miracle_aligner"
   /// (playlist "Czornobajiwka", 2026-12-22): the channel's own cover ([_byCoverInTitle]) of the
-  /// artist the title names, both artists music.db knows.
+  /// artist the title names, both artists music.db knows. Without the word "cover", "Bulletproof -
+  /// La Roux - Pomplamoose" on "PomplamooseMusic" (2026-12-25): the one cover of the channel's
+  /// artist whose title, performer and covered artist the video's title all names, and no word of
+  /// another recording ([_versionWords]). On another channel the performer may be named in the
+  /// leading bracket: "[16BIT] Plastic Love - Mariya Takeuchi" (2026-12-26).
   CatalogSong? _byChannelsCover(
     ({String artist, String title}) parsed,
+    String videoTitle,
     String channel,
   ) {
-    if (!_coverWordInTitle.hasMatch(parsed.title)) return null;
-    final covered = artistNamed(parsed.artist);
-    final performer = artistNamed(channel.replaceAll('_', ' '));
-    if (covered == null || performer == null || covered == performer) {
+    final byChannel = artistNamed(channel.replaceAll('_', ' '));
+    final inBracket = _leadingBracket.firstMatch(videoTitle)?.group(1);
+    final performer =
+        byChannel ?? (inBracket == null ? null : artistNamed(inBracket));
+    if (performer == null) return null;
+    if (byChannel != null && _coverWordInTitle.hasMatch(parsed.title)) {
+      final covered = artistNamed(parsed.artist);
+      // "Naruto - Sadness And Sorrow (Gingertail Cover)" (2026-12-26): the credit names the
+      // channel's artist, what is before the dash needn't be an artist.
+      final credit = _coverBracket.firstMatch(parsed.title)?[1];
+      if (covered == performer ||
+          covered == null &&
+              artistNamed(credit?.replaceAll(_coverWordInTitle, '') ?? '') !=
+                  performer) {
+        return null;
+      }
+      final song = _byCoverInTitle(titlesToMatch(parsed.title), performer);
+      return covered == null || song?.coverOf?.name == covered ? song : null;
+    }
+    final video = ' ${normalizeForSearch(videoTitle)} ';
+    bool named(String name) => video.contains(' ${normalizeForSearch(name)} ');
+    if (byChannel != null && !named(byChannel) ||
+        _versionWords.hasMatch(videoTitle.replaceAll(_coverWordInTitle, ''))) {
       return null;
     }
-    final song = _byCoverInTitle(titlesToMatch(parsed.title), performer);
-    return song?.coverOf?.name == covered ? song : null;
+    final byArtist = _songsByArtist ??= _indexBy(
+      'wykonawcy utworów',
+      (s) => s._normalizedArtists,
+    );
+    final found = {
+      for (final song
+          in byArtist[normalizeForSearch(performer)] ?? const <CatalogSong>[])
+        if (song.coverOf case final covered?
+            when song.version == null &&
+                song.project == null &&
+                [covered.name, ?covered.latin].any(named) &&
+                song._normalizedTitles.any(named))
+          song,
+    };
+    return found.length == 1 ? found.single : null;
   }
 
+  static final _leadingBracket = RegExp(r'^\s*[\[【［]([^\[\]【】［］]+)[\]】］]');
   static final _coverWordInTitle = RegExp(r'\bcover\b', caseSensitive: false);
 
   /// For an artist named by one word, a surname ("Chopin - Prelude in E Minor op 28 no 4" —
@@ -1260,7 +1316,7 @@ mixin _SongMatching on ChangeNotifier {
   /// one letter in its place too: "boonika bata doba" is Zdob și Zdub's "Boonika bate doba".
   /// Never a version, a project's song or a full album; several songs fitting: none.
   CatalogSong? _bySimilarTitle(List<String> titles, String artist) {
-    final cores = {for (final title in titles) ?titleCoreKey(title)};
+    final cores = {for (final title in titles) ...titleCoreKeys(title)};
     if (cores.isEmpty) return null;
     final credits = [
       for (final name in {artist, ?withoutFeatCredits(artist)})
@@ -1359,18 +1415,20 @@ mixin _SongMatching on ChangeNotifier {
     if (_afterAlbumName(title, artist, credits) case final track?) {
       if (_versionWords.hasMatch(track)) return null;
       final songs = {
-        for (final song in byCore[titleCoreKey(track)] ?? const <CatalogSong>[])
-          if (credits.any((c) => c(song))) song,
+        for (final core in titleCoreKeys(track))
+          for (final song in byCore[core] ?? const <CatalogSong>[])
+            if (credits.any((c) => c(song))) song,
       };
       return songs.length == 1 ? songs.single : null;
     }
     final found = <CatalogSong>{};
     for (final (head, rest) in readings) {
       if (_versionWords.hasMatch(rest)) return null;
-      final core = titleCoreKey(head);
-      if (core == null || core.replaceAll(' ', '').length < 4) continue;
-      for (final song in byCore[core] ?? const <CatalogSong>[]) {
-        if (credits.any((c) => c(song))) found.add(song);
+      for (final core in titleCoreKeys(head)) {
+        if (core.replaceAll(' ', '').length < 4) continue;
+        for (final song in byCore[core] ?? const <CatalogSong>[]) {
+          if (credits.any((c) => c(song))) found.add(song);
+        }
       }
     }
     return found.length == 1 ? found.single : null;
@@ -1419,10 +1477,12 @@ mixin _SongMatching on ChangeNotifier {
 
   /// [findByName]'s readings of names saying more than music.db's, each tried by its steps:
   /// - the artist with more after the name: a transliteration ("Тінь Сонця (Tin' Sontsya)" —
-  ///   [withoutLatinGloss]), a channel's junk after a separator ("Kollektivet: Music Video"), the
-  ///   title in quotes ("JENNIFER PAIGE 'CRUSH'", the title then an upload's "Original
-  ///   Version") or a joined credit whose first name is the artist ("Fkj & Tom Misch" — Fkj; the
-  ///   other way round from [_byLeadArtist]); each only when music.db knows that artist;
+  ///   [withoutLatinGloss]), any other bracket when music.db has no artist of the whole name
+  ///   ("Cody・Lee(李)": the name without it, then the bracket's), a channel's junk after a
+  ///   separator ("Kollektivet: Music Video"), the title in quotes ("JENNIFER PAIGE 'CRUSH'",
+  ///   the title then an upload's "Original Version") or a joined credit whose first name is the
+  ///   artist ("Fkj & Tom Misch" — Fkj; the other way round from [_byLeadArtist]); each only
+  ///   when music.db knows that artist;
   /// - a title of parts between bullets naming the artist, the part before it ("• WOLNYM TEMPEM
   ///   • Agnieszka Musiał • błogo" — [bulletedTitle]);
   /// - an artist named in the title ([_byArtistInTitle]);
@@ -1495,6 +1555,16 @@ mixin _SongMatching on ChangeNotifier {
       if (found.isEmpty) continue;
       if (found.length > 1) return null;
       final song = found.single;
+      // "Robin Schulz & Wes - Alane" (2026-12-26) is his own take, not Wes's song: the first
+      // name has songs of its own and this isn't one. Nile Rodgers is only ever a guest.
+      final lead = normalizeForSearch(artistCreditParts(credit)!.first);
+      if (!_creditsArtist(lead)(song) &&
+          _songs.any(
+            (s) =>
+                s._normalizedArtists.contains(lead) && _creditsOnly(s, [lead]),
+          )) {
+        return null;
+      }
       if (namedEach(song, parts)) return song;
       if (!namedEach(song, listed)) return null;
       // "Lilly Wood and The Prick, Robin Schulz" — "Prayer in C" is his remix, though its title
@@ -1514,14 +1584,18 @@ mixin _SongMatching on ChangeNotifier {
   /// word all in small letters ("thericeburner"), or a channel's word ("official", "vevo").
   /// "Rick Astley" (playlist "Ну пиздець!", 2026-12-18) names its performer: another artist's
   /// song of the title (The Black Keys' "Never Gonna Give You Up") is never it.
+  /// Nor is a credit joined with "&" or a comma a channel: "Alle Farben & YouNotUs & Kelvin
+  /// Jones" (2026-12-26).
   static bool _looksLikeChannel(String artist) {
     final name = artist.trim();
+    if (_joinedCredit.hasMatch(name)) return false;
     return _digitOrGlue.hasMatch(name) ||
         _camelCase.hasMatch(name) ||
         (!name.contains(_whitespace) && name == name.toLowerCase()) ||
         normalizeForSearch(name).split(' ').any(_channelJunkWords.contains);
   }
 
+  static final _joinedCredit = RegExp(r'\S\s+&\s+\S|\S,\s+\S');
   static final _digitOrGlue = RegExp(r'[\d_]|\p{L}\.\p{L}', unicode: true);
   static final _camelCase = RegExp(r'\p{Ll}\p{Lu}', unicode: true);
 
@@ -1589,9 +1663,14 @@ mixin _SongMatching on ChangeNotifier {
     if (withoutSlogan(artist, artistNamed) case final bare?) {
       yield (title, withoutFeatCredits(bare) ?? bare);
     }
-    // "Męskie Granie Orkiestra 2016 (Organek, O.S.T.R., Podsiadło)" (2026-12-25): who plays in it.
-    if (_listedMembers.firstMatch(artist.trim()) case final m? when !known) {
+    // "Taeko Ōnuki (大貫妙子)", "Michael Sembello (The Master)", "Męskie Granie Orkiestra 2016
+    // (Organek, O.S.T.R., Podsiadło)" (2026-12-25): another name of the artist, or who plays in it.
+    if (_nameAndBracket.firstMatch(artist.trim()) case final m?
+        when !known &&
+            versionKindOf(m.group(2)!) == null &&
+            readCoverCredit(artist) == null) {
       yield (title, m.group(1)!);
+      yield (title, m.group(2)!);
     }
     // "Группа КИНО" (the band's channel, playlist "Nowa rzeczywistość", 2026-12-19): the word
     // "band" before its name.
@@ -1670,8 +1749,8 @@ mixin _SongMatching on ChangeNotifier {
     return null;
   }
 
-  static final _listedMembers = RegExp(
-    r'^(.*\S)\s*[(\[][^()\[\]]+,[^()\[\]]+[)\]]$',
+  static final _nameAndBracket = RegExp(
+    r'^(.*\S)\s*[(\[（]([^()\[\]（）]+)[)\]）]$',
   );
   static final _bandWord = RegExp(
     r'^(?:группа|гурт|гурту|group|grupa|gruppa|zespół|zespol|band)\s+(?=\S)',
@@ -1847,11 +1926,8 @@ mixin _SongMatching on ChangeNotifier {
         if (w.length >= 3 && w != 'the' && w != 'and') w,
     };
     final given = wordsOf(artist);
-    for (final title in titles) {
-      final core = titleCoreKey(title);
-      if (core == null || core.length < 15 || core.split(' ').length < 3) {
-        continue;
-      }
+    for (final core in titles.expand(titleCoreKeys)) {
+      if (core.length < 15 || core.split(' ').length < 3) continue;
       if (byCore[core] case [final only]
           when !only._normalizedArtists.any(
             (name) => wordsOf(name).any(given.contains),
@@ -2034,7 +2110,7 @@ mixin _SongMatching on ChangeNotifier {
     if (titles.any((title) => readProject(artist, title, _projects) != null)) {
       return null;
     }
-    final cores = {for (final title in titles) ?titleCoreKey(title)};
+    final cores = {for (final title in titles) ...titleCoreKeys(title)};
     if (cores.isEmpty) return null;
     final artists = {artist, ?withoutFeatCredits(artist)};
     final byCore = _titleCoreIndex ??= _indexBy(
@@ -2096,7 +2172,7 @@ mixin _SongMatching on ChangeNotifier {
   /// "Nowa rzeczywistość", 2026-12-19). A lite part of MusicDatabase's `_title_phrases()`; parts
   /// of four letters or more, never a version, a project's song or a full album; several: none.
   CatalogSong? _byTitleHalf(List<String> titles, String artist) {
-    final cores = {for (final title in titles) ?titleCoreKey(title)};
+    final cores = {for (final title in titles) ...titleCoreKeys(title)};
     if (cores.isEmpty) return null;
     final credits = [
       for (final name in {artist, ?withoutFeatCredits(artist)})
@@ -2113,7 +2189,7 @@ mixin _SongMatching on ChangeNotifier {
               title.substring(0, dash.start),
               title.substring(dash.end),
             ])
-              if (titleCoreKey(part) case final core?
+              if (titleCoreKey(part, keepYear: true) case final core?
                   when core.replaceAll(' ', '').length >= 4)
                 core,
       ];
@@ -2150,7 +2226,11 @@ mixin _SongMatching on ChangeNotifier {
             song.title.replaceFirst(remasterSuffix, ''),
             ?song.titleLatin,
             ...song.otherTitles,
-          }) ...[?titleCoreKey(title), ?_waveDashSubtitleCore(title)],
+          }) ...[
+            ?titleCoreKey(title, keepYear: true),
+            ?_waveDashSubtitleCore(title),
+            ?_latinGlossCore(title),
+          ],
         ];
 
   /// The core of the part of [title] after a wave dash, a Japanese title's English subtitle
@@ -2161,7 +2241,21 @@ mixin _SongMatching on ChangeNotifier {
     final at = _waveDash.firstMatch(title);
     if (at == null || at.start == 0) return null;
     final part = title.substring(at.end).replaceFirst(_trailingWaveDash, '');
-    final core = titleCoreKey(part);
+    final core = titleCoreKey(part, keepYear: true);
+    return core == null || core.replaceAll(' ', '').length < 6 ? null : core;
+  }
+
+  /// The core of [title]'s bracket when it is a Latin name after a title in another alphabet
+  /// ([withoutLatinGloss]): Cody・Lee(李)'s "涙を隠して(Boys Don't Cry)" is uploaded as "Boys Don't
+  /// Cry" (2026-12-25); `null` without one, for a guest's credit or under six letters.
+  static String? _latinGlossCore(String title) {
+    if (withoutLatinGloss(title) == null || withoutFeatCredits(title) != null) {
+      return null;
+    }
+    final core = titleCoreKey(
+      _nameAndBracket.firstMatch(title.trim())!.group(2)!,
+      keepYear: true,
+    );
     return core == null || core.replaceAll(' ', '').length < 6 ? null : core;
   }
 
@@ -2229,13 +2323,31 @@ mixin _SongMatching on ChangeNotifier {
       parsed,
       ...channelVideoReadings(videoTitle, channel, artistNamed),
       ?_quotedTitleOfArtist(videoTitle, parsed.artist),
+      // "Cyberpunk 2077 — Afterlife by Thai McGrath" (2026-12-26): the game before the names.
+      if (_soundtrackWorks.creditedWork(parsed.artist) != null)
+        ?titleByKnownArtist(parsed.title, artistNamed),
     ];
     if (_byFullRelease(parsed.title, parsed.artist) ??
             _byFullAlbumWords(videoTitle, parsed.artist) ??
             _byNamedVersionLabel(readings, videoTitle, channel) ??
-            _byChannelsCover(parsed, channel)
+            _byChannelsCover(parsed, videoTitle, channel)
         case final song?) {
       return song;
+    }
+    // 'Lao Che - Automaty (z albumu "Męskie Granie 2019")' (2026-12-26): the project was in a
+    // bracket cut for its year; never the studio song.
+    if (readProject(parsed.artist, parsed.title, _projects) == null) {
+      if (readProject(
+            '',
+            _bracketed.allMatches(videoTitle).map((m) => m[0]).join(' '),
+            _projects,
+          )
+          case final reading?) {
+        return _byArtistName(
+          '${parsed.title} (${reading.project.name})',
+          parsed.artist,
+        );
+      }
     }
     for (final everyTitle in [false, true]) {
       for (final r in readings) {
@@ -2262,6 +2374,10 @@ mixin _SongMatching on ChangeNotifier {
         (normalizeForSearch(channel) == 'release topic'
             ? _byCensoredTitle(parsed.title, null)
             : null) ??
+        switch (slashReading(videoTitle, artistNamed)) {
+          (:final artist, :final title) => _findByName(title, artist),
+          null => null,
+        } ??
         // 'ПАД ДУБАМ ("The Hanging Tree" cover)': the original's title, not an artist's cover.
         (_quotedCover.hasMatch(videoTitle)
             ? _byVideoTitle(videoTitle.replaceFirst(_quotedCover, ''), channel)
@@ -2456,7 +2572,8 @@ mixin _SongMatching on ChangeNotifier {
   /// For names crediting a film, game or anime instead of who sings it — a listed work, one of
   /// an `"<work> OST"` album, a name ending in "OST" ([SoundtrackWorks.creditedWork]): the one
   /// song of that title (or Latin or other title), by any artist, whose album or artists name
-  /// the work as whole words — "Anna Tsuchiya Inspi' Nana (Black Stones)". `null` when no song
+  /// the work as whole words — "Anna Tsuchiya Inspi' Nana (Black Stones)" —, not only another
+  /// work's longer name ("Persona 5" isn't "Persona 5 Strikers OST"). `null` when no song
   /// or several do. Versions, covers and projects as in [findExact]. A lite version of
   /// MusicDatabase's `LocalSongMatcher.match_work()` (`src/utils/discoveries/import_engine.py`).
   CatalogSong? _creditedToWork(String title, String artist) {
@@ -2467,10 +2584,12 @@ mixin _SongMatching on ChangeNotifier {
     if (work == null) return null;
     final spellings = _soundtrackWorks.spellingsOf(work);
     if (spellings.isEmpty) return null;
+    final longer = _soundtrackWorks.longerThan(spellings);
+    bool named(String? text) => namesWork(text, spellings, longer);
     bool namesTheWork(CatalogSong song) =>
-        namesWork(song.album, spellings) ||
-        namesWork(song.albumLatin, spellings) ||
-        song._normalizedArtists.any((name) => namesWork(name, spellings));
+        named(song.album) ||
+        named(song.albumLatin) ||
+        song._normalizedArtists.any(named);
     for (final title in {title, ?withoutFeatCredits(title)}) {
       final credit = readCoverCredit(title);
       final found = {
@@ -2500,7 +2619,11 @@ mixin _SongMatching on ChangeNotifier {
     String? project, {
     bool everyTitle = false,
   }) {
-    final parts = artistCreditParts(artist)?.map(normalizeForSearch).toList();
+    // A capital "X" joins too ("Coldplay X BTS", 2026-12-26), only here, where the song has to
+    // credit every name: elsewhere it may be a name's own.
+    final parts = artistCreditParts(artist.replaceAll(' X ', ' x '))
+        ?.map(normalizeForSearch)
+        .toList();
     if (parts != null) {
       if (parts.any((part) => part.isEmpty)) return null;
       final titled = _titled(title, project, everyTitle: everyTitle);
@@ -2564,6 +2687,10 @@ mixin _SongMatching on ChangeNotifier {
               if (spacelessNameKey(normalizeForSearch(other)) case final key?) {
                 put('~$key', artist.name);
               }
+              if (_joinerlessNameKey(normalizeForSearch(other))
+                  case final key?) {
+                put('-$key', artist.name);
+              }
             }
           }
         }
@@ -2580,7 +2707,10 @@ mixin _SongMatching on ChangeNotifier {
       return byName['ost:$soundtrack'];
     }
     final spaceless = spacelessNameKey(key);
-    return spaceless == null ? null : byName['~$spaceless'];
+    if (spaceless == null) return null;
+    return byName.containsKey('~$spaceless')
+        ? byName['~$spaceless']
+        : byName['-$spaceless'];
   }
 }
 

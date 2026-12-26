@@ -30,7 +30,7 @@ String? soundtrackWork(String? name) {
 /// would make "Rio Reiser" a film. A lite `matching_works()` / `credited_work()` of
 /// MusicDatabase's `src/utils/database/soundtrack_albums.py`.
 class SoundtrackWorks {
-  const SoundtrackWorks([this._works = const {}]);
+  const SoundtrackWorks([this._works = const {}, this._listed = const {}]);
 
   static const none = SoundtrackWorks();
 
@@ -38,6 +38,9 @@ class SoundtrackWorks {
 
   /// normalizeForSearch(spelling) → the work's name.
   final Map<String, String> _works;
+
+  /// The works on MusicDatabase's list, not only read from an album's title.
+  final Set<String> _listed;
 
   /// The work [artist] is — one of the works, or a name ending in a soundtrack word — or
   /// `null`. Only a whole name: "Nana Mouskouri" isn't the anime.
@@ -51,11 +54,30 @@ class SoundtrackWorks {
       if (value == work) key,
   }..remove('');
 
+  /// The spellings of other listed works that hold one of [spellings] as whole words: "persona 5
+  /// strikers" for "persona 5" ([namesWork]). Not of one named "`<work>: <subtitle>`" ("Ghost in
+  /// the Shell: Stand Alone Complex") or "`<work> Remastered`": uploads call it by the work alone.
+  Set<String> longerThan(Set<String> spellings) => {
+    for (final MapEntry(key: other, value: name) in _works.entries)
+      if (_listed.contains(name) &&
+          !spellings.contains(other) &&
+          namesWork(other, spellings) &&
+          !spellings.contains(
+            normalizeForSearch(
+              name.split(':').first.replaceFirst(_remaster, ''),
+            ),
+          ))
+        other,
+  };
+
+  static final _remaster = RegExp(r'\s+remastered$', caseSensitive: false);
+
   /// The works of [albumTitles] (`albums` that aren't singles; songs' albums before that
   /// table) and the listed ones; the list's spelling wins. Without `soundtrack_works` (a
   /// music.db from before migration 0025) only the albums'.
   static SoundtrackWorks read(Database db, Set<String> tables) {
     final works = <String, String>{};
+    final listed = <String>{};
     for (final title in _albumTitles(db, tables)) {
       final work = soundtrackWork(title);
       if (work == null) continue;
@@ -67,6 +89,7 @@ class SoundtrackWorks {
         'SELECT name, aliases FROM soundtrack_works',
       )) {
         final name = row['name']! as String;
+        listed.add(name);
         for (final spelling in [
           name,
           ...((row['aliases'] as String?) ?? '').split(','),
@@ -76,7 +99,7 @@ class SoundtrackWorks {
         }
       }
     }
-    return works.isEmpty ? none : SoundtrackWorks(works);
+    return works.isEmpty ? none : SoundtrackWorks(works, listed);
   }
 
   static Iterable<String> _albumTitles(Database db, Set<String> tables) {
@@ -100,8 +123,16 @@ class SoundtrackWorks {
 }
 
 /// Does the normalized [text] hold one of [spellings] (normalized) as whole words — "Nana" in
-/// "Anna Tsuchiya Inspi' Nana (Black Stones)", not in "Nanami"?
-bool namesWork(String? text, Set<String> spellings) {
-  final padded = ' ${normalizeForSearch(text)} ';
+/// "Anna Tsuchiya Inspi' Nana (Black Stones)", not in "Nanami" — outside every name in [except]
+/// ("Persona 5" isn't named by "Persona 5 Strikers OST")?
+bool namesWork(
+  String? text,
+  Set<String> spellings, [
+  Set<String> except = const {},
+]) {
+  var padded = ' ${normalizeForSearch(text)} ';
+  for (final name in except) {
+    padded = padded.replaceAll(' $name ', ' | ');
+  }
   return spellings.any((spelling) => padded.contains(' $spelling '));
 }

@@ -51,4 +51,32 @@ void main() {
     expect(works.spellingsOf('Nana'), {'nana', 'nana anime'});
     expect(works.spellingsOf('Tekken 5'), {'tekken 5'});
   });
+
+  test("a longer work's name doesn't name the shorter one", () {
+    const listed = {
+      'persona 5': 'Persona 5',
+      'persona 5 strikers': 'Persona 5 Strikers',
+      'ghost in the shell': 'Ghost in the Shell',
+      'ghost in the shell stand alone complex':
+          'Ghost in the Shell: Stand Alone Complex',
+      'cave story': 'Cave Story',
+      'cave story remastered': 'Cave Story Remastered',
+    };
+    // "Persona 5 Full" is read from an album's title only.
+    final works = SoundtrackWorks({
+      ...listed,
+      'persona 5 full': 'Persona 5 Full',
+    }, listed.values.toSet());
+    final longer = works.longerThan({'persona 5'});
+    expect(longer, {'persona 5 strikers'});
+    expect(namesWork('Persona 5 Strikers OST', {'persona 5'}, longer), isFalse);
+    expect(namesWork('Persona 5 OST', {'persona 5'}, longer), isTrue);
+    expect(
+      namesWork('Persona 5 / Persona 5 Strikers', {'persona 5'}, longer),
+      isTrue,
+    );
+    // Uploads call these by the work alone.
+    expect(works.longerThan({'ghost in the shell'}), isEmpty);
+    expect(works.longerThan({'cave story'}), isEmpty);
+  });
 }

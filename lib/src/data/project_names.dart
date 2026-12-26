@@ -60,10 +60,20 @@ final _iBefore = RegExp(r'\sI\s*$');
 final _iAfter = RegExp(r'^\s*I\s');
 final _spellingPatterns = <String, RegExp?>{};
 
+/// The pattern of a spelling's [letter], also written as a letter and a combining mark: "Męskie"
+/// with "e" + U+0328, as YouTube sent it (2026-12-26).
+String _orDecomposed(String letter) {
+  final base = normalizeForSearch(letter);
+  return base.length != 1 || base == letter.toLowerCase()
+      ? letter
+      : '(?:$letter|$base\\p{M})';
+}
+
 RegExp? _spellingPattern(String spelling) =>
     _spellingPatterns.putIfAbsent(spelling, () {
       final words = [
-        for (final word in _words.allMatches(spelling)) RegExp.escape(word[0]!),
+        for (final word in _words.allMatches(spelling))
+          word[0]!.split('').map(_orDecomposed).join(),
       ];
       if (words.isEmpty) return null;
       return RegExp(

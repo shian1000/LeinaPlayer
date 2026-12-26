@@ -282,7 +282,7 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    artist isn't (playlist of 2026-12-03). Playlist "ダウンロード" (2026-12-16): a word mixing
    Latin and Cyrillic look-alike letters is read in its own alphabet ("Наc" with a Latin "c" —
    `normalizeForSearch`, MusicDatabase's `fix_mixed_script_words()`), the core drops a release
-   year at the end ("SKALINADA 1986" — `titleCoreKey`, MusicDatabase's `_TRAILING_YEAR`; tried
+   year at the asked title's end ("SKALINADA 1986" — `titleCoreKey`, MusicDatabase's `_TRAILING_YEAR`; tried
    after the exact steps, so "Party Like It's 1999" still meets itself), and "• Title • Artist •
    Album" names the part before the channel's / a known artist's name (`bulletedTitle`, for the
    parse and for stored titles). Playlist "SSメテリク (2020-11)" (2026-12-17; 0 of 19 such
@@ -410,12 +410,76 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    title too, where a plain "(Radio Edit)" still keeps it apart (a video's parse cuts that one).
    "`<band with &>, <artist>`" is the band's song (`_byOneJoinedArtist`), unless a version of it
    credits the other name ("Lilly Wood and The Prick, Robin Schulz" — "Prayer in C" is his remix).
-   Members listed in a bracket after a known artist go (`_listedMembers`). A Topic channel named
+   Members listed in a bracket after a known artist go (`_nameAndBracket`). A Topic channel named
    after a year's line-up holds other years' songs too ("Wataha" on "Męskie Granie Orkiestra 2023
    - Topic" is 2016's, `_byTopicArtistWord`; on no other channel). Not done, only music.db can say
    it: an artist's other names ("Allj" is Элджей, "Humble Buzz"), "Лиш вона..." for "Вона", and
    "Justice" for "Justice VS Simian" (a mashup "A vs B" isn't A's song of that title). An official
    upload on "Free Band" keeps that artist: the description naming it isn't fetched (see below).
+   Batch 6 (456 → 464 of 488, wrong 4 → 2, false hits 2 → 1; batches 2–5 unchanged): a bracket
+   after an artist music.db doesn't know by the whole name ("Taeko Ōnuki (大貫妙子)", "Cody・Lee(李)",
+   "Michael Sembello (The Master)") — the name without it, then the bracket's own name
+   (`_artistReadings`; never a version's or cover's bracket); a Latin bracket after a title in
+   another alphabet is that title's other name too ("涙を隠して(Boys Don't Cry)",
+   `_latinGlossCore`); "`<artist> - <title> | <X> Cover`" keeps the credit,
+   "(Cover by X)" for an X music.db knows: a marked cover by either artist, whichever is named
+   first, never the original (`_pipedCover`; not on the first artist's own channel); the channel's
+   cover without the word "cover" when the title names the song, the performer and the covered
+   artist ("Bulletproof - La Roux - Pomplamoose", `_byChannelsCover`);
+   the artist's name again in another alphabet goes before a title ("Stray Kids (스트레이키즈) '특
+   S-Class'", `_withoutOtherAlphabetName`); "Persona 5" isn't "Persona 5 Strikers OST"
+   (`SoundtrackWorks.longerThan` — `local-library.md`). "4:00 AM" / "4:00A.M." needed nothing:
+   the normalized keys differ in both programs, `_spacelessKey` meets them once the artist is
+   known. Compared over the whole catalog besides (each song as "Artist - Title", "Title -
+   Artist", a Topic upload, stored names): no right match lost.
+   Batch 7 (276 → 282 of 297, false hits 1 → 0; batch 4 +1, batch 6 +1, the others unchanged; the
+   whole catalog compared as above): a match the phone remembered goes through the length check
+   too (`SongCatalog.matchedEarlier`: "Out Of Time", 346 s, had stayed the 56-minute album), in
+   imports, search results and opened links; "Dua Lipa & BLACKPINK - Kiss and Make Up" isn't
+   swapped (`_artistAfterTitle`: a credit of known artists before the dash stays; after it every
+   name must be known, or one of two words or more — "Martin Miller & Kirk Fletcher"); a credit
+   joined with "&" or a comma is never a channel's handle (`_looksLikeChannel`); "(guitar cover by
+   X)" (`_coverBy`: instruments only — "(Radiohead cover by X)" names the original); "Title -
+   Artist feat. …" on "ArtistTV" (`_namesTvChannel`), and "Two Words TV" is the known artist "Two
+   Words" (`withoutTvSuffix`; "EGO TV" stays); "Zegarek (Wojtek Szumański i MINT.)" on his channel
+   (`_titleByChannel`); "[Ultra Music]" on Ultra Records (`_withoutLabelBracket`), "odsłuch", "HD"
+   before a bracket; "`<artist> / <title>`" (`slashReading`: one side a known name of two words —
+   in matching on every channel, in the parse only on one that isn't a known artist's); "eΧ" with a
+   Greek letter (`normalizeForSearch`, the phone's own); "SHOW NAME [S2-E7] OST" after the title
+   (`_episodeNote`); an unclosed „; both names again in another alphabet after a junk bracket
+   (`_namesAfterJunk`); "florencemachine" for "Florence + the Machine" (`_joinerlessNameKey`, ten
+   letters or more).
+   Batch 8 (2026-12-26; 439 → 469 of 490, wrong 3 → 1, new-but-hit 5 → 2; batches 3-7 no worse):
+   an episode in a soundtrack's pipes ("… Soundtrack | S01E01 | The Walker | FITZ AND THE
+   TANTRUMS |", "| S02E04&08 I Can Change by Ezra Furman" — `_songOfSoundtrackPipe`, which now
+   says itself which side is the artist); "`<title> by <artist>`" (`titleByKnownArtist`: a known
+   name of eight letters or more) only after a soundtrack's name, a listed work or "Ending
+   Theme |" — after another artist's name it is a cover; a year in music.db's own title is part
+   of it (`titleCoreKey(keepYear:)`, `titleCoreKeys` for the asked title: "Blue Monday" isn't
+   "Blue Monday 1988", "SKALINADA 1986" still is "Skalinada"); "outtakes" / "roughs" and
+   "[16BIT]" / "[8-bit]" are versions (`version_names.dart`); a cover's performer in a leading
+   bracket that starts the channel's name (`_bracketedPerformer`), after a pipe behind "`<title> -
+   <original>` (Cover)" (`_namesPerformerAfterCover`) or, for a row marked as that artist's cover,
+   in a leading bracket on any channel (`_byChannelsCover`), and "Title - Known Artist (Cover)"
+   never names the original; "||" is a pipe; one name of a joined credit again before the title;
+   "w/ Guest"; " AMV …" at the end; "[www.…]"; "(Full Album/Ep)"; a channel with the artist's
+   name in two alphabets (`_otherAlphabetName`); a project in a bracket cut for its year names
+   only that project's song; a project's name with a combining mark ("e" + U+0328,
+   `project_names.dart`). A line-up's bracket ("Orkiestra 2019 (Nosowska, Igo)") stays in the
+   artist: music.db may credit the song to one of them.
+   Batch 9 (2026-12-26; 573 → 581 of 598, new-but-hit 2 → 0; batches 2-8 unchanged): "| Live at /
+   in / from …" is a version up to ten words, other pipe parts up to five (`_pipeVersionAsBracket`;
+   a live upload of a row not marked live is no longer named by it, only by its video id); a joined
+   credit whose first name has songs of its own in music.db, but not this one, isn't the other
+   name's song ("Robin Schulz & Wes - Alane" isn't Wes's; Nile Rodgers is only a guest there, so
+   "Nile Rodgers & CHIC" stays — `_byOneJoinedArtist`); a capital " X " joins artists only in
+   `_byEveryArtist`; after an episode, with no part following, "`<title> by <artist>`" takes a known
+   artist of any length; "(<performer> Cover)" on the performer's own channel is their marked cover,
+   whatever is before the dash (`_byChannelsCover`); "MV" before 『』; "Anderson Shelter  -Song" for
+   "The Anderson Shelter"; "High Quality" and "Remastered 10th Anniversary Edition" at the end, for
+   matching only. Left: "`<song> - Single Ver.`" (reading a release's name after the dash as junk
+   also took "Moonsong - Cave Story Remastered Soundtrack" for one) and "(Bonus track)" (says
+   nothing of a live take).
    Not done:
    "Performer - Song (Unknown Name Cover)" as the
    performer's unmarked row — a fan's "Metallica - One (Drum Cover)" or "(<fan's name> Cover)"

@@ -35,16 +35,19 @@ Future<SearchHit> hitForVideoLink(
 
   await catalog.ensureLoaded();
   final phoneMatched = youTube.songForVideo(videoId);
-  final known =
-      catalog.findByYouTubeId(videoId) ??
-      (phoneMatched == null ? null : catalog.byId(phoneMatched));
-  if (known != null) return hitOf(known);
+  final matched = phoneMatched == null ? null : catalog.byId(phoneMatched);
+  final known = catalog.findByYouTubeId(videoId) ?? matched;
+  // A whole album is kept only for a video as long ([SongCatalog.matchedEarlier]), read below.
+  if (known != null && (known != matched || !known.isFullAlbum)) {
+    return hitOf(known);
+  }
 
   final YouTubeVideo video;
   try {
     video = await search.video(videoId, settings);
   } on YouTubeSearchException catch (e) {
     debugPrint('Reading video $videoId failed: $e');
+    if (matched != null) return hitOf(matched);
     return SearchHit.youTubeOnly(
       title: 'Film z YouTube',
       artistLabel: 'YouTube',
@@ -117,10 +120,13 @@ SearchHit hitForSearchedVideo(
   required LocalLibrary library,
   required YouTubeLibrary youTube,
 }) {
-  final phoneMatched = youTube.songForVideo(video.id);
   final known =
       catalog.findByYouTubeId(video.id) ??
-      (phoneMatched == null ? null : catalog.byId(phoneMatched));
+      catalog.matchedEarlier(
+        youTube.songForVideo(video.id),
+        video.title,
+        video.duration,
+      );
   if (known != null) {
     return SearchHit.main(
       known,

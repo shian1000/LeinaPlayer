@@ -148,11 +148,15 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   alias as a whole name, a work of a non-single `albums` title ending in a soundtrack word with
   two words or more ("Rio OST" doesn't make "Rio" a film), or a name ending in one — and takes
   the one song of any artist titled so (`songs.title`, `title_latin` or `other_titles`) whose album or artists' names hold the work as whole
-  words; several or none: no match. `findByVideoTitle` tries it only after the channel
+  words; several or none: no match. A longer listed work isn't the shorter one ("Persona 5" /
+  "Persona 5 Strikers", "Tekken" / "Tekken 3" — `SoundtrackWorks.longerThan`), but "`<work>:
+  <subtitle>`" and "`<work> Remastered`" still are: uploads call those by the work alone.
+  MusicDatabase's `match_work()` doesn't make this difference yet. `findByVideoTitle` tries it only after the channel
   readings. Without the table only albums and endings make works.
 - `text_normalizer.dart` mirrors MusicDatabase's `normalize()`. Dart has no Unicode
   decomposition, so the accent table is generated from Python's `unicodedata`; regenerate rather
-  than hand-edit it.
+  than hand-edit it. One difference: Greek look-alikes in a Latin word ("eΧ dream") are read as
+  Latin (`_fixMixedScriptWords`), which MusicDatabase doesn't do yet.
 - `tag.db` holds only MusicDatabase's technical markers today ("album_checked", "spellchecked"),
   and the mood columns are empty — that's why neither is a search field.
 

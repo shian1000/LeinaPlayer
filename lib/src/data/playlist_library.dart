@@ -1274,11 +1274,12 @@ class PlaylistLibrary extends AccountSync {
   CatalogSong? matchSong(YouTubeVideo video) {
     final byVideo = _catalog.findByYouTubeId(video.id);
     if (byVideo != null) return byVideo;
-    final phoneMatched = _youTube.songForVideo(video.id);
-    if (phoneMatched != null) {
-      final song = _catalog.byId(phoneMatched);
-      if (song != null) return song;
-    }
+    final phoneMatched = _catalog.matchedEarlier(
+      _youTube.songForVideo(video.id),
+      video.title,
+      video.duration,
+    );
+    if (phoneMatched != null) return phoneMatched;
     final named = _catalog.findByVideoTitle(
       video.title,
       video.channel,

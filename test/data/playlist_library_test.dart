@@ -110,6 +110,30 @@ void main() {
     expect((tracks[3].artist, tracks[3].title), ('Nieznany', 'Utwór'));
   });
 
+  test('a whole album matched earlier isn\'t a short video\'s song', () async {
+    // "Out Of Time" by Hugo Kant, 346 s, remembered as the 56-minute album (2026-12-26).
+    final db = await databaseFactoryFfi.openDatabase(
+      (await sync.localFile('music.db')).path,
+    );
+    await db.execute('ALTER TABLE songs ADD COLUMN kind VARCHAR');
+    await db.insert('artists', {'id': 90, 'name': 'Hugo Kant'});
+    await db.insert('songs', {
+      'id': 900,
+      'title': 'Out of Time',
+      'artist_id': 90,
+      'kind': 'full_album',
+    });
+    await db.close();
+    await catalog.ensureLoaded();
+    final short = v('hk', 'Out Of Time', 'Hugo Kant - Topic', 346);
+    await youTube.saveMatch(900, short);
+    expect(playlists.matchSong(short), isNull);
+    expect(
+      playlists.matchSong(v('hk', 'Out Of Time', 'Hugo Kant', 3344))?.id,
+      900,
+    );
+  });
+
   test('an imported video is the song whose library file is as long and named '
       'like the video\'s own title', () async {
     await writeFilesDb(

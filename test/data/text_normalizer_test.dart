@@ -141,6 +141,10 @@ void main() {
       expect(normalizeForSearch('COVERКАВЕР'), 'coverкавер');
       expect(normalizeForSearch('Наq'), 'наq');
       expect(normalizeForSearch('ИΔΤVИ'), 'иδτvи');
+      // Myuji's "eΧ dream" with a Greek Chi (2026-12-26); Greek words and "Σ" stay.
+      expect(normalizeForSearch('eΧ dream'), 'ex dream');
+      expect(normalizeForSearch('CVLTVRΣ'), 'cvltvrσ');
+      expect(normalizeForSearch('ΤΟ x'), 'το x');
       // Words in one alphabet each stay: "Кино (Kino)".
       expect(normalizeForSearch('Кино (Kino)'), 'кино kino');
     },

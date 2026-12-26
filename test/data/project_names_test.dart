@@ -36,6 +36,11 @@ void main() {
       'Wolf Alice',
       'Boys',
     ));
+    // The mark apart from its letter.
+    expect(
+      read('Nosowska', 'Sobie i Wam (Me\u0328skie Granie 2018)')?.$1,
+      'Męskie Granie',
+    );
     expect(read('Nosowska', 'Sobie i Wam (Męskie Granie 2018)'), (
       'Męskie Granie',
       'Nosowska',
