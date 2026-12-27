@@ -4839,6 +4839,9 @@ void main() {
         (899, 'Toshio Masuda', null),
         (900, "Guns N' Roses", null),
         (901, 'The Black Keys', null),
+        (902, 'Boney M.', null),
+        (903, 'Chaka Khan', null),
+        (904, 'Big Brother & the Holding Company', null),
       ]) {
         await db.insert('artists', {
           'id': id,
@@ -4866,6 +4869,9 @@ void main() {
         (1008, 'Sadness and Sorrow', 898, {'covered_artist_id': 899}),
         (1009, 'Welcome to the Jungle', 900, <String, Object>{}),
         (1010, 'Everlasting Light', 901, <String, Object>{}),
+        (1011, 'Rasputin', 902, <String, Object>{}),
+        (1012, "Ain't Nobody", 903, <String, Object>{}),
+        (1013, 'Piece of My Heart', 904, <String, Object>{}),
       ]) {
         await db.insert('songs', {
           'id': id,
@@ -4896,6 +4902,14 @@ void main() {
       );
       expect(video('Wes - Alane'), 1003);
       expect(video('Nile Rodgers & CHIC - Good Times'), 1005);
+
+      // A remixer music.db doesn't know, not a band's other name for the credit.
+      expect(video('Majestic, Boney M. - Rasputin', 'Club Sounds'), isNull);
+      expect(video('Majestic x Boney M. - Rasputin', 'Majestic'), isNull);
+      expect(video('Boney M. - Rasputin'), 1011);
+      expect(video("Rufus and Chaka Khan - Ain't Nobody"), 1012);
+      const band = 'Big Brother & The Holding Company, Janis Joplin';
+      expect(video('$band - Piece of My Heart', 'Janis Joplin'), 1013);
 
       expect(video('Coldplay X BTS - My Universe (Official Video)'), 1007);
       expect(video('Coldplay X Wes - My Universe'), isNull);

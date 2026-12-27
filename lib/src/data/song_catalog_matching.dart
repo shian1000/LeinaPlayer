@@ -1557,12 +1557,18 @@ mixin _SongMatching on ChangeNotifier {
       final song = found.single;
       // "Robin Schulz & Wes - Alane" (2026-12-26) is his own take, not Wes's song: the first
       // name has songs of its own and this isn't one. Nile Rodgers is only ever a guest.
+      // "Majestic, Boney M. - Rasputin" (2026-12-27) isn't Boney M.'s either: a name music.db
+      // doesn't know, before a comma or "x". Not before "&" or "and": "Rufus and Chaka Khan".
       final lead = normalizeForSearch(artistCreditParts(credit)!.first);
       if (!_creditsArtist(lead)(song) &&
-          _songs.any(
-            (s) =>
-                s._normalizedArtists.contains(lead) && _creditsOnly(s, [lead]),
-          )) {
+          (credit.contains(_commaOrX) &&
+                  artistNamed(lead) == null &&
+                  artistNamed(credit.split(_commaOrX).first) == null ||
+              _songs.any(
+                (s) =>
+                    s._normalizedArtists.contains(lead) &&
+                    _creditsOnly(s, [lead]),
+              ))) {
         return null;
       }
       if (namedEach(song, parts)) return song;
@@ -1578,6 +1584,8 @@ mixin _SongMatching on ChangeNotifier {
     }
     return null;
   }
+
+  static final _commaOrX = RegExp(r',\s+|\s+x\s+');
 
   /// Whether [artist] reads like a YouTube channel's handle rather than a performer's name: a
   /// digit, words glued in camel case ("KianLowes", "BlasphemousFilms"), "_" or "." inside, one

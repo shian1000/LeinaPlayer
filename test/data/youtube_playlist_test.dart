@@ -2982,4 +2982,75 @@ void main() {
       expect(p('Someone Else  -Do It Again', 'Fan').artist, 'Fan');
     });
   });
+
+  group('old playlists of 2026-12-27, batch 10', () {
+    String? artistNamed(String name) =>
+        const {'sobel': 'Sobel', 'sanah': 'sanah'}[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('the first dash splits, whichever kind it is', () {
+      const issues = 'Issues (Acoustic) - Live on V Hits Australia';
+      expect(p('Julia Michaels – $issues', 'Julia Michaels'), (
+        artist: 'Julia Michaels',
+        title: issues,
+      ));
+      expect(p('#7 – Praca domowa - Sobel', 'x'), (
+        artist: 'Sobel',
+        title: '#7 – Praca domowa',
+      ));
+      expect(p('A _ B - Song', 'x'), (artist: 'A _ B', title: 'Song'));
+    });
+
+    test('a known artist in small letters before a title in quotes', () {
+      expect(p('Sobel & sanah "Cześć, jak się masz?"', 'Sobel'), (
+        artist: 'Sobel & sanah',
+        title: 'Cześć, jak się masz?',
+      ));
+      expect(p('Sobel & someone "Cześć"', 'Fan').artist, 'Sobel');
+      expect(p('Ballad of "Mack the Knife"', 'Fan').artist, 'Fan');
+    });
+
+    test('a track number without its dot, told by the zero', () {
+      expect(p('01 Czajnik', 'Marcin Racki').title, 'Czajnik');
+      for (final title in [
+        '007',
+        '99 Luftballons',
+        '1979',
+        '10 Songs',
+        '07 zgłoś się',
+      ]) {
+        expect(p(title, 'x').title, title);
+      }
+      expect(p('03 Song', 'Someone - Topic').title, '03 Song');
+      expect(
+        p('04 Limited Sazabys - monolith', 'x').artist,
+        '04 Limited Sazabys',
+      );
+    });
+
+    test('a channel\'s handle as an artist of the credit', () {
+      expect(p('@VIZEofficial  x Alan Walker – Space Melody', 'Alan Walker'), (
+        artist: 'VIZE x Alan Walker',
+        title: 'Space Melody',
+      ));
+      expect(p('@SPAMSODA', 'Cream Soda').title, '@SPAMSODA');
+    });
+
+    test('"Incl. Lyrics", "Video Song" and a lost "- YouTube" at the end', () {
+      expect(
+        p("Gigi D'Agostino - L'Amour Toujours Incl. Lyrics", 'x').title,
+        "L'Amour Toujours",
+      );
+      expect(
+        p('Neeve Nanna Video Song | Dance Raja Dance', 'x').title,
+        'Neeve Nanna',
+      );
+      expect(p('Video Song', 'x').title, 'Video Song');
+      expect(
+        p('Fairy Tail Rising Ost   Extended   YouTube', 'x').title,
+        'Fairy Tail Rising Ost Extended',
+      );
+    });
+  });
 }

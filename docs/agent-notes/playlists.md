@@ -480,6 +480,20 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    matching only. Left: "`<song> - Single Ver.`" (reading a release's name after the dash as junk
    also took "Moonsong - Cave Story Remastered Soundtrack" for one) and "(Bonus track)" (says
    nothing of a live take).
+   Batch 10 (2026-12-27; 745 → 746 of 805, new-but-hit 2 → 1; batches 2-9 unchanged): a joined
+   credit whose first name music.db doesn't know at all, before a comma or "x", isn't the other
+   name's song either ("Majestic, Boney M. - Rasputin" is a remixer's take —
+   `_byOneJoinedArtist`); before "&" / "and" it stays ("Rufus and Chaka Khan",
+   "Mateusz Ziółko & Sound’n’Grace" are right matches). The first " - " / " – " / " — " splits,
+   whichever it is, unless what follows " - " is a known artist and what precedes the first dash
+   isn't ("#1 – WIELKOMIEJSKA BEZSENNOŚĆ - Taco Hemingway"), and " _ " only without any
+   (`_splitSpaced`);
+   'Sobel & sanah "…"' when music.db knows every name of the credit (`_splitQuoted`); "01 Czajnik"
+   loses the number (`_zeroTrackNumber`: the leading zero and a capital after it, never on a Topic
+   channel); "@VIZEofficial x …" before the dash is VIZE (`_creditedHandle`); "Incl. Lyrics",
+   "Video Song" and "   YouTube" at the end (`_uploadNote`). Left: a bracket with the album or a
+   series ("[Drugie Dno]") and "Final Boss song (<artist> - <title>)" (nothing says they aren't
+   part of the title), a channel's misspelled name ("NathanEvanss").
    Not done:
    "Performer - Song (Unknown Name Cover)" as the
    performer's unmarked row — a fan's "Metallica - One (Drum Cover)" or "(<fan's name> Cover)"

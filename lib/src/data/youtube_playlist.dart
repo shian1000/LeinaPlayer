@@ -476,6 +476,7 @@ _readYouTubeTrack(
     song = right;
     fromTitle = true;
   } else {
+    title = title.replaceFirst(_zeroTrackNumber, '');
     title = _withoutSubtitlePart(title) ?? title;
     title = _withoutTrailingLyricsWords(title) ?? title;
     title = _withoutLeadingWork(title, artistNamed) ?? title;
@@ -484,7 +485,7 @@ _readYouTubeTrack(
     final quoted = _splitQuoted(title, artistNamed);
     final dashed = quoted == null
         ? _withoutCompilation(
-            _splitSpaced(title) ?? _splitGlued(title),
+            _splitSpaced(title, artistNamed) ?? _splitGlued(title),
             artistNamed,
           )
         : null;
@@ -713,6 +714,12 @@ final _artistJoiner = RegExp(
 final _doubledBracket = RegExp(r'\(\(([^()]*)\)\)');
 // "18.White House Records & Fisz -- …": a compilation's track number.
 final _trackNumber = RegExp(r'^\s*\d{1,3}\.\s*(?=\p{L})', unicode: true);
+// "01 Czajnik" (2026-12-27): one without the dot, told by its zero — "99 Luftballons" and "007"
+// stay, as do the band 04 Limited Sazabys and the series "07 zgłoś się".
+final _zeroTrackNumber = RegExp(
+  r'^(?!04 Limited|07 [Zz]głoś)0[1-9]\s+(?=\p{Lu})',
+  unicode: true,
+);
 // "┃Cover by Raon Lee", "(Cover by X)", "- cover by X" at the end: who performs it. After a
 // separator or in a bracket also "(guitar cover by X)" (2026-12-26) — "Air Guitar cover by X"
 // keeps its title.
@@ -850,11 +857,13 @@ final _starredQuality = RegExp(
   caseSensitive: false,
 );
 // An uploader's note at a title's end: "Losing Time / Grande Finale + Lyrics", "(+podkład)", the
-// pitch it was retuned to ("Bezpowrotnie 432 Hz"), "ORIGINAL VERSION", a browser tab's
-// "- YouTube", the file's codec with all after it ("- 1961 - H264 - Bibloteka").
+// pitch it was retuned to ("Bezpowrotnie 432 Hz"), "ORIGINAL VERSION", "Incl. Lyrics", an Indian
+// label's "Video Song", a browser tab's "- YouTube" (or with its dash lost to spaces), the
+// file's codec with all after it ("- 1961 - H264 - Bibloteka").
 final _uploadNote = RegExp(
   r'(?:\s*[(\[]?\+\s*(?:lyrics?|tekst(?:em)?|podkład(?:em)?)\.?[)\]]?|(?<=\S)\s+432\s*hz'
-  r'|(?<=\S)\s+ori?ginal\s+version|(?<=\S)\s+[-–—]\s+youtube'
+  r'|(?<=\S)\s+ori?ginal\s+version|(?<=\S)(?:\s+[-–—]\s+|\s{3,})youtube'
+  r'|(?<=\S)\s+incl(?:\.|uding)?\s+lyrics|(?<=\S)\s+(?:full\s+)?video\s+song'
   r'|(?<=\S)(?:\s+[-–—]\s+(?:19|20)\d{2})?\s+[-–—]\s+[hx]\.?26[45]\b.*)\s*$',
   caseSensitive: false,
 );
@@ -879,6 +888,12 @@ final _handleMark = RegExp(
   caseSensitive: false,
   unicode: true,
 );
+// "@VIZEofficial  x Alan Walker – Space Melody" (2026-12-27): a channel's handle as a name of
+// the credit before the dash; "@SPAMSODA" alone is a title.
+final _creditedHandle = RegExp(
+  r'(?<=^|\s[x&+]\s+|,\s+)@([\p{L}\p{N}_.]+)(?=.*\s[-–—]\s)',
+  unicode: true,
+);
 // "Czerwone Gitary   Anna Maria   YouTube": the dashes a re-upload's file name lost; read as
 // such only after an artist music.db knows.
 final _lostDash = RegExp(r'(?<=[^\s\-–—|:/])\s{3,}(?=[^\s\-–—|:/])');
@@ -892,6 +907,7 @@ String _withoutUploadJunk(String title) => _orIfEmpty(
   title
       .replaceAll(_starredQuality, ' ')
       .replaceAll(_handleMark, '')
+      .replaceAllMapped(_creditedHandle, (m) => _cleanChannel(m.group(1)!))
       .replaceAll(_qualityBeforeBracket, '')
       .replaceFirst(_uploadNote, '')
       .replaceFirst(_episodeNote, '')
@@ -2664,13 +2680,28 @@ String _stripJunkTail(String title, [String artist = '']) {
   }
 }
 
-(String, String)? _splitSpaced(String title) {
-  // "John Park(존박) _ Falling MV" (1theK, playlist of 2026-12-18): a spaced underscore too.
-  for (final separator in [' - ', ' – ', ' — ', ' _ ']) {
-    final at = _outsideBrackets(title, separator);
+(String, String)? _splitSpaced(
+  String title, [
+  String? Function(String name)? artistNamed,
+]) {
+  int at(String separator) => _outsideBrackets(title, separator);
+  final hyphen = at(' - ');
+  // The first dash of any kind: "Julia Michaels – Issues (Acoustic) - Live on V Hits Australia"
+  // (2026-12-27).
+  final dashes = [hyphen, at(' – '), at(' — ')].where((at) => at > 0).toList()
+    ..sort();
+  // "#1 – WIELKOMIEJSKA BEZSENNOŚĆ - Taco Hemingway": the title's own dash, then an artist
+  // music.db knows.
+  final titleFirst =
+      hyphen > 0 &&
+      artistNamed?.call(title.substring(hyphen + 3).trim()) != null &&
+      artistNamed!(title.substring(0, dashes.first).trim()) == null;
+  // "John Park(존박) _ Falling MV" (1theK, playlist of 2026-12-18): without a dash, a spaced
+  // underscore too.
+  for (final at in [if (titleFirst) hyphen, ...dashes, at(' _ ')]) {
     if (at > 0) {
       final artist = title.substring(0, at).trim();
-      final song = title.substring(at + separator.length).trim();
+      final song = title.substring(at + 3).trim();
       if (artist.isNotEmpty && song.isNotEmpty) return (artist, song);
     }
   }
@@ -2755,8 +2786,8 @@ String _featSpelled(String artist) {
 
 /// A title in quotes beside its artist: '"Title" - Artist[ - album]', or 'Artist "Title"'
 /// followed by nothing, brackets or " - junk" — the name before it looking like one (one to
-/// five words, none starting with a small letter: 'Ballad of "Mack the Knife"' isn't);
-/// `null` otherwise.
+/// five words, none starting with a small letter: 'Ballad of "Mack the Knife"' isn't, but
+/// 'Sobel & sanah "…"' is when music.db knows each name); `null` otherwise.
 (String, String)? _splitQuoted(
   String title, [
   String? Function(String name)? artistNamed,
@@ -2784,6 +2815,11 @@ String _featSpelled(String artist) {
   var artist = m.group(1)!.trim();
   final song = m.group(2)!.trim();
   final rest = m.group(3)!.replaceAll(_anyBracket, ' ').trim();
+  bool known(String credit) =>
+      artistNamed != null &&
+      (artistNamed(credit) != null ||
+          (artistCreditParts(credit)?.every((p) => artistNamed(p) != null) ??
+              false));
   // 'GTA 4 "The Journey" - Tangerine Dream - Remote Viewing': a game's radio station named in
   // quotes, then "Artist - Title" with an artist music.db knows (playlist "ффф (2020-02)").
   if (artistNamed != null && RegExp(r'^[-–—]\s').hasMatch(m.group(3)!.trim())) {
@@ -2796,11 +2832,9 @@ String _featSpelled(String artist) {
     // quotes are part of a joined credit of artists music.db knows (the folklore ensemble "FA
     // Koprivnica"), the song comes after the dash.
     final credit = '$artist $song';
-    final parts = artistCreditParts(credit);
     if (after.isNotEmpty &&
         normalizeForSearch(after.replaceAll(_junkOnlyWords, ' ')).isNotEmpty &&
-        (artistNamed(credit) != null ||
-            (parts != null && parts.every((p) => artistNamed(p) != null)))) {
+        known(credit)) {
       return (credit, after);
     }
   }
@@ -2811,7 +2845,10 @@ String _featSpelled(String artist) {
   final soundtrack = _soundtrackAfter.hasMatch(rest);
   if (song.isEmpty ||
       mainWords > 5 ||
-      words.any((w) => _lowercaseStart.hasMatch(w) && !_featWord.hasMatch(w)) ||
+      (words.any(
+            (w) => _lowercaseStart.hasMatch(w) && !_featWord.hasMatch(w),
+          ) &&
+          !known(withoutFeatCredits(artist) ?? artist)) ||
       (rest.isNotEmpty && !soundtrack && !RegExp(r'^[-–—]\s').hasMatch(rest))) {
     return null;
   }
