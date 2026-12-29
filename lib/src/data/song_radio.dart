@@ -469,6 +469,10 @@ class RadioInputs {
 ///
 /// [seedsAreCandidates] (an artist's radio, whose seeds are that artist's songs): the seeds
 /// are ranked like any song rather than put first, each compared with the other seeds.
+///
+/// With `weights.spreadArtists` the songs picked are put in an order where no two in a row share
+/// an artist, as far as there's another song to put between them ([after]: the song played just
+/// before these, when no seed goes first).
 List<int> radioIds(
   RadioFeatures features,
   List<int> seedIds, {
@@ -478,6 +482,7 @@ List<int> radioIds(
   bool seedsAreCandidates = false,
   int? size,
   int? randomSeed,
+  int? after,
 }) {
   final radio = _Radio(features, (inputs ?? RadioInputs()).withTaste(features));
   final seeds = [
@@ -522,14 +527,13 @@ List<int> radioIds(
   final perArtist = <int, int>{};
   final perAlbum = <int, int>{};
   final families = <int>{};
-  final picked = <int>[
-    if (withSeeds && !seedsAreCandidates) ...[
-      for (final s in seeds) features.ids[s.i],
-    ],
+  final first = [
+    if (withSeeds && !seedsAreCandidates)
+      for (final s in seeds) s.i,
   ];
-  var added = 0;
+  final picked = <int>[];
   for (final (:i, rank: _) in ranked) {
-    if (added >= limit) break;
+    if (picked.length >= limit) break;
     // A version family is taken only by a song that gets in: one left out for its artist or
     // album mustn't keep out another artist's version.
     if (families.contains(features.family[i])) continue;
@@ -547,10 +551,49 @@ List<int> radioIds(
     if (album != RadioFeatures.none) {
       perAlbum.update(album, (n) => n + 1, ifAbsent: () => 1);
     }
-    picked.add(features.ids[i]);
-    added++;
+    picked.add(i);
   }
-  return picked;
+  final ordered = weights.spreadArtists
+      ? _spreadArtists(
+          features,
+          picked,
+          after: first.lastOrNull ?? radio.indexOf[after],
+        )
+      : picked;
+  return [for (final i in first.followedBy(ordered)) features.ids[i]];
+}
+
+/// [songs] (indexes in [features], the best first) in their order, but for a song sharing an
+/// artist with the one before it ([after] for the first): the next best takes its place. An
+/// artist with so many songs left that they'd end up side by side goes first.
+List<int> _spreadArtists(
+  RadioFeatures features,
+  List<int> songs, {
+  int? after,
+}) {
+  final left = [...songs];
+  final counts = <int, int>{};
+  for (final i in left) {
+    for (final artist in features.artistsAt(i)) {
+      counts.update(artist, (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
+  var before = after == null ? const <int>{} : {...features.artistsAt(after)};
+  final spread = <int>[];
+  while (left.isNotEmpty) {
+    bool apart(int i) => !features.artistsAt(i).any(before.contains);
+    bool crowded(int i) =>
+        features.artistsAt(i).any((a) => counts[a]! * 2 > left.length);
+    var at = left.indexWhere((i) => apart(i) && crowded(i));
+    if (at < 0) at = left.indexWhere(apart);
+    final next = left.removeAt(at < 0 ? 0 : at);
+    for (final artist in features.artistsAt(next)) {
+      counts[artist] = counts[artist]! - 1;
+    }
+    before = {...features.artistsAt(next)};
+    spread.add(next);
+  }
+  return spread;
 }
 
 /// An artist's radio: songs like [artist] (a name as in a song's artists, any spelling
@@ -641,6 +684,7 @@ List<CatalogSong> songRadio(
       chance: base.chance,
       minPoints: base.minPoints,
       perArtist: perArtist ?? base.perArtist,
+      spreadArtists: base.spreadArtists,
       perAlbum: base.perAlbum,
       length: size ?? base.length,
     ),

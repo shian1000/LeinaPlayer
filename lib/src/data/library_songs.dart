@@ -78,15 +78,30 @@ class LibrarySongs {
         normalizeForSearch('${hit.artistLabel}|${hit.title}'),
       )) {
         others.add((
-          normalizeForSearch(
-            '${hit.title} ${hit.artistLabel} ${hit.album ?? ''}',
-          ),
+          searchableText('${hit.title} ${hit.artistLabel} ${hit.album ?? ''}'),
           hit,
         ));
       }
     }
     return LibrarySongs._(ids, others);
   }
+
+  // Phone files MusicDatabase doesn't have are all in the library.
+  bool _holds(SearchHit hit) => switch (hit.mainSong) {
+    final song? => _ids.contains(song.id),
+    null => hit.phoneFiles.isNotEmpty,
+  };
+
+  /// The albums [query] finds ([searchAlbums]) with at least one song in the library; whole,
+  /// as the album page opens them.
+  List<FoundAlbum> searchLibraryAlbums(
+    String query,
+    SongCatalog catalog,
+    LocalLibrary library,
+  ) => [
+    for (final album in searchAlbums(query, catalog, library))
+      if (album.songs.any(_holds)) album,
+  ];
 
   /// The library's songs [query] finds: music.db's as song search finds them (the fields
   /// chosen in "Szukaj w"), the others by title, artist and album; best title matches first.
@@ -99,17 +114,12 @@ class LibrarySongs {
     final normalizedQuery = normalizeForSearch(query);
     if (normalizedQuery.isEmpty) return const [];
     final words = normalizedQuery.split(' ');
-    // Phone files MusicDatabase doesn't have are all in the library.
-    bool inLibrary(SearchHit hit) => switch (hit.mainSong) {
-      final song? => _ids.contains(song.id),
-      null => hit.phoneFiles.isNotEmpty,
-    };
     final found = searchEverywhere(
       query,
       catalog,
       library,
       youTube: youTube,
-    ).where(inLibrary).toList();
+    ).where(_holds).toList();
     final shown = {
       for (final hit in found)
         normalizeForSearch('${hit.artistLabel}|${hit.title}'),

@@ -981,7 +981,7 @@
   "featureInfosSongRadioTitle": "Radio utworu",
   "featureInfosSongRadioWhat": "Lista utworów podobnych do wybranego, grana jak radio.",
   "featureInfosSongRadioWhy": "Gdy chcesz posłuchać więcej w podobnym klimacie, bez układania playlisty.",
-  "featureInfosSongRadioHow": "Telefon wybiera z bazy utworów najbardziej podobnych do wybranego (domyślnie 50) i liczy im punkty: wspólny wykonawca, gatunki (także pokrewne, np. „indie pop” i „pop”), nastroje, język, kraj, dekada i bliskie lata, ten sam album, cover i jego oryginał, ten sam film, gra lub anime oraz Twoje playlisty i nastroje, w których te utwory (albo ich wykonawcy) bywają razem. Statystyki słuchania lekko przechylają wynik — często pomijane utwory trochę w dół, polubione i często słuchane trochę w górę — a odrobina przypadku miesza kolejność. Jeden wykonawca zajmuje domyślnie najwyżej 8 miejsc, jeden album 4, a z kilku wersji tego samego utworu (live, remiks…) trafia tylko jedna. Całe albumy i ukryte utwory są pomijane. Wagi, próg wejścia, limity na wykonawcę i album, długość radia i „Radio bez końca” (gdy kolejka radia się kończy, dochodzą utwory podobne do ostatnio słuchanych) ustawisz w Ustawienia › Radio i Odkrywaj. MusicDatabase nie ma własnego radia, więc to przybliżenie liczone w tle na telefonie; dla tego samego utworu i tych samych ustawień radio jest takie samo.",
+  "featureInfosSongRadioHow": "Telefon wybiera z bazy utworów najbardziej podobnych do wybranego (domyślnie 50) i liczy im punkty: wspólny wykonawca, gatunki (także pokrewne, np. „indie pop” i „pop”), nastroje, język, kraj, dekada i bliskie lata, ten sam album, cover i jego oryginał, ten sam film, gra lub anime oraz Twoje playlisty i nastroje, w których te utwory (albo ich wykonawcy) bywają razem. Statystyki słuchania lekko przechylają wynik — często pomijane utwory trochę w dół, polubione i często słuchane trochę w górę — a odrobina przypadku miesza kolejność. Jeden wykonawca zajmuje domyślnie najwyżej 4 miejsca, jeden album 4, a z kilku wersji tego samego utworu (live, remiks…) trafia tylko jedna. Utwory tego samego wykonawcy są rozdzielane innymi, dopóki jest czym (można to wyłączyć). Całe albumy i ukryte utwory są pomijane. Wagi, próg wejścia, limity na wykonawcę i album, długość radia i „Radio bez końca” (gdy kolejka radia się kończy, dochodzą utwory podobne do ostatnio słuchanych) ustawisz w Ustawienia › Radio i Odkrywaj. MusicDatabase nie ma własnego radia, więc to przybliżenie liczone w tle na telefonie; dla tego samego utworu i tych samych ustawień radio jest takie samo.",
   "featureInfosActionPrivacy": "Prywatność i połączenia",
   "featureInfosActionAccount": "Konto",
   "featureInfosActionSignOutGoogle": "Wyloguj z Google",
@@ -1058,6 +1058,14 @@
   "homeScreenRecForgotten": "Zapomniane",
   "@homeScreenRecForgotten": {
     "description": "Home row: songs played often before but not for 60 days"
+  },
+  "homeScreenRecForgottenNote": "Słuchane co najmniej 2 razy, ale nie w ostatnich {days} dniach",
+  "@homeScreenRecForgottenNote": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
   },
   "homeScreenLibRecent": "Ostatnio odtwarzane",
   "homeScreenLibLiked": "Polubione utwory",
@@ -1973,6 +1981,7 @@
   "queueFilterClear": "Wyczyść",
   "queueFilterLiked": "Polubione",
   "queueFilterOffline": "Dostępne offline",
+  "queueFilterNowPlayingNote": "Oznaczone: pasuje do utworu, który teraz gra",
   "queueFilterYears": "Lata",
   "queueFilterGenres": "Gatunek",
   "queueFilterLanguages": "Język",
@@ -3351,7 +3360,7 @@
   "searchFieldsSheetSearchPlaylists": "Wyszukuj playlisty",
   "searchFieldsSheetSearchPlaylistsHelp": "W Bibliotece, a przyciskiem wyszukiwania także na YouTube i Spotify",
   "searchFieldsSheetSearchAlbums": "Wyszukuj albumy",
-  "searchFieldsSheetSearchAlbumsHelp": "Albumy, których nazwa pasuje do wpisanych słów",
+  "searchFieldsSheetSearchAlbumsHelp": "Albumy, których nazwa lub wykonawca pasuje do wpisanych słów",
   "searchScreenTitle": "Wyszukaj",
   "@searchScreenTitle": {
     "description": "The Search tab"
@@ -5255,6 +5264,8 @@
   "recommendationSettingsSectionRadio": "Radio utworu",
   "recommendationSettingsEndless": "Radio bez końca",
   "recommendationSettingsEndlessSubtitle": "Gdy kolejka radia dobiega końca, dochodzą utwory podobne do ostatnio słuchanych",
+  "recommendationSettingsSpreadArtists": "Bez dwóch utworów wykonawcy pod rząd",
+  "recommendationSettingsSpreadArtistsSubtitle": "Radio rozdziela utwory tego samego wykonawcy innymi, dopóki jest czym",
   "recommendationSettingsRadioNote": "Każde podobieństwo do utworu, od którego jest radio, daje utworowi tyle punktów, ile wynosi jego waga. Do radia trafiają utwory, które zbiorą co najmniej tyle punktów, ile wynosi „Próg wejścia do radia”, najwyżej ocenione pierwsze.",
   "recommendationSettingsArtist": "Wspólny wykonawca",
   "recommendationSettingsGenres": "Gatunki",
@@ -5358,7 +5369,7 @@
     }
   },
   "recommendationSettingsReset": "Przywróć domyślne",
-  "recommendationSettingsResetRadio": "Wszystkie ustawienia radia wrócą do domyślnych, a radio bez końca zostanie wyłączone.",
+  "recommendationSettingsResetRadio": "Wszystkie ustawienia radia wrócą do domyślnych, radio bez końca zostanie wyłączone, a rozdzielanie utworów wykonawcy włączone.",
   "recommendationSettingsResetDiscover": "Wszystkie ustawienia Odkrywaj wrócą do domyślnych.",
   "recommendationSettingsResetConfirm": "Przywróć",
   "artistScreenTopSongs": "Najczęściej słuchane przez Ciebie",

@@ -10,6 +10,7 @@ import '../data/playlist_library.dart';
 import '../data/saved_songs.dart';
 import '../data/smart_playlists.dart';
 import '../data/song_catalog.dart';
+import '../data/source_settings.dart';
 import '../data/text_normalizer.dart';
 import '../data/combined_search.dart';
 import '../data/youtube_library.dart';
@@ -21,6 +22,7 @@ import '../theme.dart';
 import '../widgets/collection_cover.dart';
 import '../widgets/common.dart';
 import '../widgets/folder_sheet.dart';
+import '../widgets/found_album_row.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/mood_sheet.dart';
 import '../widgets/playlist_picker.dart';
@@ -32,6 +34,7 @@ import 'mood_screen.dart';
 import 'playlist_screen.dart';
 import 'saved_queues_screen.dart';
 import 'saved_songs_screen.dart';
+import 'search_fields_sheet.dart';
 import 'smart_playlist_screen.dart';
 import '../widgets/themed_icon.dart';
 
@@ -96,6 +99,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String? _forced;
   int _generation = 0;
   List<SearchHit>? _songHits;
+  List<FoundAlbum> _albumHits = const [];
+
+  /// "Całe albumy": only the songs that are a whole album in one recording.
+  bool _onlyFullAlbums = false;
   Future<LibrarySongs>? _librarySongs;
   late SongCatalog _catalog;
   late LocalLibrary _local;
@@ -104,6 +111,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   MoodLibrary? _moods;
   LikedSongs? _liked;
   Downloads? _downloads;
+  bool _searchesAlbums = true;
 
   @override
   void didChangeDependencies() {
@@ -118,6 +126,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _playlists = PlaylistLibraryScope.maybeOf(context);
     _moods = MoodLibraryScope.maybeOf(context);
     _liked = LikedSongsScope.maybeOf(context);
+    _searchesAlbums = SourceSettingsScope.of(context).albumSearch;
     _downloads = context
         .getInheritedWidgetOfExactType<DownloadsScope>()
         ?.notifier;
@@ -149,7 +158,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final query = _search.text.trim();
     final generation = ++_generation;
     if (query.isEmpty || _missing > 0) {
-      if (_songHits != null) setState(() => _songHits = null);
+      if (_songHits != null) {
+        setState(() {
+          _songHits = null;
+          _albumHits = const [];
+        });
+      }
       return;
     }
     try {
@@ -163,9 +177,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
         downloads: _downloads,
       ));
       if (!mounted || generation != _generation) return;
-      setState(
-        () => _songHits = songs.search(query, _catalog, _local, _youTube),
-      );
+      final hits = songs.search(query, _catalog, _local, _youTube);
+      var albums = const <FoundAlbum>[];
+      if (_searchesAlbums) {
+        // A frame drawn between the two searches, as in song search.
+        await Future<void>(() {});
+        if (!mounted || generation != _generation) return;
+        albums = songs.searchLibraryAlbums(query, _catalog, _local);
+      }
+      setState(() {
+        _songHits = hits;
+        _albumHits = albums;
+      });
     } catch (e) {
       _librarySongs = null;
       debugPrint('Searching Biblioteka\'s songs failed: $e');
@@ -198,6 +221,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   _librarySongs = null;
                   _forced = null;
                   _songHits = null;
+                  _albumHits = const [];
+                  _onlyFullAlbums = false;
                   _pending?.cancel();
                   _generation++;
                 }),
@@ -219,6 +244,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 decoration: InputDecoration(
                   hintText: l10n.libraryScreenSearchHint,
                   prefixIcon: const ThemedIcon(Icons.search),
+                  suffixIcon: const SearchFieldsButton(),
                 ),
                 onChanged: (_) {
                   setState(() {});
@@ -236,6 +262,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     query: _search.text,
                     entries: entries,
                     songs: _songHits,
+                    albums: _albumHits,
+                    onlyFullAlbums: _onlyFullAlbums,
+                    onOnlyFullAlbums: (value) =>
+                        setState(() => _onlyFullAlbums = value),
                     missing: _missing,
                   )
                 : ListView(
@@ -413,12 +443,16 @@ class _CategoryRow extends StatelessWidget {
 }
 
 /// Biblioteka's playlists, moods and folders (also those inside folders) whose name holds
-/// every word typed, its dynamic playlists and saved queues, then its songs ([LibrarySongs]).
+/// every word typed, its dynamic playlists and saved queues, then its albums and songs
+/// ([LibrarySongs]).
 class _SearchResults extends StatelessWidget {
   const _SearchResults({
     required this.query,
     required this.entries,
     required this.songs,
+    required this.albums,
+    required this.onlyFullAlbums,
+    required this.onOnlyFullAlbums,
     required this.missing,
   });
 
@@ -427,6 +461,9 @@ class _SearchResults extends StatelessWidget {
 
   /// `null` until searched (or while [missing] characters).
   final List<SearchHit>? songs;
+  final List<FoundAlbum> albums;
+  final bool onlyFullAlbums;
+  final ValueChanged<bool> onOnlyFullAlbums;
   final int missing;
 
   @override
@@ -435,8 +472,8 @@ class _SearchResults extends StatelessWidget {
       ..removeWhere((w) => w.isEmpty);
     if (words.isEmpty) return const SizedBox.shrink();
     bool matches(String name) {
-      final normalized = normalizeForSearch(name);
-      return words.every(normalized.contains);
+      final text = searchableText(name);
+      return words.every(text.contains);
     }
 
     final found = [
@@ -458,7 +495,31 @@ class _SearchResults extends StatelessWidget {
           in SavedQueuesScope.maybeOf(context)?.saved ?? const <SavedQueue>[])
         if (matches(q.title)) q,
     ];
-    final songs = this.songs ?? const <SearchHit>[];
+    final allSongs = this.songs ?? const <SearchHit>[];
+    final fullAlbums = [
+      for (final hit in allSongs)
+        if (hit.isFullAlbum) hit,
+    ];
+    final songs = onlyFullAlbums && fullAlbums.isNotEmpty
+        ? fullAlbums
+        : allSongs;
+    Widget label(String text, {Widget? trailing}) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: context.palette.textSecondary,
+                fontSize: AppFontSize.small,
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
     Widget note(String text) => Padding(
       padding: const EdgeInsets.all(32),
       child: Text(
@@ -467,7 +528,11 @@ class _SearchResults extends StatelessWidget {
         style: TextStyle(color: context.palette.textSecondary),
       ),
     );
-    if (found.isEmpty && smart.isEmpty && queues.isEmpty && songs.isEmpty) {
+    if (found.isEmpty &&
+        smart.isEmpty &&
+        queues.isEmpty &&
+        albums.isEmpty &&
+        songs.isEmpty) {
       if (missing > 0) return note(l10n.songSearchScreenTypeMoreDetails);
       if (this.songs == null) return const SizedBox.shrink();
       return Padding(
@@ -486,16 +551,22 @@ class _SearchResults extends StatelessWidget {
           for (final entry in found) LibraryEntryTile(entry: entry),
           for (final p in smart) SmartPlaylistTile(playlist: p),
           for (final q in queues) SavedQueueTile(kept: q),
+          if (albums.isNotEmpty) ...[
+            label(l10n.songSearchScreenAlbums(albums.length)),
+            FoundAlbumRow(albums),
+          ],
           if (songs.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(
-                l10n.libraryScreenSearchSongs(songs.length),
-                style: TextStyle(
-                  color: context.palette.textSecondary,
-                  fontSize: AppFontSize.small,
-                ),
-              ),
+            label(
+              l10n.libraryScreenSearchSongs(songs.length),
+              trailing: fullAlbums.isEmpty
+                  ? null
+                  : PillChip(
+                      label: l10n.songSearchScreenFullAlbumsChip(
+                        fullAlbums.length,
+                      ),
+                      selected: onlyFullAlbums,
+                      onTap: () => onOnlyFullAlbums(!onlyFullAlbums),
+                    ),
             ),
           for (final hit in songs)
             SongTile(
@@ -544,7 +615,7 @@ class _ArtistsScreenState extends State<ArtistsScreen> {
       ..removeWhere((w) => w.isEmpty);
     final artists = [
       for (final name in counts.keys)
-        if (words.every(normalizeForSearch(name).contains)) name,
+        if (words.every(searchableText(name).contains)) name,
     ]..sort((a, b) => compareNames(a, b));
     return Scaffold(
       appBar: AppBar(title: Text(l10n.libraryScreenArtists)),

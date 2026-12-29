@@ -336,7 +336,24 @@ void main() {
     // A music.db song in the playlist.
     await type('małomia');
     await settle(tester, until: find.text('Utwory w Bibliotece: 1'));
-    expect(find.text('Małomiasteczkowy'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SongTile),
+        matching: find.text('Małomiasteczkowy'),
+      ),
+      findsOneWidget,
+    );
+    // Its album too, unless albums are switched off in "Szukaj w".
+    expect(find.text('Albumy: 1'), findsOneWidget);
+    await tester.tap(find.byTooltip('Filtry wyszukiwania'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => settings.setAlbumSearch(false));
+    await tester.tapAt(const Offset(400, 5));
+    await tester.pump(const Duration(milliseconds: 300));
+    await pumpUntil(tester, () => find.text('Albumy: 1').evaluate().isEmpty);
+    await tester.pumpAndSettle();
+    expect(find.text('Albumy: 1'), findsNothing);
+    expect(find.text('Utwory w Bibliotece: 1'), findsOneWidget);
     // A track music.db doesn't have.
     await type('utwór');
     await settle(tester, until: find.text('Utwór'));

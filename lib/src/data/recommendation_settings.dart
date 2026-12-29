@@ -48,7 +48,8 @@ class RadioWeights {
     this.statsTilt = 1,
     this.chance = 2,
     this.minPoints = 2,
-    this.perArtist = 8,
+    this.perArtist = 4,
+    this.spreadArtists = true,
     this.perAlbum = 4,
     this.length = 50,
   });
@@ -77,6 +78,9 @@ class RadioWeights {
   /// The points (before chance and the stats' tilt) a song needs to get into the radio.
   final double minPoints;
   final int perArtist;
+
+  /// Songs sharing an artist are kept apart while there's another to put between them.
+  final bool spreadArtists;
   final int perAlbum;
   final int length;
 }
@@ -259,7 +263,7 @@ class RecommendationSettings extends ChangeNotifier {
   );
   static const radioPerArtist = RecommendationCoefficient(
     'radio.per_artist',
-    defaultValue: 8,
+    defaultValue: 4,
     min: 1,
     max: 30,
     step: 1,
@@ -481,11 +485,13 @@ class RecommendationSettings extends ChangeNotifier {
   ];
 
   static const _endlessRadioKey = 'recommendations.radio.endless';
+  static const _spreadArtistsKey = 'recommendations.radio.spread_artists';
   static const _moodsMatchTasteKey =
       'recommendations.discover.moods_match_taste';
 
   final Map<RecommendationCoefficient, double> _values = {};
   bool _endlessRadio = false;
+  bool _spreadArtists = true;
   bool _moodsMatchTaste = true;
 
   /// Bumped on every change, for whatever keeps a result worked out from these values.
@@ -501,6 +507,9 @@ class RecommendationSettings extends ChangeNotifier {
   /// "Radio bez końca": a radio's queue gets more songs like the last ones heard as it nears its
   /// end; off, the radio is its list.
   bool get endlessRadio => _endlessRadio;
+
+  /// "Bez dwóch utworów wykonawcy pod rząd" ([RadioWeights.spreadArtists]).
+  bool get spreadArtists => _spreadArtists;
 
   /// "Nastroje dopasowane do gustu": Odkrywaj's mood tabs put the mood's songs closest to the
   /// taste first; off, they're shuffled.
@@ -521,6 +530,7 @@ class RecommendationSettings extends ChangeNotifier {
     chance: value(radioChance),
     minPoints: value(radioMinPoints),
     perArtist: value(radioPerArtist).round(),
+    spreadArtists: _spreadArtists,
     perAlbum: value(radioPerAlbum).round(),
     length: value(radioLength).round(),
   );
@@ -556,6 +566,7 @@ class RecommendationSettings extends ChangeNotifier {
       if (stored != null) _values[coefficient] = coefficient.clamp(stored);
     }
     _endlessRadio = prefs.getBool(_endlessRadioKey) ?? false;
+    _spreadArtists = prefs.getBool(_spreadArtistsKey) ?? true;
     _moodsMatchTaste = prefs.getBool(_moodsMatchTasteKey) ?? true;
     _changed();
   }
@@ -599,6 +610,15 @@ class RecommendationSettings extends ChangeNotifier {
     await (await SharedPreferences.getInstance()).setBool(_endlessRadioKey, on);
   }
 
+  Future<void> setSpreadArtists(bool on) async {
+    _spreadArtists = on;
+    _changed();
+    await (await SharedPreferences.getInstance()).setBool(
+      _spreadArtistsKey,
+      on,
+    );
+  }
+
   Future<void> setMoodsMatchTaste(bool on) async {
     _moodsMatchTaste = on;
     _changed();
@@ -608,18 +628,21 @@ class RecommendationSettings extends ChangeNotifier {
     );
   }
 
-  /// "Przywróć domyślne" of the radio's section (with "Radio bez końca" off again).
+  /// "Przywróć domyślne" of the radio's section (with "Radio bez końca" off and
+  /// "Bez dwóch utworów wykonawcy pod rząd" on again).
   Future<void> resetRadio() async {
     for (final coefficient in radio) {
       _values.remove(coefficient);
     }
     _endlessRadio = false;
+    _spreadArtists = true;
     _changed();
     final prefs = await SharedPreferences.getInstance();
     for (final coefficient in radio) {
       await prefs.remove(coefficient.key);
     }
     await prefs.remove(_endlessRadioKey);
+    await prefs.remove(_spreadArtistsKey);
   }
 
   /// "Przywróć domyślne" of Odkrywaj's section (with "Nastroje dopasowane do gustu" on again).

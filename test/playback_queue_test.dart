@@ -27,6 +27,7 @@ import 'package:music_database_app/src/screens/queue_screen.dart';
 import 'package:music_database_app/src/theme.dart';
 import 'package:music_database_app/src/widgets/queue_toast.dart';
 import 'package:music_database_app/src/widgets/queue_filter_sheet.dart';
+import 'package:music_database_app/src/widgets/common.dart';
 import 'package:music_database_app/src/widgets/song_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -1987,6 +1988,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('rock (2)'), findsOneWidget);
       expect(find.text('Bez gatunku (1)'), findsOneWidget);
+      // What the song playing (1991, rock) has: marked, and first in its section.
+      PillChip chip(String label) => tester.widget(
+        find.ancestor(of: find.text(label), matching: find.byType(PillChip)),
+      );
+      expect(
+        find.text('Oznaczone: pasuje do utworu, który teraz gra'),
+        findsOneWidget,
+      );
+      expect(chip('rock (2)').outlined, isTrue);
+      expect(chip('Lata 90. (1)').outlined, isTrue);
+      expect(chip('Lata 80. (1)').outlined, isFalse);
+      expect(
+        [
+          for (final chip in tester.widgetList<PillChip>(find.byType(PillChip)))
+            if (chip.label.startsWith('Lata')) chip.label,
+        ],
+        ['Lata 90. (1)', 'Lata 80. (1)'],
+      );
       await tester.tap(find.text('Lata 90. (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Zagra 1 z 3 następnych utworów'), findsOneWidget);

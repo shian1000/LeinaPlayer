@@ -51,7 +51,9 @@ void main() {
       _song(4, 'ABBA', year: 1976, language: 'English'),
       _song(5, 'Nirvana', year: 1991, language: 'English'),
     ];
-    final radio = songRadio(seed, songs).map((s) => s.id).toList();
+    final radio = _ids(
+      songRadio(seed, songs, weights: const RadioWeights(spreadArtists: false)),
+    );
     expect(radio.first, 1);
     expect(radio, containsAllInOrder([1, 2, 3]));
     expect(radio, isNot(contains(4)));
@@ -189,7 +191,7 @@ void main() {
       songRadio(albumSeed, [
         albumSeed,
         ...songs,
-      ], weights: const RadioWeights(perAlbum: 6)),
+      ], weights: const RadioWeights(perArtist: 8, perAlbum: 6)),
     );
     expect(fromAlbumOf6.where((id) => id >= 10), hasLength(6));
   });
@@ -320,7 +322,7 @@ void main() {
         _song(3, 'B', genre: 'jazz'),
         _song(4, 'C'),
       ];
-      const chanceless = RadioWeights(chance: 0);
+      const chanceless = RadioWeights(chance: 0, spreadArtists: false);
       expect(_ids(songRadio(seed, songs, weights: chanceless)), [1, 2, 3]);
       expect(
         _ids(
@@ -337,7 +339,11 @@ void main() {
           songRadio(
             seed,
             songs,
-            weights: const RadioWeights(chance: 0, minPoints: 0),
+            weights: const RadioWeights(
+              chance: 0,
+              minPoints: 0,
+              spreadArtists: false,
+            ),
           ),
         ),
         [1, 2, 3, 4],
@@ -363,7 +369,11 @@ void main() {
       songRadio(
         seed,
         songs,
-        weights: const RadioWeights(chance: 0, perArtist: 1),
+        weights: const RadioWeights(
+          chance: 0,
+          perArtist: 1,
+          spreadArtists: false,
+        ),
       ),
     );
     expect(radio, [1, 2, 3]);
@@ -451,7 +461,58 @@ void main() {
     final radio = artistRadioIds(features, 'KINO');
     expect(radio, contains(20));
     expect(radio, isNot(contains(21)));
-    expect(radio.where((id) => id <= 12), hasLength(8));
+    expect(radio.where((id) => id <= 12), hasLength(4));
     expect(artistRadioIds(features, 'Nobody'), isEmpty);
+  });
+
+  group('songs of one artist in a row', () {
+    // 2–5 are the seed's artist's, so they rank first; 6–9 are alike by genre alone.
+    final songs = [
+      for (var id = 1; id <= 5; id++) _song(id, 'A', genre: 'rock'),
+      for (var id = 6; id <= 9; id++) _song(id, 'B$id', genre: 'rock'),
+    ];
+    final features = RadioFeatures.build([
+      for (final s in songs) RadioSongFields.of(s),
+    ]);
+    bool isA(int id) => id <= 5;
+    int inRow(List<int> ids) => [
+      for (var i = 1; i < ids.length; i++)
+        if (isA(ids[i]) && isA(ids[i - 1])) i,
+    ].length;
+
+    test('are kept apart, the seed too; the same songs as without', () {
+      const off = RadioWeights(chance: 0, spreadArtists: false);
+      final plain = radioIds(features, [1], weights: off);
+      expect(plain.take(5).every(isA), isTrue);
+      final spread = radioIds(features, [
+        1,
+      ], weights: const RadioWeights(chance: 0));
+      expect(spread.first, 1);
+      expect(inRow(spread), 0);
+      expect(spread.toSet(), plain.toSet());
+      expect(spread, hasLength(plain.length));
+    });
+
+    test('stay together only when nothing is left to put between them', () {
+      final few = RadioFeatures.build([
+        for (final s in songs.take(6)) RadioSongFields.of(s),
+      ]);
+      final spread = radioIds(few, [1], weights: const RadioWeights(chance: 0));
+      expect(spread, hasLength(6));
+      expect(spread[1], 6);
+    });
+
+    test('nor right after the queue\'s last song (the endless radio)', () {
+      final more = radioIds(
+        features,
+        [1],
+        inputs: RadioInputs.of(exclude: [2]),
+        weights: const RadioWeights(chance: 0),
+        withSeeds: false,
+        after: 2,
+      );
+      expect(isA(more.first), isFalse);
+      expect(inRow([2, ...more]), 0);
+    });
   });
 }

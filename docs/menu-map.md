@@ -635,7 +635,8 @@ import, Wyświetlanie, Dane, Aplikacja.
   utworu • Radio bez końca • Dla Ciebie". Each slider
   shows its value on the right and "Domyślnie: …" under its name; saved on release. Section
   *Radio utworu*: "Radio bez końca" (switch, default off — a radio's queue gets more songs like
-  the last ones heard as it nears its end; off, the radio is its list), a note (points per
+  the last ones heard as it nears its end; off, the radio is its list), "Bez dwóch utworów wykonawcy pod rząd" (switch, default on: songs
+  sharing an artist are put apart while there's another to put between them), a note (points per
   likeness, at least the threshold to get in), then the weights: Wspólny wykonawca (0–6, default
   3), Gatunki (0–5, default 2; under it what counts: each shared genre, two at most, a related
   one — a word of one name in the other, not "and" or shorter than 3 letters — half), Nastroje (za każdy
@@ -644,8 +645,8 @@ import, Wyświetlanie, Dane, Aplikacja.
   album (0–5, 1), Cover i oryginał (0–5, 2), Ten sam film, gra lub anime (0–6, 3), Statystyki
   słuchania (0–3, 1 — the tilt), Przypadek (0–6, 2), Próg wejścia do radia (0–10, 2 — the
   points a song needs, without chance and the stats; explained under it), all in 0.5 steps;
-  Utworów jednego wykonawcy (1–30, 8), Utworów z jednego albumu (1–30, 4), Długość radia (10–200 utworów in tens, 50); "Przywróć domyślne" (dialog
-  "Czy na pewno?": Anuluj / Przywróć — the endless radio goes off too). Section *Odkrywaj › Dla
+  Utworów jednego wykonawcy (1–30, 4), Utworów z jednego albumu (1–30, 4), Długość radia (10–200 utworów in tens, 50); "Przywróć domyślne" (dialog
+  "Czy na pewno?": Anuluj / Przywróć — the endless radio goes off and the artists' songs are kept apart again too). Section *Odkrywaj › Dla
   Ciebie* (used by Odkrywaj's "Dla Ciebie" — `docs/ideas/discover-for-you.md`; the half-life,
   the skip penalty and the learning from Odkrywaj also by the radio's stats tilt): a note, the switch "Nastroje
   dopasowane do gustu" (on; off = a mood's songs in random order),
@@ -945,7 +946,8 @@ value its own way ("Skopiowano do schowka.").
   highest ids — MusicDatabase numbers songs as they're added —, skipping artists kept off the
   showcase), Twoje gatunki (the genres of
   what was heard, most played first; before any plays the day's genres from Wyszukaj **→ the
-  genre's songs**), Zapomniane (songs heard at least twice but not for 60 days). The old sample
+  genre's songs**), Zapomniane (songs heard at least twice but not for 60 days — a line under the
+  title says so). The old sample
   rows' `sample:…` ids left in a saved layout are passed over.
 - "⋯" on every row (**implemented**): Przypnij na górze / Odepnij, Przenieś wyżej, Przenieś
   niżej, Ukryj sekcję (an added one: Usuń sekcję), Dostosuj stronę główną.
@@ -1038,11 +1040,14 @@ value its own way ("Skopiowano do schowka.").
     Rudimental and of The Ting Tings are two albums, songs without one — phone files,
     YouTube-only rows — joining the one album of their name, else an album of their own:
     `albumsById`, shared with "Przejdź do albumu") whose name or its
-    Latin form contains every word, best name match first, as a sideways row of covers (album,
+    Latin form contains every word, best name match first, then those found by their main
+    artists' names ("alice mountain" → Alice & the Mountain's "Nine Lives"; at least half of the
+    album's songs have to be theirs, so compilations and guest parts stay out), as a sideways row of covers (album,
     main artist or "Różni wykonawcy", song count) under the playlists; MusicDatabase's
     "Singles" is left out. Tapping one opens its songs (`openAlbumSongs` with the album's id).
   - Every result (YouTube ones too) has a ⋮ **→ sheet**, IDs `Wyszukaj › Utwór › Menu (⋮) ›
-    <pozycja>`: Dodaj do kolejki (**implemented**), Odtwórz jako następny (**implemented**),
+    <pozycja>`: a heart at the right of its heading (full when the song is liked, a tap likes it or
+    takes the like back — `LikeButton`), then Dodaj do kolejki (**implemented**), Odtwórz jako następny (**implemented**),
     Dodaj do playlisty (**implemented → sheet "Dodaj do playlisty"** below), Dodaj do nastroju
     (**implemented → sheet "Dodaj do nastroju"** below), Zapisz na później / Usuń z „Na później” (**implemented**),
     Polecone przez znajomego › (**implemented**: the choices of "Kto polecił?", see Ticking songs),
@@ -1059,7 +1064,7 @@ value its own way ("Skopiowano do schowka.").
     the same film / game / anime (`soundtrack_works`), the Biblioteka playlists and own moods the
     songs (or their artists) share (`playlist_affinity.dart`) and a slight tilt from the
     listening stats (`taste_profile.dart`), weighted as Ustawienia › Radio i Odkrywaj says; at
-    most 8 per artist and 4 per album (both settings), one place per version family, no full albums or hidden
+    most 4 per artist and 4 per album (both settings), one place per version family, no full albums or hidden
     songs, the same list for the same song and settings; a song list with Odtwórz / Losowo,
     whose queue is marked as the song's radio (`QueueOrigin.radioSeed`) — with "Radio bez
     końca" on it gets 20 more songs like the last three heard whenever fewer than 5 of its own
@@ -1160,8 +1165,11 @@ value its own way ("Skopiowano do schowka.").
   Bibliotece: N" — the library's songs (`library_songs.dart`: saved playlists' tracks, Spotify
   albums too, the user's own moods, liked songs, downloads and the phone's files; not global
   moods or "Na później", user's choice), music.db's found as song search finds them (the "Szukaj
-  w" fields), the others by title, artist and album; searched like song search, once typing
-  pauses, from 3 characters or Enter.
+  w" fields, set with the same filter button at the field's end; its "Wyszukuj playlisty" switch
+  doesn't hide playlists here), the others by title, artist and album; searched like song search,
+  once typing pauses, from 3 characters or Enter. Above the songs "Albumy: N" (while "Wyszukuj
+  albumy" is on): the albums song search finds that have a song in the library, whole; next to the
+  songs' count the chip "Całe albumy: N" when there are any.
 - Utwórz (+) **→ sheet "Utwórz"** with prefix `Biblioteka › Utwórz (+)` (see below)
 - Categories (rows with counts, each **→ its own list**, `LibraryCategoryScreen` with the sort
   button and "+"): Polubione utwory **→ Polubione utwory** (`SavedSongsScreen.liked`: liked songs
@@ -1296,7 +1304,9 @@ switch with how many of the songs to come will play ("Zagra 23 z 118 następnych
 warning in red when none does) and "Wyczyść" (switches off, clears the ticks). Then chips with
 how many of the songs to come each has: Polubione, Dostępne offline; Lata (decades, in order),
 Gatunek, Język, Nastroje (the most common first; ten, the rest under "Więcej") — only what those
-songs have, except moods, all of which are listed, and what's ticked. "Bez roku" / "Bez gatunku" /
+songs have, except moods, all of which are listed, what's ticked, and what the song playing now
+has: that comes first in its section, with an accent border and a small icon (a line above says
+what the mark means; Polubione and Dostępne offline get the border only). "Bez roku" / "Bez gatunku" /
 "Nieznany język" / "Bez nastroju" are songs without one (also songs not in MusicDatabase).
 Chips of one section add up ("rock or pop"), sections narrow each other down ("and the 90s");
 ticking anything switches the filter on, the ticks stay while it's off; a ticked mood that's gone

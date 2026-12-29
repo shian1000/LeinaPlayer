@@ -107,9 +107,9 @@ class LocalSong {
     required this.pending,
   }) : normalizedTitle = normalizeForSearch(title),
        _fieldTexts = {
-         SearchField.title: normalizeForSearch(title),
-         SearchField.artist: normalizeForSearch(artist),
-         SearchField.album: normalizeForSearch(album),
+         SearchField.title: searchableText(title),
+         SearchField.artist: searchableText(artist),
+         SearchField.album: searchableText(album),
          SearchField.year: CatalogSong.yearText(year, null),
        };
 

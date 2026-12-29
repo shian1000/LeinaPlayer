@@ -74,6 +74,9 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
   /// A group shows this many values until "Więcej".
   static const _shortList = 10;
 
+  /// Marks what the song playing now has.
+  static const _nowPlaying = Icons.graphic_eq;
+
   final _unfolded = <QueueFilterGroup>{};
   bool _addedOutsideShown = false;
 
@@ -84,12 +87,36 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
     listenable: Listenable.merge([_filter, widget.moods, widget.queue]),
     builder: (context, _) {
       final songs = widget.queue.toCome;
+      final current = widget.queue.current;
       final moodNames = _moodNames(widget.moods);
       return ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.only(bottom: 16),
         children: [
           _header(context, songs),
+          if (current != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+              child: Row(
+                spacing: 6,
+                children: [
+                  ThemedIcon(
+                    _nowPlaying,
+                    size: 16,
+                    color: context.palette.accent,
+                  ),
+                  Expanded(
+                    child: Text(
+                      l10n.queueFilterNowPlayingNote,
+                      style: TextStyle(
+                        fontSize: AppFontSize.small,
+                        color: context.palette.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Wrap(
@@ -103,6 +130,7 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
                     songs.where(_filter.isLiked).length,
                   ),
                   selected: _filter.liked,
+                  outlined: current != null && _filter.isLiked(current),
                   onTap: () => _filter.setLiked(!_filter.liked),
                 ),
                 PillChip(
@@ -112,13 +140,14 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
                     songs.where(_filter.isOffline).length,
                   ),
                   selected: _filter.offline,
+                  outlined: current != null && _filter.isOffline(current),
                   onTap: () => _filter.setOffline(!_filter.offline),
                 ),
               ],
             ),
           ),
           for (final group in QueueFilterGroup.values)
-            ..._group(group, songs, moodNames),
+            ..._group(group, songs, current, moodNames),
           const SizedBox(height: 8),
           ..._addedOutside(context),
         ],
@@ -171,16 +200,22 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
     );
   }
 
-  /// The values of [songs] in [group], the most common first (decades in their order, songs
-  /// without a value last); what's ticked and every mood also when no song has it.
+  /// The values of [songs] in [group]: those of the song playing ([current]) first and marked,
+  /// then the most common (decades in their order, songs without a value last); what's ticked,
+  /// what [current] has and every mood also when no song to come has it.
   List<Widget> _group(
     QueueFilterGroup group,
     List<SearchHit> songs,
+    SearchHit? current,
     Map<String, String> moodNames,
   ) {
     final ticked = _filter.ticked(group);
+    final playing = current == null
+        ? const <String>{}
+        : _filter.valuesOf(group, current);
     final counts = <String, int>{
       for (final value in ticked) value: 0,
+      for (final value in playing) value: 0,
       if (group == QueueFilterGroup.moods)
         for (final key in moodNames.keys) key: 0,
     };
@@ -196,6 +231,9 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
     String name(String value) => _valueName(group, value, moodNames);
     final values = counts.keys.where((v) => v != QueueFilter.unknown).toList()
       ..sort((a, b) {
+        if (playing.contains(a) != playing.contains(b)) {
+          return playing.contains(a) ? -1 : 1;
+        }
         if (group == QueueFilterGroup.years) {
           return int.parse(a).compareTo(int.parse(b));
         }
@@ -206,10 +244,13 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
     final folds =
         group != QueueFilterGroup.years && values.length > _shortList + 1;
     final shown = [
+      if (playing.contains(QueueFilter.unknown)) QueueFilter.unknown,
       for (final (i, value) in values.indexed)
         if (!folds || unfolded || i < _shortList || ticked.contains(value))
           value,
-      if (counts.containsKey(QueueFilter.unknown)) QueueFilter.unknown,
+      if (counts.containsKey(QueueFilter.unknown) &&
+          !playing.contains(QueueFilter.unknown))
+        QueueFilter.unknown,
     ];
     final folded = counts.length - shown.length;
     return [
@@ -229,6 +270,8 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
               PillChip(
                 label: l10n.queueFilterCount(name(value), counts[value]!),
                 selected: ticked.contains(value),
+                icon: playing.contains(value) ? _nowPlaying : null,
+                outlined: playing.contains(value),
                 onTap: () =>
                     _filter.setTicked(group, value, !ticked.contains(value)),
               ),

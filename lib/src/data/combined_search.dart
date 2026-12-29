@@ -439,44 +439,86 @@ Map<int?, List<SearchHit>> albumsById(Iterable<SearchHit> hits) {
 }
 
 /// Albums whose name (or its Latin form) contains every word of [query], best name matches
-/// first. MusicDatabase's "Singles" and other non-albums ([CoverRequest.realAlbum]) are left out.
+/// first, then those found by their artist ("alice mountain" finds Alice & the Mountain's "Nine
+/// Lives"): the words are in the album's name and its main artists' names for at least half of
+/// its songs — a compilation with one song of theirs isn't their album, nor is one they are
+/// only guests on. MusicDatabase's "Singles" and other non-albums ([CoverRequest.realAlbum]) are
+/// left out.
 List<FoundAlbum> searchAlbums(
   String query,
   SongCatalog catalog,
   LocalLibrary library,
 ) {
   final normalizedQuery = normalizeForSearch(query);
+  if (normalizedQuery.isEmpty) return const [];
+  final words = normalizedQuery.split(' ');
   final byName = <String, List<SearchHit>>{};
   for (final hit in searchEverywhere(
     query,
     catalog,
     library,
-    fields: const {SearchField.album},
+    fields: const {SearchField.album, SearchField.artist},
   )) {
     if (CoverRequest.realAlbum(hit.album) == null) continue;
     (byName[hit.album!] ??= []).add(hit);
   }
-  final keys = {
-    for (final name in byName.keys)
-      name: (
-        titleMatchRank(normalizeForSearch(name), normalizedQuery),
-        normalizeForSearch(name),
-      ),
-  };
-  return [
-    for (final name
-        in byName.keys.toList()..sort((a, b) {
-          final (rankA, nameA) = keys[a]!;
-          final (rankB, nameB) = keys[b]!;
-          return rankA != rankB
-              ? rankA.compareTo(rankB)
-              : nameA.compareTo(nameB);
-        }))
-      for (final MapEntry(key: id, value: songs) in albumsById(
-        byName[name]!,
-      ).entries)
-        FoundAlbum(name, songs, id: id),
-  ];
+
+  final found = <(int, String, FoundAlbum)>[];
+  for (final MapEntry(key: name, value: hits) in byName.entries) {
+    final normalizedName = normalizeForSearch(name);
+    for (final MapEntry(key: id, value: songs) in albumsById(hits).entries) {
+      final names =
+          songs
+              .map((hit) => hit.mainSong?.searchAlbum)
+              .whereType<String>()
+              .firstOrNull ??
+          searchableText(name);
+      if (words.every(names.contains)) {
+        found.add((
+          titleMatchRank(normalizedName, normalizedQuery),
+          normalizedName,
+          FoundAlbum(name, songs, id: id),
+        ));
+        continue;
+      }
+      String artistsOf(SearchHit hit) => switch (hit.mainSong) {
+        final song? => catalog.searchMainArtists(song),
+        null => searchableText(hit.artistLabel),
+      };
+      final own = [
+        for (final hit in songs)
+          if ('$names ${artistsOf(hit)}' case final text
+              when words.every(text.contains))
+            hit,
+      ];
+      if (own.isEmpty) continue;
+      final whole = id == null
+          ? own
+          : [
+              for (final song in catalog.songsOfAlbum(id))
+                SearchHit.main(song, library.filesOf(song.id)),
+              for (final hit in own)
+                if (!hit.inMainDatabase) hit,
+            ];
+      if (own.length * 2 < whole.length) continue;
+      found.add((
+        // After every album found by its name; the artist called just that first.
+        4 +
+            titleMatchRank(
+              normalizeForSearch(own.first.artistLabel),
+              normalizedQuery,
+            ),
+        normalizedName,
+        FoundAlbum(name, whole, id: id),
+      ));
+    }
+  }
+  found.sort((a, b) {
+    final (rankA, nameA, _) = a;
+    final (rankB, nameB, _) = b;
+    return rankA != rankB ? rankA.compareTo(rankB) : nameA.compareTo(nameB);
+  });
+  return [for (final (_, _, album) in found) album];
 }
 
 /// What song search shows for one [query]: songs ([searchEverywhere]) and albums

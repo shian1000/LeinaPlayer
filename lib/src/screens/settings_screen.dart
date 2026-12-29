@@ -252,6 +252,7 @@ List<(String, List<_SettingsEntry>)> get _sections => [
         _openRecommendations,
         keywords: [
           l10n.recommendationSettingsEndless,
+          l10n.recommendationSettingsSpreadArtists,
           l10n.settingsScreenKwSimilarSongs,
           l10n.homeScreenRecommendations,
           l10n.settingsScreenKwForYou,

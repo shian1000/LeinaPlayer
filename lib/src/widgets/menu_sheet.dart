@@ -211,12 +211,16 @@ class MenuSheetHeader extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.copyText,
+    this.trailing,
   });
 
   final Widget cover;
   final String title;
   final String subtitle;
   final String? copyText;
+
+  /// At the right end, e.g. a song's heart.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +229,7 @@ class MenuSheetHeader extends StatelessWidget {
       leading: cover,
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
       subtitle: Text(subtitle),
+      trailing: trailing,
       onLongPress: copyText == null
           ? null
           : () {

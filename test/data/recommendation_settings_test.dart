@@ -14,8 +14,9 @@ void main() {
       (3.0, 2.0, 2.0, 1.0),
     );
     expect((radio.country, radio.years, radio.chance), (1.0, 1.0, 2.0));
-    expect((radio.perArtist, radio.length), (8, 50));
+    expect((radio.perArtist, radio.length), (4, 50));
     expect(settings.endlessRadio, isFalse);
+    expect(radio.spreadArtists, isTrue);
     final discover = settings.discoverWeights;
     expect((discover.close, discover.near, discover.random), (60, 25, 15));
     expect(
@@ -30,11 +31,15 @@ void main() {
     await settings.set(RecommendationSettings.radioArtist, 4.3);
     await settings.set(RecommendationSettings.radioLength, 1000);
     await settings.setEndlessRadio(true);
+    await settings.setSpreadArtists(false);
     final again = RecommendationSettings();
     await again.load();
     expect(again.value(RecommendationSettings.radioArtist), 4.5);
     expect(again.radioWeights.length, 200);
     expect(again.endlessRadio, isTrue);
+    expect(again.radioWeights.spreadArtists, isFalse);
+    await again.resetRadio();
+    expect(again.radioWeights.spreadArtists, isTrue);
   });
 
   test('the mix stays at 100 %: the other two share the rest as they '

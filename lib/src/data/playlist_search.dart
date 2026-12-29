@@ -37,7 +37,7 @@ List<PlaylistSummary> searchSavedPlaylists(
   return [
     for (final playlist in playlists)
       if (words.every(
-        normalizeForSearch('${playlist.name} ${playlist.owner ?? ''}').contains,
+        searchableText('${playlist.name} ${playlist.owner ?? ''}').contains,
       ))
         playlist,
   ];

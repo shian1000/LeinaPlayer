@@ -289,6 +289,16 @@ final _andSign = RegExp(r'\s*[&+]\s*');
 String normalizeWithAnd(String? name) =>
     normalizeForSearch(name?.replaceAll(_andSign, ' and '));
 
+/// [text] as a search looks for words in it: [normalizeForSearch], with the word "and" added
+/// when it holds "&" or "+" ("Alice & the Mountain" is found by "alice and the mountain").
+/// For looking words up only, never a key or a name to compare.
+String searchableText(String? text) {
+  final normalized = normalizeForSearch(text);
+  return text != null && (text.contains('&') || text.contains('+'))
+      ? '$normalized and'.trimLeft()
+      : normalized;
+}
+
 // "Golden Sun OST", "Golden Sun Soundtrack", "Disgaea Original Soundtrack", "… Music", once
 // normalized: how music.db and uploads end the name of a game's or film's soundtrack.
 // A volume in Roman numerals after it counts as the same soundtrack: "Noir OST I" is "Noir

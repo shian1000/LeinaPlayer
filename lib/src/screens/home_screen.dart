@@ -622,6 +622,19 @@ class _SectionRow extends StatelessWidget {
             ),
           ),
         ),
+        if (section.id == 'rec:forgotten')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Text(
+              l10n.homeScreenRecForgottenNote(
+                HomeRecommendations.forgottenAfter.inDays,
+              ),
+              style: TextStyle(
+                fontSize: AppFontSize.small,
+                color: context.palette.textSecondary,
+              ),
+            ),
+          ),
         SizedBox(
           height: section.height,
           // One sideways scroll holds the whole row — no "Pokaż wszystko".

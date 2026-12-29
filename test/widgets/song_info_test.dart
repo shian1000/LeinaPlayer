@@ -6,6 +6,7 @@ import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/local_library.dart';
 import 'package:music_database_app/src/data/outbox.dart';
+import 'package:music_database_app/src/data/saved_songs.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/playback/player_controller.dart';
 import 'package:music_database_app/src/theme.dart';
@@ -82,6 +83,46 @@ void main() {
     expect(find.byType(SongInfoCard), findsOneWidget);
     expect(find.text('Tego utworu nie ma w MusicDatabase.'), findsOneWidget);
     expect(find.text('/music/a.mp3'), findsOneWidget);
+  });
+
+  testWidgets('the heart in the song menu says and changes whether it is '
+      'liked', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final liked = LikedSongs();
+    addTearDown(liked.dispose);
+    final hit = SearchHit.phoneOnly(
+      LocalSong(
+        id: 1,
+        filePath: '/music/a.mp3',
+        title: 'A',
+        artist: 'B',
+        pending: true,
+      ),
+    );
+    await tester.pumpWidget(
+      LikedSongsScope(
+        notifier: liked,
+        child: app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showSongMenu(context, hit, idPrefix: 'Test'),
+              child: const Text('⋮'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('⋮'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsNothing);
+    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.pumpAndSettle();
+    expect(liked.contains(hit), isTrue);
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.favorite));
+    await tester.pumpAndSettle();
+    expect(liked.contains(hit), isFalse);
+    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
   });
 
   testWidgets('a MusicDatabase song: its row, artists, links and tags', (

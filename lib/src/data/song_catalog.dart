@@ -75,7 +75,18 @@ enum SearchField {
 /// How well a (normalized) title matches the (normalized) query, lower is better: exact title,
 /// then title starting with the query, then title containing it, then anything else (the query
 /// matched other fields). Shared by MusicDatabase and phone results so they sort the same way.
+/// A query's "and" may stand for a title's "&", which normalizing dropped: "you and me" is
+/// "You & Me" exactly.
 int titleMatchRank(String normalizedTitle, String normalizedQuery) {
+  final rank = _titleMatchRank(normalizedTitle, normalizedQuery);
+  if (rank == 0 || !normalizedQuery.contains(' and ')) return rank;
+  return math.min(
+    rank,
+    _titleMatchRank(normalizedTitle, normalizedQuery.replaceAll(' and ', ' ')),
+  );
+}
+
+int _titleMatchRank(String normalizedTitle, String normalizedQuery) {
   if (normalizedTitle == normalizedQuery) return 0;
   if (normalizedTitle.startsWith(normalizedQuery)) return 1;
   if (normalizedTitle.contains(normalizedQuery)) return 2;
@@ -499,6 +510,9 @@ class CatalogSong {
         yearText(year, _names!.albumYear),
       ));
 
+  /// [album]'s names (its Latin forms too) as search compares them.
+  String get searchAlbum => _fieldTexts[SearchField.album.index];
+
   /// [_fieldTexts] once worked out, here or by [SongCatalog.prepareSearch].
   List<String>? _preparedFieldTexts;
 
@@ -534,7 +548,7 @@ class CatalogSong {
         // Normalized once for all the songs sharing a value.
         SearchField.language => language,
         SearchField.year => year,
-        _ => normalizeForSearch(switch (field) {
+        _ => searchableText(switch (field) {
           SearchField.title => [
             source.title,
             ?source.titleLatin,
@@ -1155,6 +1169,27 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
     if (index.containsKey(key)) return index[key];
     final named = artistNamed(name);
     return named == null ? null : index[normalizeForSearch(named)];
+  }
+
+  /// The songs of the `albums` row [albumId].
+  List<CatalogSong> songsOfAlbum(int albumId) =>
+      derived('songs by album id', (songs) {
+        final byAlbum = <int, List<CatalogSong>>{};
+        for (final song in songs) {
+          if (song.albumId case final id?) (byAlbum[id] ??= []).add(song);
+        }
+        return byAlbum;
+      })[albumId] ??
+      const [];
+
+  /// The names of [song]'s main artists (not its guests) as search compares them.
+  String searchMainArtists(CatalogSong song) {
+    if (song.artistIds.isEmpty) return searchableText(song.artistLabel);
+    final names = derived('artist names for search', (_) => <int, String>{});
+    return [
+      for (final id in song.artistIds)
+        names[id] ??= searchableText(artist(id)?.allNames.join(' ')),
+    ].join(' ');
   }
 
   /// The music.db songs [artistId] is a main artist of ([CatalogSong.artistIds]) and those it

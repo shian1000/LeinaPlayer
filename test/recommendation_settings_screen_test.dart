@@ -32,6 +32,9 @@ void main() {
     await tester.tap(find.text('Radio bez końca'));
     await tester.pump();
     expect(settings.endlessRadio, isTrue);
+    await tester.tap(find.text('Bez dwóch utworów wykonawcy pod rząd'));
+    await tester.pump();
+    expect(settings.spreadArtists, isFalse);
 
     await tester.scrollUntilVisible(find.text('Przywróć domyślne'), 300);
     final resetRadio = find.text('Przywróć domyślne').first;
@@ -48,6 +51,7 @@ void main() {
     await tester.tap(find.text('Przywróć'));
     await tester.pumpAndSettle();
     expect(settings.endlessRadio, isFalse);
+    expect(settings.spreadArtists, isTrue);
     expect(settings.radioWeights.artist, 3);
     expect(settings.discoverWeights.halfLifeDays, 30);
 

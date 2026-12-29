@@ -22,6 +22,7 @@ import '../widgets/common.dart';
 import '../widgets/equalizer_panel.dart';
 import '../widgets/spectrum_analyser.dart';
 import '../widgets/lcd_display.dart';
+import '../widgets/like_button.dart';
 import '../widgets/lyrics_panel.dart';
 import '../widgets/player_panel.dart';
 import '../widgets/menu_sheet.dart';
@@ -343,7 +344,7 @@ class MiniPlayer extends StatelessWidget {
                           size: thin ? 20 : null,
                           compact: thin,
                         ),
-                        _LikeButton(
+                        LikeButton(
                           hit: PlaybackQueueScope.of(context).current,
                           size: thin ? 20 : null,
                           compact: thin,
@@ -406,47 +407,6 @@ class _AddToPlaylistButton extends StatelessWidget {
         final entry = hit == null ? null : playlistMenuEntry(context, [hit]);
         entry?.onTap?.call();
       },
-    );
-  }
-}
-
-/// The players' heart: one tap likes the song or takes the like back.
-class _LikeButton extends StatelessWidget {
-  const _LikeButton({required this.hit, this.size, this.compact = false});
-
-  final SearchHit? hit;
-  final double? size;
-
-  /// For the thin mini player ([AppPalette.thinMiniPlayer]).
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final hit = this.hit;
-    final likedSongs = LikedSongsScope.maybeOf(context);
-    if (likedSongs == null) return const SizedBox.shrink();
-    // The song shown before its queue is back (QueueSession.showSaved): its place kept, so the
-    // buttons don't move when the heart comes — empty or full, it isn't known yet.
-    if (hit == null) {
-      return Visibility.maintain(
-        visible: false,
-        child: IconButton(
-          onPressed: null,
-          visualDensity: compact ? VisualDensity.compact : null,
-          icon: ThemedIcon(Icons.favorite_border, size: size),
-        ),
-      );
-    }
-    final liked = likedSongs.contains(hit);
-    return IconButton(
-      tooltip: liked ? l10n.commonUnlike : l10n.commonLike,
-      visualDensity: compact ? VisualDensity.compact : null,
-      icon: ThemedIcon(
-        liked ? Icons.favorite : Icons.favorite_border,
-        size: size,
-        color: liked ? context.palette.accent : null,
-      ),
-      onPressed: () => likedSongs.toggle(hit),
     );
   }
 }
@@ -1000,7 +960,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             if (queue.current case final hit?)
                               _MoodButton(hit: hit),
                             _AddToPlaylistButton(hit: queue.current, size: 30),
-                            _LikeButton(hit: queue.current, size: 30),
+                            LikeButton(hit: queue.current, size: 30),
                           ],
                         ),
                         const SizedBox(height: 12),

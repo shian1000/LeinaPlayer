@@ -320,7 +320,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   use it; a list with moves of its own gives the bar its own `SongSelectionAction`s — Kolejka; the bar fits about five buttons, so a rarer action goes into `SongSelectionAction.more`, "Więcej" — user's choice); `usb_copy_sheet.dart` — "Kopiuj na USB"'s menu entry, progress dialog and settings rows; `showAddToPlaylistSheet` in `playlist_picker.dart`; `youtube_export_dialog.dart` — "Utwórz na YouTube"; `folder_sheet.dart` — "Przenieś do
   folderu" for Biblioteka;
   `ProgressRing` / `ProgressBar` in `progress.dart` — work under way, from a `ProgressValue`;
-  `PlayingBars` — the animated "playing" mark; `SwipeActions` — a row dragged sideways (right
+  `PlayingBars` — the animated "playing" mark; `LikeButton` — the heart of the players and of a song menu's header; `FoundAlbumRow` — albums found, a sideways row (Wyszukaj, Biblioteka's search); `SwipeActions` — a row dragged sideways (right
   queues a song — `queueSwipe`, as `SourceSettings.swipePlaysNext` says —, left takes it out —
   `removeSwipe`, `SongTile.onSwipeRemove`); `queueAllEntries` — "Dodaj do kolejki" / "Odtwórz
   jako następny" for a whole list of songs, for any new list's menu; `QueueToast` — the short note above the mini player after
@@ -481,6 +481,10 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   from 3 characters unless Enter is pressed (`charactersMissingToSearch`) — 1–2 characters match
   most of the 23k-song catalog and froze the phone (user's decision). Filtering one short list
   (a playlist's own search) may stay per keystroke.
+- Words typed into a search are looked for in `searchableText(…)` (`text_normalizer.dart`), not
+  in `normalizeForSearch(…)`: it adds "and" to a text with "&" / "+", so "alice and the mountain"
+  finds "Alice & the Mountain". For looking words up only — keys, names compared and matching stay
+  on `normalizeForSearch` (a port of MusicDatabase's `normalize()`) / `normalizeWithAnd`.
 - Lists sorted by a name (playlists, folders, moods, artists, track titles) use `compareNames`
   (`text_normalizer.dart`): numbers by value, so "2. Telefon" comes before "10. Pidvalia" —
   not `normalizeForSearch(a).compareTo(…)` (user's request; numbered names are common there).

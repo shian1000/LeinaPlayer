@@ -50,12 +50,16 @@ class PillChip extends StatelessWidget {
     this.selected = false,
     this.icon,
     this.trailingIcon,
+    this.outlined = false,
     this.onTap,
     this.onLongPress,
   });
 
   final String label;
   final bool selected;
+
+  /// An accent border, marking the chip whether or not it's [selected].
+  final bool outlined;
 
   /// Before and after the label, in its colour.
   final IconData? icon;
@@ -73,7 +77,14 @@ class PillChip extends StatelessWidget {
     );
     return Material(
       color: selected ? palette.accent : palette.chip,
-      shape: palette.pillShape,
+      shape: outlined
+          ? palette.pillShape.copyWith(
+              side: BorderSide(
+                color: selected ? palette.textPrimary : palette.accent,
+                width: 1.5,
+              ),
+            )
+          : palette.pillShape,
       child: InkWell(
         customBorder: palette.pillShape,
         onTap: onTap,

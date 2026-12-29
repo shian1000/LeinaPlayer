@@ -25,6 +25,7 @@ import '../theme.dart';
 import '../screens/feature_infos.dart';
 import 'feature_info.dart';
 import 'friend_picker.dart';
+import 'like_button.dart';
 import 'menu_sheet.dart';
 import 'mood_sheet.dart';
 import 'playing_bars.dart';
@@ -648,6 +649,7 @@ Future<void> showSongMenu(
       title: hit.shownTitle(context),
       subtitle: hit.shownArtist(context),
       copyText: '${hit.artistLabel} - ${hit.title}',
+      trailing: LikeButton(hit: hit),
     ),
     quickEntries: [
       ?downloadEntry(context, hit),

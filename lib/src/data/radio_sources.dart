@@ -132,6 +132,7 @@ class RadioSources {
     bool withSeeds = true,
     int? size,
     int? randomSeed,
+    int? after,
   }) => Isolate.run(
     () => radioIds(
       features,
@@ -141,6 +142,7 @@ class RadioSources {
       withSeeds: withSeeds,
       size: size,
       randomSeed: randomSeed,
+      after: after,
     ),
   );
 
@@ -325,7 +327,8 @@ class RadioSources {
   }
 
   /// "Radio bez końca": [count] more songs like the last ones heard ([seedIds], the newest
-  /// last; up to three are used), none of [exclude].
+  /// last; up to three are used), none of [exclude] (the queue in its order: the new songs go
+  /// after its last one).
   Future<List<CatalogSong>> more(
     List<int> seedIds, {
     Iterable<int> exclude = const [],
@@ -341,6 +344,7 @@ class RadioSources {
       exclude: [...exclude, for (final id in exclude) ?catalog.current(id)?.id],
     );
     final weights = this.weights;
+    final after = exclude.isEmpty ? null : catalog.current(exclude.last)?.id;
     final ids = await PerfLog.spanAsync(
       'radio bez końca',
       () => _radioInBackground(
@@ -351,6 +355,7 @@ class RadioSources {
         withSeeds: false,
         size: count,
         randomSeed: Object.hashAll(seeds),
+        after: after,
       ),
     );
     return _songs(ids);

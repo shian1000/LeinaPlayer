@@ -258,6 +258,13 @@ class _RecommendationSettingsScreenState
             value: settings.endlessRadio,
             onChanged: settings.setEndlessRadio,
           ),
+          SwitchListTile(
+            secondary: const ThemedIcon(Icons.swap_vert),
+            title: Text(l10n.recommendationSettingsSpreadArtists),
+            subtitle: Text(l10n.recommendationSettingsSpreadArtistsSubtitle),
+            value: settings.spreadArtists,
+            onChanged: settings.setSpreadArtists,
+          ),
           _note(l10n.recommendationSettingsRadioNote),
           for (final c in RecommendationSettings.radio) _slider(settings, c),
           _resetTile(
