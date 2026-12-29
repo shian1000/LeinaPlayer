@@ -1264,6 +1264,56 @@ void main() {
     expect(swapped(), isFalse);
   });
 
+  testLibrary('Sortuj › Podobne obok siebie asks how strongly and keeps the '
+      'order; the playlist itself stays as it is', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpLibrary(
+      tester,
+      before: () => playlists.create('Moja', [
+        for (final id in [1, 2, 4, 5])
+          SearchHit.main(catalog.byId(id)!, const []),
+      ]),
+    );
+    await tester.tap(find.text('Moja'));
+    await settle(tester, until: find.text('Pusty'));
+    double top(String title) => tester.getTopLeft(find.text(title).first).dy;
+    // Both Polish and of one decade, with an English song between them.
+    bool sideBySide() => top('Pusty') < top('Going to California');
+    expect(sideBySide(), isFalse);
+
+    await tester.tap(find.text('Sortuj'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Podobne obok siebie'));
+    await tester.pump();
+    final apply = find.widgetWithText(FilledButton, 'Ułóż');
+    await pumpUntil(
+      tester,
+      () =>
+          apply.evaluate().isNotEmpty &&
+          tester.widget<FilledButton>(apply).onPressed != null,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(find.text('Podobne obok siebie'), findsOneWidget);
+    expect(sideBySide(), isTrue);
+
+    await tester.tap(find.byTooltip('Wstecz').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Moja'));
+    await settle(tester, until: find.text('Pusty'));
+    expect(sideBySide(), isTrue);
+    final ids = await tester.runAsync(
+      () async => [
+        for (final t in await playlists.tracks(playlists.playlists.single.id))
+          t.mainDbId,
+      ],
+    );
+    expect(ids, [1, 2, 4, 5]);
+  });
+
   testLibrary('an imported playlist can be sorted and added to, not edited', (
     tester,
   ) async {

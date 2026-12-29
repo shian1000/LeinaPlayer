@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/combined_search.dart';
+import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/incoming_links.dart';
 import 'package:music_database_app/src/data/later_links.dart';
+import 'package:music_database_app/src/data/song_catalog.dart';
 
 void main() {
   late MemoryLaterStore store;
@@ -305,9 +307,15 @@ void main() {
         expect(sent.first.track!.artist, 'Kino');
         expect(later.recommendedCounts(songs, (_) => null), {ola: 42});
         expect(later.recommendersOf(song('Song 3'), (_) => null), hasLength(1));
+        final catalog = SongCatalog(DatabaseSync());
+        addTearDown(catalog.dispose);
+        final third = song('Song 3');
+        expect(later.recommenderIdsOf(third, catalog), {ola});
 
         await later.recommendSongs(adam, [linked], (_) => null);
         await later.unrecommendSongs(ola, songs, (_) => null);
+        // What was looked up before is forgotten.
+        expect(later.recommenderIdsOf(third, catalog), isEmpty);
         expect(later.recommendations.map((r) => r.personId), [adam]);
       },
     );

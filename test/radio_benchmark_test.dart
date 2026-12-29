@@ -51,7 +51,8 @@ Future<List<DiscoverCard>> _gatheredInBackground(
 void main() {
   final source = Platform.environment['SEARCH_BENCH_DIR'];
 
-  test('radio speed', skip: source == null, () async {
+  const timeout = Timeout(Duration(minutes: 3));
+  test('radio speed', skip: source == null, timeout: timeout, () async {
     SharedPreferences.setMockInitialValues({});
     final root = await Directory.systemTemp.createTemp('radio_benchmark');
     final sync = DatabaseSync(storageRoot: () async => root);
@@ -93,6 +94,22 @@ void main() {
         () => sources.more([songs[5].id, songs[600].id]),
       ),
       ('artist radio', () => sources.artistRadio(songs[100].artistLabel)),
+      for (final count in [600, 3000]) ...[
+        (
+          'similar to one song, among $count',
+          () => sources.similarity(
+            [songs[5].id],
+            [for (var i = 0; i < count; i++) songs[i * 7].id],
+          ),
+        ),
+        for (final window in [5, 100, null])
+          (
+            'similar songs side by side, $count songs, window $window',
+            () => sources.similarOrder([
+              for (var i = 0; i < count; i++) songs[i * 7].id,
+            ], window: window),
+          ),
+      ],
       ('"Dla Ciebie", no plays (cold start)', () => sources.forYou(1)),
       for (final count in [2000, 20000]) ...[
         (
@@ -120,7 +137,9 @@ void main() {
       ],
     ]) {
       final (total, blocked) = await _timed(work);
-      lines.add('$name: $total ms, main isolate held up at most $blocked ms');
+      // As it goes: a slow one is seen even when the whole run is cut short.
+      // ignore: avoid_print
+      print('$name: $total ms, main isolate held up at most $blocked ms');
     }
     // ignore: avoid_print
     print(lines.join('\n'));

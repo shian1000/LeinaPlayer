@@ -41,6 +41,7 @@ import '../widgets/mood_sheet.dart';
 import '../widgets/playlist_picker.dart';
 import '../widgets/scrolling_text.dart';
 import '../widgets/share_sheet.dart';
+import '../widgets/similar_songs_sheet.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/youtube_export_dialog.dart';
@@ -88,6 +89,7 @@ enum _TrackSort {
   title,
   artist,
   plays,
+  similar,
   random;
 
   String get label => switch (this) {
@@ -96,6 +98,7 @@ enum _TrackSort {
     _TrackSort.title => l10n.playlistScreenSortTitle,
     _TrackSort.artist => l10n.playlistScreenSortArtist,
     _TrackSort.plays => l10n.playlistScreenSortPlays,
+    _TrackSort.similar => l10n.playlistScreenSortSimilar,
     _TrackSort.random => l10n.playlistScreenSortRandom,
   };
 }
@@ -113,6 +116,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   /// For [_TrackSort.random]: drawn each time it's picked and kept, so the order stays the same
   /// when the playlist is opened again or changes.
   int _seed = 0;
+
+  /// For [_TrackSort.similar]: the tracks ([_trackCodes]) in the order worked out when it was
+  /// picked; ones added since go at the end.
+  List<String> _similarOrder = const [];
   bool _loading = false;
 
   /// The Biblioteka playlist shown; for a preview, `null` until it's saved.
@@ -204,6 +211,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       _saved = library.byId(saved.id) ?? saved;
       _sort = sort;
       _seed = prefs.getInt(_seedKey(saved)) ?? 0;
+      _similarOrder = prefs.getStringList(_similarKey(saved)) ?? const [];
       _ownOrder = tracks;
       _tracks = _sorted(tracks);
     });
@@ -215,6 +223,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
   static String _seedKey(PlaylistSummary playlist) =>
       'playlist.sort.seed.${playlist.uid ?? playlist.id}';
+
+  static String _similarKey(PlaylistSummary playlist) =>
+      'playlist.sort.similar.${playlist.uid ?? playlist.id}';
 
   /// A playlist made on the phone, which can be edited (Edytuj): an imported one's order and
   /// tracks come from its source.
@@ -263,21 +274,78 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   /// By a hash of each track with [_seed] rather than a shuffle of the list: a song added or
   /// taken out leaves the others in their order.
   List<PlaylistTrack> _atRandom(List<PlaylistTrack> tracks) {
-    // A song that is there twice gets two places, not two rows in a row.
-    final seen = <String, int>{};
     final drawn = [
-      for (final track in tracks)
-        (
-          track: track,
-          place: () {
-            final name = '${track.artist}|${track.title}';
-            final nth = seen.update(name, (n) => n + 1, ifAbsent: () => 0);
-            return sha256.convert(utf8.encode('$_seed|$nth|$name')).toString();
-          }(),
-        ),
+      for (final (i, place) in _trackCodes(tracks, '$_seed|').indexed)
+        (track: tracks[i], place: place),
     ];
     drawn.sort((a, b) => a.place.compareTo(b.place));
     return [for (final d in drawn) d.track];
+  }
+
+  /// A hash of each track's names with [salt]; a song that is there twice gets two places, not
+  /// two rows in a row.
+  static List<String> _trackCodes(List<PlaylistTrack> tracks, String salt) {
+    final seen = <String, int>{};
+    return [
+      for (final track in tracks)
+        () {
+          final name = '${track.artist}|${track.title}';
+          final nth = seen.update(name, (n) => n + 1, ifAbsent: () => 0);
+          return sha256.convert(utf8.encode('$salt$nth|$name')).toString();
+        }(),
+    ];
+  }
+
+  /// Kept short: a long playlist's order is stored in the settings.
+  static List<String> _similarCodes(List<PlaylistTrack> tracks) => [
+    for (final code in _trackCodes(tracks, '')) code.substring(0, 12),
+  ];
+
+  List<PlaylistTrack> _bySimilar(List<PlaylistTrack> tracks) {
+    final places = {for (final (i, code) in _similarOrder.indexed) code: i};
+    final placed = [
+      for (final (i, code) in _similarCodes(tracks).indexed)
+        (track: tracks[i], place: places[code] ?? _similarOrder.length + i),
+    ]..sort((a, b) => a.place - b.place);
+    return [for (final p in placed) p.track];
+  }
+
+  /// "Ułóż podobne obok siebie": asks how strongly, then lists the tracks so — on this phone,
+  /// like the other orders; the playlist itself doesn't change.
+  void _orderSimilar() {
+    final saved = _saved;
+    final own = _ownOrder;
+    if (saved == null || own == null) return;
+    final catalog = SongCatalogScope.of(context);
+    final library = LocalLibraryScope.of(context);
+    final youTube = YouTubeLibraryScope.of(context);
+    showSimilarOrderSheet(
+      context,
+      note: l10n.similarOrderPlaylistNote,
+      lists: [
+        (
+          after: null,
+          songs: [
+            for (final track in own)
+              playlistHit(track, catalog, library, youTube).mainSong?.id,
+          ],
+        ),
+      ],
+      onApply: (orders) async {
+        final codes = _similarCodes(own);
+        final order = [for (final at in orders.single) codes[at]];
+        if (mounted) {
+          setState(() {
+            _similarOrder = order;
+            _sort = _TrackSort.similar;
+            if (_ownOrder case final own?) _tracks = _sorted(own);
+          });
+        }
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList(_similarKey(saved), order);
+        await prefs.setString(_sortKey(saved), _TrackSort.similar.name);
+      },
+    );
   }
 
   List<PlaylistTrack> _sorted(List<PlaylistTrack> tracks) {
@@ -299,6 +367,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           return c != 0 ? c : byTitle(a, b);
         }),
       _TrackSort.plays => _byPlays(tracks),
+      _TrackSort.similar => _bySimilar(tracks),
       _TrackSort.random => _atRandom(tracks),
     };
   }
@@ -328,6 +397,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               option == _sort ? Icons.check : Icons.circle_outlined,
               option.label,
               onTap: () async {
+                if (option == _TrackSort.similar) return _orderSimilar();
                 if (option == _TrackSort.plays) {
                   final plays = await _countPlays();
                   if (!mounted) return;
@@ -801,6 +871,12 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   Icons.edit_outlined,
                   l10n.playlistEditScreenTitle,
                   onTap: _openEdit,
+                ),
+              if (_ownOrder != null)
+                MenuSheetEntry(
+                  Icons.swap_vert,
+                  l10n.similarOrderTitle,
+                  onTap: _orderSimilar,
                 ),
               ...customCoverEntries(
                 context,

@@ -1964,7 +1964,9 @@
     "description": "Section of global moods"
   },
   "queueFilterTitle": "Filtr kolejki",
-  "queueFilterSubtitle": "Zaznacz, co ma grać",
+  "queueFilterSubtitle": "Zaznacz, co ma grać, a co nie",
+  "queueFilterTapsNote": "Dotknij raz: tylko to, drugi raz: bez tego, trzeci: wszystko jedno",
+  "queueFilterWithout": "Bez tego",
   "queueFilterWillPlay": "{total, plural, =1{Zagra {shown} z 1 następnego utworu} other{Zagra {shown} z {total} następnych utworów}}",
   "@queueFilterWillPlay": {
     "placeholders": {
@@ -1986,6 +1988,17 @@
   "queueFilterGenres": "Gatunek",
   "queueFilterLanguages": "Język",
   "queueFilterMoods": "Nastroje",
+  "queueFilterFriends": "Od znajomych",
+  "queueFilterAnyFriend": "Od kogokolwiek",
+  "queueFilterFromFriend": "Znajomi: {name}",
+  "@queueFilterFromFriend": {
+    "description": "Active filter chip; name is a friend or queueFilterAnyFriend",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "queueFilterNoYear": "Bez roku",
   "queueFilterNoGenre": "Bez gatunku",
   "queueFilterNoLanguage": "Nieznany język",
@@ -2010,6 +2023,105 @@
     }
   },
   "queueFilterLess": "Mniej",
+  "similarFilterEntry": "Odfiltruj podobne utwory",
+  "similarFilterTitle": "Odfiltruj podobne do „{title}”",
+  "@similarFilterTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "similarFilterNote": "Znikną z tej kolejki. Wrócą, gdy odznaczysz je w filtrze kolejki albo włączysz inną listę.",
+  "similarFilterStrength": "Moc: do {share}% kolejki, od najbardziej podobnych",
+  "@similarFilterStrength": {
+    "placeholders": {
+      "share": {
+        "type": "int"
+      }
+    }
+  },
+  "similarFilterPreview": "{total, plural, =1{Zniknie {count} z 1 następnego utworu} other{Zniknie {count} z {total} następnych utworów}}",
+  "@similarFilterPreview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "similarFilterNone": "W kolejce nie ma podobnych utworów",
+  "similarFilterApply": "Odfiltruj",
+  "similarFailed": "Nie udało się porównać utworów. Potrzebna jest pobrana baza MusicDatabase.",
+  "similarOrderTitle": "Ułóż podobne obok siebie",
+  "similarOrderStrength": "Moc: {name}",
+  "@similarOrderStrength": {
+    "description": "name is one of similarOrderVeryLight … similarOrderMax",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "similarOrderVeryLight": "bardzo lekko",
+  "similarOrderLight": "lekko",
+  "similarOrderMedium": "średnio",
+  "similarOrderStrong": "mocno",
+  "similarOrderMax": "max",
+  "similarOrderMove": "{count, plural, =0{Większość utworów zostanie na miejscu} =1{Utwory przesuną się zwykle o 1 miejsce} few{Utwory przesuną się zwykle o {count} miejsca} other{Utwory przesuną się zwykle o {count} miejsc}}",
+  "@similarOrderMove": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "similarOrderApply": "Ułóż",
+  "similarOrderQueueNote": "Tylko następne utwory. Każda dodana playlista jest układana osobno, a utwory dodane jako następne zostają na miejscu.",
+  "similarOrderQueueDone": "Kolejka ułożona według podobieństwa",
+  "similarOrderPlaylistNote": "Tylko na tym telefonie. Poprzednią kolejność przywróci Sortuj › Własna kolejność.",
+  "queueScreenOrderSimilar": "Ułóż podobne",
+  "playlistScreenSortSimilar": "Podobne obok siebie",
+  "queueFilterSimilar": "Odfiltrowane podobne do",
+  "queueFilterSimilarTo": "Podobne do: {title}",
+  "@queueFilterSimilarTo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "queueFilterSkippedCut": "{count, plural, =1{Odfiltrowano 1 utwór podobny do „{title}”} few{Odfiltrowano {count} utwory podobne do „{title}”} other{Odfiltrowano {count} utworów podobnych do „{title}”}}",
+  "@queueFilterSkippedCut": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "queueFilterAfterSkips": "Po pominięciu odfiltruj podobne",
+  "queueFilterAfterSkipsOff": "Wyłączone",
+  "queueFilterAfterSkipsOn": "{count, plural, =1{Po 1 pominięciu} other{Po {count} podobnych pominięciach z rzędu}}",
+  "@queueFilterAfterSkipsOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueFilterAfterSkipsNote": "Ile podobnych utworów pominąć z rzędu. Liczy się „Następny” przed 30. sekundą lub przed 30% utworu. Znika wtedy do {share}% kolejki, od najbardziej podobnych.",
+  "@queueFilterAfterSkipsNote": {
+    "placeholders": {
+      "share": {
+        "type": "int"
+      }
+    }
+  },
   "queueFilterAddedOutside": "Utwór dodany spoza filtra",
   "@queueFilterAddedOutside": {
     "description": "Section: what happens when a song outside the filter is added to the queue"

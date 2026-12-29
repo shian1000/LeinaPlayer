@@ -205,13 +205,15 @@ class TasteProfile {
 
   /// [listen] was skipped: heard under the stats' play threshold (30 s), or under [skipShare]
   /// of its length.
-  static bool isSkip(Listen listen) {
-    if (listen.listened < ListeningStats.playThreshold) return true;
-    final length = listen.duration;
-    return length != null &&
-        length > Duration.zero &&
-        listen.listened.inMilliseconds < length.inMilliseconds * skipShare;
-  }
+  static bool isSkip(Listen listen) =>
+      isSkipAfter(listen.listened, listen.duration);
+
+  /// [isSkip] for a song of [length] left after [listened].
+  static bool isSkipAfter(Duration listened, Duration? length) =>
+      listened < ListeningStats.playThreshold ||
+      (length != null &&
+          length > Duration.zero &&
+          listened.inMilliseconds < length.inMilliseconds * skipShare);
 
   /// How much of [listen]'s song was heard, 0–1.
   static double heardShare(Listen listen) {

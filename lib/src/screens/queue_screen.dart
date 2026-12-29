@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../playback/playback_queue.dart';
 import '../playback/saved_queues.dart';
 import '../theme.dart';
 import '../widgets/scrolling_text.dart';
+import '../widgets/similar_songs_sheet.dart';
 import '../widgets/song_tile.dart';
 import '../data/album_covers.dart';
 import '../widgets/common.dart';
@@ -353,6 +355,47 @@ class _QueueScreenState extends State<QueueScreen> {
       debugPrint('Saving the play queue failed: $e');
       say(l10n.savedQueuesSaveFailed);
     }
+  }
+
+  /// "Ułóż podobne obok siebie" for the songs to come, with "Cofnij".
+  void _orderSimilar(BuildContext context) {
+    final queue = PlaybackQueueScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final runs = queue.orderable;
+    unawaited(
+      showSimilarOrderSheet(
+        context,
+        note: l10n.similarOrderQueueNote,
+        lists: [
+          for (final run in runs)
+            (
+              after: run.before?.hit.mainSong?.id,
+              songs: [for (final entry in run.songs) entry.hit.mainSong?.id],
+            ),
+        ],
+        onApply: (orders) {
+          for (final (i, run) in runs.indexed) {
+            queue.arrange([for (final at in orders[i]) run.songs[at]]);
+          }
+          messenger
+            ..clearSnackBars()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(l10n.similarOrderQueueDone),
+                persist: false,
+                action: SnackBarAction(
+                  label: l10n.commonUndo,
+                  onPressed: () {
+                    for (final run in runs) {
+                      queue.arrange(run.songs, pin: false);
+                    }
+                  },
+                ),
+              ),
+            );
+        },
+      ),
+    );
   }
 
   @override
@@ -719,6 +762,17 @@ class _QueueScreenState extends State<QueueScreen> {
                                       color: filtering
                                           ? palette.accent
                                           : palette.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              if (queue.orderable.isNotEmpty)
+                                TextButton.icon(
+                                  onPressed: () => _orderSimilar(context),
+                                  icon: const ThemedIcon(Icons.swap_vert),
+                                  label: Text(
+                                    l10n.queueScreenOrderSimilar,
+                                    style: TextStyle(
+                                      color: palette.textPrimary,
                                     ),
                                   ),
                                 ),

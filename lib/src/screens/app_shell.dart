@@ -105,6 +105,7 @@ class AppShellState extends State<AppShell> {
   bool _updateOffered = false;
   DatabaseSync? _sync;
   bool _firstRunShown = false;
+  QueueFilter? _queueFilter;
 
   @override
   void initState() {
@@ -128,6 +129,14 @@ class AppShellState extends State<AppShell> {
       _offerUpdate();
     }
 
+    final filter = context
+        .getInheritedWidgetOfExactType<QueueFilterScope>()
+        ?.notifier;
+    if (filter != _queueFilter) {
+      _queueFilter?.skippedCut.removeListener(_tellSkippedCut);
+      _queueFilter = filter?..skippedCut.addListener(_tellSkippedCut);
+    }
+
     final sync = context
         .getInheritedWidgetOfExactType<DatabaseSyncScope>()
         ?.notifier;
@@ -135,6 +144,36 @@ class AppShellState extends State<AppShell> {
     _sync?.removeListener(_askFirstRun);
     _sync = sync?..addListener(_askFirstRun);
     _askFirstRun();
+  }
+
+  /// "Po pominięciu odfiltruj podobne" took songs out: a note with "Cofnij" — a SnackBar while
+  /// the full player (or another screen) covers this one, where the toast can't be seen.
+  void _tellSkippedCut() {
+    final filter = _queueFilter;
+    final cut = filter?.skippedCut.value;
+    if (filter == null || cut == null || !mounted) return;
+    final text = l10n.queueFilterSkippedCut(cut.songs.length, cut.title);
+    void undo() => unawaited(filter.removeSimilar(cut));
+    const shownFor = Duration(seconds: 6);
+    if (Navigator.of(context, rootNavigator: true).canPop()) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(text),
+            duration: shownFor,
+            persist: false,
+            action: SnackBarAction(label: l10n.commonUndo, onPressed: undo),
+          ),
+        );
+    } else {
+      _toast.show(
+        text,
+        actionLabel: l10n.commonUndo,
+        onAction: undo,
+        shownFor: shownFor,
+      );
+    }
   }
 
   /// A fresh install's question about GitHub, once its settings are read (`DatabaseSync.load`).
@@ -165,6 +204,7 @@ class AppShellState extends State<AppShell> {
     if (PerfLog.instance.tabScreen == _perfScreen) {
       PerfLog.instance.tabScreen = null;
     }
+    _queueFilter?.skippedCut.removeListener(_tellSkippedCut);
     _toast.dispose();
     super.dispose();
   }

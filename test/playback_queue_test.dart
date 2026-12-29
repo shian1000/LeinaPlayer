@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/hidden_songs.dart';
+import 'package:music_database_app/src/data/later_links.dart';
 import 'package:music_database_app/src/data/local_library.dart';
 import 'package:music_database_app/src/data/queue_filter.dart';
 import 'package:music_database_app/src/data/playlist_library.dart';
@@ -21,6 +22,7 @@ import 'package:music_database_app/src/data/youtube_library.dart';
 import 'package:music_database_app/src/data/youtube_search.dart';
 import 'package:music_database_app/src/playback/playback_queue.dart';
 import 'package:music_database_app/src/playback/player_controller.dart';
+import 'package:music_database_app/src/playback/similar_skips.dart';
 import 'package:music_database_app/src/playback/track_player.dart';
 import 'package:music_database_app/src/screens/now_playing.dart';
 import 'package:music_database_app/src/screens/queue_screen.dart';
@@ -28,10 +30,12 @@ import 'package:music_database_app/src/theme.dart';
 import 'package:music_database_app/src/widgets/queue_toast.dart';
 import 'package:music_database_app/src/widgets/queue_filter_sheet.dart';
 import 'package:music_database_app/src/widgets/common.dart';
+import 'package:music_database_app/src/widgets/similar_songs_sheet.dart';
 import 'package:music_database_app/src/widgets/song_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'data/fixtures.dart';
 import 'support/waiting.dart';
 
 class _Backend implements AudioBackend {
@@ -1826,8 +1830,8 @@ void main() {
       ], 0);
       expect(titles(filtered.upcoming), ['b', 'c', 'd', 'e']);
 
-      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
-      await filter.setTicked(QueueFilterGroup.moods, 'gym', true);
+      await filter.setMark(QueueFilterGroup.moods, 'dance', FilterMark.only);
+      await filter.setMark(QueueFilterGroup.moods, 'gym', FilterMark.only);
       expect(filter.active, isTrue);
       expect(titles(filtered.upcoming), ['c', 'd']);
 
@@ -1851,14 +1855,18 @@ void main() {
         song(4, 'd'),
         _file('e'),
       ], 0);
-      await filter.setTicked(QueueFilterGroup.moods, QueueFilter.unknown, true);
+      await filter.setMark(
+        QueueFilterGroup.moods,
+        QueueFilter.unknown,
+        FilterMark.only,
+      );
       expect(titles(filtered.upcoming), ['d', 'e']);
-      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
+      await filter.setMark(QueueFilterGroup.moods, 'dance', FilterMark.only);
       expect(titles(filtered.upcoming), ['c', 'd', 'e']);
     });
 
     test('a ticked mood that is gone does not count', () async {
-      await filter.setTicked(QueueFilterGroup.moods, 'deleted', true);
+      await filter.setMark(QueueFilterGroup.moods, 'deleted', FilterMark.only);
       expect(filter.active, isFalse);
       await filtered.start([song(1, 'a'), song(2, 'b')], 0);
       expect(titles(filtered.upcoming), ['b']);
@@ -1870,7 +1878,7 @@ void main() {
         song(2, 'b'),
         song(3, 'c', {'dance'}),
       ], 0);
-      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
+      await filter.setMark(QueueFilterGroup.moods, 'dance', FilterMark.only);
       await filtered.next();
       expect(filtered.current?.title, 'c');
       expect(filtered.hasNext, isFalse);
@@ -1889,7 +1897,7 @@ void main() {
         song(4, 'c', {'dance'}),
         song(5, 'd', {'dance'}),
       ], 0);
-      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
+      await filter.setMark(QueueFilterGroup.moods, 'dance', FilterMark.only);
       final d = filtered.upcoming.last;
       filtered.move(d, 1);
       expect(titles(filtered.upcoming), ['b', 'd', 'c']);
@@ -1900,8 +1908,8 @@ void main() {
     test('repeating all adds nothing while no song fits', () async {
       await filtered.start([song(1, 'a'), song(2, 'b')], 0);
       filtered.setRepeat(QueueRepeat.all);
-      await filter.setTicked(QueueFilterGroup.years, '1990', true);
-      await filter.setTicked(QueueFilterGroup.years, '1980', true);
+      await filter.setMark(QueueFilterGroup.years, '1990', FilterMark.only);
+      await filter.setMark(QueueFilterGroup.years, '1980', FilterMark.only);
       expect(filtered.upcoming, isEmpty);
       expect(filtered.toCome, hasLength(1));
       await filter.reset();
@@ -1919,7 +1927,7 @@ void main() {
             : const [];
       };
       await filtered.start([song(1, 'a'), song(2, 'b')], 0, radioSeed: 1);
-      await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
+      await filter.setMark(QueueFilterGroup.moods, 'dance', FilterMark.only);
       await waitUntil(() => titles(filtered.upcoming).contains('r'));
       expect(titles(filtered.upcoming), ['r']);
       expect(heard.last, ['a']);
@@ -2019,11 +2027,246 @@ void main() {
       await tester.tap(find.text('Bez gatunku'));
       await tester.pumpAndSettle();
       expect(titles(filtered.upcoming), ['2']);
+      // A second tap on a chip: without it.
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lata 90. (1)'));
+      await tester.pumpAndSettle();
+      expect(chip('Lata 90. (1)').excluded, isTrue);
+      expect(find.text('Zagra 2 z 3 następnych utworów'), findsOneWidget);
+      expect(titles(filtered.upcoming), isNot(contains('2')));
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Lata 90.'));
       await tester.pumpAndSettle();
       expect(filter.active, isFalse);
       expect(filtered.upcoming, hasLength(3));
     });
+
+    group('similar songs after skipping', () {
+      late SimilarSkips skips;
+
+      setUp(() {
+        // Songs of one ten (11, 12…) are alike.
+        skips = SimilarSkips(filtered, filter, (seeds, songs, {among}) async {
+          return [
+            for (final id in songs)
+              id == null ? null : (id ~/ 10 == seeds.last ~/ 10 ? 5.0 : 0.0),
+          ];
+        });
+      });
+      tearDown(() => skips.dispose());
+
+      Future<void> start() => filtered.start(
+        [
+          for (final id in [11, 12, 21, 13, 14, 22, 15, 23, 24, 25])
+            song(id, '$id'),
+        ],
+        0,
+        searchQuery: 'x',
+      );
+      Future<void> skip() async {
+        await filtered.next();
+        await flush();
+        await flush();
+      }
+
+      test('off by default; on, as many alike in a row take the ones like '
+          'them out', () async {
+        await start();
+        await skip();
+        await skip();
+        expect(filter.active, isFalse);
+
+        await filter.setSimilarAfterSkips(2);
+        await filter.setSimilarShare(100);
+        await start();
+        await skip();
+        expect(filter.active, isFalse);
+        await skip();
+        expect(titles(filtered.upcoming), ['22', '23', '24', '25']);
+        expect(filter.skippedCut.value!.title, '12');
+        expect(filter.skippedCut.value!.seeds, [11, 12]);
+
+        // The same list again keeps it (what was skipped itself isn't taken out), another one
+        // doesn't.
+        await start();
+        expect(titles(filtered.upcoming), ['12', '21', '22', '23', '24', '25']);
+        await filtered.start([song(13, '13'), song(14, '14')], 0);
+        expect(titles(filtered.upcoming), ['14']);
+      });
+
+      test('a song heard in between starts the count again', () async {
+        await filter.setSimilarAfterSkips(2);
+        await start();
+        await skip();
+        backend.at(const Duration(minutes: 2));
+        await flush();
+        await skip();
+        await skip();
+        expect(filter.active, isFalse);
+        expect(filtered.current?.title, '13');
+        await skip();
+        expect(filter.active, isFalse);
+        await skip();
+        expect(filter.active, isTrue);
+      });
+    });
+
+    test('songs to come put in another order, and back', () async {
+      await filtered.start([
+        for (final name in ['a', 'b', 'c', 'd', 'e']) _file(name),
+      ], 0);
+      filtered.playNext([_file('x')]);
+      final run = filtered.orderable.single;
+      expect(run.before?.hit.title, 'x');
+      expect(titles(run.songs), ['b', 'c', 'd', 'e']);
+      filtered.arrange(run.songs.reversed.toList());
+      expect(titles(filtered.upcoming), ['x', 'e', 'd', 'c', 'b']);
+      filtered.remove(filtered.upcoming[2]);
+      filtered.arrange(run.songs, pin: false);
+      expect(titles(filtered.upcoming), ['x', 'b', 'c', 'e']);
+      expect(filtered.upcoming.last.pinned, isFalse);
+    });
+
+    testWidgets('"Odfiltruj podobne": what goes is shown first, then goes from '
+        'the queue', (tester) async {
+      late Directory root;
+      late DatabaseSync sync;
+      late SongCatalog catalog;
+      SearchHit hit(int id) => SearchHit.main(catalog.byId(id)!, [
+        LocalSong(
+          id: id,
+          filePath: '/music/$id.mp3',
+          title: '$id',
+          mainDbId: id,
+          pending: false,
+        ),
+      ]);
+      await tester.runAsync(() async {
+        root = await Directory.systemTemp.createTemp('similar_songs_sheet');
+        sync = DatabaseSync(storageRoot: () async => root);
+        await writeMusicDb((await sync.localFile('music.db')).path);
+        catalog = SongCatalog(sync);
+        await catalog.ensureLoaded();
+        await filtered.start([hit(1), hit(2), hit(4), hit(5)], 0);
+      });
+      addTearDown(() async {
+        catalog.dispose();
+        sync.dispose();
+        await root.delete(recursive: true);
+      });
+      await tester.pumpWidget(
+        SongCatalogScope(
+          notifier: catalog,
+          child: PlaybackQueueScope(
+            notifier: filtered,
+            child: QueueFilterScope(
+              notifier: filter,
+              child: MaterialApp(
+                theme: buildAppTheme(dummifyTheme),
+                home: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => showFilterSimilarSheet(context, hit(1)),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      final preview = find.text('Zniknie 1 z 3 następnych utworów');
+      await pumpUntil(tester, () => preview.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(preview, findsOneWidget);
+      // Polish too, and from the same years.
+      expect(find.text('Pusty'), findsOneWidget);
+      expect(find.text('Going to California'), findsNothing);
+      expect(filter.active, isFalse);
+
+      await tester.tap(find.text('Odfiltruj'));
+      await tester.pumpAndSettle();
+      expect(filter.active, isTrue);
+      expect(titles(filtered.upcoming), [
+        'Going to California',
+        'California Dreaming',
+      ]);
+      await filter.removeSimilar(filter.similar.single);
+      expect(filtered.upcoming, hasLength(3));
+    });
+
+    testWidgets(
+      'the filter sheet lists the friends who sent the songs to come',
+      (tester) async {
+        final store = MemoryLaterStore();
+        final later = LaterLinks(store);
+        final ola = (await tester.runAsync(() => later.addPerson('Ola')))!;
+        final byFriend = QueueFilter(
+          moodsOf: (_) => const {},
+          knownMoods: () => const {},
+          friendsOf: (hit) => hit.mainSong?.id == 2 ? {ola} : const {},
+          knownFriends: () => {ola},
+        );
+        final queue = PlaybackQueue(
+          tracks,
+          filter: byFriend,
+          prefetchDelay: Duration.zero,
+        );
+        addTearDown(() {
+          queue.dispose();
+          byFriend.dispose();
+          later.dispose();
+        });
+        await tester.runAsync(
+          () => queue.start([song(1, 'a'), song(2, 'b'), song(3, 'c')], 0),
+        );
+        tester.view.physicalSize = const Size(1200, 3000);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          PlaybackQueueScope(
+            notifier: queue,
+            child: LaterLinksScope(
+              notifier: later,
+              child: QueueFilterScope(
+                notifier: byFriend,
+                child: MaterialApp(
+                  theme: buildAppTheme(dummifyTheme),
+                  home: Scaffold(
+                    body: Builder(
+                      builder: (context) => Column(
+                        children: [
+                          TextButton(
+                            onPressed: () => showQueueFilterSheet(context),
+                            child: const Text('open'),
+                          ),
+                          const ActiveQueueFilters(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.text('Od znajomych'), findsOneWidget);
+        expect(find.text('Od kogokolwiek (1)'), findsOneWidget);
+        await tester.tap(find.text('Ola (1)'));
+        await tester.pumpAndSettle();
+        expect(titles(queue.upcoming), ['b']);
+        expect(find.text('Znajomi: Ola'), findsOneWidget);
+        await tester.tap(find.text('Ola (1)'));
+        await tester.pumpAndSettle();
+        expect(titles(queue.upcoming), ['c']);
+      },
+    );
 
     Future<void> showRow(WidgetTester tester, SearchHit hit) =>
         tester.pumpWidget(
@@ -2050,7 +2293,7 @@ void main() {
         await filtered.start([
           song(1, 'a', {'dance'}),
         ], 0);
-        await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
+        await filter.setMark(QueueFilterGroup.moods, 'dance', FilterMark.only);
       });
       await showRow(tester, song(2, 'b'));
       await tester.drag(find.text('b'), const Offset(300, 0));
@@ -2073,7 +2316,7 @@ void main() {
         await filtered.start([
           song(1, 'a', {'dance'}),
         ], 0);
-        await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
+        await filter.setMark(QueueFilterGroup.moods, 'dance', FilterMark.only);
         await filter.setOffWhenAdded(false);
       });
       await showRow(tester, song(2, 'b'));
@@ -2097,7 +2340,7 @@ void main() {
         await filtered.start([
           song(1, 'a', {'dance'}),
         ], 0);
-        await filter.setTicked(QueueFilterGroup.moods, 'dance', true);
+        await filter.setMark(QueueFilterGroup.moods, 'dance', FilterMark.only);
       });
       await showRow(tester, song(2, 'b', {'dance'}));
       await tester.drag(find.text('b'), const Offset(300, 0));

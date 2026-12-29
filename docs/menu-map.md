@@ -197,7 +197,8 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     and ✕; "Wyczyść oba", "Anuluj", "Zapisz"; the whole recording plays while it's open, and
     it closes when the song changes. Per recording, sent to MusicDatabase when it knows the
     recording and the account has the `edit_recording_trims` permission — else kept on the
-    phone, as the sheet says — `recording_trims.dart`, ADR 0019).
+    phone, as the sheet says — `recording_trims.dart`, ADR 0019; and **Odfiltruj podobne
+    utwory**, also in the mini player's song menu, **→ sheet** of that name below).
   - The position bar shows the whole recording; what its trim cuts off is greyed out
     (`TrimmedTrackShape`), seeks stay inside it and the time left counts to its end.
   - Scrolled down: **Tekst** (**implemented**, a card right under the player, scrolling inside
@@ -264,7 +265,7 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     2026-12-09): right queues the song once more as a new entry, as from any song list
     (`queueSwipe`), left takes it out of "Poprzednie" (`PlaybackQueue.removePlayed`, Cofnij puts it
     back); the song playing only swipes right — taking it out would stop the music. Tapping a row plays it (added songs before it are dropped, main songs before it
-    count as played). "Losowo: wł./wył.", "Filtr: wł./wył." (**→ Filtr kolejki**; while on, what it lets through is a row of chips above the buttons, a tap takes one off) and
+    count as played). "Losowo: wł./wył.", "Ułóż podobne" (**→ sheet "Ułóż podobne obok siebie"**), "Filtr: wł./wył." (**→ Filtr kolejki**; while on, what's ticked is a row of chips above the buttons, a tap takes one off) and
     "Nagraj nastrój" (**implemented**, `MoodRecorder`, user's request 2026-11-27) at the
     bottom; songs the filter hides aren't listed. "Nagraj nastrój" makes an empty mood of the
     user's own, "Nagrany nastrój <date>, <time>" (shown in Biblioteka at once, renamed on its
@@ -1303,15 +1304,39 @@ From the full player (filter icon) and Kolejka ("Filtr: wł./wył."); kept acros
 switch with how many of the songs to come will play ("Zagra 23 z 118 następnych utworów", a
 warning in red when none does) and "Wyczyść" (switches off, clears the ticks). Then chips with
 how many of the songs to come each has: Polubione, Dostępne offline; Lata (decades, in order),
-Gatunek, Język, Nastroje (the most common first; ten, the rest under "Więcej") — only what those
+Gatunek, Język, Nastroje, Od znajomych (the most common first; ten, the rest under "Więcej") — only what those
 songs have, except moods, all of which are listed, what's ticked, and what the song playing now
 has: that comes first in its section, with an accent border and a small icon (a line above says
 what the mark means; Polubione and Dostępne offline get the border only). "Bez roku" / "Bez gatunku" /
 "Nieznany język" / "Bez nastroju" are songs without one (also songs not in MusicDatabase).
-Chips of one section add up ("rock or pop"), sections narrow each other down ("and the 90s");
-ticking anything switches the filter on, the ticks stay while it's off; a ticked mood that's gone
-doesn't count. "Utwór dodany spoza filtra" (folded): **Wyłącz filtr** (default — switches off and
+A chip's first tap means "tylko to" (filled), the second "bez tego" (struck through, red, a "block"
+icon), the third takes it off; a line under the switch says so. Od znajomych (Ja › Znajomi's
+recommendations; only with such songs to come): "Od kogokolwiek" first — "bez tego" there is
+songs nobody sent — then the people.
+"Tylko to" chips of one section add up ("rock or pop"), sections narrow each other down ("and the 90s"),
+"bez tego" always wins ("rock without grunge");
+ticking anything switches the filter on, the ticks stay while it's off; a ticked mood or friend
+that's gone doesn't count. "Odfiltrowane podobne do" (only when there are any): what the sheet below or skipping
+took out, a chip per song with how many went; a tap puts them back. "Po pominięciu odfiltruj
+podobne" (folded; user's request): Wyłączone (default) or 1–5 — after that many songs alike skipped
+in a row ("Następny" before 30 s or 30 % of the song; a song heard in between starts the count
+again) the songs like them go out of the queue, with a note and "Cofnij". "Utwór dodany spoza filtra" (folded): **Wyłącz filtr** (default — switches off and
 clears the ticks) or **Pomiń utwór** (added hidden).
+
+## Sheet "Odfiltruj podobne do „…”" (`showFilterSimilarSheet` in `similar_songs_sheet.dart`)
+
+From the playing song's menu (full and mini player) › "Odfiltruj podobne utwory" (not for a song
+music.db doesn't have, nor with nothing left to play). A slider 5–50 % (default 15, remembered, also used after
+skipping): at most that share of the songs to come, the most alike first; "Zniknie 12 z 80
+następnych utworów" and the list of them, then **Odfiltruj**. They're hidden like any song the queue
+filter passes over, until taken off in Filtr kolejki or Kolejka's chips or another list is played.
+
+## Sheet "Ułóż podobne obok siebie" (`showSimilarOrderSheet` in `similar_songs_sheet.dart`)
+
+From Kolejka's "Ułóż podobne" (only the songs to come; each run queued from one place by itself,
+songs played next and hidden ones stay; "Cofnij" after it) and a playlist's ⋮ or **Sortuj ›
+Podobne obok siebie** (phone only like every sort — the playlist itself doesn't change). A slider
+of five strengths (bardzo lekko – max), how far the songs usually move, **Ułóż**.
 
 ## Playlista (`playlist_screen.dart`) — **implemented** for imported playlists
 
@@ -1411,7 +1436,8 @@ clears the ticks) or **Pomiń utwór** (added hidden).
     its own order backwards — added songs go at the end, so after an Edytuj it's the edited order
     backwards), Tytuł, Wykonawca, Liczba odtworzeń (most played
     first by the listening stats' plays — 30 s heard, from anywhere, not just this playlist —, ties
-    in the playlist's own order; counted on opening and when picked, `PlayCounts`), Losowo (drawn
+    in the playlist's own order; counted on opening and when picked, `PlayCounts`), Podobne obok siebie (**→ sheet "Ułóż podobne
+    obok siebie"**, also in ⋮; the order is kept in `playlist.sort.similar.<uid>`, tracks added since go at the end), Losowo (drawn
     anew each time it's picked, then kept, also after reopening). The list and what plays follow it; kept on the phone per playlist
     (`shared_preferences` `playlist.sort.<uid>`, Losowo's draw in `playlist.sort.seed.<uid>`), not synced; the chip shows the pick.
 - Tracks: the same rows as song search (`SongTile`: cover, title highlighted while playing,

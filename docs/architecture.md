@@ -64,12 +64,17 @@ The queue filter (`QueueFilter` in `queue_filter.dart`, `QueueFilterScope`, sett
 `shared_preferences` under `mood_filter.…`, its name when it only filtered by mood) is phone-only: `PlaybackQueue` takes it and asks `allows(hit)` for each
 entry. Songs it doesn't allow stay in the queue's lists and are only hidden (`upcoming`,
 `history`, `hasNext`) and passed over (`_moveNext`, `previous`), so switching the filter off
-brings them back in place. A filter change (or, while filtering by it, a song's moods, like or audio on the phone) re-plans caching
+brings them back in place. A filter change (or, while filtering by it, a song's moods, like, audio on the phone or recommending friends) re-plans caching
 ahead after the usual `prefetchDelay`, only when the songs to cache changed — moods change often
 while syncing. A radio left with too few songs that fit gets more after the same delay
 (`_refillRadioLater`). Adding a song outside the filter by hand is handled in `queueSongs`
 (`song_tile.dart`): by default it switches the filter off and clears it (user's choice), or —
-as set in the filter sheet — the song goes in hidden.
+as set in the filter sheet — the song goes in hidden. Songs like one the user picked, or like the
+ones skipped in a row (`SimilarSkips`, told by `PlaybackQueue.onLeft`), are kept in the filter as
+`SimilarCut`s: ids worked out once for the queue playing, cleared when another list replaces it.
+How alike songs are is a song radio's points (`SongLikeness`; `similar_songs.dart`, run in an
+isolate by `RadioSources.similarity` / `similarOrder`), without the user's lists that hold more
+than half of the songs compared: the playlist playing would make all of them look alike.
 
 History and resuming: `PlayHistory` (`play_history.dart`, `PlayHistoryScope`) records every song
 the queue starts (`PlaybackQueue.played`) in `local.db`, shown by `recents_screen.dart`.

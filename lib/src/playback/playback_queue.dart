@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../data/combined_search.dart';
 import '../data/hidden_songs.dart';
 import '../data/queue_filter.dart';
+import '../data/taste_profile.dart';
 import '../data/track_ref.dart';
 import '../data/youtube_video.dart';
 import 'player_controller.dart';
@@ -427,7 +428,11 @@ class PlaybackQueue extends ChangeNotifier {
 
   /// Filled from the very place [origin] names, with nothing added by hand: tapping another
   /// song of the playlist playing doesn't push out the queue kept before it.
-  bool _sameMain(QueueOrigin origin) {
+  bool _sameMain(QueueOrigin origin) =>
+      _samePlace(origin) && [?_current, ..._upcoming].every(isMain);
+
+  /// Filled from the very place [origin] names.
+  bool _samePlace(QueueOrigin origin) {
     final main = _mainOrigin;
     if (main == null ||
         main.playlistId != origin.playlistId ||
@@ -438,7 +443,7 @@ class PlaybackQueue extends ChangeNotifier {
         main.radioSeed != origin.radioSeed) {
       return false;
     }
-    final named = [
+    return [
       origin.playlistId,
       origin.moodKey,
       origin.youTubeListId,
@@ -446,7 +451,6 @@ class PlaybackQueue extends ChangeNotifier {
       origin.playlistName,
       origin.radioSeed,
     ].any((field) => field != null);
-    return named && [?_current, ..._upcoming].every(isMain);
   }
 
   /// [queue] comes back in place of this one, its song playing from where it was — one played
@@ -457,6 +461,7 @@ class PlaybackQueue extends ChangeNotifier {
     void Function(String status)? onStatus,
   }) async {
     if (savedId == null || savedId != _savedId) _putAside();
+    unawaited(filter?.clearSimilar());
     final back = queue.ended ? queue.fromStart() : queue;
     final generation = ++_generation;
     _apply(back._state, savedId: savedId);
@@ -501,6 +506,7 @@ class PlaybackQueue extends ChangeNotifier {
     );
     // A saved queue keeps its place even when its own playlist starts anew.
     if (_savedId != null || !_sameMain(origin)) _putAside();
+    if (!_samePlace(origin)) unawaited(filter?.clearSimilar());
     _savedId = null;
     _filling++;
     _mainOrigin = origin;
@@ -986,6 +992,51 @@ class PlaybackQueue extends ChangeNotifier {
     _prefetchAhead();
   }
 
+  /// The runs of songs to come that "Ułóż podobne obok siebie" puts in order, each with the song
+  /// before it: queued from one place, so what was queued together stays together. Songs told
+  /// to play next, "Powtarzaj"'s rounds and hidden ones keep their places.
+  List<({QueueEntry? before, List<QueueEntry> songs})> get orderable {
+    final runs = <({QueueEntry? before, List<QueueEntry> songs})>[];
+    var before = _current;
+    for (final entry in upcoming) {
+      if (!entry.repeated && !entry.playsNext) {
+        final run = runs.lastOrNull?.songs;
+        if (run != null &&
+            identical(run.last, before) &&
+            identical(run.last.origin, entry.origin)) {
+          run.add(entry);
+        } else {
+          runs.add((before: before, songs: [entry]));
+        }
+      }
+      before = entry;
+    }
+    return [
+      for (final run in runs)
+        if (run.songs.length > 2) run,
+    ];
+  }
+
+  /// Puts [entries] (known by their keys; the ones gone are left out) in this order in the
+  /// places they take now. Shuffle leaves them there after that, unless [pin] is off (going
+  /// back to entries as they were before).
+  void arrange(List<QueueEntry> entries, {bool pin = true}) {
+    final keys = {for (final e in _upcoming) e.key};
+    final ordered = [
+      for (final e in entries)
+        if (keys.contains(e.key)) e,
+    ];
+    final moving = {for (final e in ordered) e.key};
+    var next = 0;
+    for (final (i, e) in _upcoming.indexed) {
+      if (!moving.contains(e.key)) continue;
+      final entry = ordered[next++];
+      _upcoming[i] = pin ? QueueEntry._pinnedFrom(entry) : entry;
+    }
+    notifyListeners();
+    _prefetchAhead();
+  }
+
   /// Moves a group of songs (the queue screen's heading — a run queued from one place, hidden
   /// ones in it too) as a whole to [to], counted like [move]'s among the songs shown without it,
   /// and then on past the group it would split: groups stay whole. Unlike [move] it doesn't pin
@@ -1059,6 +1110,7 @@ class PlaybackQueue extends ChangeNotifier {
 
   /// The next song; `null` when there's none.
   Future<PlayOutcome?> next({void Function(String status)? onStatus}) async {
+    _leave();
     final entry = _moveNext();
     if (entry == null) return null;
     _generation++;
@@ -1072,8 +1124,28 @@ class PlaybackQueue extends ChangeNotifier {
   Future<void> _skipToNext() async {
     // Pressed past the last song while it loads: it would give up and the old one play on.
     if (_isStarting && !hasNext) return;
+    _leave();
     _tracks.player.cancelFade();
     await _playOn(++_generation);
+  }
+
+  /// Told of each song the queue goes on from: [skipped] by "Następny" before it was heard
+  /// enough to count (`TasteProfile.isSkipAfter`), or not.
+  void Function(SearchHit hit, {required bool skipped})? onLeft;
+
+  /// "Następny" leaves the current song; one still loading wasn't heard at all, so that says
+  /// nothing about it.
+  void _leave() {
+    final hit = current;
+    if (hit == null || _isStarting || !hasNext) return;
+    final player = _tracks.player;
+    onLeft?.call(
+      hit,
+      skipped: TasteProfile.isSkipAfter(
+        player.currentPosition,
+        player.duration,
+      ),
+    );
   }
 
   /// Takes the next song [filter] allows out of [_upcoming]; the hidden ones before it go to
@@ -1186,6 +1258,7 @@ class PlaybackQueue extends ChangeNotifier {
   /// switching — this may happen with the screen off).
   Future<void> _advance() async {
     final generation = ++_generation;
+    if (current case final hit?) onLeft?.call(hit, skipped: false);
     if (_sleepAfterSong) {
       _cancelSleep();
       final entry = _moveNext();

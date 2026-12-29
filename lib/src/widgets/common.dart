@@ -51,12 +51,16 @@ class PillChip extends StatelessWidget {
     this.icon,
     this.trailingIcon,
     this.outlined = false,
+    this.excluded = false,
     this.onTap,
     this.onLongPress,
   });
 
   final String label;
   final bool selected;
+
+  /// "Bez tego": the label struck through, in the theme's error colour like the border.
+  final bool excluded;
 
   /// An accent border, marking the chip whether or not it's [selected].
   final bool outlined;
@@ -70,17 +74,31 @@ class PillChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final color = selected ? palette.onAccent : palette.textPrimary;
+    final error = Theme.of(context).colorScheme.error;
+    final color = excluded
+        ? error
+        : selected
+        ? palette.onAccent
+        : palette.textPrimary;
     final text = Text(
       label,
-      style: TextStyle(fontSize: AppFontSize.small, color: color),
+      style: TextStyle(
+        fontSize: AppFontSize.small,
+        color: color,
+        decoration: excluded ? TextDecoration.lineThrough : null,
+        decorationColor: color,
+      ),
     );
     return Material(
       color: selected ? palette.accent : palette.chip,
-      shape: outlined
+      shape: outlined || excluded
           ? palette.pillShape.copyWith(
               side: BorderSide(
-                color: selected ? palette.textPrimary : palette.accent,
+                color: excluded
+                    ? error
+                    : selected
+                    ? palette.textPrimary
+                    : palette.accent,
                 width: 1.5,
               ),
             )

@@ -692,6 +692,30 @@ List<CatalogSong> songRadio(
   return [for (final id in ids) byId[id] ?? seed];
 }
 
+/// How alike two songs are, in a radio's points ([radioIds]), without the stats' tilt and
+/// chance: for comparing the songs of one list with each other (`similar_songs.dart`).
+class SongLikeness {
+  SongLikeness(RadioFeatures features, RadioInputs inputs, this._weights)
+    : _radio = _Radio(features, inputs);
+
+  final _Radio _radio;
+  final RadioWeights _weights;
+  _Seed? _seed;
+
+  /// music.db has the song [id].
+  bool knows(int id) => _radio.indexOf.containsKey(id);
+
+  /// The numbers of the song's artists.
+  Iterable<int> artistsOf(int id) => _radio._artistsOfId(id);
+
+  /// Of the known songs [seed] and [id]; what's looked up for the last seed is kept.
+  double points(int seed, int id) {
+    final i = _radio.indexOf[seed]!;
+    if (_seed?.i != i) _seed = _radio.seed(i);
+    return _radio.points(_seed!, _radio.indexOf[id]!, _weights);
+  }
+}
+
 class _Seed {
   _Seed(this.i);
 

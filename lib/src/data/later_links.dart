@@ -480,12 +480,15 @@ class _RecommendationIndex {
   final _bySong = <int, List<Recommendation>>{};
   final _byMedia = <String, List<Recommendation>>{};
   final _byName = <String, List<Recommendation>>{};
+  final _found = Expando<List<Recommendation>>();
 
   /// Newest first. A recommendation known to be a music.db song is compared
   /// with music.db songs by that alone; names tell only what music.db doesn't have, or a song
   /// marked by hand before music.db had it.
-  List<Recommendation> of(SearchHit hit) {
-    if (_all.isEmpty) return const [];
+  List<Recommendation> of(SearchHit hit) =>
+      _all.isEmpty ? const [] : _found[hit] ??= _find(hit);
+
+  List<Recommendation> _find(SearchHit hit) {
     final mainSong = hit.mainSong;
     final media = {
       ?hit.phoneMatch,
@@ -579,6 +582,29 @@ class LaterLinks extends ItemSync {
       }
     }
     return found..sort((a, b) => a.at.compareTo(b.at));
+  }
+
+  ({List<Recommendation> all, String? database, _RecommendationIndex index})?
+  _kept;
+
+  /// The ids of the people who sent [hit], as [recommendersOf] — for asking about a whole queue
+  /// again and again ("Filtr kolejki"): what's looked up is kept until the recommendations or
+  /// music.db change.
+  Set<String> recommenderIdsOf(SearchHit hit, SongCatalog catalog) {
+    var kept = _kept;
+    if (kept == null ||
+        !identical(kept.all, _recommendations) ||
+        kept.database != catalog.loadedDatabase) {
+      kept = _kept = (
+        all: _recommendations,
+        database: catalog.loadedDatabase,
+        index: _RecommendationIndex(_recommendations, catalog.current),
+      );
+    }
+    return {
+      for (final r in kept.index.of(hit))
+        if (personById(r.personId) != null) r.personId,
+    };
   }
 
   Future<void> load() async {

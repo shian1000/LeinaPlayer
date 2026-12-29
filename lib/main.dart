@@ -62,6 +62,7 @@ import 'src/playback/usb_copy.dart';
 import 'src/playback/listening_tracker.dart';
 import 'src/playback/mood_recorder.dart';
 import 'src/playback/playback_queue.dart';
+import 'src/playback/similar_skips.dart';
 import 'src/playback/player_controller.dart';
 import 'src/playback/queue_session.dart';
 import 'src/playback/saved_queues.dart';
@@ -417,6 +418,8 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     knownMoods: () => _moodLibrary.moodKeys,
     isLiked: (hit) => _likedSongs.contains(hit),
     isOffline: _trackPlayer.playsOffline,
+    friendsOf: (hit) => _laterLinks.recommenderIdsOf(hit, _songCatalog),
+    knownFriends: () => {for (final p in _laterLinks.people) p.id},
     moodChanges: _moodLibrary,
     likedChanges: _likedSongs,
     offlineChanges: Listenable.merge([
@@ -424,6 +427,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       _serverDownloads,
       _youTubeLibrary,
     ]),
+    friendChanges: _laterLinks,
   );
   late final _playlistLibrary = PlaylistLibrary(
     _localLibrary.database,
@@ -601,11 +605,13 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     if (!_recommendationSettings.endlessRadio) return const [];
     const wanted = 20;
     final filtering = _queueFilter.active;
-    final songs = await _radioSources.more(
-      [for (final hit in heard) ?hit.mainSong?.id],
-      exclude: [for (final hit in queued) ?hit.mainSong?.id],
-      // The queue filter would hide most of a usual batch, and the radio would end.
-      count: filtering ? 15 * wanted : wanted,
+    final songs = await _withoutSimilar(
+      await _radioSources.more(
+        [for (final hit in heard) ?hit.mainSong?.id],
+        exclude: [for (final hit in queued) ?hit.mainSong?.id],
+        // The queue filter would hide most of a usual batch, and the radio would end.
+        count: filtering ? 15 * wanted : wanted,
+      ),
     );
     final hits = [
       for (final song in songs)
@@ -619,6 +625,25 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     ];
     return hits.take(wanted).toList();
   }
+
+  /// [songs] without those as alike as the ones taken out of the queue for it: the radio would
+  /// bring them back.
+  Future<List<CatalogSong>> _withoutSimilar(List<CatalogSong> songs) async {
+    var left = songs;
+    for (final cut in _queueFilter.active ? _queueFilter.similar : const []) {
+      final points = await _radioSources.similarity(cut.seeds, [
+        for (final song in left) song.id,
+      ]);
+      if (points == null) continue;
+      left = [
+        for (final (i, song) in left.indexed)
+          if ((points[i] ?? 0) < cut.points) song,
+      ];
+    }
+    return left;
+  }
+
+  late final SimilarSkips _similarSkips;
 
   final _playlistBookmarks = PlaylistBookmarks();
   final _searchHistory = SearchHistory();
@@ -772,6 +797,11 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       _recommendationSettings.load(),
     );
     _playbackQueue.extendRadio = _extendRadio;
+    _similarSkips = SimilarSkips(
+      _playbackQueue,
+      _queueFilter,
+      _radioSources.similarity,
+    );
     _attempt('Loading playlist bookmarks', _playlistBookmarks.load());
     _attempt('Loading the search history', _searchHistory.load());
     _attempt('Loading the artists\' channels', _artistChannels.load());
@@ -1199,6 +1229,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _smartPlaylists.dispose();
     _userBackup.dispose();
     _homeLayout.dispose();
+    _similarSkips.dispose();
     _playbackQueue.dispose();
     _usbCopy.dispose();
     _downloads.dispose();

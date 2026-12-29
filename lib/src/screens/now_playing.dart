@@ -34,6 +34,7 @@ import '../widgets/share_sheet.dart';
 import '../widgets/mood_sheet.dart';
 import '../widgets/queue_filter_sheet.dart';
 import '../widgets/playlist_picker.dart';
+import '../widgets/similar_songs_sheet.dart';
 import '../widgets/song_cover.dart';
 import '../widgets/song_info.dart';
 import 'queue_screen.dart';
@@ -499,6 +500,7 @@ Future<void> _showQuickActions(BuildContext context, SearchHit hit) {
                     context,
                     hit,
                     idPrefix: 'Mini odtwarzacz › Menu utworu',
+                    extra: [?filterSimilarEntry(context, hit)],
                   ),
                 ),
               ],
@@ -1104,6 +1106,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   hit,
                                   idPrefix: '$_id › Menu (⋮)',
                                   quickExtra: [?trimEntry(context, hit)],
+                                  extra: [?filterSimilarEntry(context, hit)],
                                 );
                               },
                             ),

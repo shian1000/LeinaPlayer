@@ -14,6 +14,7 @@ import 'playlist_affinity.dart';
 import 'playlist_library.dart';
 import 'recommendation_settings.dart';
 import 'saved_songs.dart';
+import 'similar_songs.dart';
 import 'song_catalog.dart';
 import 'song_radio.dart';
 import 'soundtrack_works.dart';
@@ -208,11 +209,7 @@ class RadioSources {
       'radio: dane użytkownika',
       () => RadioInputs.of(
         moods: moodsOf,
-        groups: [
-          ...?playlists?.affinityGroups,
-          for (final mood in moods?.userMoods ?? const <Mood>[])
-            AffinityGroup.of(mood.songIds, ordered: false),
-        ],
+        groups: _groups(),
         exclude: [...exclude, ...hiddenIds],
         plays: plays,
       ),
@@ -374,6 +371,96 @@ class RadioSources {
     );
     return _songs(ids);
   }
+
+  /// How alike each of [songIds] (`null`: not in music.db) is to [seedIds] on average
+  /// ([similarityPoints]); `null` without music.db. The user's lists made mostly of [among]
+  /// (else [songIds]) — the playlist playing — don't count. Worked out in a background isolate.
+  Future<List<double?>?> similarity(
+    List<int> seedIds,
+    List<int?> songIds, {
+    Iterable<int>? among,
+  }) async {
+    final features = await this.features();
+    if (features == null) return null;
+    final inputs = _similarityInputs(among ?? songIds.nonNulls);
+    final weights = this.weights;
+    return PerfLog.spanAsync(
+      'podobne utwory',
+      () =>
+          _similarityInBackground(features, seedIds, songIds, inputs, weights),
+    );
+  }
+
+  /// [songIds]' places in an order with songs like each other side by side
+  /// ([similarityOrder]); `null` without music.db.
+  Future<List<int>?> similarOrder(
+    List<int?> songIds, {
+    int? after,
+    int? window,
+  }) async {
+    final features = await this.features();
+    if (features == null) return null;
+    final inputs = _similarityInputs(songIds.nonNulls);
+    final weights = this.weights;
+    return PerfLog.spanAsync(
+      'układanie podobnych',
+      () =>
+          _orderInBackground(features, songIds, after, window, inputs, weights),
+    );
+  }
+
+  static Future<List<double?>> _similarityInBackground(
+    RadioFeatures features,
+    List<int> seedIds,
+    List<int?> songIds,
+    RadioInputs inputs,
+    RadioWeights weights,
+  ) => Isolate.run(
+    () => similarityPoints(
+      features,
+      seedIds,
+      songIds,
+      inputs: inputs,
+      weights: weights,
+    ),
+  );
+
+  static Future<List<int>> _orderInBackground(
+    RadioFeatures features,
+    List<int?> songIds,
+    int? after,
+    int? window,
+    RadioInputs inputs,
+    RadioWeights weights,
+  ) => Isolate.run(
+    () => similarityOrder(
+      features,
+      songIds,
+      after: after,
+      window: window,
+      inputs: inputs,
+      weights: weights,
+    ),
+  );
+
+  RadioInputs _similarityInputs(Iterable<int> among) {
+    final groups = _groups();
+    return RadioInputs.of(
+      moods: _moodsOf(),
+      groups: [
+        for (final i in groupsApartFrom([
+          for (final group in groups) group.songs,
+        ], among))
+          groups[i],
+      ],
+    );
+  }
+
+  List<AffinityGroup> _groups() => [
+    ...?playlists?.affinityGroups,
+    for (final mood in moods?.userMoods ?? const <Mood>[])
+      AffinityGroup.of(mood.songIds, ordered: false),
+  ];
 
   List<CatalogSong> _songs(List<int> ids, {CatalogSong? seed}) => [
     for (final id in ids)
