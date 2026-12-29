@@ -3053,4 +3053,66 @@ void main() {
       );
     });
   });
+
+  group('old playlists of 2026-12-29, batch 11', () {
+    String? artistNamed(String name) => {
+      'force of nature': 'Force of Nature',
+      'gay dad': 'Gay Dad',
+      'sum 41': 'Sum 41',
+      normalizeForSearch('和楽器バンド'): '和楽器バンド',
+      '恋': '恋',
+      'kiss': 'Kiss',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('a numbered place in a game is no artist', () {
+      final map = p('Doom II OST - Map 23 - Bye Bye American Pie', 'x');
+      expect(map.artist, 'Doom II OST');
+      expect(map.title, 'Map 23 - Bye Bye American Pie');
+      expect(p('Fifa 2000 Soundtrack - Gay Dad - Joy!', 'x').artist, 'Gay Dad');
+      expect(p('NHL 2002 OST - Sum 41 - Fat Lip', 'x').artist, 'Sum 41');
+      // An artist music.db doesn't know yet.
+      expect(
+        p('Mafia 2 Radio Soundtrack - The Champs - Tequila', 'x').artist,
+        'The Champs',
+      );
+    });
+
+    test('an anime, the song with its episode, then a known artist', () {
+      expect(
+        p(
+          "Samurai Champloo - Same Ol' Thing (episode 26) - Force Of Nature",
+          'chakabantou',
+        ),
+        (artist: 'Force Of Nature', title: "Same Ol' Thing"),
+      );
+      expect(
+        p(
+          "Samurai Champloo - Same Ol' Thing (episode 26) - Someone",
+          'x',
+        ).artist,
+        'Samurai Champloo',
+      );
+      // Without the episode it may be a cover.
+      expect(p('Some Fan - Song - Force Of Nature', 'x').artist, 'Some Fan');
+    });
+
+    test('a Japanese name before or after a slash', () {
+      const song = (artist: '和楽器バンド', title: '千本桜');
+      expect(p('和楽器バンド / 千本桜', 'avex'), song);
+      expect(p('千本桜 / 和楽器バンド', 'avex'), song);
+      // Two characters are any word; a Latin title is still not split.
+      expect(slashReading('恋 / 千本桜', artistNamed), isNull);
+      expect(slashReading('Kiss / Horses', artistNamed), isNull);
+    });
+
+    test('the record\'s size at the end', () {
+      expect(
+        p('Tullio De Piscopo – Stop Bajon (Primavera) 12" [1984]', 'x').title,
+        'Stop Bajon (Primavera)',
+      );
+      expect(p('Someone - "Route 12"', 'x').title, 'Route 12');
+    });
+  });
 }

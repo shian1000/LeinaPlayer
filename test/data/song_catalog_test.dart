@@ -4935,6 +4935,67 @@ void main() {
       );
     });
 
+    test('old playlists of 2026-12-29, batch 11: the version on the album of '
+        'the work a video names, a title and its bracket swapped', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      for (final column in ['version_kind', 'version_label', 'version_of']) {
+        await db.execute('ALTER TABLE songs ADD COLUMN $column VARCHAR');
+      }
+      for (final (id, name) in [
+        (910, 'Red Dead Redemption Soundtrack'),
+        (911, 'Jamie Lidell'),
+        (912, 'Akira Yamaoka'),
+        (913, 'Tullio De Piscopo'),
+      ]) {
+        await db.insert('artists', {'id': id, 'name': name});
+      }
+      for (final (id, title, artist, album, version) in [
+        (1099, "Deadman's Gun", 910, 'Red Dead Redemption OST', null),
+        (1100, 'Compass', 911, 'Compass', null),
+        (
+          1101,
+          'Compass',
+          911,
+          'Red Dead Redemption OST',
+          'Red Dead on Arrival Version',
+        ),
+        // Both on the work's album: the video doesn't tell them apart.
+        (1102, 'I Want Love', 912, 'Silent Hill 3 OST', null),
+        (1103, 'I Want Love', 912, 'Silent Hill 3 OST', 'Studio Take Version'),
+        (1104, 'Primavera (Stop Bajon)', 913, null, null),
+      ]) {
+        await db.insert('songs', {
+          'id': id,
+          'title': title,
+          'artist_id': artist,
+          'album': album,
+          'version_kind': version == null ? null : 'other',
+          'version_label': version,
+        });
+      }
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title) => catalog.findByVideoTitle(title, 'x')?.id;
+
+      const compass = 'Compass by Jamie Lidell';
+      expect(video('$compass - Red Dead Redemption Soundtrack'), 1101);
+      expect(video('Jamie Lidell - Compass (Red Dead Redemption)'), 1101);
+      expect(video('Jamie Lidell - Compass'), 1100);
+      expect(
+        video('Jamie Lidell - Compass (cover) | Red Dead Redemption'),
+        isNot(1101),
+      );
+      expect(video('Akira Yamaoka - I Want Love (Silent Hill 3)'), 1102);
+
+      expect(
+        video('Tullio De Piscopo \u200e– Stop Bajon (Primavera) 12" [1984]'),
+        1104,
+      );
+      expect(video('Tullio De Piscopo - Stop Bajon'), isNull);
+    });
+
     test('YouTube link: id, "N/A" annotation, or nothing stored', () async {
       await loadSample();
       CatalogSong song(String title) => catalog.search(title).first;

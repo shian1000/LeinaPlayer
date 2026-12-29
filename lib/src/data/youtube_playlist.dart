@@ -858,11 +858,12 @@ final _starredQuality = RegExp(
 );
 // An uploader's note at a title's end: "Losing Time / Grande Finale + Lyrics", "(+podkład)", the
 // pitch it was retuned to ("Bezpowrotnie 432 Hz"), "ORIGINAL VERSION", "Incl. Lyrics", an Indian
-// label's "Video Song", a browser tab's "- YouTube" (or with its dash lost to spaces), the
+// label's "Video Song", the record's size ('Stop Bajon 12"'), a browser tab's "- YouTube" (or with its dash lost to spaces), the
 // file's codec with all after it ("- 1961 - H264 - Bibloteka").
 final _uploadNote = RegExp(
   r'(?:\s*[(\[]?\+\s*(?:lyrics?|tekst(?:em)?|podkład(?:em)?)\.?[)\]]?|(?<=\S)\s+432\s*hz'
   r'|(?<=\S)\s+ori?ginal\s+version|(?<=\S)(?:\s+[-–—]\s+|\s{3,})youtube'
+  r'|(?<=^[^"“”„«»]*\S)\s+(?:7|12)["”″]'
   r'|(?<=\S)\s+incl(?:\.|uding)?\s+lyrics|(?<=\S)\s+(?:full\s+)?video\s+song'
   r'|(?<=\S)(?:\s+[-–—]\s+(?:19|20)\d{2})?\s+[-–—]\s+[hx]\.?26[45]\b.*)\s*$',
   caseSensitive: false,
@@ -1595,7 +1596,8 @@ final _spacedDot = RegExp(r'\s+\.\s+');
 /// label's channel (2026-12-26): two parts around the title's one spaced slash, exactly one of
 /// them an artist music.db knows ([artistNamed]) by the whole name — of two words and eight
 /// letters or more, as a medley's part ("Dominion / Mother Russia") may be some artist's name
-/// too; `null` otherwise. `SongCatalog.findByVideoTitle` tries it on every channel.
+/// too, or of three Chinese, Japanese or Korean characters in a row, written without spaces
+/// ("和楽器バンド / 千本桜", 2026-12-29); `null` otherwise. `SongCatalog.findByVideoTitle` tries it on every channel.
 ({String artist, String title})? slashReading(
   String title,
   String? Function(String name) artistNamed,
@@ -1609,10 +1611,16 @@ final _spacedDot = RegExp(r'\s+\.\s+');
   final leftKnown = artistNamed(left) != null;
   if (right.isEmpty || leftKnown == (artistNamed(right) != null)) return null;
   final (artist, song) = leftKnown ? (left, right) : (right, left);
-  return artist.contains(' ') && _lettersKey(artist).length >= 8
+  return artist.contains(' ') && _lettersKey(artist).length >= 8 ||
+          _cjkName.hasMatch(artist)
       ? (artist: artist, title: song)
       : null;
 }
+
+final _cjkName = RegExp(
+  r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]{3}',
+  unicode: true,
+);
 
 /// [slashReading] on a channel that isn't an artist's music.db knows: "Beauty Queen / Horses" on
 /// Tori Amos's is her medley, though there is a band Beauty Queen.
@@ -1973,6 +1981,11 @@ final _leadingSquareBracket = RegExp(
   r'^\s*[\[【［]([^\[\]【】［］]*)[\]】］]\s*(\S.*)$',
 );
 
+final _episodeBracket = RegExp(
+  r'\s*[(\[]\s*ep(?:isode|\.)?\s*\d+\s*[)\]]',
+  caseSensitive: false,
+);
+
 final _soundtrackBracket = RegExp(
   r'[(\[][^()\[\]]*\b(?:soundtrack|ost)\s*[)\]]\s*$',
   caseSensitive: false,
@@ -1986,14 +1999,19 @@ String? _withoutLeadingWork(
   String title,
   String? Function(String name)? artistNamed,
 ) {
-  // "FIFA Football 2003 - Safri Duo - Played-A-Live [PC Soundtrack]": the game first.
   if (_splitSpaced(title) case (final work, final rest)
-      when title.contains(_soundtrackBracket) && artistNamed != null) {
-    final artist = _splitSpaced(rest)?.$1;
-    if (artist != null &&
-        artistNamed(artist) != null &&
-        artistNamed(work) == null) {
+      when artistNamed != null && artistNamed(work) == null) {
+    // "FIFA Football 2003 - Safri Duo - Played-A-Live [PC Soundtrack]": the game first.
+    if (_splitSpaced(rest) case (final artist, _)
+        when title.contains(_soundtrackBracket) &&
+            artistNamed(artist) != null) {
       return rest;
+    }
+    // "Samurai Champloo - Same Ol' Thing (episode 26) - Force Of Nature" (2026-12-29): only with
+    // the episode; "<someone> - <song> - <known artist>" may be someone's cover.
+    if (_splitSpaced(rest, artistNamed) case (final song, final artist)
+        when song.contains(_episodeBracket) && artistNamed(artist) != null) {
+      return '$artist - ${song.replaceFirst(_episodeBracket, '')}';
     }
   }
   final m = _leadingSquareBracket.firstMatch(title);
@@ -2895,17 +2913,27 @@ final _compilationName = RegExp(
   caseSensitive: false,
 );
 
+final _endsWithNumber = RegExp(r'\d$');
+
 /// "Fifa 2000 Soundtrack - Gay Dad - Joy!", "FIFA 12 Soundtrack- Alex Metric and Steve- Open
 /// Your Eyes": a compilation's name before "Artist - Title" goes, or before "Title by Artist"
 /// ("CYBERPUNK 2077 SOUNDTRACK - DELICATE WEAPON by Grimes & Lizzy Wizzy", 2026-12-26 —
-/// [titleByKnownArtist]); [split] itself otherwise.
+/// [titleByKnownArtist]); [split] itself otherwise, also when the "artist" is a numbered place in
+/// the work ("Doom II OST - Map 23 - Bye Bye American Pie", 2026-12-29) and neither part an
+/// artist music.db knows — another unknown name stays the artist ("The Champs - Tequila").
 (String, String)? _withoutCompilation(
   (String, String)? split,
   String? Function(String name)? artistNamed,
 ) {
   if (split == null || !_compilationName.hasMatch(split.$1)) return split;
   final names = split.$2;
-  if (_splitSpaced(names) ?? _splitGlued(names) case final inner?) return inner;
+  if (_splitSpaced(names) ?? _splitGlued(names) case final inner?
+      when artistNamed == null ||
+          !_endsWithNumber.hasMatch(inner.$1) ||
+          _namesKnownArtist(inner.$1, artistNamed) ||
+          _namesKnownArtist(inner.$2, artistNamed)) {
+    return inner;
+  }
   final by = artistNamed == null
       ? null
       : titleByKnownArtist(names, artistNamed);

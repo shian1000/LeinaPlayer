@@ -494,6 +494,17 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    "Video Song" and "   YouTube" at the end (`_uploadNote`). Left: a bracket with the album or a
    series ("[Drugie Dno]") and "Final Boss song (<artist> - <title>)" (nothing says they aren't
    part of the title), a channel's misspelled name ("NathanEvanss").
+   Batch 11 (2026-12-29; 368 → 370 of 392, wrong 3 → 2; batches 9-10 unchanged): a video naming a
+   work outside its artist and title names the version on "`<work> OST`" when the original isn't on
+   that album too (`_byNamedVersionLabel`: "Compass by Jamie Lidell - Red Dead Redemption
+   Soundtrack"); "Doom II OST - Map 23 - …" keeps the work as the artist — only for an unknown name
+   ending in a number: "Mafia 2 Radio Soundtrack - The Champs - Tequila" is a band music.db doesn't
+   know (`_withoutCompilation`); "`<work> - <song> (episode 26) - <known artist>`"
+   (`_withoutLeadingWork`; without the episode it may be a cover); `slashReading` takes a name of
+   three CJK characters in a row; "Stop Bajon (Primavera)" is "Primavera (Stop Bajon)"
+   (`_byArtistName`, exact both ways), `12"` at the end goes. Left: "Silent Hill 3 OST ~ I Want
+   Love (StudioMix)~": split at the "~" it still finds nothing, as music.db's title of that version
+   holds the marker too ("I Want Love (Studio Mix)").
    Not done:
    "Performer - Song (Unknown Name Cover)" as the
    performer's unmarked row — a fan's "Metallica - One (Drum Cover)" or "(<fan's name> Cover)"

@@ -2294,7 +2294,15 @@ mixin _SongMatching on ChangeNotifier {
             bareArtist ?? artist,
             project,
             everyTitle: everyTitle,
-          );
+          ) ??
+          // "Stop Bajon (Primavera)" is music.db's "Primavera (Stop Bajon)" (2026-12-29).
+          switch (_nameAndBracket.firstMatch(bareTitle ?? title)) {
+            final m? when readVersion(m[0]) == null => exact(
+              '${m[2]} (${m[1]})',
+              bareArtist ?? artist,
+            ),
+            _ => null,
+          };
       if (song != null) return song;
     }
     return null;
@@ -2540,7 +2548,9 @@ mixin _SongMatching on ChangeNotifier {
   /// "Paraesthesia (Secret Sessions)" (playlist "SSメテリク (2020-11)", 2026-12-17). A label of
   /// four letters or more, as whole words, never one the title or artist itself holds; a title
   /// that reads a version itself ([readVersion]) is left to [_titled]; several fitting: none.
-  /// Without the label named, a plain title keeps naming the original ([_titled]).
+  /// Without the label named, a plain title keeps naming the original ([_titled]) — but for the
+  /// work the video names: "Compass by Jamie Lidell - Red Dead Redemption Soundtrack" (2026-12-29)
+  /// is the version on "Red Dead Redemption OST", when the original isn't on that album too.
   CatalogSong? _byNamedVersionLabel(
     List<({String artist, String title})> readings,
     String videoTitle,
@@ -2553,7 +2563,15 @@ mixin _SongMatching on ChangeNotifier {
       (song) => song._ownTitleKeys,
     );
     final found = <CatalogSong>{};
-    for (final r in readings) {
+    for (final r in [
+      ...readings,
+      // "Compass (Red Dead Redemption)": the work in the title's own bracket.
+      for (final r in readings)
+        if (r.title.contains(_bracketed) &&
+            readVersion(r.title) == null &&
+            readCoverCredit(r.title) == null)
+          (artist: r.artist, title: r.title.replaceAll(_bracketed, ' ')),
+    ]) {
       if (readVersion(r.title) != null) continue;
       final titleKey = normalizeForSearch(r.title);
       final named = ' $titleKey ${normalizeForSearch(r.artist)} ';
@@ -2561,15 +2579,32 @@ mixin _SongMatching on ChangeNotifier {
         for (final name in {r.artist, ?withoutFeatCredits(r.artist)})
           _creditsArtist(name),
       ];
-      for (final song in byTitle[titleKey] ?? const <CatalogSong>[]) {
-        final label = song.version?.label;
-        if (label == null || song.project != null) continue;
-        final key = normalizeForSearch(label);
-        if (key.replaceAll(' ', '').length < 4 || named.contains(' $key ')) {
-          continue;
-        }
-        if ((video.contains(' $key ') || channelKey == key) &&
-            credits.any((c) => c(song))) {
+      final songs = [
+        for (final song in byTitle[titleKey] ?? const <CatalogSong>[])
+          if (song.project == null && credits.any((c) => c(song))) song,
+      ];
+      String? workOf(CatalogSong song) =>
+          _soundtrackWorks.creditedWork(soundtrackWork(song.album));
+      bool namesWorkOf(CatalogSong song) {
+        final work = workOf(song);
+        if (work == null) return false;
+        final spellings = _soundtrackWorks.spellingsOf(work);
+        return !namesWork(named, spellings) &&
+            namesWork(
+              videoTitle,
+              spellings,
+              _soundtrackWorks.longerThan(spellings),
+            ) &&
+            !songs.any((s) => s.version == null && workOf(s) == work);
+      }
+
+      for (final song in songs) {
+        if (song.version == null) continue;
+        final key = normalizeForSearch(song.version!.label);
+        if (key.replaceAll(' ', '').length >= 4 &&
+                !named.contains(' $key ') &&
+                (video.contains(' $key ') || channelKey == key) ||
+            namesWorkOf(song)) {
           found.add(song);
         }
       }
