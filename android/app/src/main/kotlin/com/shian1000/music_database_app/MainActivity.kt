@@ -313,6 +313,11 @@ private class LinksBridge(val messenger: BinaryMessenger, private val context: C
                 LinkTargets.setPlayInBackground(context, call.arguments == true)
                 result.success(null)
             }
+            "showLinkNames" -> result.success(LinkTargets.showNames(context))
+            "setShowLinkNames" -> {
+                LinkTargets.setShowNames(context, call.arguments == true)
+                result.success(null)
+            }
             "setChooserLook" -> {
                 LinkTargets.prefs(context).edit()
                     .putString(LinkTargets.LOOK_KEY, call.arguments as String?)

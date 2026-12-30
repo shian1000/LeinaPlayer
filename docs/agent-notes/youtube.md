@@ -354,6 +354,13 @@ YouTube and Spotify links alike (Spotify's side: [`playlists.md`](playlists.md))
   `LinksBridge` hands Dart each link as `{url, play}` (`IncomingLink`, `LinkPlay`). Queued songs
   go through `queueSongs` (the "Dodano do kolejki" toast) and leave the app's screen as it was.
   A remembered Leina Player choice skips the question and plays now, as before.
+- The sheet shows the link's name, not its address (`LinkNames.kt`; user's request): natively,
+  as Flutter isn't running, from YouTube's oEmbed and Spotify's embed page (Spotify's oEmbed
+  names no artist), asked when the sheet opens and only by the id in the link. The name replaces
+  the kind's line and the kind + channel / artist the address's, so no row moves when the answer
+  comes. No answer, a channel or a `spotify.link`: the address stays. Switch: "Pokazuj nazwę z
+  linku" (`show_names` in `link_chooser`, on by default), also counted in Prywatność i
+  połączenia's "Teraz: …" lines.
 - "Odtwarzaj w tle" (Ustawienia › Otwieranie linków, native pref `play_in_background`, on by
   default; user's request and choice, 2026-12-16): the three answers (and a remembered Leina
   Player choice for a video / track) don't start `MainActivity` but go to the Dart already

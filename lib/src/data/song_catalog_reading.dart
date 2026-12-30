@@ -38,6 +38,7 @@ abstract final class _CatalogReader {
       final projects = _readProjects(db);
       final works = SoundtrackWorks.read(db, tables);
       final rejected = RejectedSongRequests.read(db);
+      final rejectedAlbums = RejectedAlbumRequests.read(db);
       final settled = SettledSongRequests.read(db);
       final idChanges = _readIdChanges(db, tables);
       final artists = _readArtists(db);
@@ -60,6 +61,7 @@ abstract final class _CatalogReader {
         projects: projects,
         works: works,
         rejected: rejected,
+        rejectedAlbums: rejectedAlbums,
         settled: settled,
         idChanges: idChanges,
         latinAlternatives: alternatives,

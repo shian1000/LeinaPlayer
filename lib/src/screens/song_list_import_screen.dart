@@ -182,12 +182,14 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
       for (final (i, item) in items.indexed)
         if (item.status == ListedStatus.albumMissing && item.hasArtist) i,
     ];
+    final rejected = SongCatalogScope.of(context).rejectedAlbumRequests;
     var search = false;
     if (missing.isNotEmpty) {
       final choice = await showDialog<bool>(
         context: context,
-        builder: (_) =>
-            _MissingAlbumsDialog([for (final i in missing) items[i].entry]),
+        builder: (_) => _MissingAlbumsDialog([
+          for (final i in missing) items[i].entry,
+        ], rejected),
       );
       if (choice == null || !mounted) return;
       search = choice;
@@ -229,7 +231,7 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
     var asked = 0;
     try {
       if (missing.isNotEmpty && outbox != null) {
-        final added = await outbox.requestAlbums([
+        final requests = [
           for (final i in missing)
             AlbumRequest(
               artist: items[i].entry.artist!,
@@ -241,6 +243,10 @@ class _SongListImportScreenState extends State<SongListImportScreen> {
                   ? null
                   : found[i]!.album.id,
             ),
+        ];
+        final added = await outbox.requestAlbums([
+          for (final request in requests)
+            if (!rejected.rejects(request)) request,
         ]);
         asked = added.where((a) => a).length;
       }
@@ -769,41 +775,70 @@ class _EntryDialogState extends State<_EntryDialog> {
 /// Albums music.db has nothing of: they're asked for whole either way; `true` also looks their
 /// tracks up online, `false` doesn't, `null` (closed) makes nothing.
 class _MissingAlbumsDialog extends StatelessWidget {
-  const _MissingAlbumsDialog(this.albums);
+  const _MissingAlbumsDialog(this.albums, this.rejected);
 
   final List<SongListEntry> albums;
+  final RejectedAlbumRequests rejected;
+
+  bool _isRejected(SongListEntry album) =>
+      rejected.rejects(AlbumRequest(artist: album.artist!, album: album.title));
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(l10n.songListImportMissingAlbumsTitle(albums.length)),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final album in albums)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text('• ${album.artist} – ${album.title}'),
-            ),
-          const SizedBox(height: 8),
-          Text(l10n.songListImportMissingAlbumsText(albums.length)),
-        ],
+  Widget build(BuildContext context) {
+    final rejectedCount = albums.where(_isRejected).length;
+    final allRejected = rejectedCount == albums.length;
+    return AlertDialog(
+      title: Text(l10n.songListImportMissingAlbumsTitle(albums.length)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final album in albums)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  _isRejected(album)
+                      ? '• ${album.artist} – ${album.title} '
+                            '(${l10n.songListImportAlbumRejected})'
+                      : '• ${album.artist} – ${album.title}',
+                ),
+              ),
+            const SizedBox(height: 8),
+            if (allRejected)
+              Text(l10n.songListImportAlbumsAllRejected(albums.length))
+            else ...[
+              Text(
+                l10n.songListImportMissingAlbumsText(
+                  albums.length - rejectedCount,
+                ),
+              ),
+              if (rejectedCount > 0) ...[
+                const SizedBox(height: 8),
+                Text(l10n.songListImportAlbumsSomeRejected),
+              ],
+            ],
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(l10n.commonCancel),
-      ),
-      TextButton(
-        onPressed: () => Navigator.pop(context, false),
-        child: Text(l10n.songListImportOnlyAsk),
-      ),
-      TextButton(
-        onPressed: () => Navigator.pop(context, true),
-        child: Text(l10n.songListImportSearchAndAdd),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.commonCancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(
+            allRejected
+                ? l10n.songListImportWithoutAlbums
+                : l10n.songListImportOnlyAsk,
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.songListImportSearchAndAdd),
+        ),
+      ],
+    );
+  }
 }

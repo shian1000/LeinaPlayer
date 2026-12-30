@@ -261,7 +261,7 @@ playlists later).
   `playlistSongByName()` and the phone files' matcher, so such a track is that song even when
   nothing else connects them; MusicDatabase's hand-off
   `settled-song-requests-for-musicdatabaseapp.md`);
-  whole albums a song list named that music.db lacks — `album_requests`; a recording's final
+  whole albums a song list named that music.db lacks — `album_requests`, ones the owner rejected come back in `rejected_album_requests`; a recording's final
   lyrics shift of a play — `lyrics_offsets`; where a recording's music starts and ends —
   `recording_trims`; each kind in files of its own), sent to MusicDatabase's inbox (`PUT /inbox/<name>` on the
   sharing server — the request format is a contract, see the
@@ -387,7 +387,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   `android/app/src/main/kotlin/.../NewPipeBridge.kt` (NewPipeExtractor behind a method channel),
   `MainActivity.kt` (extends `AudioServiceActivity` for background playback; `LinksBridge`:
   incoming YouTube/Spotify links and opening the YouTube app by package),
-  `LinkChooserActivity.kt` (the "Otwórz w…" sheet for tapped links, "Jak odtworzyć?" for shared ones), `LinkTargets.kt`,
+  `LinkChooserActivity.kt` (the "Otwórz w…" sheet for tapped links, "Jak odtworzyć?" for shared ones), `LinkNames.kt` (the link's name shown there, asked from YouTube / Spotify), `LinkTargets.kt`,
   `LaterLinks.kt` (links saved for later), `ScheduledMusic.kt` (the times of the scheduled starts / stop, each by the key Dart gives it; it also moves a repeating one to its next day itself, as a stop finds no Dart running when the app is closed), `VolumeLeveling.kt` (DynamicsProcessing for "Wyrównywanie głośności" and "Korektor"; also a file's sample rate and channels for the player's panel), `SilenceWatch.kt` (tells Dart when the music volume reaches zero — "Pauzuj po ściszeniu do zera", `playback/silence_watch.dart`), `NearbyMusic.kt` and `ShazamSignature.kt` ("Muzyka w pobliżu": the microphone service and the Shazam signature), `PcmDecoder.kt` (a whole file decoded with MediaCodec, shared by:), `LoudnessMeter.kt` (a file's EBU R128 loudness), `SpectrumAnalyser.kt` (the panel's analyser bars, FFT on the phone; `RecordingAnalysis` decodes once for both), `Mp3Encoder.kt` ("Pobieraj jako MP3": MediaCodec + jump3r), `DownloadService.kt` (the "Pobieranie utworów"
   foreground service while "Pobierz" works — Dart's `download_notification.dart`), `UsbStorage.kt`
   ("Kopiuj na USB": USB drives, their folders and writing there — Dart's `data/usb_storage.dart`),

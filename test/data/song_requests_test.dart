@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_database_app/src/data/album_requests.dart';
 import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/local_library.dart';
 import 'package:music_database_app/src/data/outbox.dart';
@@ -371,6 +372,30 @@ void main() {
       expect(rejects(video(generic, 'Rick and Morty', 'v6')), isFalse);
     },
   );
+
+  test('rejected_album_requests turns down an album by name or Spotify id', () {
+    final db = sql.sqlite3.openInMemory();
+    addTearDown(db.close);
+    expect(RejectedAlbumRequests.read(db), same(RejectedAlbumRequests.none));
+    db.execute('''
+      CREATE TABLE rejected_album_requests (
+        id INTEGER PRIMARY KEY, artist TEXT NOT NULL, album TEXT NOT NULL,
+        spotify_album_id TEXT, rejected_at TEXT NOT NULL)''');
+    db.execute(
+      'INSERT INTO rejected_album_requests '
+      '(artist, album, spotify_album_id, rejected_at) VALUES (?, ?, ?, ?)',
+      ['Fleetwood Mac', 'Rumours', 'sp1', '2026-12-30T10:00:00'],
+    );
+    final rejected = RejectedAlbumRequests.read(db);
+
+    bool rejects(String artist, String album, [String? spotify]) =>
+        rejected.rejects(
+          AlbumRequest(artist: artist, album: album, spotifyAlbumId: spotify),
+        );
+    expect(rejects('fleetwood mac', 'RUMOURS'), isTrue);
+    expect(rejects('Fleetwood Mac', 'Rumours (Deluxe)', 'sp1'), isTrue);
+    expect(rejects('Fleetwood Mac', 'Tusk', 'sp2'), isFalse);
+  });
 }
 
 /// [databaseFactoryFfi] noting the path of every database opened through it.

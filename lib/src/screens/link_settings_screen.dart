@@ -23,6 +23,7 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
   Map<LinkService, LinkChoice>? _choices;
   Map<DefaultLinkApp, LinkApp> _defaultApps = const {};
   bool _inBackground = true;
+  bool _showNames = true;
 
   @override
   void initState() {
@@ -31,12 +32,14 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
       readLinkChoices(),
       readDefaultLinkApps(),
       readPlayLinksInBackground(),
+      readShowLinkNames(),
     ]).then((loaded) {
       if (!mounted) return;
       setState(() {
         _choices = loaded[0] as Map<LinkService, LinkChoice>;
         _defaultApps = loaded[1] as Map<DefaultLinkApp, LinkApp>;
         _inBackground = loaded[2] as bool;
+        _showNames = loaded[3] as bool;
       });
     });
   }
@@ -170,6 +173,18 @@ class _LinkSettingsScreenState extends State<LinkSettingsScreen> {
                 : (on) async {
                     setState(() => _inBackground = on);
                     await savePlayLinksInBackground(on);
+                  },
+          ),
+          SwitchListTile(
+            secondary: const ThemedIcon(Icons.music_note),
+            title: Text(l10n.linkSettingsScreenShowName),
+            subtitle: Text(l10n.linkSettingsScreenShowNameSubtitle),
+            value: _showNames,
+            onChanged: choices == null
+                ? null
+                : (on) async {
+                    setState(() => _showNames = on);
+                    await saveShowLinkNames(on);
                   },
           ),
           SectionTitle(l10n.linkSettingsScreenDefaultApps),

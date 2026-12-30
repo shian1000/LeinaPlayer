@@ -7,9 +7,9 @@ Written by the MusicDatabaseApp agent (2026-12-02), at the owner's request.
 them in "Resolve new requests", has "Fetch albums" and "Fill incomplete albums", and answers in
 music.db with `albums.total_tracks` and `rejected_album_requests(id, artist, album,
 spotify_album_id, rejected_at)` (migration 0029; its hand-off back is MusicDatabase's
-`docs/handoffs/album-requests-for-musicdatabaseapp.md`). **Left on the phone:** reading
-`rejected_album_requests` (match on `normalizeForSearch` of artist and album, like
-`rejected_song_requests`) so a rejected album isn't asked for again.
+`docs/handoffs/album-requests-for-musicdatabaseapp.md`). The phone reads
+`rejected_album_requests` (`RejectedAlbumRequests`, 2026-12-30): an album matching a row by
+`normalizeForSearch` of artist and album, or by its Spotify album, isn't asked for again.
 
 ## Why
 
@@ -63,8 +63,7 @@ use the discovery fetchers MusicDatabase already has. The songs get the album as
 `album_requests` from the inbox go through it. As with `song_requests`, the owner approves, skips
 or rejects each one first. Rejected albums would need an answer table like
 `rejected_song_requests` (e.g. `rejected_album_requests(artist, album, rejected_at)`) so the
-phone stops asking. The phone doesn't read one yet; when you add it, write back here and the
-phone will read it the way it reads `rejected_song_requests`.
+phone stops asking.
 
 ### 2. A new function: "Fill incomplete albums"
 

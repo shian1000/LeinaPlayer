@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/account.dart';
 import '../data/app_updates.dart';
 import '../data/database_sync.dart';
+import '../data/incoming_links.dart';
 import '../data/source_settings.dart';
 import '../data/sync_sources.dart';
 import '../data/youtube_account.dart';
@@ -14,6 +17,7 @@ import 'account_screen.dart';
 import 'cache_settings_screen.dart';
 import 'cover_sources_screen.dart';
 import 'data_saver_screen.dart';
+import 'link_settings_screen.dart';
 import 'nearby_music_screen.dart';
 import 'private_server_screen.dart';
 import 'sync_settings_screen.dart';
@@ -26,8 +30,26 @@ import '../widgets/themed_icon.dart';
 /// "Ustawienia › Prywatność i połączenia": who the app talks to, why, when and what they get,
 /// each with a way to the switch that stops it — or a note that it only happens when the user
 /// does it. Mirrors the connections the code makes (no analytics, ads or crash reports).
-class PrivacyScreen extends StatelessWidget {
+class PrivacyScreen extends StatefulWidget {
   const PrivacyScreen({super.key});
+
+  @override
+  State<PrivacyScreen> createState() => _PrivacyScreenState();
+}
+
+class _PrivacyScreenState extends State<PrivacyScreen> {
+  bool _linkNames = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_readLinkNames());
+  }
+
+  Future<void> _readLinkNames() async {
+    final on = await readShowLinkNames();
+    if (mounted && on != _linkNames) setState(() => _linkNames = on);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +119,19 @@ class PrivacyScreen extends StatelessWidget {
           Navigator.of(context)
               .push(MaterialPageRoute<void>(builder: (_) => screen())),
     );
+    final linkSettings = ListTile(
+      dense: true,
+      leading: ThemedIcon(Icons.tune, color: palette.accent),
+      title: Text(l10n.linkSettingsScreenTitle),
+      trailing: const ThemedIcon(Icons.chevron_right),
+      onTap: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const LinkSettingsScreen()),
+        );
+        // The switch there may have changed what connects.
+        await _readLinkNames();
+      },
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -151,12 +186,14 @@ class PrivacyScreen extends StatelessWidget {
               if (settings.youTubeSearchEnabled ||
                   settings.ageRestrictedStandIn)
                 l10n.privacyScreenStatusSearch,
+              if (_linkNames) l10n.privacyScreenStatusLinkNames,
             ]),
           goTo(
             l10n.privacyScreenGoPlaybackSources,
             () => const PlaybackSourcesScreen(),
           ),
           goTo(l10n.privacyScreenGoYouTube, () => const YouTubeSourceScreen()),
+          linkSettings,
           goTo(l10n.privacyScreenGoCache, () => const CacheSettingsScreen()),
 
           SectionTitle(l10n.privacyScreenGoogleSection),
@@ -180,8 +217,10 @@ class PrivacyScreen extends StatelessWidget {
             statusOf([
               if (settings.spotifyPlaylistSearch)
                 l10n.privacyScreenStatusPlaylistSearch,
+              if (_linkNames) l10n.privacyScreenStatusLinkNames,
             ]),
           goTo(l10n.privacyScreenGoSpotify, () => const SpotifySourceScreen()),
+          linkSettings,
           onlyWhenUsed(l10n.privacyScreenSpotifyOnlyWhenUsed),
 
           SectionTitle(l10n.privacyScreenCoversSection),

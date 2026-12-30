@@ -300,6 +300,24 @@ Future<bool> readPlayLinksInBackground() async {
   }
 }
 
+/// Ustawienia › Otwieranie linków › "Pokazuj nazwę z linku" (kept natively like
+/// [readPlayLinksInBackground]; on unless switched off).
+Future<bool> readShowLinkNames() async {
+  // Only Android has the sheet.
+  if (kIsWeb || !Platform.isAndroid) return false;
+  try {
+    return await _channel.invokeMethod<bool>('showLinkNames') ?? true;
+  } on PlatformException catch (e) {
+    debugPrint('Reading "show names from links" failed: $e');
+    return true;
+  }
+}
+
+Future<void> saveShowLinkNames(bool on) async {
+  if (kIsWeb || !Platform.isAndroid) return;
+  await _channel.invokeMethod<void>('setShowLinkNames', on);
+}
+
 /// A short note over whatever is on screen (Android's toast) — what a link played in the
 /// background did, once its chooser has closed.
 Future<void> showLinkToast(String message) async {

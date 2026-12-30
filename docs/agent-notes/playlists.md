@@ -706,7 +706,8 @@ playlist or the user's own mood from a song list someone wrote or copied from a 
   once per artist + album; hand-off
   [`musicdatabase-album-requests.md`](../handoffs/musicdatabase-album-requests.md)) when the
   playlist / mood is made — not from "Utwory spoza bazy danych" (a playlist's or own mood's ⋮)
-  as first planned: an album with no tracks found leaves nothing in the list to ask from. If
+  as first planned: an album with no tracks found leaves nothing in the list to ask from. One
+  the owner rejected (`SongCatalog.rejectedAlbumRequests`) is marked and not asked for. If
   the user picks "Wyszukaj i dodaj", `findAlbumOnline` looks it up: Spotify's Web API album
   search only with the user's key (the anonymous web-player search has no album query here),
   else a YouTube playlist search for "<artist> <album> album" whose name is the album

@@ -869,6 +869,8 @@ import, Wyświetlanie, Dane, Aplikacja.
   jako następny, Dodaj do kolejki — unless remembered (plays now); "Odtwarzaj w tle" (switch,
   on by default): those three don't bring up a running app — the sheet shows "Szukam utworu…" or
   closes at once, and a toast says what was done; a killed app opens as before; the sheet also has "Zapisz na później" → "Od kogo?", see Ja › Na później), what a link does in the app,
+  "Pokazuj nazwę z linku" (switch, on by default: the sheet asks YouTube / Spotify for the link's
+  name and shows it instead of the address),
   "Domyślne aplikacje": Domyślna aplikacja YouTube / Spotify, Domyślna przeglądarka (dialog:
   Automatycznie — the service's own app / the phone's default browser — or any app on the phone
   that opens such links, listed with icons and shown by its name; they open the "Aplikacja …" /

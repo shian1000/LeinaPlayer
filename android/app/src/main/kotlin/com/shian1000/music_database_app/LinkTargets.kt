@@ -122,6 +122,18 @@ object LinkTargets {
     private const val BACKGROUND_KEY = "play_in_background"
 
     /**
+     * Ustawienia › Otwieranie linków › "Pokazuj nazwę z linku": the sheet asks the service what
+     * the link is ([LinkNames]). On unless switched off.
+     */
+    fun showNames(context: Context): Boolean = prefs(context).getBoolean(NAMES_KEY, true)
+
+    fun setShowNames(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(NAMES_KEY, on).apply()
+    }
+
+    private const val NAMES_KEY = "show_names"
+
+    /**
      * Whether audio_service's service runs in the foreground (music playing or paused): then the
      * app is neither frozen nor barred from playing while hidden, and the chooser needn't wait.
      * Android still lists an app's own services.

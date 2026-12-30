@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../l10n.dart';
+import 'album_requests.dart';
 import 'artist_online.dart' show channelNamesArtist;
 import 'kept_hits.dart';
 import 'cover_credit.dart';
@@ -713,6 +714,7 @@ typedef _CatalogRead = ({
   List<Project> projects,
   SoundtrackWorks works,
   RejectedSongRequests rejected,
+  RejectedAlbumRequests rejectedAlbums,
   SettledSongRequests settled,
   Map<int, int?> idChanges,
   Map<String, Map<String, String>> latinAlternatives,
@@ -889,6 +891,12 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   /// again ([SongRequest]).
   RejectedSongRequests get rejectedSongRequests => _rejectedSongRequests;
 
+  RejectedAlbumRequests _rejectedAlbumRequests = RejectedAlbumRequests.none;
+
+  /// Albums MusicDatabase's owner doesn't want added (`rejected_album_requests`): not asked for
+  /// again ([AlbumRequest]).
+  RejectedAlbumRequests get rejectedAlbumRequests => _rejectedAlbumRequests;
+
   SettledSongRequests _settledSongRequests = SettledSongRequests.none;
 
   /// The song MusicDatabase settled a request with these names, YouTube video or Spotify track
@@ -1041,6 +1049,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
         _projects = const [];
         _soundtrackWorks = SoundtrackWorks.none;
         _rejectedSongRequests = RejectedSongRequests.none;
+        _rejectedAlbumRequests = RejectedAlbumRequests.none;
         _settledSongRequests = SettledSongRequests.none;
         _artists = const {};
         _albums = const {};
@@ -1088,6 +1097,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
       _projects = const [];
       _soundtrackWorks = SoundtrackWorks.none;
       _rejectedSongRequests = RejectedSongRequests.none;
+      _rejectedAlbumRequests = RejectedAlbumRequests.none;
       _settledSongRequests = SettledSongRequests.none;
       _artists = const {};
       _albums = const {};
@@ -1124,6 +1134,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
     _projects = read.projects;
     _soundtrackWorks = read.works;
     _rejectedSongRequests = read.rejected;
+    _rejectedAlbumRequests = read.rejectedAlbums;
     _settledSongRequests = read.settled;
     _idChanges = read.idChanges;
     _latinAlternatives = read.latinAlternatives;

@@ -1396,6 +1396,8 @@
   "linkSettingsScreenBrowser": "Przeglądarka",
   "linkSettingsScreenPlayInBackground": "Odtwarzaj w tle",
   "linkSettingsScreenPlayInBackgroundSubtitle": "„Odtwórz teraz”, „Odtwórz jako następny” i „Dodaj do kolejki” nie otwierają aplikacji, gdy już działa — pojawi się tylko krótki komunikat, co zrobiono. Gdy aplikacja nie działa, otworzy się jak zwykle.",
+  "linkSettingsScreenShowName": "Pokazuj nazwę z linku",
+  "linkSettingsScreenShowNameSubtitle": "Okienko „Otwórz w…” sprawdza w YouTube lub Spotify, co to za utwór lub playlista, i pokazuje nazwę zamiast adresu. Serwis dostaje tylko identyfikator z linku.",
   "linkSettingsScreenDefaultApps": "Domyślne aplikacje",
   "linkSettingsScreenDefaultServiceApp": "Domyślna aplikacja {service}",
   "@linkSettingsScreenDefaultServiceApp": {
@@ -2942,11 +2944,12 @@
   "privacyScreenStatusUpdates": "aktualizacje",
   "privacyScreenGoGitHub": "Synchronizacja › Baza danych › GitHub",
   "privacyScreenGoUpdates": "Informacje i pomoc › Sprawdzaj aktualizacje",
-  "privacyScreenYouTubeText": "Odtwarzanie dźwięku z filmów, wyszukiwanie, dopasowywanie utworów do filmów, import playlist, wyszukiwanie albumów z listy dodawanej z pliku i – na stronie wykonawcy, tylko po dotknięciu „Szukaj na YouTube” – szukanie jego kanału i utworów po nazwie wykonawcy oraz odczyt zawartości kanału (filmy, wydania, playlisty). Aplikacja łączy się z YouTube jak anonimowa przeglądarka (biblioteka NewPipe): bez konta i bez klucza. YouTube dostaje identyfikatory filmów i kanałów oraz to, czego szukasz (tytuł i wykonawcę albo nazwę wykonawcy). Odtworzone utwory zostają w pamięci podręcznej; kolejne z kolejki mogą być pobierane z wyprzedzeniem.",
+  "privacyScreenYouTubeText": "Odtwarzanie dźwięku z filmów, wyszukiwanie, dopasowywanie utworów do filmów, import playlist, wyszukiwanie albumów z listy dodawanej z pliku i – na stronie wykonawcy, tylko po dotknięciu „Szukaj na YouTube” – szukanie jego kanału i utworów po nazwie wykonawcy oraz odczyt zawartości kanału (filmy, wydania, playlisty). Aplikacja łączy się z YouTube jak anonimowa przeglądarka (biblioteka NewPipe): bez konta i bez klucza. YouTube dostaje identyfikatory filmów i kanałów oraz to, czego szukasz (tytuł i wykonawcę albo nazwę wykonawcy). Przy otwieraniu linku okienko „Otwórz w…” pyta YouTube o nazwę filmu lub playlisty (wyłącznik: Otwieranie linków). Odtworzone utwory zostają w pamięci podręcznej; kolejne z kolejki mogą być pobierane z wyprzedzeniem.",
   "privacyScreenStatusPlayback": "odtwarzanie",
   "privacyScreenStatusSearch": "wyszukiwanie",
   "privacyScreenGoPlaybackSources": "Odtwarzanie › Źródła, w tym YouTube",
   "privacyScreenGoYouTube": "YouTube: wyszukiwanie i klucz API",
+  "privacyScreenStatusLinkNames": "nazwy z linków",
   "privacyScreenGoCache": "Pamięć podręczna: pobieranie z wyprzedzeniem",
   "privacyScreenGoogleSection": "Konto Google",
   "privacyScreenGoogleText": "„Utwórz na YouTube” tworzy playlistę na Twoim koncie YouTube: logowanie w oknie Google, potem nazwa playlisty i jej filmy idą do YouTube Data API. Aplikacja zapamiętuje tylko adres e-mail konta.",
@@ -2962,10 +2965,10 @@
   "privacyScreenGoogleUnsupported": "nie łączy się — ta wersja aplikacji nie ma tej funkcji",
   "privacyScreenGoogleSignedOut": "nie łączy się — nie jesteś zalogowany",
   "privacyScreenGoogleOnlyWhenUsed": "Tylko gdy sam stukniesz „Utwórz na YouTube”.",
-  "privacyScreenSpotifyText": "Import playlist, albumów i utworów z linków Spotify, wyszukiwanie playlist Spotify oraz – z Twoim kluczem API – albumów z listy dodawanej z pliku i wykonawcy na jego stronie („Szukaj na Spotify”: jego najpopularniejsze utwory i albumy). Spotify dostaje identyfikator playlisty / albumu / utworu albo to, czego szukasz (przy albumie: wykonawcę i nazwę albumu, przy wykonawcy: jego nazwę). Bez konta (z kluczem API tylko, jeśli go wpiszesz).",
+  "privacyScreenSpotifyText": "Import playlist, albumów i utworów z linków Spotify, wyszukiwanie playlist Spotify oraz – z Twoim kluczem API – albumów z listy dodawanej z pliku i wykonawcy na jego stronie („Szukaj na Spotify”: jego najpopularniejsze utwory i albumy). Spotify dostaje identyfikator playlisty / albumu / utworu albo to, czego szukasz (przy albumie: wykonawcę i nazwę albumu, przy wykonawcy: jego nazwę). Przy otwieraniu linku okienko „Otwórz w…” pyta Spotify o nazwę (wyłącznik: Otwieranie linków). Bez konta (z kluczem API tylko, jeśli go wpiszesz).",
   "privacyScreenStatusPlaylistSearch": "wyszukiwanie playlist",
   "privacyScreenGoSpotify": "Spotify: wyszukiwanie playlist i klucz API",
-  "privacyScreenSpotifyOnlyWhenUsed": "Import z linku — tylko gdy sam otworzysz link Spotify.",
+  "privacyScreenSpotifyOnlyWhenUsed": "Import z linku i nazwa z linku w okienku „Otwórz w…” — tylko gdy sam otworzysz link Spotify.",
   "privacyScreenCoversSection": "Okładki: iTunes, Deezer, miniatury YouTube",
   "privacyScreenCoversText": "Okładki albumów, których nie ma w pliku na telefonie. Serwisy dostają wykonawcę i album (albo tytuł) lub identyfikator filmu; utwór z bazy bez linku i bez okładki jest też szukany na YouTube po wykonawcy i tytule. Znaleziona okładka zostaje w pamięci podręcznej.",
   "privacyScreenStatusWifiOnly": "tylko przez Wi-Fi",
@@ -4960,6 +4963,17 @@
   "songListImportMissingAlbumsText": "{count, plural, one{Baza danych nie ma tego albumu, więc MusicDatabase dostanie prośbę o znalezienie go w całości. Czy wyszukać jego utwory na Spotify i YouTube i dodać je od razu?} other{Baza danych nie ma tych albumów, więc MusicDatabase dostanie prośbę o znalezienie ich w całości. Czy wyszukać ich utwory na Spotify i YouTube i dodać je od razu?}}",
   "songListImportOnlyAsk": "Tylko poproś",
   "songListImportSearchAndAdd": "Wyszukaj i dodaj",
+  "songListImportAlbumRejected": "odrzucony w MusicDatabase",
+  "songListImportAlbumsAllRejected": "{count, plural, one{Ten album odrzucono już w MusicDatabase, więc telefon o niego nie poprosi. Czy wyszukać jego utwory na Spotify i YouTube i dodać je od razu?} other{Te albumy odrzucono już w MusicDatabase, więc telefon o nie nie poprosi. Czy wyszukać ich utwory na Spotify i YouTube i dodać je od razu?}}",
+  "@songListImportAlbumsAllRejected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songListImportAlbumsSomeRejected": "O albumy odrzucone już w MusicDatabase telefon nie poprosi ponownie.",
+  "songListImportWithoutAlbums": "Bez albumów",
   "songListImportSearchingAlbum": "Szukam albumu „{album}” ({artist})…",
   "@songListImportSearchingAlbum": {
     "placeholders": {

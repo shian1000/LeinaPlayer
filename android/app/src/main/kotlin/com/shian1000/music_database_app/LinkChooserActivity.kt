@@ -77,6 +77,13 @@ class LinkChooserActivity : Activity() {
     private var shared = false
     private var closing = false
 
+    /** What the link is, once the service said so ([LinkNames]). */
+    private var linkName: LinkName? = null
+
+    /** The two lines under the current page's title: what the link is, and its address. */
+    private var kindLine: TextView? = null
+    private var addressLine: TextView? = null
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
     }
@@ -347,12 +354,53 @@ class LinkChooserActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(24), 0, dp(24), dp(12))
         addView(text(title, 22f, look.text, bold = true))
-        addView(text(kind.label, 15f, look.text).apply { setPadding(0, dp(6), 0, 0) })
-        addView(
-            text(uri.toString(), 13f, look.textSecondary).apply {
-                ellipsize = TextUtils.TruncateAt.MIDDLE
-            },
-        )
+        kindLine = text(kind.label, 15f, look.text).apply { setPadding(0, dp(6), 0, 0) }
+        addressLine = text(uri.toString(), 13f, look.textSecondary).apply {
+            ellipsize = TextUtils.TruncateAt.MIDDLE
+        }
+        addView(kindLine)
+        addView(addressLine)
+        showName(kind)
+    }
+
+    /**
+     * The name takes the kind's line and the kind the address's, so nothing on the sheet moves
+     * under a finger when the answer comes.
+     */
+    private fun showName(kind: Kind) {
+        val name = linkName ?: return
+        kindLine?.let {
+            it.text = name.title
+            it.typeface = Typeface.create(face, Typeface.BOLD)
+            slide(it)
+        }
+        addressLine?.let {
+            it.text = if (name.by == null) kind.label else "${kind.label} · ${name.by}"
+            it.ellipsize = TextUtils.TruncateAt.END
+        }
+    }
+
+    /** A text too long for its line slides, like the app's `ScrollingText`. */
+    private fun slide(view: TextView) {
+        view.isSingleLine = true
+        view.ellipsize = TextUtils.TruncateAt.MARQUEE
+        view.marqueeRepeatLimit = -1
+        // A marquee runs only in a focused or selected view.
+        view.isSelected = true
+    }
+
+    private fun askName() {
+        if (!LinkTargets.showNames(this)) return
+        val link = uri
+        val from = service
+        Thread {
+            val name = LinkNames.of(link, from) ?: return@Thread
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                linkName = name
+                showName(kind())
+            }
+        }.start()
     }
 
     /** [working]: straight to "Szukam utworu…", for a remembered Leina Player choice. */
@@ -402,6 +450,7 @@ class LinkChooserActivity : Activity() {
             shared -> showPlayModes(kind())
             else -> showChoices()
         }
+        askName()
 
         // Edge to edge (Android 15+ always): the sheet runs under the navigation bar, its
         // content stays above it — and above the keyboard while a new person's name is typed.

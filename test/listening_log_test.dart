@@ -278,6 +278,8 @@ void main() {
     test('the listened time reaches local.db as the song goes on', () async {
       await startSong('Gruppa krovi');
       await positions([for (var s = 0; s <= 31; s++) s]);
+      // Waits for the writes under way; its own answer has the current play from memory.
+      await log.listens(account: null);
       final rows = await (await library.database()).query('listens');
       expect(rows.single['listened_ms'], 30000);
     });

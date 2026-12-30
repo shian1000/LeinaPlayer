@@ -1671,4 +1671,75 @@ void main() {
       );
     },
   );
+
+  testLibrary(
+    'an album MusicDatabase rejected is marked and not asked for again',
+    (tester) async {
+      await pumpLibrary(
+        tester,
+        editMusicDb: (db) {
+          db.execute('''
+      CREATE TABLE rejected_album_requests (
+        id INTEGER PRIMARY KEY, artist TEXT NOT NULL, album TEXT NOT NULL,
+        spotify_album_id TEXT, rejected_at TEXT NOT NULL)''');
+          db.execute(
+            'INSERT INTO rejected_album_requests (artist, album, rejected_at) '
+            "VALUES ('Fleetwood Mac', 'Rumours', '2026-12-30')",
+          );
+        },
+      );
+      Future<void> import(String list) async {
+        unawaited(
+          Navigator.of(tester.element(find.byType(LibraryScreen))).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SongListImportScreen(
+                target: SongListTarget.playlist,
+                name: 'Lista',
+                readings: readSongList(
+                  songListRowsOfText(list),
+                  hints: CatalogSongListHints(catalog),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tak, dalej'));
+        await settle(tester, until: find.text('Utwórz playlistę'));
+        await tester.tap(find.text('Utwórz playlistę'));
+        await tester.pumpAndSettle();
+      }
+
+      const rumours = 'Fleetwood Mac - Rumours [album]\n';
+      const song = 'Dawid Podsiadło - Małomiasteczkowy\n';
+      await import('$song$rumours');
+      expect(
+        find.textContaining('Rumours (odrzucony w MusicDatabase)'),
+        findsOneWidget,
+      );
+      expect(find.text('Tylko poproś'), findsNothing);
+      expect(find.text('Bez albumów'), findsOneWidget);
+      await tester.tap(find.text('Anuluj'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await import('$song${rumours}Blur - Parklife [album]\n');
+      expect(
+        find.text(
+          'O albumy odrzucone już w MusicDatabase telefon nie poprosi '
+          'ponownie.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Tylko poproś'));
+      await settle(tester, until: find.textContaining('Utworzono playlistę'));
+      expect(
+        find.textContaining('Poproszono MusicDatabase o 1 album'),
+        findsOneWidget,
+      );
+      final albums = await tester.runAsync(outbox.waitingAlbumRequests);
+      expect([for (final a in albums!) a.album], ['Parklife']);
+    },
+  );
 }
