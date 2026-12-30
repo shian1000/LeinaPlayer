@@ -24,6 +24,7 @@ import '../playback/track_player.dart';
 import '../theme.dart';
 import '../widgets/feature_info.dart';
 import '../widgets/queue_toast.dart';
+import '../widgets/similar_songs_sheet.dart';
 import '../widgets/song_names.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/update_dialog.dart';
@@ -36,6 +37,7 @@ import 'now_playing.dart';
 import 'playlist_import.dart';
 import 'playlist_screen.dart';
 import 'profile_screen.dart';
+import 'queue_screen.dart';
 import 'search_screen.dart';
 import '../widgets/themed_icon.dart';
 
@@ -152,28 +154,21 @@ class AppShellState extends State<AppShell> {
     final filter = _queueFilter;
     final cut = filter?.skippedCut.value;
     if (filter == null || cut == null || !mounted) return;
-    final text = l10n.queueFilterSkippedCut(cut.songs.length, cut.title);
-    void undo() => unawaited(filter.removeSimilar(cut));
-    const shownFor = Duration(seconds: 6);
     if (Navigator.of(context, rootNavigator: true).canPop()) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(text),
-            duration: shownFor,
-            persist: false,
-            action: SnackBarAction(label: l10n.commonUndo, onPressed: undo),
-          ),
-        );
-    } else {
-      _toast.show(
-        text,
-        actionLabel: l10n.commonUndo,
-        onAction: undo,
-        shownFor: shownFor,
+      showSkippedCutIn(
+        QueueScreen.openMessenger ?? ScaffoldMessenger.of(context),
+        filter,
+        cut,
       );
+      return;
     }
+    final note = skippedCutNote(filter, cut);
+    _toast.show(
+      note.text,
+      actionLabel: l10n.commonUndo,
+      onAction: note.undo,
+      shownFor: note.shownFor,
+    );
   }
 
   /// A fresh install's question about GitHub, once its settings are read (`DatabaseSync.load`).

@@ -137,4 +137,29 @@ void main() {
     expect(find.text('PRZYPIĘTE'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('a theme\'s font doesn\'t join letters ("fi")', () {
+    final own = AppThemeDef('Own', cyberpunkTheme.palette, fontFamily: 'Own');
+    final theme = buildAppTheme(own);
+    for (final style in [
+      theme.textTheme.bodyMedium,
+      theme.textTheme.titleLarge,
+      theme.listTileTheme.titleTextStyle,
+      theme.listTileTheme.subtitleTextStyle,
+      theme.snackBarTheme.contentTextStyle,
+      theme.appBarTheme.titleTextStyle,
+    ]) {
+      expect(style!.fontFeatures, const [FontFeature.disable('liga')]);
+      expect(style.fontFamily, 'Own');
+    }
+    // The size and colour of Material's own styles stay.
+    expect(
+      theme.textTheme.bodyMedium!.fontSize,
+      buildAppTheme(dummifyTheme).textTheme.bodyMedium!.fontSize,
+    );
+    expect(
+      buildAppTheme(dummifyTheme).listTileTheme.titleTextStyle!.fontFeatures,
+      isNull,
+    );
+  });
 }

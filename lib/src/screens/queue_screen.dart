@@ -47,6 +47,11 @@ import '../widgets/themed_icon.dart';
 class QueueScreen extends StatefulWidget {
   const QueueScreen({super.key});
 
+  /// The messenger of the queue on screen, for notes from outside it: the app's own shows them
+  /// under it.
+  static ScaffoldMessengerState? get openMessenger =>
+      _QueueScreenState._open.lastOrNull?._messengerKey.currentState;
+
   /// A row being moved by its handle, lifted like in [ReorderableListView].
   static Widget _liftedRow(
     Widget child,
@@ -246,6 +251,9 @@ class _QueueScreenState extends State<QueueScreen> {
     }
   });
 
+  static final _open = <_QueueScreenState>[];
+
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final _scroll = ScrollController();
   final _prototypeKey = GlobalKey();
 
@@ -258,6 +266,7 @@ class _QueueScreenState extends State<QueueScreen> {
   @override
   void initState() {
     super.initState();
+    _open.add(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }
 
@@ -276,6 +285,7 @@ class _QueueScreenState extends State<QueueScreen> {
 
   @override
   void dispose() {
+    _open.remove(this);
     _scroll.dispose();
     super.dispose();
   }
@@ -479,6 +489,7 @@ class _QueueScreenState extends State<QueueScreen> {
     // Its own messenger: "Usunięto z kolejki" goes when the screen closes, instead of covering
     // the full player's buttons.
     return ScaffoldMessenger(
+      key: _messengerKey,
       child: SongSelectionArea(
         all: () => {for (final entry in queue.upcoming) entry.key: entry.hit},
         untickGone: true,

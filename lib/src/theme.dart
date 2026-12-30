@@ -499,9 +499,32 @@ const darkThemes = [dummifyTheme];
 ThemeData buildAppTheme(AppThemeDef def) {
   final p = def.palette;
   final isDark = def.brightness == Brightness.dark;
+  // A theme's font may join letters into a sign that isn't read: Linamp's pixel "fi" looks like
+  // an "A" ("OdAltruj"). Styles with letter spacing never join them, so only some texts did.
+  final apart = def.fontFamily == null
+      ? null
+      : const [FontFeature.disable('liga')];
+  final apartStyle = TextStyle(fontFeatures: apart);
   return ThemeData(
     brightness: def.brightness,
     fontFamily: def.fontFamily,
+    textTheme: TextTheme(
+      displayLarge: apartStyle,
+      displayMedium: apartStyle,
+      displaySmall: apartStyle,
+      headlineLarge: apartStyle,
+      headlineMedium: apartStyle,
+      headlineSmall: apartStyle,
+      titleLarge: apartStyle,
+      titleMedium: apartStyle,
+      titleSmall: apartStyle,
+      bodyLarge: apartStyle,
+      bodyMedium: apartStyle,
+      bodySmall: apartStyle,
+      labelLarge: apartStyle,
+      labelMedium: apartStyle,
+      labelSmall: apartStyle,
+    ),
     scaffoldBackgroundColor: p.background,
     extensions: [p],
     colorScheme: (isDark ? const ColorScheme.dark() : const ColorScheme.light())
@@ -536,6 +559,7 @@ ThemeData buildAppTheme(AppThemeDef def) {
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
         fontFamily: def.fontFamily,
+        fontFeatures: apart,
         fontSize: AppFontSize.screenTitle,
         fontWeight: FontWeight.bold,
         color: p.textPrimary,
@@ -546,11 +570,13 @@ ThemeData buildAppTheme(AppThemeDef def) {
       iconColor: p.textPrimary,
       titleTextStyle: TextStyle(
         fontFamily: def.fontFamily,
+        fontFeatures: apart,
         fontSize: AppFontSize.listTitle,
         color: p.textPrimary,
       ),
       subtitleTextStyle: TextStyle(
         fontFamily: def.fontFamily,
+        fontFeatures: apart,
         fontSize: AppFontSize.listSubtitle,
         color: p.textSecondary,
       ),
@@ -560,6 +586,7 @@ ThemeData buildAppTheme(AppThemeDef def) {
       actionTextColor: p.snackForeground,
       contentTextStyle: TextStyle(
         fontFamily: def.fontFamily,
+        fontFeatures: apart,
         color: p.snackForeground,
         fontSize: AppFontSize.body,
       ),

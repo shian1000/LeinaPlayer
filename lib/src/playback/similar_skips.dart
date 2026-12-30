@@ -67,6 +67,9 @@ class SimilarSkips {
     ];
     final after = _filter.similarAfterSkips;
     if (after == 0 || seeds.length < after) return;
+    // "Odfiltruj podobne" was used on this very song: what's like it is out already, and another
+    // cut would take that one's place and bring its songs back.
+    if (_filter.similar.any((cut) => cut.isOf(id))) return;
     final points = await _similarity(seeds, ids, among: among);
     // Another list plays by now, or it was switched off.
     if (points == null ||

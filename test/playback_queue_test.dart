@@ -14,6 +14,7 @@ import 'package:music_database_app/src/data/queue_filter.dart';
 import 'package:music_database_app/src/data/playlist_library.dart';
 import 'package:music_database_app/src/data/recording_trims.dart';
 import 'package:music_database_app/src/data/saved_songs.dart';
+import 'package:music_database_app/src/data/similar_songs.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/data/source_settings.dart';
 import 'package:music_database_app/src/data/track_ref.dart';
@@ -2096,6 +2097,32 @@ void main() {
         expect(titles(filtered.upcoming), ['14']);
       });
 
+      test(
+        'songs taken out by hand as like the one skipped stay out',
+        () async {
+          await filter.setSimilarAfterSkips(1);
+          await start();
+          await filter.addSimilar(
+            const SimilarCut(
+              seeds: [11],
+              title: '11',
+              songs: {21, 22},
+              points: 3,
+            ),
+          );
+          await skip();
+          expect(titles(filtered.upcoming), [
+            '13',
+            '14',
+            '15',
+            '23',
+            '24',
+            '25',
+          ]);
+          expect(filter.skippedCut.value, isNull);
+        },
+      );
+
       test('a song heard in between starts the count again', () async {
         await filter.setSimilarAfterSkips(2);
         await start();
@@ -2111,6 +2138,42 @@ void main() {
         await skip();
         expect(filter.active, isTrue);
       });
+    });
+
+    testWidgets('the note about songs taken out is shown over the open queue', (
+      tester,
+    ) async {
+      await tester.runAsync(() => filtered.start([_file('a'), _file('b')], 0));
+      await tester.pumpWidget(
+        PlayerScope(
+          notifier: player,
+          child: YouTubeLibraryScope(
+            notifier: youTubeLibrary,
+            child: PlaybackQueueScope(
+              notifier: filtered,
+              child: QueueFilterScope(
+                notifier: filter,
+                child: MaterialApp(
+                  theme: buildAppTheme(dummifyTheme),
+                  home: const QueueScreen(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      const cut = SimilarCut(seeds: [1], title: 'X', songs: {2}, points: 3);
+      await filter.addSimilar(cut);
+      showSkippedCutIn(QueueScreen.openMessenger!, filter, cut);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('do „X”'), findsOneWidget);
+      await tester.tap(find.text('Cofnij'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(filter.similar, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      expect(QueueScreen.openMessenger, isNull);
     });
 
     test('songs to come put in another order, and back', () async {

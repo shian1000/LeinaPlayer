@@ -30,6 +30,36 @@ MenuSheetEntry? filterSimilarEntry(BuildContext context, SearchHit hit) {
   );
 }
 
+/// "Po pominięciu odfiltruj podobne" took [cut]'s songs out: what the note says, how long, and
+/// its "Cofnij".
+({String text, Duration shownFor, VoidCallback undo}) skippedCutNote(
+  QueueFilter filter,
+  SimilarCut cut,
+) => (
+  text: l10n.queueFilterSkippedCut(cut.songs.length, cut.title),
+  shownFor: const Duration(seconds: 6),
+  undo: () => unawaited(filter.removeSimilar(cut)),
+);
+
+/// [skippedCutNote] in [messenger], where the toast above the mini player can't be seen.
+void showSkippedCutIn(
+  ScaffoldMessengerState messenger,
+  QueueFilter filter,
+  SimilarCut cut,
+) {
+  final note = skippedCutNote(filter, cut);
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(note.text),
+        duration: note.shownFor,
+        persist: false,
+        action: SnackBarAction(label: l10n.commonUndo, onPressed: note.undo),
+      ),
+    );
+}
+
 Future<void> _showSheet(BuildContext context, Widget child) =>
     showModalBottomSheet<void>(
       context: context,

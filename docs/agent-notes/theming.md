@@ -11,7 +11,9 @@
   may simply leave it out, a new optional switch at the same format (older apps ignore keys they
   don't know; Linamp's switches were added that way). The digital display's font is a family of
   its own (`lcdFont: {fontFamily, fonts}`, `ThemeFile.lcdFonts`, `AppPalette.lcdFontFamily`): a
-  theme's `fonts` all load as one family, and an older app doesn't download `lcdFont`'s files. `buildAppTheme()` turns it into `ThemeData` and attaches the palette as a
+  theme's `fonts` all load as one family, and an older app doesn't download `lcdFont`'s files. With a font of its own a
+  theme's letters aren't joined (`liga` off in every text style of `buildAppTheme`): Linamp's pixel "fi" read
+  as an "A" ("OdAltruj"), and only in styles without letter spacing — a new style there gets `apart` too. `buildAppTheme()` turns it into `ThemeData` and attaches the palette as a
   `ThemeExtension`.
 - Screens never hard-code colours, corner radii or pill/stadium/circle shapes. They use
   `context.palette` (`accent`, `textSecondary`, `colorForSeed()`, `radius()`, `pillShape`,
