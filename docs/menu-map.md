@@ -1324,6 +1324,18 @@ podobne" (folded; user's request): Wyłączone (default) or 1–5 — after that
 in a row ("Następny" before 30 s or 30 % of the song; a song heard in between starts the count
 again) the songs like them go out of the queue, with a note and "Cofnij". "Utwór dodany spoza filtra" (folded): **Wyłącz filtr** (default — switches off and
 clears the ticks) or **Pomiń utwór** (added hidden).
+"Dodaj pasujące" (beside "Wyczyść"; only with something ticked) → the sheet below. It adds more of what
+the queue already has: values no song to come has stay unlisted for it too (user's decision — ticking one
+would hide the whole queue).
+
+## Sheet "Dodaj pasujące do kolejki" (`showMatchingSongsSheet` in `matching_songs_sheet.dart`)
+
+music.db's songs that fit the filter and aren't in the queue (nor another version of one that is;
+no full albums or hidden songs): how many there are, a slider for how many to add (5–50, 20 at
+first), and their list, the closest to the user's taste first (as Odkrywaj orders a mood —
+`RadioSources.moodOrder`; by chance with too few plays). ✕ or a swipe left takes one out and the
+next one takes its place; "Pokaż inne" goes on to the next ones. **Jako następne** / **Na koniec**
+add them and close the filter too.
 
 ## Sheet "Odfiltruj podobne do „…”" (`showFilterSimilarSheet` in `similar_songs_sheet.dart`)
 

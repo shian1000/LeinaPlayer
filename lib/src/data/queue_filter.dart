@@ -158,6 +158,14 @@ class QueueFilter extends ChangeNotifier {
       _similar.isNotEmpty ||
       QueueFilterGroup.values.any((group) => marks(group).isNotEmpty);
 
+  /// Switched on with something ticked that says which songs to play or not, not only songs taken
+  /// out as [similar]: "Dodaj pasujące" has something to go by.
+  bool get describesSongs =>
+      _enabled &&
+      (_liked != FilterMark.none ||
+          _offline != FilterMark.none ||
+          QueueFilterGroup.values.any((group) => marks(group).isNotEmpty));
+
   /// Songs are being passed over: switched on, with something ticked.
   bool get active => _enabled && hasTicks;
 

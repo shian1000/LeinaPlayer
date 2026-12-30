@@ -60,8 +60,9 @@ void showSkippedCutIn(
     );
 }
 
-Future<void> _showSheet(BuildContext context, Widget child) =>
-    showModalBottomSheet<void>(
+/// A sheet with a preview list of songs, at most 80% of the screen high.
+Future<T?> showSongsSheet<T>(BuildContext context, Widget child) =>
+    showModalBottomSheet<T>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
@@ -76,7 +77,7 @@ Future<void> _showSheet(BuildContext context, Widget child) =>
 /// How many of the songs to come most like [hit] go out of the queue, with their list shown
 /// before anything changes.
 Future<void> showFilterSimilarSheet(BuildContext context, SearchHit hit) =>
-    _showSheet(
+    showSongsSheet(
       context,
       _FilterSimilarSheet(
         hit: hit,
@@ -86,8 +87,8 @@ Future<void> showFilterSimilarSheet(BuildContext context, SearchHit hit) =>
       ),
     );
 
-class _SheetTitle extends StatelessWidget {
-  const _SheetTitle(this.text);
+class SheetTitle extends StatelessWidget {
+  const SheetTitle(this.text, {super.key});
 
   final String text;
 
@@ -104,8 +105,8 @@ class _SheetTitle extends StatelessWidget {
   );
 }
 
-class _SheetNote extends StatelessWidget {
-  const _SheetNote(this.text, {this.strong = false});
+class SheetNote extends StatelessWidget {
+  const SheetNote(this.text, {super.key, this.strong = false});
 
   final String text;
   final bool strong;
@@ -216,17 +217,17 @@ class _FilterSimilarSheetState extends State<_FilterSimilarSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SheetTitle(l10n.similarFilterTitle(widget.hit.shownTitle(context))),
-        _SheetNote(l10n.similarFilterNote),
+        SheetTitle(l10n.similarFilterTitle(widget.hit.shownTitle(context))),
+        SheetNote(l10n.similarFilterNote),
         if (_failed)
-          _SheetNote(l10n.similarFailed, strong: true)
+          SheetNote(l10n.similarFailed, strong: true)
         else if (points == null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: ProgressBar(progress: _progress),
           )
         else ...[
-          _SheetNote(l10n.similarFilterStrength(_share)),
+          SheetNote(l10n.similarFilterStrength(_share)),
           Slider(
             value: _share.clamp(_minShare, _maxShare).toDouble(),
             min: _minShare.toDouble(),
@@ -235,7 +236,7 @@ class _FilterSimilarSheetState extends State<_FilterSimilarSheet> {
             label: '$_share%',
             onChanged: (value) => setState(() => _share = value.round()),
           ),
-          _SheetNote(
+          SheetNote(
             out.isEmpty
                 ? l10n.similarFilterNone
                 : l10n.similarFilterPreview(out.length, _songs.length),
@@ -280,7 +281,7 @@ Future<void> showSimilarOrderSheet(
   required List<({int? after, List<int?> songs})> lists,
   required String note,
   required void Function(List<List<int>> orders) onApply,
-}) => _showSheet(
+}) => showSongsSheet(
   context,
   _SimilarOrderSheet(
     lists: lists,
@@ -377,9 +378,9 @@ class _SimilarOrderSheetState extends State<_SimilarOrderSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SheetTitle(l10n.similarOrderTitle),
-        _SheetNote(widget.note),
-        _SheetNote(l10n.similarOrderStrength(_strengthName), strong: true),
+        SheetTitle(l10n.similarOrderTitle),
+        SheetNote(widget.note),
+        SheetNote(l10n.similarOrderStrength(_strengthName), strong: true),
         Slider(
           value: _strength.toDouble(),
           min: 1,
@@ -395,7 +396,7 @@ class _SimilarOrderSheetState extends State<_SimilarOrderSheet> {
         SizedBox(
           height: 32,
           child: _failed
-              ? _SheetNote(l10n.similarFailed)
+              ? SheetNote(l10n.similarFailed)
               : orders == null
               ? Padding(
                   padding: const EdgeInsets.symmetric(
@@ -404,7 +405,7 @@ class _SimilarOrderSheetState extends State<_SimilarOrderSheet> {
                   ),
                   child: ProgressBar(progress: _progress),
                 )
-              : _SheetNote(l10n.similarOrderMove(_usualMoveOf(orders))),
+              : SheetNote(l10n.similarOrderMove(_usualMoveOf(orders))),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),

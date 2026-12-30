@@ -2025,6 +2025,30 @@
     }
   },
   "queueFilterLess": "Mniej",
+  "matchingEntry": "Dodaj pasujące",
+  "matchingTitle": "Dodaj pasujące do kolejki",
+  "matchingNote": "Utwory z bazy danych, które pasują do filtra, od najbliższych Twojemu gustowi. Zbędne usuń z listy.",
+  "matchingTotal": "{count, plural, =1{Pasuje 1 utwór, którego nie ma w kolejce} few{Pasują {count} utwory, których nie ma w kolejce} other{Pasuje {count} utworów, których nie ma w kolejce}}",
+  "@matchingTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchingCount": "Do dodania: {count}",
+  "@matchingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchingOthers": "Pokaż inne",
+  "matchingNone": "W bazie danych nie ma innych utworów, które pasują do filtra.",
+  "matchingFailed": "Nie udało się znaleźć utworów. Potrzebna jest pobrana baza MusicDatabase.",
+  "matchingAddNext": "Jako następne",
+  "matchingAddEnd": "Na koniec",
   "similarFilterEntry": "Odfiltruj podobne utwory",
   "similarFilterTitle": "Odfiltruj podobne do „{title}”",
   "@similarFilterTitle": {

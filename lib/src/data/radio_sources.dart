@@ -171,6 +171,7 @@ class RadioSources {
     TastePlays plays,
     Int32List ids,
     int seed,
+    int size,
   ) => Isolate.run(() {
     final inputs = DiscoverInputs.of(
       plays.profile(features),
@@ -185,6 +186,7 @@ class RadioSources {
         ids,
         weights: plays.weights,
         seed: seed,
+        size: size,
       ),
       coldStart: false,
     );
@@ -285,19 +287,25 @@ class RadioSources {
   }
 
   /// A mood's music.db songs ([songIds]) in Odkrywaj's order for a mood matched to the taste
-  /// ([tasteOrder]), drawn with [seed]; no order without music.db or with too few plays to tell
+  /// ([tasteOrder]), at most [size] of them, drawn with [seed]; no order without music.db or with too few plays to tell
   /// a taste ([coldStart]) — the mood is shuffled then. Worked out in a background isolate.
   Future<({List<int>? order, bool coldStart})> moodOrder(
     List<int> songIds,
-    int seed,
-  ) async {
+    int seed, {
+    int size = 30,
+  }) async {
     final features = await this.features();
     if (features == null) return (order: null, coldStart: false);
     final plays = await _tastePlays(_moodsOf(), _hiddenIds());
     return PerfLog.spanAsync(
       'Odkrywaj: nastrój',
-      () =>
-          _moodInBackground(features, plays, Int32List.fromList(songIds), seed),
+      () => _moodInBackground(
+        features,
+        plays,
+        Int32List.fromList(songIds),
+        seed,
+        size,
+      ),
     );
   }
 

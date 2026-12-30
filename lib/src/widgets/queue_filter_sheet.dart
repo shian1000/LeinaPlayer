@@ -10,6 +10,8 @@ import '../l10n.dart';
 import '../playback/playback_queue.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'matching_songs_sheet.dart';
+import 'song_tile.dart';
 import 'themed_icon.dart';
 
 /// "Filtr kolejki": the switch, how many of the songs to come fit, and chips to tick: liked,
@@ -33,6 +35,14 @@ Future<void> showQueueFilterSheet(BuildContext context) {
         moods: moods,
         friends: friends,
         queue: queue,
+        onAddMatching: () async {
+          final picked = await showMatchingSongsSheet(sheetContext);
+          if (picked == null) return;
+          if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+          if (context.mounted) {
+            await queueSongs(context, picked.hits, next: picked.next);
+          }
+        },
       ),
     ),
   );
@@ -81,8 +91,10 @@ class _QueueFilterSheet extends StatefulWidget {
     required this.moods,
     required this.friends,
     required this.queue,
+    required this.onAddMatching,
   });
 
+  final VoidCallback onAddMatching;
   final QueueFilter filter;
   final MoodLibrary? moods;
   final LaterLinks? friends;
@@ -221,7 +233,7 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
     final shown = songs.where(_filter.allows).length;
     final stops = _filter.active && shown == 0 && songs.isNotEmpty;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SwitchListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -252,9 +264,20 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
         // Always there: showing it with the first tick moved the chips under the finger.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: TextButton(
-            onPressed: _filter.hasTicks ? _filter.reset : null,
-            child: Text(l10n.queueFilterClear),
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.end,
+            children: [
+              TextButton.icon(
+                onPressed: _filter.describesSongs ? widget.onAddMatching : null,
+                icon: const ThemedIcon(Icons.playlist_add),
+                label: Text(l10n.matchingEntry),
+              ),
+              TextButton(
+                onPressed: _filter.hasTicks ? _filter.reset : null,
+                child: Text(l10n.queueFilterClear),
+              ),
+            ],
           ),
         ),
       ],

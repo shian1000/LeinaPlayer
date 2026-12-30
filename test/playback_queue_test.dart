@@ -10,6 +10,7 @@ import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/hidden_songs.dart';
 import 'package:music_database_app/src/data/later_links.dart';
 import 'package:music_database_app/src/data/local_library.dart';
+import 'package:music_database_app/src/data/matching_songs.dart';
 import 'package:music_database_app/src/data/queue_filter.dart';
 import 'package:music_database_app/src/data/playlist_library.dart';
 import 'package:music_database_app/src/data/recording_trims.dart';
@@ -2261,6 +2262,129 @@ void main() {
       ]);
       await filter.removeSimilar(filter.similar.single);
       expect(filtered.upcoming, hasLength(3));
+    });
+
+    testWidgets('"Dodaj pasujące": songs that fit and are not in the queue, '
+        'listed first, then added', (tester) async {
+      late Directory root;
+      late DatabaseSync sync;
+      late SongCatalog catalog;
+      late LocalLibrary library;
+      late YouTubeLibrary youTube;
+      SearchHit hit(int id) => SearchHit.main(catalog.byId(id)!, [
+        LocalSong(
+          id: id,
+          filePath: '/music/$id.mp3',
+          title: '$id',
+          mainDbId: id,
+          pending: false,
+        ),
+      ]);
+      await tester.runAsync(() async {
+        root = await Directory.systemTemp.createTemp('matching_songs');
+        sync = DatabaseSync(storageRoot: () async => root);
+        await writeMusicDb((await sync.localFile('music.db')).path);
+        catalog = SongCatalog(sync);
+        await catalog.ensureLoaded();
+        library = LocalLibrary(
+          catalog,
+          storageRoot: () async => root,
+          factoryOverride: databaseFactoryFfi,
+        );
+        youTube = YouTubeLibrary(
+          library.database,
+          storageRoot: () async => root,
+        );
+        // The song added has no file: no search for it on the real YouTube.
+        await tracks.settings.setYouTubeSearchEnabled(false);
+        await filtered.start([hit(2), hit(1)], 0);
+
+        Future<List<int>> fitting({HiddenSongs? hidden}) async => [
+          for (final hit in (await songsFitting(
+            filter,
+            catalog: catalog,
+            library: library,
+            youTube: youTube,
+            hidden: hidden,
+            queued: [hit(1)],
+          ))!)
+            hit.mainSong!.id,
+        ];
+        await filter.setMark(
+          QueueFilterGroup.languages,
+          'eng',
+          FilterMark.without,
+        );
+        expect(await fitting(), unorderedEquals([3, 4]));
+        final hidden = HiddenSongs();
+        await hidden.toggle(hit(3));
+        expect(await fitting(hidden: hidden), [4]);
+        hidden.dispose();
+        await filter.reset();
+      });
+      addTearDown(() async {
+        youTube.dispose();
+        library.dispose();
+        catalog.dispose();
+        sync.dispose();
+        await root.delete(recursive: true);
+      });
+      tester.view.physicalSize = const Size(1200, 3000);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        SongCatalogScope(
+          notifier: catalog,
+          child: LocalLibraryScope(
+            notifier: library,
+            child: YouTubeLibraryScope(
+              notifier: youTube,
+              child: PlayerScope(
+                notifier: player,
+                child: PlaybackQueueScope(
+                  notifier: filtered,
+                  child: QueueFilterScope(
+                    notifier: filter,
+                    child: MaterialApp(
+                      theme: buildAppTheme(dummifyTheme),
+                      home: Scaffold(
+                        body: Builder(
+                          builder: (context) => TextButton(
+                            onPressed: () => showQueueFilterSheet(context),
+                            child: const Text('open'),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      // Nothing ticked: nothing to go by.
+      await tester.tap(find.text('Dodaj pasujące'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dodaj pasujące do kolejki'), findsNothing);
+
+      await tester.tap(find.text('Polski (1)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dodaj pasujące'));
+      await tester.pump();
+      final found = find.text('Pasuje 1 utwór, którego nie ma w kolejce');
+      await pumpUntil(tester, () => found.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(found, findsOneWidget);
+      expect(find.text('Pusty'), findsOneWidget);
+      expect(titles(filtered.upcoming), ['Małomiasteczkowy']);
+
+      await tester.tap(find.text('Na koniec'));
+      await tester.pumpAndSettle();
+      expect(find.text('Filtr kolejki'), findsNothing);
+      expect(titles(filtered.upcoming), ['Małomiasteczkowy', 'Pusty']);
+      expect(filter.active, isTrue);
     });
 
     testWidgets(
