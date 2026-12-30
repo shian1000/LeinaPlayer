@@ -3115,4 +3115,80 @@ void main() {
       expect(p('Someone - "Route 12"', 'x').title, 'Route 12');
     });
   });
+
+  group('old playlists of 2026-12-29, batch 12', () {
+    String? artistNamed(String name) => {
+      'jungle': 'Jungle',
+      'miley cyrus': 'Miley Cyrus',
+    }[normalizeForSearch(name)];
+    ({String artist, String title}) p(String title, String channel) =>
+        parseYouTubeTrack(title, channel, artistNamed: artistNamed);
+
+    test('"Never Ending Song" is no ending song', () {
+      expect(
+        p('Conan Gray - Never Ending Song (Official Music Video)', 'x').title,
+        'Never Ending Song',
+      );
+      expect(p('Someone - Forever Ending Song', 'x').title, 'Forever');
+    });
+
+    test('the channel among the names before the dash is the artist', () {
+      const title = 'Alok, The Chainsmokers & Mae Stephens - Jungle';
+      expect(p('$title (Official Video)', 'Alok'), (
+        artist: 'Alok, The Chainsmokers & Mae Stephens',
+        title: 'Jungle',
+      ));
+      expect(p('Casio - Jungle', 'x'), (artist: 'Jungle', title: 'Casio'));
+    });
+
+    test('"Title by Artist" by the channel, however spaced', () {
+      expect(p('SKÅL! by Miracle Of Sound', 'miracleofsound'), (
+        artist: 'Miracle Of Sound',
+        title: 'SKÅL!',
+      ));
+    });
+
+    test('a " by " in a bracket credits another song', () {
+      final parody = p(
+        'Party In The CIA (Parody of "Party In The U.S.A." by Miley Cyrus) '
+            '(Official 4K Video)',
+        'alyankovic',
+      );
+      expect(parody.artist, 'alyankovic');
+      expect(parody.title, startsWith('Party In The CIA'));
+      expect(p('Song (Remix by Foo)', 'Foo').title, 'Song (Remix by Foo)');
+    });
+
+    test('only hashtags before the names', () {
+      final read = p(
+        '#ElectroSwing || Jamie Berry - Peeping Tom Feat. Rosie Harte',
+        'Funky Panda™',
+      );
+      expect(read.artist, startsWith('Jamie Berry'));
+      expect(read.title, startsWith('Peeping Tom'));
+      expect(p('#Życzliwość | Kanał', 'x').title, 'Życzliwość');
+    });
+
+    test('a song before its game\'s soundtrack', () {
+      expect(
+        p(
+          "Cruel Cruel World (Willie Nelson's Version) - "
+              'Red Dead Redemption 2 Soundtrack',
+          'x',
+        ),
+        (
+          artist: 'Red Dead Redemption 2 Soundtrack',
+          title: "Cruel Cruel World (Willie Nelson's Version)",
+        ),
+      );
+      expect(p('Fairy Tail - Main Theme OST', 'x').artist, 'Fairy Tail');
+    });
+
+    test('the video\'s director is junk', () {
+      expect(
+        p('twocolors - Cynical (Directed by Specter Berlin)', 'x').title,
+        'Cynical',
+      );
+    });
+  });
 }

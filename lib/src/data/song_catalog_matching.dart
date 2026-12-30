@@ -2394,6 +2394,11 @@ mixin _SongMatching on ChangeNotifier {
           (:final artist, :final title) => _findByName(title, artist),
           null => null,
         } ??
+        // "Ai Wo Tsutaetaidatoka/aimyon" (2026-12-29): only a song of exactly these names.
+        switch (parsed.title.split('/')) {
+          [final title, final artist] => _byArtistName(title, artist),
+          _ => null,
+        } ??
         // 'ПАД ДУБАМ ("The Hanging Tree" cover)': the original's title, not an artist's cover.
         (_quotedCover.hasMatch(videoTitle)
             ? _byVideoTitle(videoTitle.replaceFirst(_quotedCover, ''), channel)

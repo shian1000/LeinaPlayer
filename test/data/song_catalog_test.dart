@@ -4996,6 +4996,27 @@ void main() {
       expect(video('Tullio De Piscopo - Stop Bajon'), isNull);
     });
 
+    test('batch 12: a title and its artist around a glued slash', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.insert('artists', {'id': 920, 'name': 'Aimyon'});
+      await db.insert('songs', {
+        'id': 1110,
+        'title': 'Ai Wo Tsutaetaidatoka',
+        'artist_id': 920,
+      });
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(String title) => catalog.findByVideoTitle(title, 'x')?.id;
+
+      expect(
+        video('Ai Wo Tsutaetaidatoka/aimyon - lyrics [Kanji, Romaji, ENG]'),
+        1110,
+      );
+      expect(video('Marigold/aimyon'), isNull);
+    });
+
     test('YouTube link: id, "N/A" annotation, or nothing stored', () async {
       await loadSample();
       CatalogSong song(String title) => catalog.search(title).first;

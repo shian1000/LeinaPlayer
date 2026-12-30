@@ -193,35 +193,44 @@ final _edgePunctuation = RegExp(r'^[\s/|()\-–—]+|[\s/|()\-–—]+$');
 /// So is one in the last bracket starting with the channel's name: "Zegarek (Wojtek Szumański i
 /// MINT.)" on Wojtek Szumański's (2026-12-26) — never a version's or cover's bracket.
 ({String artist, String title})? _titleByChannel(String title, String channel) {
-  final name = normalizeForSearch(_cleanChannel(channel));
-  if (name.isEmpty) return null;
   if (_trailingBracket.firstMatch(title) case final bracket?
       when bracket.start > 0) {
     final artist = bracket.group(1)!.trim();
     final first = artistCreditParts(artist)?.first ?? artist;
     // Not "Intro (No Doubt / Rock Steady)": the artist and the album.
-    if (normalizeForSearch(first) == name &&
+    if (_namesChannel(first, channel) &&
         !artist.contains('/') &&
         versionKindOf(artist) == null &&
         readCoverCredit(title) == null) {
       return (artist: artist, title: title.substring(0, bracket.start).trim());
     }
   }
-  for (final by in _byWord.allMatches(title)) {
+  for (final by in _byWords(title)) {
     final song = title.substring(0, by.start).trim();
     final artist = title.substring(by.end).trim();
     if (song.isEmpty || artist.isEmpty) continue;
-    if ([
-      artist,
-      ...?artistCreditParts(artist),
-    ].any((part) => normalizeForSearch(part) == name)) {
-      return (artist: artist, title: song);
-    }
+    if (_namesChannel(artist, channel)) return (artist: artist, title: song);
   }
   return null;
 }
 
+/// Whether [credit], or one of the names joined in it, is the [channel]'s name, however spaced
+/// ("Miracle Of Sound" on "miracleofsound", 2026-12-29).
+bool _namesChannel(String credit, String channel) {
+  String key(String name) => normalizeForSearch(name).replaceAll(' ', '');
+  final name = key(_cleanChannel(channel));
+  return name.isNotEmpty &&
+      [
+        credit,
+        ...?artistCreditParts(withoutFeatCredits(credit) ?? credit),
+      ].any((part) => key(part) == name);
+}
+
 final _byWord = RegExp(r'\s+by\s+', caseSensitive: false);
+
+/// The " by "s of [title] outside brackets: '(Parody of "…" by Miley Cyrus)' credits another song.
+Iterable<RegExpMatch> _byWords(String title) =>
+    _byWord.allMatches(title).where((by) => _depthAt(title, by.start) == 0);
 
 // MusicDatabase's SONG_REQUEST_CHANNEL_SPELLING_MIN_SIMILARITY / _MIN_LETTERS.
 const _channelSpellingMinSimilarity = 0.8;
@@ -303,7 +312,7 @@ List<({String artist, String title})> channelVideoReadings(
   String? Function(String name) artistNamed, {
   bool anyLength = false,
 }) {
-  final by = _byWord.allMatches(title).lastOrNull;
+  final by = _byWords(title).lastOrNull;
   if (by == null || by.start == 0) return null;
   final name = title.substring(by.end).replaceFirst(_trailingBracket, '');
   return anyLength && artistNamed(name) != null ||
@@ -412,7 +421,8 @@ _readYouTubeTrack(
             ? '${m.group(1)!} & '
             : m.group(0)!,
       )
-      .replaceAll(_doublePipe, ' | ');
+      .replaceAll(_doublePipe, ' | ')
+      .replaceFirst(_hashtagsBeforeNames, '');
   if (_creditAfterPipe.firstMatch(title) case final m?) {
     title = '${m.group(1)!.trim()} - ${m.group(2)!.trim()}';
   } else if (_splitEventPipes(title, channel) case (final artist, final song)) {
@@ -561,7 +571,10 @@ _readYouTubeTrack(
         artist = split?.$1 ?? _channelArtist(channel, videoTitle, artistNamed);
         song = split?.$2 ?? title;
         fromTitle = split != null;
-        if ((dashed ?? tight) case final swappable? when artistNamed != null) {
+        // "Alok, The Chainsmokers & Mae Stephens - Jungle" on Alok's channel (2026-12-29): the
+        // artists first, though music.db knows a Jungle.
+        if ((dashed ?? tight) case final swappable?
+            when artistNamed != null && !_namesChannel(swappable.$1, channel)) {
           if (_swappedCover(swappable.$1, swappable.$2, channel, artistNamed)
               case (:final performer, :final cover)) {
             artist = performer;
@@ -582,7 +595,9 @@ _readYouTubeTrack(
             song = readCoverCredit(swappable.$2) == null
                 ? swappable.$1
                 : '${swappable.$1} (cover)';
-          } else if (_namesTvChannel(swappable.$2, channel) &&
+          } else if ((_namesTvChannel(swappable.$2, channel) ||
+                  _versionBracket.hasMatch(swappable.$1) &&
+                      _compilationName.hasMatch(swappable.$2)) &&
               artistNamed(withoutFeatCredits(swappable.$1) ?? swappable.$1) ==
                   null) {
             artist = swappable.$2;
@@ -2507,6 +2522,8 @@ final _leadingBracket = RegExp(r'^[(\[【（［][^()\[\]【】（）［］]*[)\]
 // "#hot16challenge"; never a bare number, which is part of the name ("Funk #49", "Polish Edits
 // #15" — playlist "ффф (2020-02)", 2026-12-11).
 final _hashtag = RegExp(r'#(?=[^\s#]*\p{L})\S+', unicode: true);
+// "#ElectroSwing || Jamie Berry - Peeping Tom" (2026-12-29): only hashtags before the names.
+final _hashtagsBeforeNames = RegExp(r'^(?:#\S+\s+)+\|\s+(?=[^|]*\s[-–—]\s)');
 final _spaces = RegExp(r'\s+');
 // Full-width brackets too: "ゆらゆら（Official Music Video）" by YeYe.
 final _anyBracket = RegExp(r'[\(\[【（［]([^()\[\]【】（）［］]*)[\)\]】）］]');
@@ -2519,11 +2536,11 @@ final _dashBeforeTitle = RegExp(r'\s+[-–—](?=\S)');
 final _twoDashesBefore = RegExp(r'^\S[^-–—]*\s[-–—]\S[^-–—]*\s[-–—]\S');
 
 /// A bracket with one of these words anywhere in the title is junk (MusicDatabase's
-/// YOUTUBE_TITLE_JUNK_MARKER_WORDS_ANYWHERE; "mv" / "pv" the phone's own — "[PV]").
+/// YOUTUBE_TITLE_JUNK_MARKER_WORDS_ANYWHERE; "mv" / "pv" / "directed by" the phone's own — "[PV]").
 final _junkAnywhere = RegExp(
   r'\b(animation|official|lyrics|lyric|visualiser|visualizer|video|clip|officiel|'
   r'oryginał|odsłuch|subtitles|4k|remaster|remastered|oficial|unofficial|teledysk|tekst|mv|pv|amv|'
-  r'musikvideo)\b',
+  r'musikvideo|directed by)\b',
   caseSensitive: false,
 );
 
@@ -2606,8 +2623,9 @@ const _titleJunkSuffixes = [
   '4k',
 ];
 
+// "Never Ending Song" (2026-12-29) is a whole title, not "Never" with an "ending song".
 final _titleJunkSuffix = RegExp(
-  '\\s*\\b(?:${_titleJunkSuffixes.map(RegExp.escape).join('|')})\\s*\$',
+  '\\s*\\b(?!(?<=never[\\s-])ending\\b)(?:${_titleJunkSuffixes.map(RegExp.escape).join('|')})\\s*\$',
   caseSensitive: false,
 );
 final _leftoverSeparator = RegExp(r'\s*[-–—:|]+$');
@@ -2912,6 +2930,10 @@ final _compilationName = RegExp(
   r'\b(?:soundtrack|ost|o\.s\.t\.?)$',
   caseSensitive: false,
 );
+
+// "Cruel Cruel World (Willie Nelson's Version) - Red Dead Redemption 2 Soundtrack"
+// (2026-12-29): the bracket tells the song from a work ("Fairy Tail - Main Theme OST").
+final _versionBracket = RegExp(r'\bversion\s*[)\]]$', caseSensitive: false);
 
 final _endsWithNumber = RegExp(r'\d$');
 

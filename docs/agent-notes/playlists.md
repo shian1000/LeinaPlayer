@@ -505,6 +505,14 @@ MusicDatabase's `docs/handoffs/playlists-for-musicdatabaseapp.md`.
    (`_byArtistName`, exact both ways), `12"` at the end goes. Left: "Silent Hill 3 OST ~ I Want
    Love (StudioMix)~": split at the "~" it still finds nothing, as music.db's title of that version
    holds the marker too ("I Want Love (Studio Mix)").
+   Batch 12 (2026-12-29; 226 → 227 of 236, wrong 0; batches 10-11 unchanged): the channel among
+   the names before the dash keeps them the artist ("Alok, The Chainsmokers & Mae Stephens -
+   Jungle"; `_namesChannel`, spaces not counting); a " by " in a bracket credits another song
+   (`_byWords`); "`<song> (… Version) - <work> Soundtrack`" is the work's — only with that bracket,
+   as "Fairy Tail - Main Theme OST" is the other way round; hashtags alone before "|" and the names
+   go; "Title/artist" finds only a song of exactly these names (`findByVideoTitle`). Left: "El
+   Negro No Puede" on Las Chicas del Can's channel is read as El Negro's (nothing tells it from
+   "General Woo U mom zivotu" by a fan's channel).
    Not done:
    "Performer - Song (Unknown Name Cover)" as the
    performer's unmarked row — a fan's "Metallica - One (Drum Cover)" or "(<fan's name> Cover)"
