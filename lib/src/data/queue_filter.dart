@@ -83,6 +83,11 @@ class QueueFilter extends ChangeNotifier {
   static const _similarKey = 'mood_filter.similar';
   static const _similarShareKey = 'mood_filter.similar_share';
   static const _similarAfterSkipsKey = 'mood_filter.similar_after_skips';
+  static const _skipsAlikeFromKey = 'mood_filter.skips_alike_from';
+
+  /// Over real playlists 4–9 % of the songs are that alike, where 3 points would be up to a
+  /// third of them.
+  static const defaultSkipsAlikeFrom = 4;
   static const _likedWithoutKey = 'mood_filter.liked_without';
   static const _offlineWithoutKey = 'mood_filter.offline_without';
   static String _keyOf(QueueFilterGroup group) => 'mood_filter.${group.name}';
@@ -108,6 +113,7 @@ class QueueFilter extends ChangeNotifier {
   List<SimilarCut> _similar = const [];
   int _similarShare = 15;
   int _similarAfterSkips = 0;
+  int _skipsAlikeFrom = defaultSkipsAlikeFrom;
 
   /// The switch; the ticks are kept while it's off.
   bool get enabled => _enabled;
@@ -143,6 +149,9 @@ class QueueFilter extends ChangeNotifier {
   /// After this many similar songs skipped in a row the ones like them go out by themselves
   /// (`SimilarSkips`); 0: off (the default).
   int get similarAfterSkips => _similarAfterSkips;
+
+  /// Songs skipped in a row count as alike from this many of a radio's points.
+  int get skipsAlikeFrom => _skipsAlikeFrom;
 
   /// The last cut made by skipping, for a note about it.
   final skippedCut = ValueNotifier<SimilarCut?>(null);
@@ -195,6 +204,7 @@ class QueueFilter extends ChangeNotifier {
     _offWhenAdded = prefs.getBool(_offWhenAddedKey) ?? true;
     _similarShare = prefs.getInt(_similarShareKey) ?? 15;
     _similarAfterSkips = prefs.getInt(_similarAfterSkipsKey) ?? 0;
+    _skipsAlikeFrom = prefs.getInt(_skipsAlikeFromKey) ?? defaultSkipsAlikeFrom;
     try {
       _similar = [
         for (final cut in jsonDecode(prefs.getString(_similarKey) ?? '[]'))
@@ -343,6 +353,11 @@ class QueueFilter extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> setSkipsAlikeFrom(int points) async {
+    _skipsAlikeFrom = points;
+    await _save();
+  }
+
   Future<void> setSimilarAfterSkips(int skips) async {
     _similarAfterSkips = skips;
     notifyListeners();
@@ -376,6 +391,7 @@ class QueueFilter extends ChangeNotifier {
     await prefs.setBool(_offWhenAddedKey, _offWhenAdded);
     await prefs.setInt(_similarShareKey, _similarShare);
     await prefs.setInt(_similarAfterSkipsKey, _similarAfterSkips);
+    await prefs.setInt(_skipsAlikeFromKey, _skipsAlikeFrom);
     await prefs.setString(
       _similarKey,
       jsonEncode([for (final cut in _similar) cut.toJson()]),

@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../l10n.dart';
 import 'account_sync.dart';
+import 'taste_profile.dart';
 import 'playlist_sync.dart';
 
 /// Where a listened song played from.
@@ -137,11 +138,16 @@ class Listen {
 /// listened to longer, so the longer time wins and nothing conflicts. Plays made while nobody
 /// is logged in go to the next account that logs in.
 class ListeningLog extends AccountSync {
-  ListeningLog(this._database, {super.userName, super.authToken, super.now})
-    : super(
-        collection: 'listens',
-        problemNoun: () => l10n.listeningLogProblemNoun,
-      );
+  ListeningLog(
+    this._database, {
+    super.userName,
+    super.authToken,
+    super.now,
+    this.countSkips = _always,
+  }) : super(
+         collection: 'listens',
+         problemNoun: () => l10n.listeningLogProblemNoun,
+       );
 
   /// The listened time of the current play is written after this much more of it (and when it
   /// ends, or the app goes to the background), so a killed app loses little.
@@ -153,7 +159,20 @@ class ListeningLog extends AccountSync {
   /// A sync is asked for ([onManyUnsent]) once this many plays wait to be sent.
   static const unsentForSync = 20;
 
+  static bool _always() => true;
+
   final Future<Database> Function() _database;
+
+  /// `false`: a play that ends as a skip is dropped (`SourceSettings.countSkips`).
+  final bool Function() countSkips;
+
+  /// Heard nearly whole, a song under 30 s wasn't skipped.
+  static const _wholeShare = 0.9;
+
+  bool _dropped(Listen listen) =>
+      !countSkips() &&
+      TasteProfile.isSkip(listen) &&
+      TasteProfile.heardShare(listen) < _wholeShare;
 
   /// Enough plays wait to go to MusicDatabase.
   VoidCallback? onManyUnsent;
@@ -236,16 +255,17 @@ class ListeningLog extends AccountSync {
     return _saveListened(listen);
   }
 
-  Future<void> _saveListened(Listen listen) => _write(
-    (db) => db.update(
-      'listens',
-      {
-        'listened_ms': listen.listened.inMilliseconds,
-        'duration_ms': listen.duration?.inMilliseconds,
-      },
-      where: 'uid = ?',
-      whereArgs: [listen.uid],
-    ),
+  Future<void> _saveListened(Listen listen) =>
+      _write((db) => _updateListened(db, listen));
+
+  static Future<void> _updateListened(Database db, Listen listen) => db.update(
+    'listens',
+    {
+      'listened_ms': listen.listened.inMilliseconds,
+      'duration_ms': listen.duration?.inMilliseconds,
+    },
+    where: 'uid = ?',
+    whereArgs: [listen.uid],
   );
 
   /// The current play ended (another started, or nothing plays any more).
@@ -253,6 +273,17 @@ class ListeningLog extends AccountSync {
     final listen = _current;
     if (listen == null) return Future.value();
     _current = null;
+    if (_dropped(listen)) {
+      // One already sent (the switch came on meanwhile) stays: the account never forgets a play.
+      return _write((db) async {
+        final gone = await db.delete(
+          'listens',
+          where: 'uid = ? AND sent_ms IS NULL',
+          whereArgs: [listen.uid],
+        );
+        if (gone == 0) await _updateListened(db, listen);
+      });
+    }
     if (++_finishedSinceSync >= unsentForSync) {
       _finishedSinceSync = 0;
       onManyUnsent?.call();
@@ -328,10 +359,17 @@ class ListeningLog extends AccountSync {
     notifyListeners();
 
     while (true) {
+      // The current play may still end as a skip that isn't to be kept: it waits.
+      final waiting = switch (_current) {
+        final current? when _dropped(current) => current.uid,
+        _ => null,
+      };
       final rows = await db.query(
         'listens',
-        where: 'account = ? AND (sent_ms IS NULL OR sent_ms < listened_ms)',
-        whereArgs: [user],
+        where:
+            'account = ? AND (sent_ms IS NULL OR sent_ms < listened_ms)'
+            '${waiting == null ? '' : ' AND uid != ?'}',
+        whereArgs: [user, ?waiting],
         orderBy: 'started_at, uid',
         limit: batchSize,
       );

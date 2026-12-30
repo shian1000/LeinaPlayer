@@ -40,6 +40,7 @@ import 'src/data/playlist_library.dart';
 import 'src/data/saved_songs.dart';
 import 'src/data/server_trust.dart';
 import 'src/data/smart_playlists.dart';
+import 'src/data/genre_collages.dart';
 import 'src/data/hidden_songs.dart';
 import 'src/data/radio_sources.dart';
 import 'src/data/recommendation_settings.dart';
@@ -508,6 +509,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _localLibrary.database,
     userName: () => _account.userName,
     authToken: () => _account.token,
+    countSkips: () => _sourceSettings.countSkips,
   )..onUnauthorized = _account.tokenRejected;
   late final _listeningTracker = ListeningTracker(
     played: _playbackQueue.played,
@@ -647,6 +649,11 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
 
   final _playlistBookmarks = PlaylistBookmarks();
   final _searchHistory = SearchHistory();
+  late final _genreCollages = GenreCollages(
+    catalog: _songCatalog,
+    listens: () => _listeningLog.listens(account: _account.userName),
+    hidden: () => {for (final ref in _hiddenSongs.songs) ?ref.mainDbId},
+  );
   final _artistChannels = ArtistChannels();
   final _appUpdates = AppUpdates(
     installedBuild: () async =>
@@ -804,6 +811,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     );
     _attempt('Loading playlist bookmarks', _playlistBookmarks.load());
     _attempt('Loading the search history', _searchHistory.load());
+    _attempt('Loading the genres\' covers', _genreCollages.load());
     _attempt('Loading the artists\' channels', _artistChannels.load());
     _attempt(
       'Checking for an update',
@@ -1223,6 +1231,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _hiddenSongs.dispose();
     _playlistBookmarks.dispose();
     _searchHistory.dispose();
+    _genreCollages.dispose();
     _artistChannels.dispose();
     _syncEverything.dispose();
     _appUpdates.dispose();
@@ -1262,6 +1271,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       child: child,
     ),
     (child) => SearchHistoryScope(notifier: _searchHistory, child: child),
+    (child) => GenreCollagesScope(notifier: _genreCollages, child: child),
     (child) => ArtistChannelsScope(notifier: _artistChannels, child: child),
     (child) => UserBackupScope(notifier: _userBackup, child: child),
     (child) => AppUpdatesScope(notifier: _appUpdates, child: child),

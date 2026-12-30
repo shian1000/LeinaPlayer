@@ -30,6 +30,8 @@ import 'package:music_database_app/src/screens/now_playing.dart';
 import 'package:music_database_app/src/screens/queue_screen.dart';
 import 'package:music_database_app/src/theme.dart';
 import 'package:music_database_app/src/widgets/queue_toast.dart';
+import 'package:music_database_app/src/data/recommendation_settings.dart';
+import 'package:music_database_app/src/screens/recommendation_settings_screen.dart';
 import 'package:music_database_app/src/widgets/queue_filter_sheet.dart';
 import 'package:music_database_app/src/widgets/common.dart';
 import 'package:music_database_app/src/widgets/similar_songs_sheet.dart';
@@ -2124,6 +2126,19 @@ void main() {
         },
       );
 
+      test('fewer points than the user asks for: not alike', () async {
+        await filter.setSimilarAfterSkips(2);
+        await filter.setSkipsAlikeFrom(6);
+        await start();
+        await skip();
+        await skip();
+        expect(filter.active, isFalse);
+        await filter.setSkipsAlikeFrom(5);
+        await skip();
+        await skip();
+        expect(filter.active, isTrue);
+      });
+
       test('a song heard in between starts the count again', () async {
         await filter.setSimilarAfterSkips(2);
         await start();
@@ -2455,6 +2470,99 @@ void main() {
       },
     );
 
+    testWidgets('the filter sheet sets how much goes out after skips', (
+      tester,
+    ) async {
+      addTearDown(() => filter.setSimilarAfterSkips(0));
+      await tester.runAsync(
+        () => filtered.start([song(1, 'a'), song(2, 'b')], 0),
+      );
+      tester.view.physicalSize = const Size(1200, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final settings = RecommendationSettings();
+      addTearDown(settings.dispose);
+      await tester.runAsync(
+        () => settings.set(RecommendationSettings.radioArtist, 4.5),
+      );
+      await tester.pumpWidget(
+        RecommendationSettingsScope(
+          notifier: settings,
+          child: PlaybackQueueScope(
+            notifier: filtered,
+            child: QueueFilterScope(
+              notifier: filter,
+              child: MaterialApp(
+                theme: buildAppTheme(dummifyTheme),
+                home: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => showQueueFilterSheet(context),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Po pominięciu odfiltruj podobne'));
+      await tester.pumpAndSettle();
+      // Off: nothing to set the strength of.
+      expect(find.byType(Slider), findsNothing);
+
+      await tester.tap(find.text('2'));
+      await tester.pumpAndSettle();
+      expect(filter.similarShare, 15);
+      expect(
+        find.text('Moc: do 15% kolejki, od najbardziej podobnych'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.byType(Slider).last);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Slider).last, const Offset(2000, 0));
+      await tester.pumpAndSettle();
+      expect(filter.similarShare, 50);
+      expect(
+        find.text('Moc: do 50% kolejki, od najbardziej podobnych'),
+        findsOneWidget,
+      );
+
+      // How alike the skipped ones must be; nothing to compare after one skip.
+      addTearDown(
+        () => filter.setSkipsAlikeFrom(QueueFilter.defaultSkipsAlikeFrom),
+      );
+      expect(find.text('Pominięte są podobne od 4 punktów'), findsOneWidget);
+      await tester.ensureVisible(find.byType(Slider).first);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Slider).first, const Offset(2000, 0));
+      await tester.pumpAndSettle();
+      expect(filter.skipsAlikeFrom, 8);
+      expect(find.text('Pominięte są podobne od 8 punktów'), findsOneWidget);
+      await tester.ensureVisible(find.text('1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget);
+
+      // How the points work, with the weights as they're set, and the way to change them.
+      await tester.ensureVisible(find.text('Jak liczone jest podobieństwo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jak liczone jest podobieństwo'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('• Wspólny wykonawca: 4.5\n• Gatunki: 2\n'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('od 8 punktów'), findsOneWidget);
+      await tester.tap(find.text('Zmień wagi (Podobne i Odkrywaj)'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecommendationSettingsScreen), findsOneWidget);
+    });
+
     Future<void> showRow(WidgetTester tester, SearchHit hit) =>
         tester.pumpWidget(
           PlayerScope(
@@ -2537,7 +2645,7 @@ void main() {
     });
   });
 
-  group('"Radio bez końca"', () {
+  group('"Podobne bez końca"', () {
     test('a radio\'s queue near its end gets more songs after its own, '
         'ahead of songs added at the end; asked with what was heard and '
         'everything queued', () async {

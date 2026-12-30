@@ -613,7 +613,7 @@
     }
   },
   "databaseDownloadTilesEmptyTitle": "Użyć pustej bazy z serwera?",
-  "databaseDownloadTilesEmptyText": "Obecna baza zostanie zastąpiona pustą: wyszukiwanie, radio, Odkrywaj, Przeglądaj i rekomendacje będą puste, a nastroje globalne znikną. Grane utwory będą wysyłane jako prośby o dodanie do bazy.",
+  "databaseDownloadTilesEmptyText": "Obecna baza zostanie zastąpiona pustą: wyszukiwanie, podobne utwory, Odkrywaj, Przeglądaj i rekomendacje będą puste, a nastroje globalne znikną. Grane utwory będą wysyłane jako prośby o dodanie do bazy.",
   "databaseDownloadTilesUseEmpty": "Użyj pustej",
   "databaseDownloadTilesEmptyDownloaded": "Pobrano pustą bazę z serwera",
   "databaseDownloadTilesLastDownload": "Ostatnie pobranie",
@@ -920,7 +920,7 @@
   "featureInfosListeningStatsTitle": "Statystyki słuchania",
   "featureInfosListeningStatsWhat": "Podsumowanie tego, czego słuchasz.",
   "featureInfosListeningStatsWhy": "Najczęściej słuchane utwory, wykonawcy i albumy, udziały w czasie słuchania, najciekawsze momenty tygodnia i karty podsumowania roku i pór roku.",
-  "featureInfosListeningStatsHow": "Każde odtworzenie jest zapisywane z tym, jak długo naprawdę go słuchałeś. Wszystko jest liczone na telefonie, w lokalnej bazie.",
+  "featureInfosListeningStatsHow": "Każde odtworzenie jest zapisywane z tym, jak długo naprawdę go słuchałeś. Zapisywanie pominiętych wyłączysz w Ustawienia › Historia odtwarzania. Wszystko jest liczone na telefonie, w lokalnej bazie.",
   "featureInfosListeningStatsLibraries": "sqflite (lokalna baza), własne wykresy",
   "featureInfosListeningStatsConnects": "W przypadku połączenia z serwerem MusicDatabase, odtworzenia synchronizują się z kontem.",
   "featureInfosServerTitle": "Serwer MusicDatabase",
@@ -977,11 +977,23 @@
   "featureInfosDiscoverTitle": "Odkrywaj",
   "featureInfosDiscoverWhat": "Przeglądanie muzyki po jednym utworze naraz.",
   "featureInfosDiscoverWhy": "Do odkrywania utworów z bazy, których możesz nie znać.",
-  "featureInfosDiscoverHow": "Na górze wybierasz kategorię: „Dla Ciebie” (utwory, których jeszcze nie słyszałeś, dobrane według statystyk słuchania — większość podobna do tego, czego słuchasz, część obok Twojego gustu, reszta losowa; uczy się też z tego, co odtwarzasz stąd; przy zbyt małej liczbie odsłuchów jest losowa), cała baza MusicDatabase albo jeden z nastrojów (jego utwory zaczynają się od najbliższych Twojemu gustowi, chyba że wyłączysz to w Ustawienia › Radio i Odkrywaj — wtedy są w losowej kolejności). Przesunięcie w górę pokazuje następny utwór. Nic nie gra, dopóki sam nie zaczniesz: „Fragment” odtwarza utwór od mniej więcej jednej trzeciej, a „Od początku” — cały. Przy każdym utworze: zapisz na później, dodaj do playlisty, udostępnij. Całe albumy (jedno nagranie), ukryte utwory i utwory wykonawców, których właściciel MusicDatabase nie pokazuje w takich miejscach, są pomijane.",
-  "featureInfosSongRadioTitle": "Radio utworu",
-  "featureInfosSongRadioWhat": "Lista utworów podobnych do wybranego, grana jak radio.",
+  "featureInfosDiscoverHow": "Na górze wybierasz kategorię: „Dla Ciebie” (utwory, których jeszcze nie słyszałeś, dobrane według statystyk słuchania — większość podobna do tego, czego słuchasz, część obok Twojego gustu, reszta losowa; uczy się też z tego, co odtwarzasz stąd; przy zbyt małej liczbie odsłuchów jest losowa), cała baza MusicDatabase albo jeden z nastrojów (jego utwory zaczynają się od najbliższych Twojemu gustowi, chyba że wyłączysz to w Ustawienia › Podobne i Odkrywaj — wtedy są w losowej kolejności). Przesunięcie w górę pokazuje następny utwór. Nic nie gra, dopóki sam nie zaczniesz: „Fragment” odtwarza utwór od mniej więcej jednej trzeciej, a „Od początku” — cały. Przy każdym utworze: zapisz na później, dodaj do playlisty, udostępnij. Całe albumy (jedno nagranie), ukryte utwory i utwory wykonawców, których właściciel MusicDatabase nie pokazuje w takich miejscach, są pomijane.",
+  "featureInfosSongRadioTitle": "Podobne utwory",
+  "featureInfosSongRadioWhat": "Lista utworów podobnych do wybranego, gotowa do odtworzenia.",
   "featureInfosSongRadioWhy": "Gdy chcesz posłuchać więcej w podobnym klimacie, bez układania playlisty.",
-  "featureInfosSongRadioHow": "Telefon wybiera z bazy utworów najbardziej podobnych do wybranego (domyślnie 50) i liczy im punkty: wspólny wykonawca, gatunki (także pokrewne, np. „indie pop” i „pop”), nastroje, język, kraj, dekada i bliskie lata, ten sam album, cover i jego oryginał, ten sam film, gra lub anime oraz Twoje playlisty i nastroje, w których te utwory (albo ich wykonawcy) bywają razem. Statystyki słuchania lekko przechylają wynik — często pomijane utwory trochę w dół, polubione i często słuchane trochę w górę — a odrobina przypadku miesza kolejność. Jeden wykonawca zajmuje domyślnie najwyżej 4 miejsca, jeden album 4, a z kilku wersji tego samego utworu (live, remiks…) trafia tylko jedna. Utwory tego samego wykonawcy są rozdzielane innymi, dopóki jest czym (można to wyłączyć). Całe albumy i ukryte utwory są pomijane. Wagi, próg wejścia, limity na wykonawcę i album, długość radia i „Radio bez końca” (gdy kolejka radia się kończy, dochodzą utwory podobne do ostatnio słuchanych) ustawisz w Ustawienia › Radio i Odkrywaj. MusicDatabase nie ma własnego radia, więc to przybliżenie liczone w tle na telefonie; dla tego samego utworu i tych samych ustawień radio jest takie samo.",
+  "featureInfosSongRadioHow": "Telefon wybiera z bazy utworów najbardziej podobnych do wybranego (domyślnie 50) i liczy im punkty: wspólny wykonawca, gatunki (także pokrewne, np. „indie pop” i „pop”), nastroje, język, kraj, dekada i bliskie lata, ten sam album, cover i jego oryginał, ten sam film, gra lub anime oraz Twoje playlisty i nastroje, w których te utwory (albo ich wykonawcy) bywają razem. Statystyki słuchania lekko przechylają wynik — często pomijane utwory trochę w dół, polubione i często słuchane trochę w górę — a odrobina przypadku miesza kolejność. Jeden wykonawca zajmuje domyślnie najwyżej 4 miejsca, jeden album 4, a z kilku wersji tego samego utworu (live, remiks…) trafia tylko jedna. Utwory tego samego wykonawcy są rozdzielane innymi, dopóki jest czym (można to wyłączyć). Całe albumy i ukryte utwory są pomijane. Wagi, próg wejścia, limity na wykonawcę i album, długość listy i „Podobne bez końca” (gdy kolejka z podobnymi się kończy, dochodzą utwory podobne do ostatnio słuchanych) ustawisz w Ustawienia › Podobne i Odkrywaj. MusicDatabase nie ma takiej listy, więc to przybliżenie liczone w tle na telefonie; dla tego samego utworu i tych samych ustawień lista jest taka sama.",
+  "featureInfosSimilarityTitle": "Jak liczone jest podobieństwo",
+  "featureInfosSimilarityWhat": "Aplikacja porównuje dwa utwory i daje im punkty za każdą wspólną cechę. Od 2 punktów utwór uchodzi za podobny. Pominięte utwory liczą się jako podobne do siebie od {points} punktów (zmienisz to w Filtrze kolejki).",
+  "@featureInfosSimilarityWhat": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "featureInfosSimilarityHow": "Punkty według Twoich ustawień:",
+  "featureInfosSimilarityHowMore": "Wspólne gatunki liczą się najwyżej dwa, a pokrewny daje połowę. Lata dają punkty za tę samą dekadę i drugi raz za różnicę do 3 lat. Playlisty dają tym więcej, im mocniej łączą te utwory lub ich wykonawców. Playlista, z której jest większość kolejki, się nie liczy.\n\nTe same wagi mają „Podobne utwory” i „Ułóż podobne obok siebie”, więc zmiana wpłynie też na nie.",
+  "featureInfosActionSimilarityWeights": "Zmień wagi (Podobne i Odkrywaj)",
   "featureInfosActionPrivacy": "Prywatność i połączenia",
   "featureInfosActionAccount": "Konto",
   "featureInfosActionSignOutGoogle": "Wyloguj z Google",
@@ -994,7 +1006,7 @@
     }
   },
   "firstRunScreenQuestion": "Pobierać bazę danych muzyki z GitHuba?",
-  "firstRunScreenAbout": "To publiczny katalog utworów (tytuły, wykonawcy, albumy, nastroje) z repozytorium {repo}, pobierany raz dziennie. Dzięki niemu działa wyszukiwanie, radio, Odkrywaj i rekomendacje — także bez własnego serwera MusicDatabase.",
+  "firstRunScreenAbout": "To publiczny katalog utworów (tytuły, wykonawcy, albumy, nastroje) z repozytorium {repo}, pobierany raz dziennie. Dzięki niemu działają wyszukiwanie, podobne utwory, Odkrywaj i rekomendacje — także bez własnego serwera MusicDatabase.",
   "@firstRunScreenAbout": {
     "placeholders": {
       "repo": {
@@ -1033,12 +1045,14 @@
   "githubSourceScreenOn": "Włączony w Synchronizacja › Baza danych.",
   "githubSourceScreenOff": "Wyłączony w Synchronizacja › Baza danych — baza nie jest stąd pobierana.",
   "hiddenSongsScreenTitle": "Ukryte utwory",
-  "hiddenSongsScreenEmpty": "Brak ukrytych utworów. Ukryjesz utwór z jego menu ⋮: „Ukryj utwór” — kolejka, Odkrywaj i radio utworu będą go pomijać.",
+  "hiddenSongsScreenEmpty": "Brak ukrytych utworów. Ukryjesz utwór z jego menu ⋮: „Ukryj utwór” — kolejka, Odkrywaj i listy podobnych będą go pomijać.",
   "hiddenSongsScreenUnhide": "Przestań ukrywać",
   "historySettingsScreenTitle": "Historia odtwarzania",
   "historySettingsScreenKeep": "Przechowuj historię",
   "historySettingsScreenClear": "Wyczyść historię",
   "historySettingsScreenNote": "Historia to lista „Ostatnie” w menu profilu. Starsze odtworzenia są usuwane same.",
+  "historySettingsScreenIgnoreSkips": "Nie licz pominięć do statystyk",
+  "historySettingsScreenIgnoreSkipsNote": "Utwór przerwany przed 30. sekundą lub przed 30% nie zapisze się w statystykach i nie wpłynie na rekomendacje. Dotyczy tylko nowych odtworzeń. W „Ostatnie” nadal będzie widoczny.",
   "historySettingsScreenNoLimit": "Bez limitu",
   "historySettingsScreenYear": "Rok",
   "historySettingsScreenDays": "{count, plural, one{{count} dzień} few{{count} dni} many{{count} dni} other{{count} dnia}}",
@@ -2140,14 +2154,17 @@
       }
     }
   },
-  "queueFilterAfterSkipsNote": "Ile podobnych utworów pominąć z rzędu. Liczy się „Następny” przed 30. sekundą lub przed 30% utworu. Znika wtedy do {share}% kolejki, od najbardziej podobnych.",
-  "@queueFilterAfterSkipsNote": {
+  "queueFilterAfterSkipsNote": "Ile podobnych utworów pominąć z rzędu. Liczy się „Następny” przed 30. sekundą lub przed 30% utworu.",
+  "queueFilterSkipsAlikeFrom": "Pominięte są podobne od {points} punktów",
+  "@queueFilterSkipsAlikeFrom": {
     "placeholders": {
-      "share": {
+      "points": {
         "type": "int"
       }
     }
   },
+  "queueFilterSkipsAlikeFromNote": "Każdy ma mieć tyle punktów podobieństwa z ostatnim pominiętym. Mniej: filtr zadziała częściej, wystarczy np. jeden wspólny gatunek. Więcej: tylko po bardzo podobnych.",
+  "queueFilterAfterSkipsShareNote": "Ta sama moc co w „Odfiltruj podobne utwory” w menu utworu.",
   "queueFilterAddedOutside": "Utwór dodany spoza filtra",
   "@queueFilterAddedOutside": {
     "description": "Section: what happens when a song outside the filter is added to the queue"
@@ -2557,7 +2574,7 @@
   "playbackSettingsScreenSources": "Źródła",
   "playbackSettingsScreenAllSourcesOff": "Wszystkie źródła wyłączone",
   "playbackSettingsScreenHiddenNone": "Brak — „Ukryj utwór” w menu utworu",
-  "playbackSettingsScreenHiddenCount": "{count} — kolejka, Odkrywaj i radio je pomijają",
+  "playbackSettingsScreenHiddenCount": "{count} — kolejka, Odkrywaj i listy podobnych je pomijają",
   "@playbackSettingsScreenHiddenCount": {
     "placeholders": {
       "count": {
@@ -4219,12 +4236,12 @@
   "songTileSaveForLater": "Zapisz na później",
   "songTileGoToAlbum": "Przejdź do albumu",
   "songTileGoToArtists": "Przejdź do wykonawców",
-  "songTileGoToRadio": "Przejdź do radia utworu",
+  "songTileGoToRadio": "Podobne utwory",
   "songTileShowInfo": "Wyświetl informacje o utworze",
   "songTileArtist": "Wykonawca",
   "songTileUnhide": "Przestań ukrywać",
   "songTileHide": "Ukryj utwór",
-  "songTileHidden": "Ukryto „{title}” — kolejka, Odkrywaj i radio go pominą.",
+  "songTileHidden": "Ukryto „{title}” — kolejka, Odkrywaj i listy podobnych go pominą.",
   "@songTileHidden": {
     "placeholders": {
       "title": {
@@ -4259,7 +4276,7 @@
       }
     }
   },
-  "songTileRadioTitle": "Radio: {title}",
+  "songTileRadioTitle": "Podobne do: {title}",
   "@songTileRadioTitle": {
     "placeholders": {
       "title": {
@@ -4267,7 +4284,7 @@
       }
     }
   },
-  "songTileRadioSubtitle": "Radio utworu",
+  "songTileRadioSubtitle": "Podobne utwory",
   "songTileAlbum": "Album",
   "sourceSettingsSourcePhone": "Telefon",
   "sourceSettingsSourceServer": "Prywatny serwer",
@@ -5407,16 +5424,20 @@
       }
     }
   },
-  "recommendationSettingsTitle": "Radio i Odkrywaj",
-  "recommendationSettingsSubtitle": "Wagi radia utworu • Radio bez końca • Dla Ciebie",
+  "recommendationSettingsTitle": "Podobne i Odkrywaj",
+  "recommendationSettingsSubtitle": "Wagi podobieństwa • Podobne bez końca • Dla Ciebie",
   "settingsScreenKwSimilarSongs": "Podobne utwory",
+  "settingsScreenKwRadio": "Radio",
+  "@settingsScreenKwRadio": {
+    "description": "What similar songs were called until 2026-12, still found in the settings' search"
+  },
   "settingsScreenKwForYou": "Dla Ciebie",
-  "recommendationSettingsSectionRadio": "Radio utworu",
-  "recommendationSettingsEndless": "Radio bez końca",
-  "recommendationSettingsEndlessSubtitle": "Gdy kolejka radia dobiega końca, dochodzą utwory podobne do ostatnio słuchanych",
+  "recommendationSettingsSectionRadio": "Podobne utwory",
+  "recommendationSettingsEndless": "Podobne bez końca",
+  "recommendationSettingsEndlessSubtitle": "Gdy kolejka z podobnymi dobiega końca, dochodzą utwory podobne do ostatnio słuchanych",
   "recommendationSettingsSpreadArtists": "Bez dwóch utworów wykonawcy pod rząd",
-  "recommendationSettingsSpreadArtistsSubtitle": "Radio rozdziela utwory tego samego wykonawcy innymi, dopóki jest czym",
-  "recommendationSettingsRadioNote": "Każde podobieństwo do utworu, od którego jest radio, daje utworowi tyle punktów, ile wynosi jego waga. Do radia trafiają utwory, które zbiorą co najmniej tyle punktów, ile wynosi „Próg wejścia do radia”, najwyżej ocenione pierwsze.",
+  "recommendationSettingsSpreadArtistsSubtitle": "Lista podobnych rozdziela utwory tego samego wykonawcy innymi, dopóki jest czym",
+  "recommendationSettingsRadioNote": "Każde podobieństwo do wybranego utworu daje tyle punktów, ile wynosi jego waga. Na listę trafiają utwory, które zbiorą co najmniej tyle punktów, ile wynosi „Próg wejścia na listę”, najwyżej ocenione pierwsze.",
   "recommendationSettingsArtist": "Wspólny wykonawca",
   "recommendationSettingsGenres": "Gatunki",
   "recommendationSettingsGenresInfo": "Za każdy wspólny gatunek, najwyżej za dwa. Gatunek pokrewny, czyli taki, którego nazwa ma słowo z nazwy drugiego (np. „indie pop” i „pop”), daje połowę tej wagi. Słowa krótsze niż 3 litery i „and” się nie liczą, więc „drum and bass” i „rhythm and blues” nie są pokrewne.",
@@ -5430,13 +5451,13 @@
   "recommendationSettingsSoundtrack": "Ten sam film, gra lub anime",
   "recommendationSettingsStatsTilt": "Statystyki słuchania",
   "recommendationSettingsChance": "Przypadek",
-  "recommendationSettingsMinPoints": "Próg wejścia do radia",
-  "recommendationSettingsMinPointsInfo": "Tyle punktów (bez przypadku i statystyk) musi zebrać utwór, żeby trafić do radia. Niżej: więcej utworów, luźniej dobranych. Wyżej: mniej, ale bliższych.",
+  "recommendationSettingsMinPoints": "Próg wejścia na listę",
+  "recommendationSettingsMinPointsInfo": "Tyle punktów (bez przypadku i statystyk) musi zebrać utwór, żeby trafić na listę podobnych. Niżej: więcej utworów, luźniej dobranych. Wyżej: mniej, ale bliższych.",
   "recommendationSettingsPerArtist": "Utworów jednego wykonawcy",
   "recommendationSettingsPerAlbum": "Utworów z jednego albumu",
-  "recommendationSettingsLength": "Długość radia",
+  "recommendationSettingsLength": "Długość listy",
   "recommendationSettingsSectionDiscover": "Odkrywaj › Dla Ciebie",
-  "recommendationSettingsDiscoverNote": "Karta „Dla Ciebie” w Odkrywaj układa talię z Twoich statystyk słuchania. Okres półtrwania, kara za pominięcie, polubione, zapisane i ukryte utwory oraz uczenie z Odkrywaj liczą się też we wpływie statystyk na radio.",
+  "recommendationSettingsDiscoverNote": "Karta „Dla Ciebie” w Odkrywaj układa talię z Twoich statystyk słuchania. Okres półtrwania, kara za pominięcie, polubione, zapisane i ukryte utwory oraz uczenie z Odkrywaj liczą się też we wpływie statystyk na listy podobnych.",
   "recommendationSettingsClose": "Najbliższe Twojemu gustowi",
   "recommendationSettingsNear": "Obok Twojego gustu",
   "recommendationSettingsRandom": "Zupełnie losowe",
@@ -5519,7 +5540,7 @@
     }
   },
   "recommendationSettingsReset": "Przywróć domyślne",
-  "recommendationSettingsResetRadio": "Wszystkie ustawienia radia wrócą do domyślnych, radio bez końca zostanie wyłączone, a rozdzielanie utworów wykonawcy włączone.",
+  "recommendationSettingsResetRadio": "Wszystkie ustawienia podobnych utworów wrócą do domyślnych, „Podobne bez końca” zostanie wyłączone, a rozdzielanie utworów wykonawcy włączone.",
   "recommendationSettingsResetDiscover": "Wszystkie ustawienia Odkrywaj wrócą do domyślnych.",
   "recommendationSettingsResetConfirm": "Przywróć",
   "artistScreenTopSongs": "Najczęściej słuchane przez Ciebie",
@@ -5534,15 +5555,15 @@
   "@artistScreenGuestOn": {
     "description": "Artist page (artist_screen.dart)."
   },
-  "artistScreenRadio": "Radio wykonawcy",
+  "artistScreenRadio": "Podobne do wykonawcy",
   "@artistScreenRadio": {
     "description": "Artist page (artist_screen.dart)."
   },
-  "artistScreenRadioSubtitle": "Utwory podobne do utworów wykonawcy",
+  "artistScreenRadioSubtitle": "Utwory wykonawcy i podobne do nich",
   "@artistScreenRadioSubtitle": {
     "description": "Artist page (artist_screen.dart)."
   },
-  "artistScreenRadioTitle": "Radio: {name}",
+  "artistScreenRadioTitle": "Podobne do: {name}",
   "@artistScreenRadioTitle": {
     "description": "Artist page (artist_screen.dart).",
     "placeholders": {

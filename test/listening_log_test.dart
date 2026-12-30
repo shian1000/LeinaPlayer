@@ -130,6 +130,7 @@ void main() {
   late SongCatalog catalog;
   late LocalLibrary library;
   String? user;
+  var countSkips = true;
   var clock = DateTime(2026, 10, 16, 12);
 
   setUp(() async {
@@ -143,6 +144,7 @@ void main() {
       factoryOverride: databaseFactoryFfi,
     );
     user = null;
+    countSkips = true;
     clock = DateTime(2026, 10, 16, 12);
   });
 
@@ -158,6 +160,7 @@ void main() {
     userName: () => user,
     authToken: () => user == null ? null : 'tok',
     now: () => clock,
+    countSkips: () => countSkips,
   );
 
   SearchHit song(String title) => SearchHit.youTubeOnly(
@@ -275,6 +278,38 @@ void main() {
       expect(log.current, isNull);
     });
 
+    test('skips are not kept when they are not to count', () async {
+      countSkips = false;
+      await startSong('Skipped');
+      await positions([0, 3, 5]);
+      // 40 s of 3 min: under 30 % of it.
+      await startSong('Skipped later');
+      await positions([for (var s = 0; s <= 40; s++) s]);
+      await startSong('Heard');
+      await positions([for (var s = 0; s <= 60; s++) s]);
+      await startSong('Playing');
+      await positions([0, 1]);
+      final listens = await log.listens(account: null);
+      expect([for (final l in listens) l.title], ['Heard', 'Playing']);
+
+      countSkips = true;
+      await startSong('Next');
+      expect(await log.listens(account: null), hasLength(3));
+    });
+
+    test('a song under 30 s heard whole is no skip', () async {
+      countSkips = false;
+      const length = Duration(seconds: 20);
+      await log.start(
+        title: 'Short',
+        source: ListenSource.phone,
+        duration: length,
+      );
+      await log.listened(const Duration(seconds: 19));
+      await log.finish();
+      expect((await log.listens(account: null)).single.title, 'Short');
+    });
+
     test('the listened time reaches local.db as the song goes on', () async {
       await startSong('Gruppa krovi');
       await positions([for (var s = 0; s <= 31; s++) s]);
@@ -306,6 +341,35 @@ void main() {
       await log.finish();
       clock = clock.add(const Duration(minutes: 5));
     }
+
+    test('the song playing is not sent while it may be a skip not to count; '
+        'one sent before stays', () async {
+      user = 'tester';
+      countSkips = false;
+      await log.start(title: 'A', source: ListenSource.phone);
+      await log.listened(const Duration(seconds: 5));
+      await log.sync([server.address]);
+      expect(server.listens, isEmpty);
+      await log.finish();
+      expect(await log.listens(account: user), isEmpty);
+
+      await log.start(title: 'B', source: ListenSource.phone);
+      await log.listened(const Duration(seconds: 40));
+      await log.sync([server.address]);
+      expect(server.listens.values.single['title'], 'B');
+
+      countSkips = true;
+      await log.start(title: 'C', source: ListenSource.phone);
+      await log.listened(const Duration(seconds: 5));
+      await log.sync([server.address]);
+      expect(server.listens, hasLength(2));
+      countSkips = false;
+      await log.finish();
+      expect(
+        [for (final l in await log.listens(account: user)) l.title],
+        ['B', 'C'],
+      );
+    });
 
     test('plays made logged out go to the account that logs in', () async {
       await play('Gruppa krovi', 200);

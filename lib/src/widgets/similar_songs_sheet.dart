@@ -6,14 +6,18 @@ import '../data/combined_search.dart';
 import '../data/progress_value.dart';
 import '../data/queue_filter.dart';
 import '../data/radio_sources.dart';
+import '../data/recommendation_settings.dart';
 import '../data/similar_songs.dart';
 import '../l10n.dart';
 import '../playback/playback_queue.dart';
+import '../screens/feature_infos.dart';
 import '../theme.dart';
+import 'feature_info.dart';
 import 'menu_sheet.dart';
 import 'progress.dart';
 import 'scrolling_text.dart';
 import 'song_names.dart';
+import 'themed_icon.dart';
 
 /// "Odfiltruj podobne utwory" in the playing song's menu; `null` for a song music.db doesn't
 /// have (nothing to compare) or with nothing left in the queue.
@@ -126,6 +130,65 @@ class SheetNote extends StatelessWidget {
   );
 }
 
+/// "Moc": at most what [share] of the queue goes out, here and after skipping
+/// (`QueueFilter.similarShare`).
+class SimilarShareSlider extends StatelessWidget {
+  const SimilarShareSlider({
+    super.key,
+    required this.share,
+    required this.onChanged,
+  });
+
+  static const _min = 5;
+  static const _max = 50;
+
+  final int share;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SheetNote(l10n.similarFilterStrength(share)),
+      Slider(
+        value: share.clamp(_min, _max).toDouble(),
+        min: _min.toDouble(),
+        max: _max.toDouble(),
+        divisions: (_max - _min) ~/ 5,
+        label: '$share%',
+        onChanged: (value) => onChanged(value.round()),
+      ),
+    ],
+  );
+}
+
+/// "Jak liczone jest podobieństwo": how the points work, with the way to their weights.
+class SimilarityInfoTile extends StatelessWidget {
+  const SimilarityInfoTile({super.key, this.onWeightsSeen});
+
+  /// Back from the weights' screen: they may have changed.
+  final VoidCallback? onWeightsSeen;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    dense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+    leading: ThemedIcon(Icons.info_outline, color: context.palette.accent),
+    title: Text(l10n.featureInfosSimilarityTitle),
+    trailing: const ThemedIcon(Icons.chevron_right),
+    onTap: () => showFeatureInfo(
+      context,
+      FeatureInfos.similarity(
+        RecommendationSettingsScope.maybeOf(context),
+        skipsAlikeFrom:
+            QueueFilterScope.maybeOf(context)?.skipsAlikeFrom ??
+            QueueFilter.defaultSkipsAlikeFrom,
+        onReturn: onWeightsSeen,
+      ),
+    ),
+  );
+}
+
 class _FilterSimilarSheet extends StatefulWidget {
   const _FilterSimilarSheet({
     required this.hit,
@@ -144,9 +207,6 @@ class _FilterSimilarSheet extends StatefulWidget {
 }
 
 class _FilterSimilarSheetState extends State<_FilterSimilarSheet> {
-  static const _minShare = 5;
-  static const _maxShare = 50;
-
   late final int _seed = widget.hit.mainSong!.id;
 
   /// The songs the filter lets through now — but for an earlier cut of this very song, which
@@ -227,14 +287,14 @@ class _FilterSimilarSheetState extends State<_FilterSimilarSheet> {
             child: ProgressBar(progress: _progress),
           )
         else ...[
-          SheetNote(l10n.similarFilterStrength(_share)),
-          Slider(
-            value: _share.clamp(_minShare, _maxShare).toDouble(),
-            min: _minShare.toDouble(),
-            max: _maxShare.toDouble(),
-            divisions: (_maxShare - _minShare) ~/ 5,
-            label: '$_share%',
-            onChanged: (value) => setState(() => _share = value.round()),
+          SimilarShareSlider(
+            share: _share,
+            onChanged: (share) => setState(() => _share = share),
+          ),
+          SimilarityInfoTile(
+            onWeightsSeen: () {
+              if (mounted) unawaited(_compare());
+            },
           ),
           SheetNote(
             out.isEmpty

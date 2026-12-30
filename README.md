@@ -31,7 +31,7 @@ Requires Android 7.0 or newer.
   the public copy published on GitHub) and searched on the phone, offline.
 - **Library** — playlists made on the phone or imported from YouTube and Spotify links, moods,
   folders, liked songs and songs saved for later, dynamic playlists (saved searches).
-- **Discovery** — a song's radio, Odkrywaj (one song at a time), browsing by mood, genre, decade,
+- **Discovery** — songs similar to one, Odkrywaj (one song at a time), browsing by mood, genre, decade,
   language and country, recommendations on Home.
 - **Listening stats** — top songs, artists and albums, highlights of the week and yearly /
   seasonal summaries, computed on the phone.

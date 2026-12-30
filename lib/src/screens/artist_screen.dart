@@ -495,7 +495,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
             ),
             if (canRadio)
               ListTile(
-                leading: const ThemedIcon(Icons.radio),
+                leading: const ThemedIcon(Icons.join_inner),
                 title: Text(l10n.artistScreenRadio),
                 subtitle: Text(l10n.artistScreenRadioSubtitle),
                 trailing: const ThemedIcon(Icons.chevron_right),
@@ -893,7 +893,7 @@ class _AlbumRow extends StatelessWidget {
   }
 }
 
-/// "Radio wykonawcy": songs like [artist]'s ([RadioSources.artistRadio]) — its own songs up to
+/// "Podobne do wykonawcy": songs like [artist]'s ([RadioSources.artistRadio]) — its own songs up to
 /// the radio's limit per artist, the rest like them.
 class ArtistRadioScreen extends StatelessWidget {
   const ArtistRadioScreen({

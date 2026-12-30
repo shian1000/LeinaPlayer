@@ -17,7 +17,7 @@ behind a switch.
   "Ukryj utwór" and skips against, a skip much less than the rest.
 - **No reason shown on the card** ("Bo słuchasz: …" was proposed and turned down).
 - **The mix 60 / 25 / 15** is the default (below).
-- **Every coefficient is the user's to adjust** (2026-12-18): Ustawienia › "Radio i Odkrywaj",
+- **Every coefficient is the user's to adjust** (2026-12-18): Ustawienia › "Podobne i Odkrywaj",
   shared with the radio ([`song-radio-improvements.md`](song-radio-improvements.md)) — sliders
   for the mix, the skip penalty, the half-life of plays, the "already heard" threshold, songs per
   artist; "Przywróć domyślne".
@@ -52,7 +52,7 @@ need the user's text review.
 
 - **Close** ranks every song left by how much it has of what the user likes — its artist, genre,
   moods, language, country and decade, each of the profile's weights scaled so the strongest
-  liking is 1 — weighed by Odkrywaj's own sliders (Ustawienia › Radio i Odkrywaj › "Co jest
+  liking is 1 — weighed by Odkrywaj's own sliders (Ustawienia › Podobne i Odkrywaj › "Co jest
   blisko Twojego gustu": Wykonawca 3, Gatunki 2, Nastroje 2, Język 1, Kraj 1, Dekada 1 — the
   radio's values when they were split off), plus its own "Przypadek" (2) as the chance.
 - **Near** = next to the taste, not in it: a genre sharing a word with a liked one ("indie rock"
@@ -88,7 +88,7 @@ need the user's text review.
 
 ## Decided after building (2026-12-18)
 
-- Mood tabs: a switch, "Nastroje dopasowane do gustu" (Ustawienia › Radio i Odkrywaj, section
+- Mood tabs: a switch, "Nastroje dopasowane do gustu" (Ustawienia › Podobne i Odkrywaj, section
   Odkrywaj), on by default. On: a mood's deck is its songs ranked by the close part's scoring
   with Odkrywaj's sliders and chance (seeded like "Dla Ciebie", the dice draws again), at most
   "Kart jednego wykonawcy" per artist while other songs are left (a small mood then fills up

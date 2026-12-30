@@ -38,7 +38,10 @@ after two seconds counts like one heard through, and nothing says how long anyth
   synced `uid` — or a global mood's tag.db id — and the name). A song handed to the YouTube app isn't recorded (nothing tells how long
   it played). `play_history` stays as it was, for "Ostatnie".
 - What counts as a stream (Spotify: 30 s), a skip or a finished song is decided when the stats
-  are computed, from `listened_ms` and `duration_ms` — the raw time is what's kept.
+  are computed, from `listened_ms` and `duration_ms` — the raw time is what's kept. The exception
+  (user's request, 2026-12-30): with "Nie licz pominięć do statystyk" on, a play that ends as a
+  skip (`TasteProfile.isSkip`) is deleted before it's ever sent — the account only adds plays, so
+  the current one isn't synced while it could still end that way.
 - `ListeningTracker` (`lib/src/playback/`) feeds `ListeningLog` (`lib/src/data/listening_log.dart`)
   from `PlaybackQueue.played` and `PlayerController.positionChanges`. The current play's time is
   written every 30 s of listening, when the next song starts and when the app goes to the

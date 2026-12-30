@@ -5,7 +5,7 @@ import '../data/song_catalog.dart';
 import '../l10n.dart';
 import 'radio_list_screen.dart';
 
-/// "Przejdź do radia utworu": [seed]'s radio ([RadioSources.songRadio]).
+/// "Podobne utwory": [seed]'s radio ([RadioSources.songRadio]).
 class SongRadioScreen extends StatelessWidget {
   const SongRadioScreen({super.key, required this.seed});
 

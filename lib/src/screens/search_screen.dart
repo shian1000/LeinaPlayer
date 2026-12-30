@@ -15,7 +15,7 @@ import '../data/youtube_library.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/cover_art.dart';
+import '../widgets/genre_cover.dart';
 import '../widgets/scrolling_text.dart';
 import 'listening_stats_screen.dart';
 import 'mood_screen.dart';
@@ -97,7 +97,7 @@ class SearchScreen extends StatelessWidget {
                   itemCount: genres.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 14),
                   itemBuilder: (context, i) => _DiscoverCard(
-                    tag: '#${genres[i]}',
+                    genre: genres[i],
                     onTap: () => openGenreSongs(context, genres[i]),
                   ),
                 ),
@@ -208,6 +208,7 @@ List<Widget> _browseGroups(BuildContext context) {
         for (final MapEntry(key: genre, value: count) in biggest(genres))
           _CategoryTile(
             name: genre,
+            genre: genre,
             count: count,
             onTap: () => openGenreSongs(context, genre),
           ),
@@ -444,59 +445,77 @@ Future<void> _openMostPlayed(BuildContext context) async {
 }
 
 class _DiscoverCard extends StatelessWidget {
-  const _DiscoverCard({required this.tag, required this.onTap});
+  const _DiscoverCard({required this.genre, required this.onTap});
 
-  final String tag;
+  final String genre;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Stack(
-        children: [
-          ClipRRect(
-            borderRadius: context.palette.radius(8),
-            child: SizedBox(
-              width: 140,
-              height: 220,
-              child: FittedBox(
-                fit: BoxFit.cover,
-                child: CoverArt(
-                  seed: tag,
-                  size: 220,
-                  icon: Icons.play_circle_outline,
+    final palette = context.palette;
+    return Material(
+      color: palette.colorForSeed(genre),
+      shape: palette.boxShape(8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 140,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GenreCover(
+                genre: genre,
+                size: 140,
+                fallback: const SizedBox.square(
+                  dimension: 140,
+                  child: ThemedIcon(
+                    Icons.album,
+                    size: 80,
+                    color: Colors.black26,
+                  ),
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            left: 10,
-            bottom: 12,
-            child: Text(
-              tag,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: AppFontSize.body,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: ScrollingText(
+                    '#$genre',
+                    maxLines: 2,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: AppFontSize.body,
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
 class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({required this.name, this.count, required this.onTap});
+  const _CategoryTile({
+    required this.name,
+    this.genre,
+    this.count,
+    required this.onTap,
+  });
 
   final String name;
+
+  /// Shows this genre's covers.
+  final String? genre;
   final int? count;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    const disc = ThemedIcon(Icons.album, size: 70, color: Colors.black26);
     return Material(
       color: palette.colorForSeed(name),
       shape: palette.boxShape(6),
@@ -510,11 +529,14 @@ class _CategoryTile extends StatelessWidget {
               bottom: -8,
               child: Transform.rotate(
                 angle: 0.4,
-                child: const ThemedIcon(
-                  Icons.album,
-                  size: 70,
-                  color: Colors.black26,
-                ),
+                child: switch (genre) {
+                  final genre? => GenreCover(
+                    genre: genre,
+                    size: 76,
+                    fallback: disc,
+                  ),
+                  null => disc,
+                },
               ),
             ),
             Padding(

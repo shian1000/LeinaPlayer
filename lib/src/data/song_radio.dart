@@ -448,7 +448,7 @@ class RadioInputs {
   }
 }
 
-/// "Przejdź do radia utworu": [seedIds] first (with [withSeeds]), then up to `weights.length`
+/// "Podobne utwory": [seedIds] first (with [withSeeds]), then up to `weights.length`
 /// songs of music.db like them, the most alike first with a little chance mixed in (all as
 /// `songs.id`). MusicDatabase has no radio of its own, so this is the phone's lite guess from
 /// what music.db, tag.db and the user's own lists know: a shared artist, genres (a related one —

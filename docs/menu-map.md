@@ -317,7 +317,7 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
 - Category tabs at the top: "Dla Ciebie" (first, selected when Odkrywaj opens — 30 songs not
   heard properly yet, from the listening stats: `forYouDeck` in `discover_deck.dart`, worked out
   in a background isolate by `RadioSources.forYou`, a spinner meanwhile; mixed close / near /
-  random as Ustawienia › Radio i Odkrywaj says; with too few plays all by chance, with the note
+  random as Ustawienia › Podobne i Odkrywaj says; with too few plays all by chance, with the note
   "Za mało odsłuchów — na razie losowo"; its queue is named "Odkrywaj › Dla Ciebie", which the
   taste profile reads back — the full player, Kolejka and Kolejki show it
   and "Odkrywaj" in the app's language, `shownQueueName`; drawn again by 🎲, a new music.db or a change of those settings,
@@ -630,12 +630,12 @@ import, Wyświetlanie, Dane, Aplikacja.
   (`SourceSettings.equalizer*`, `playback.equalizer*`, `data/equalizer.dart`). Section
   *Przeciągnięcie utworu w prawo*: Odtwórz jako następny (default) / Dodaj do kolejki (na sam
   koniec) — what dragging a song row right does (also in Kolejka: play next / move to the end).
-- Radio i Odkrywaj **→ Radio i Odkrywaj** (`recommendation_settings_screen.dart`, state in
+- Podobne i Odkrywaj **→ Podobne i Odkrywaj** (`recommendation_settings_screen.dart`, state in
   `RecommendationSettings`, `recommendation_settings.dart` — phone only, not synced; a
-  `shared_preferences` key each, so in the backup) — **implemented**; subtitle "Wagi radia
-  utworu • Radio bez końca • Dla Ciebie". Each slider
+  `shared_preferences` key each, so in the backup) — **implemented**; subtitle "Wagi
+  podobieństwa • Podobne bez końca • Dla Ciebie". Each slider
   shows its value on the right and "Domyślnie: …" under its name; saved on release. Section
-  *Radio utworu*: "Radio bez końca" (switch, default off — a radio's queue gets more songs like
+  *Podobne utwory* (a song's "radio" until 2026-12-30, still so in the code; user's choice): "Podobne bez końca" (switch, default off — a radio's queue gets more songs like
   the last ones heard as it nears its end; off, the radio is its list), "Bez dwóch utworów wykonawcy pod rząd" (switch, default on: songs
   sharing an artist are put apart while there's another to put between them), a note (points per
   likeness, at least the threshold to get in), then the weights: Wspólny wykonawca (0–6, default
@@ -644,9 +644,9 @@ import, Wyświetlanie, Dane, Aplikacja.
   wspólny, do dwóch; 0–5, 2), Wspólne playlisty i Twoje nastroje (0–5, 2), Język (0–5, 1), Kraj
   (0–5, 1), Dekada i bliskie lata (0–5, 1 — the same decade, and again within 3 years), Ten sam
   album (0–5, 1), Cover i oryginał (0–5, 2), Ten sam film, gra lub anime (0–6, 3), Statystyki
-  słuchania (0–3, 1 — the tilt), Przypadek (0–6, 2), Próg wejścia do radia (0–10, 2 — the
+  słuchania (0–3, 1 — the tilt), Przypadek (0–6, 2), Próg wejścia na listę (0–10, 2 — the
   points a song needs, without chance and the stats; explained under it), all in 0.5 steps;
-  Utworów jednego wykonawcy (1–30, 4), Utworów z jednego albumu (1–30, 4), Długość radia (10–200 utworów in tens, 50); "Przywróć domyślne" (dialog
+  Utworów jednego wykonawcy (1–30, 4), Utworów z jednego albumu (1–30, 4), Długość listy (10–200 utworów in tens, 50); "Przywróć domyślne" (dialog
   "Czy na pewno?": Anuluj / Przywróć — the endless radio goes off and the artists' songs are kept apart again too). Section *Odkrywaj › Dla
   Ciebie* (used by Odkrywaj's "Dla Ciebie" — `docs/ideas/discover-for-you.md`; the half-life,
   the skip penalty and the learning from Odkrywaj also by the radio's stats tilt): a note, the switch "Nastroje
@@ -668,6 +668,9 @@ import, Wyświetlanie, Dane, Aplikacja.
   **implemented**: "Przechowuj historię" (dialog: 7 / 30 / 90 — default / 180 dni, Rok, Bez
   limitu; older plays are deleted on start and with each new play, `PlayHistory.keepDays`;
   never more than 1000 kept), "Wyczyść historię" (confirm dialog, same as in Ostatnie).
+  Section *Statystyki słuchania*: "Nie licz pominięć do statystyk" (switch, off by default — user's
+  request; `SourceSettings.countSkips`): a play that ends under 30 s or 30 % of the song is dropped from
+  `listens` and never sent to the account; earlier plays and other phones' stay.
 
 ### Wyszukiwanie i import
 
@@ -908,7 +911,7 @@ import, Wyświetlanie, Dane, Aplikacja.
 
 A long press on these opens a sheet — what it is, what it's for, how it works, libraries, what it
 connects to, buttons (Prywatność i połączenia; Wyloguj z Google; Konto): the bottom bar's Home
-and Odkrywaj; a song menu's "Przejdź do radia utworu" (`MenuSheetEntry.onLongPress`);
+and Odkrywaj; a song menu's "Podobne utwory" (`MenuSheetEntry.onLongPress`);
 Ustawienia › Konto › the Google account's e-mail; Synchronizacja › Biblioteka użytkownika › "Synchronizuj konto"; Ja › Statystyki słuchania;
 Synchronizacja › Prośby do bazy danych and each Prywatny serwer row (and the Telefon row to
 Zgłoszenia poprawek); Odtwarzanie › Źródła › YouTube (Sposoby odtwarzania YouTube) › NewPipeExtractor and
@@ -1058,7 +1061,7 @@ value its own way ("Skopiowano do schowka.").
     first — `openAlbumSongs`, by the song's `songs.album_id` when it has one, else by name; left
     out for songs with no album; its ⋮: Dodaj do kolejki, Odtwórz jako następny, Udostępnij →
     `showAlbumShareSheet`: Kopiuj link / Więcej — the album's Leina Player link, opened in the
-    app by whoever taps it — and Spotify, `playlists.md`), Przejdź do wykonawców ›, Przejdź do radia utworu (**implemented**,
+    app by whoever taps it — and Spotify, `playlists.md`), Przejdź do wykonawców ›, Podobne utwory (**implemented**,
     music.db songs: `SongRadioScreen` (`song_radio_screen.dart`) — the song, then up to 50
     songs like it (`radioIds` in `song_radio.dart`, worked out in a background isolate by
     `RadioSources`, `radio_sources.dart`; a progress indicator meanwhile) by shared artist,
@@ -1066,11 +1069,11 @@ value its own way ("Skopiowano do schowka.").
     moods, language, country, decade and nearby years, the same album, a cover and its original,
     the same film / game / anime (`soundtrack_works`), the Biblioteka playlists and own moods the
     songs (or their artists) share (`playlist_affinity.dart`) and a slight tilt from the
-    listening stats (`taste_profile.dart`), weighted as Ustawienia › Radio i Odkrywaj says; at
+    listening stats (`taste_profile.dart`), weighted as Ustawienia › Podobne i Odkrywaj says; at
     most 4 per artist and 4 per album (both settings), one place per version family, no full albums or hidden
     songs, the same list for the same song and settings; a song list with Odtwórz / Losowo,
-    whose queue is marked as the song's radio (`QueueOrigin.radioSeed`) — with "Radio bez
-    końca" on it gets 20 more songs like the last three heard whenever fewer than 5 of its own
+    whose queue is marked as the song's radio (`QueueOrigin.radioSeed`) — with "Podobne
+    bez końca" on it gets 20 more songs like the last three heard whenever fewer than 5 of its own
     are left (`PlaybackQueue.extendRadio`). Phone-only logic — MusicDatabase has no radio),
     Udostępnij (**→ Udostępnij utwór**, below), Wyświetl informacje o utworze (**implemented**: the
     full player's "Informacje o utworze" card in a sheet — `showSongInfoSheet` in `song_info.dart`); above them, in a smaller
@@ -1148,13 +1151,14 @@ value its own way ("Skopiowano do schowka.").
     or file is dimmed; tapping it says why. ("Leina Player" was removed — user's decision.)
 - Odkryj coś nowego (**implemented**, `discoverGenres`): up to six of music.db's genres
   (`songs.genre`), another draw each day, as `#genre` cards **→ the genre's songs**; left out
-  while music.db has no genres.
+  while music.db has no genres. Each with the genre's collage (as Gatunki's tiles below).
 - "Przeglądaj" grouped under headings (**implemented**, from music.db and the moods; the
   biggest first, at most 12 per group): Nastroje (**→ Nastrój**), Gatunki, Dekady (years to come
   left out; "Lata 80." only for the 1900s, other decades as "1890–1899"), Języki, Kraje
   wykonawców (the first part of `artists.origin`) — each **→ a song list** (Odtwórz, Losowo,
   song rows); full albums aren't counted or listed in them (nor do their genres alone make Odkryj coś
-  nowego's or Home's "Twoje gatunki").
+  nowego's or Home's "Twoje gatunki"). A Gatunki tile shows a collage of four covers picked by the
+  listening stats (`GenreCollages`, `GenreCover`; [covers.md](agent-notes/covers.md)), a disc until it's picked.
 - Inne kategorie (**implemented**, each **→ a song list**): Ostatnio dodane (music.db's 100
   highest ids), Całe albumy (music.db's full albums — only when it has some), Najczęściej
   słuchane (the listening stats over everything, most played first), Bez nastroju (music.db
@@ -1322,7 +1326,11 @@ that's gone doesn't count. "Odfiltrowane podobne do" (only when there are any): 
 took out, a chip per song with how many went; a tap puts them back. "Po pominięciu odfiltruj
 podobne" (folded; user's request): Wyłączone (default) or 1–5 — after that many songs alike skipped
 in a row ("Następny" before 30 s or 30 % of the song; a song heard in between starts the count
-again) the songs like them go out of the queue, with a note and "Cofnij". "Utwór dodany spoza filtra" (folded): **Wyłącz filtr** (default — switches off and
+again) the songs like them go out of the queue, with a note and "Cofnij"; with 2–5 picked, a slider
+for how many similarity points skipped songs need with the last one to count as alike (2–8, default 4;
+user's request, `QueueFilter.skipsAlikeFrom`); with 1–5, a slider below
+sets how much of the queue may go (the same strength as in the sheet "Odfiltruj podobne do", `SimilarShareSlider`)
+and "Jak liczone jest podobieństwo" (**→ the sheet below**). "Utwór dodany spoza filtra" (folded): **Wyłącz filtr** (default — switches off and
 clears the ticks) or **Pomiń utwór** (added hidden).
 "Dodaj pasujące" (beside "Wyczyść"; only with something ticked) → the sheet below. It adds more of what
 the queue already has: values no song to come has stay unlisted for it too (user's decision — ticking one
@@ -1344,6 +1352,9 @@ music.db doesn't have, nor with nothing left to play). A slider 5–50 % (defaul
 skipping): at most that share of the songs to come, the most alike first; "Zniknie 12 z 80
 następnych utworów" and the list of them, then **Odfiltruj**. They're hidden like any song the queue
 filter passes over, until taken off in Filtr kolejki or Kolejka's chips or another list is played.
+"Jak liczone jest podobieństwo" under the slider (user's request; `SimilarityInfoTile`) opens an explanation
+(`FeatureInfos.similarity`): what gives points and the weights as they're set now, with "Zmień wagi"
+→ Ustawienia › Podobne i Odkrywaj; back from there the preview is worked out again.
 
 ## Sheet "Ułóż podobne obok siebie" (`showSimilarOrderSheet` in `similar_songs_sheet.dart`)
 
@@ -1524,7 +1535,7 @@ stats' Wykonawcy, the players' artist line and Informacje o utworze (an artist s
   `<name> › Menu (⋮)`: Dodaj do kolejki / Odtwórz jako następny (all its songs), "Zmień kanał
   YouTube" (with YouTube search on: the channel search again, to pick from; the remembered channel
   or "Bez kanału" under it), "Zapomnij kanał YouTube" (once one is remembered).
-- "Wykonawca • N utw.", Odtwórz / Losowo (its own songs), "Radio wykonawcy" (with music.db songs:
+- "Wykonawca • N utw.", Odtwórz / Losowo (its own songs), "Podobne do wykonawcy" (with music.db songs:
   **→** a song list of `RadioSources.artistRadio`, `ArtistRadioScreen`).
 - "Najczęściej słuchane przez Ciebie" — up to 5 of its songs most played in the listening stats.
 - Albumy / EP-ki / Single / Kompilacje / Ścieżki dźwiękowe — music.db's albums of its songs

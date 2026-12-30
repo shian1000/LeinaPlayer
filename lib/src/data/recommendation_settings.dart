@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// One adjustable coefficient of Ustawienia › "Radio i Odkrywaj": its key in
+/// One adjustable coefficient of Ustawienia › "Podobne i Odkrywaj": its key in
 /// `shared_preferences`, default and the range its slider covers.
 class RecommendationCoefficient {
   const RecommendationCoefficient(
@@ -165,7 +165,7 @@ class DiscoverWeights {
 /// The parts of Odkrywaj's deck whose shares add up to 100 %.
 enum DiscoverMixPart { close, near, random }
 
-/// Ustawienia › "Radio i Odkrywaj": every coefficient of a song's radio and of Odkrywaj's "Dla
+/// Ustawienia › "Podobne i Odkrywaj": every coefficient of a song's radio and of Odkrywaj's "Dla
 /// Ciebie", the user's to adjust (user's decision, 2026-12-18 —
 /// `docs/ideas/song-radio-improvements.md`, `discover-for-you.md`). Phone only, not synced; each
 /// a `shared_preferences` key, so the backup takes them.
@@ -450,6 +450,20 @@ class RecommendationSettings extends ChangeNotifier {
     radioLength,
   ];
 
+  /// The ones two songs' likeness is made of (`SongLikeness`), shown where it's explained.
+  static const similarity = [
+    radioArtist,
+    radioGenres,
+    radioMoods,
+    radioPlaylists,
+    radioLanguage,
+    radioCountry,
+    radioYears,
+    radioAlbum,
+    radioCoversVersions,
+    radioSoundtrack,
+  ];
+
   static const discoverMix = [discoverClose, discoverNear, discoverRandom];
 
   /// The close part's weights ("Co jest blisko Twojego gustu").
@@ -504,7 +518,7 @@ class RecommendationSettings extends ChangeNotifier {
   bool isDefault(RecommendationCoefficient coefficient) =>
       value(coefficient) == coefficient.defaultValue;
 
-  /// "Radio bez końca": a radio's queue gets more songs like the last ones heard as it nears its
+  /// "Podobne bez końca": a radio's queue gets more songs like the last ones heard as it nears its
   /// end; off, the radio is its list.
   bool get endlessRadio => _endlessRadio;
 
@@ -628,7 +642,7 @@ class RecommendationSettings extends ChangeNotifier {
     );
   }
 
-  /// "Przywróć domyślne" of the radio's section (with "Radio bez końca" off and
+  /// "Przywróć domyślne" of the radio's section (with "Podobne bez końca" off and
   /// "Bez dwóch utworów wykonawcy pod rząd" on again).
   Future<void> resetRadio() async {
     for (final coefficient in radio) {

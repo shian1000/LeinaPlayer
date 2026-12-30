@@ -239,7 +239,7 @@ void main() {
         .first;
 
     expect(find.text('Led Zeppelin'), findsWidgets);
-    expect(find.text('Radio wykonawcy'), findsOneWidget);
+    expect(find.text('Podobne do wykonawcy'), findsOneWidget);
     // Albums newest first.
     expect(find.text('Albumy'), findsOneWidget);
     expect(

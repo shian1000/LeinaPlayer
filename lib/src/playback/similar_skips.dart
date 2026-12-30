@@ -13,10 +13,6 @@ class SimilarSkips {
     _queue.onLeft = _left;
   }
 
-  /// Two skipped songs count as alike from this many of a radio's points: over real playlists
-  /// that's 4–9 % of the songs, where 3 points would be up to a third of them.
-  static const alikeFrom = 4.0;
-
   final PlaybackQueue _queue;
   final QueueFilter _filter;
 
@@ -62,7 +58,7 @@ class SimilarSkips {
         : await _similarity([id], before, among: among) ?? const [];
     final seeds = [
       for (final (i, points) in alike.indexed)
-        if (points != null && points >= alikeFrom) before[i],
+        if (points != null && points >= _filter.skipsAlikeFrom) before[i],
       id,
     ];
     final after = _filter.similarAfterSkips;

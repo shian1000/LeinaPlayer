@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../data/play_history.dart';
+import '../data/source_settings.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/themed_icon.dart';
 import '../widgets/common.dart';
 
-/// "Ustawienia › Historia odtwarzania": how long "Ostatnie" keeps plays, and clearing it.
+/// "Ustawienia › Historia odtwarzania": how long "Ostatnie" keeps plays, and clearing it;
+/// whether skipped songs go into the listening stats.
 class HistorySettingsScreen extends StatelessWidget {
   const HistorySettingsScreen({super.key});
 
@@ -14,6 +16,7 @@ class HistorySettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final history = PlayHistoryScope.of(context);
+    final settings = SourceSettingsScope.of(context);
     return Scaffold(
       appBar: AppBar(
         backgroundColor: palette.surface,
@@ -43,6 +46,14 @@ class HistorySettingsScreen extends StatelessWidget {
                 fontSize: AppFontSize.small,
               ),
             ),
+          ),
+          SectionTitle(l10n.listeningStatsScreenTitle),
+          SwitchListTile(
+            secondary: const ThemedIcon(Icons.skip_next),
+            title: Text(l10n.historySettingsScreenIgnoreSkips),
+            subtitle: Text(l10n.historySettingsScreenIgnoreSkipsNote),
+            value: !settings.countSkips,
+            onChanged: (ignore) => settings.setCountSkips(!ignore),
           ),
         ],
       ),

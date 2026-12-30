@@ -58,7 +58,7 @@ class QueueOrigin {
   final String? moodKey;
   final String? searchQuery;
 
-  /// A song's radio, of this music.db song: with "Radio bez końca" on, the queue gets more
+  /// A song's radio, of this music.db song: with "Podobne bez końca" on, the queue gets more
   /// songs like the last ones heard as it nears its end ([PlaybackQueue.extendRadio]).
   final int? radioSeed;
 
@@ -648,7 +648,7 @@ class PlaybackQueue extends ChangeNotifier {
 
   /// More songs for a song's radio ([QueueOrigin.radioSeed]) near its end: given the main
   /// songs heard so far (oldest first) and every song in the queue (not to be picked again),
-  /// it gives the songs to add — none with "Radio bez końca" off. `null`: a radio stays its
+  /// it gives the songs to add — none with "Podobne bez końca" off. `null`: a radio stays its
   /// list.
   Future<List<SearchHit>> Function(
     List<SearchHit> heard,

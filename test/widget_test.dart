@@ -405,13 +405,13 @@ void main() {
       findsWidgets,
     );
 
-    await tester.enterText(find.byType(TextField), 'radio bez konca');
+    await tester.enterText(find.byType(TextField), 'podobne bez konca');
     await tester.pumpAndSettle();
     expect(
-      find.text('Ustawienia › Słuchanie › Radio i Odkrywaj'),
+      find.text('Ustawienia › Słuchanie › Podobne i Odkrywaj'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Radio bez końca'));
+    await tester.tap(find.text('Podobne bez końca'));
     await tester.pumpAndSettle();
     expect(find.text('Wspólny wykonawca'), findsOneWidget);
     await tapBack(tester);

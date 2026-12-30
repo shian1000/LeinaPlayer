@@ -317,7 +317,7 @@ class RadioSources {
     ]),
   );
 
-  /// "Przejdź do radia utworu": [seed] first, then the songs like it ([radioIds]); `[seed]`
+  /// "Podobne utwory": [seed] first, then the songs like it ([radioIds]); `[seed]`
   /// alone without music.db.
   Future<List<CatalogSong>> songRadio(CatalogSong seed) async {
     final features = await this.features();
@@ -331,7 +331,7 @@ class RadioSources {
     return _songs(ids, seed: seed);
   }
 
-  /// "Radio bez końca": [count] more songs like the last ones heard ([seedIds], the newest
+  /// "Podobne bez końca": [count] more songs like the last ones heard ([seedIds], the newest
   /// last; up to three are used), none of [exclude] (the queue in its order: the new songs go
   /// after its last one).
   Future<List<CatalogSong>> more(

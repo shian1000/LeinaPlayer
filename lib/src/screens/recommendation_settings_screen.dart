@@ -7,8 +7,70 @@ import '../widgets/common.dart';
 import '../widgets/mood_sheet.dart';
 import '../widgets/themed_icon.dart';
 
-/// Ustawienia › "Radio i Odkrywaj": a slider for every coefficient of a song's radio and of
-/// Odkrywaj's "Dla Ciebie" ([RecommendationSettings]), "Radio bez końca", and "Przywróć
+String recommendationNumber(double value) => value == value.roundToDouble()
+    ? value.round().toString()
+    : value.toStringAsFixed(1);
+
+/// What the slider of [c] is called.
+String recommendationLabel(RecommendationCoefficient c) => switch (c) {
+  RecommendationSettings.radioArtist => l10n.recommendationSettingsArtist,
+  RecommendationSettings.radioGenres => l10n.recommendationSettingsGenres,
+  RecommendationSettings.radioMoods => l10n.recommendationSettingsMoods,
+  RecommendationSettings.radioPlaylists => l10n.recommendationSettingsPlaylists,
+  RecommendationSettings.radioLanguage => l10n.recommendationSettingsLanguage,
+  RecommendationSettings.radioCountry => l10n.recommendationSettingsCountry,
+  RecommendationSettings.radioYears => l10n.recommendationSettingsYears,
+  RecommendationSettings.radioAlbum => l10n.recommendationSettingsAlbum,
+  RecommendationSettings.radioCoversVersions =>
+    l10n.recommendationSettingsCoversVersions,
+  RecommendationSettings.radioSoundtrack =>
+    l10n.recommendationSettingsSoundtrack,
+  RecommendationSettings.radioStatsTilt => l10n.recommendationSettingsStatsTilt,
+  RecommendationSettings.radioChance => l10n.recommendationSettingsChance,
+  RecommendationSettings.radioMinPoints => l10n.recommendationSettingsMinPoints,
+  RecommendationSettings.radioPerArtist => l10n.recommendationSettingsPerArtist,
+  RecommendationSettings.radioPerAlbum => l10n.recommendationSettingsPerAlbum,
+  RecommendationSettings.radioLength => l10n.recommendationSettingsLength,
+  RecommendationSettings.discoverClose => l10n.recommendationSettingsClose,
+  RecommendationSettings.discoverNear => l10n.recommendationSettingsNear,
+  RecommendationSettings.discoverRandom => l10n.recommendationSettingsRandom,
+  RecommendationSettings.discoverArtist =>
+    l10n.recommendationSettingsDiscoverArtist,
+  RecommendationSettings.discoverGenres => l10n.recommendationSettingsGenres,
+  RecommendationSettings.discoverMoods =>
+    l10n.recommendationSettingsDiscoverMoods,
+  RecommendationSettings.discoverLanguage =>
+    l10n.recommendationSettingsLanguage,
+  RecommendationSettings.discoverCountry => l10n.recommendationSettingsCountry,
+  RecommendationSettings.discoverYears => l10n.recommendationSettingsDecade,
+  RecommendationSettings.discoverChance => l10n.recommendationSettingsChance,
+  RecommendationSettings.discoverKeptBonus =>
+    l10n.recommendationSettingsKeptBonus,
+  RecommendationSettings.discoverDroppedPenalty =>
+    l10n.recommendationSettingsDroppedPenalty,
+  RecommendationSettings.discoverBriefSeconds =>
+    l10n.recommendationSettingsBriefSeconds,
+  RecommendationSettings.discoverSkipPenalty =>
+    l10n.recommendationSettingsSkipPenalty,
+  RecommendationSettings.discoverLikeBonus =>
+    l10n.recommendationSettingsLikeBonus,
+  RecommendationSettings.discoverSavedBonus =>
+    l10n.recommendationSettingsSavedBonus,
+  RecommendationSettings.discoverHiddenPenalty =>
+    l10n.recommendationSettingsHiddenPenalty,
+  RecommendationSettings.discoverHalfLife =>
+    l10n.recommendationSettingsHalfLife,
+  RecommendationSettings.discoverHeardPlays =>
+    l10n.recommendationSettingsHeardPlays,
+  RecommendationSettings.discoverPerArtist =>
+    l10n.recommendationSettingsDiscoverPerArtist,
+  RecommendationSettings.discoverColdStart =>
+    l10n.recommendationSettingsColdStart,
+  _ => c.name,
+};
+
+/// Ustawienia › "Podobne i Odkrywaj": a slider for every coefficient of a song's radio and of
+/// Odkrywaj's "Dla Ciebie" ([RecommendationSettings]), "Podobne bez końca", and "Przywróć
 /// domyślne" for each section.
 class RecommendationSettingsScreen extends StatefulWidget {
   const RecommendationSettingsScreen({super.key});
@@ -23,72 +85,6 @@ class _RecommendationSettingsScreenState
   /// The slider being dragged and where; saved on release.
   RecommendationCoefficient? _dragging;
   double _dragged = 0;
-
-  static String _number(double value) => value == value.roundToDouble()
-      ? value.round().toString()
-      : value.toStringAsFixed(1);
-
-  static String _label(RecommendationCoefficient c) => switch (c) {
-    RecommendationSettings.radioArtist => l10n.recommendationSettingsArtist,
-    RecommendationSettings.radioGenres => l10n.recommendationSettingsGenres,
-    RecommendationSettings.radioMoods => l10n.recommendationSettingsMoods,
-    RecommendationSettings.radioPlaylists =>
-      l10n.recommendationSettingsPlaylists,
-    RecommendationSettings.radioLanguage => l10n.recommendationSettingsLanguage,
-    RecommendationSettings.radioCountry => l10n.recommendationSettingsCountry,
-    RecommendationSettings.radioYears => l10n.recommendationSettingsYears,
-    RecommendationSettings.radioAlbum => l10n.recommendationSettingsAlbum,
-    RecommendationSettings.radioCoversVersions =>
-      l10n.recommendationSettingsCoversVersions,
-    RecommendationSettings.radioSoundtrack =>
-      l10n.recommendationSettingsSoundtrack,
-    RecommendationSettings.radioStatsTilt =>
-      l10n.recommendationSettingsStatsTilt,
-    RecommendationSettings.radioChance => l10n.recommendationSettingsChance,
-    RecommendationSettings.radioMinPoints =>
-      l10n.recommendationSettingsMinPoints,
-    RecommendationSettings.radioPerArtist =>
-      l10n.recommendationSettingsPerArtist,
-    RecommendationSettings.radioPerAlbum => l10n.recommendationSettingsPerAlbum,
-    RecommendationSettings.radioLength => l10n.recommendationSettingsLength,
-    RecommendationSettings.discoverClose => l10n.recommendationSettingsClose,
-    RecommendationSettings.discoverNear => l10n.recommendationSettingsNear,
-    RecommendationSettings.discoverRandom => l10n.recommendationSettingsRandom,
-    RecommendationSettings.discoverArtist =>
-      l10n.recommendationSettingsDiscoverArtist,
-    RecommendationSettings.discoverGenres => l10n.recommendationSettingsGenres,
-    RecommendationSettings.discoverMoods =>
-      l10n.recommendationSettingsDiscoverMoods,
-    RecommendationSettings.discoverLanguage =>
-      l10n.recommendationSettingsLanguage,
-    RecommendationSettings.discoverCountry =>
-      l10n.recommendationSettingsCountry,
-    RecommendationSettings.discoverYears => l10n.recommendationSettingsDecade,
-    RecommendationSettings.discoverChance => l10n.recommendationSettingsChance,
-    RecommendationSettings.discoverKeptBonus =>
-      l10n.recommendationSettingsKeptBonus,
-    RecommendationSettings.discoverDroppedPenalty =>
-      l10n.recommendationSettingsDroppedPenalty,
-    RecommendationSettings.discoverBriefSeconds =>
-      l10n.recommendationSettingsBriefSeconds,
-    RecommendationSettings.discoverSkipPenalty =>
-      l10n.recommendationSettingsSkipPenalty,
-    RecommendationSettings.discoverLikeBonus =>
-      l10n.recommendationSettingsLikeBonus,
-    RecommendationSettings.discoverSavedBonus =>
-      l10n.recommendationSettingsSavedBonus,
-    RecommendationSettings.discoverHiddenPenalty =>
-      l10n.recommendationSettingsHiddenPenalty,
-    RecommendationSettings.discoverHalfLife =>
-      l10n.recommendationSettingsHalfLife,
-    RecommendationSettings.discoverHeardPlays =>
-      l10n.recommendationSettingsHeardPlays,
-    RecommendationSettings.discoverPerArtist =>
-      l10n.recommendationSettingsDiscoverPerArtist,
-    RecommendationSettings.discoverColdStart =>
-      l10n.recommendationSettingsColdStart,
-    _ => c.name,
-  };
 
   /// What a coefficient whose name doesn't say it all does.
   static String? _info(RecommendationCoefficient c) => switch (c) {
@@ -122,7 +118,7 @@ class _RecommendationSettingsScreenState
       RecommendationSettings.discoverHeardPlays ||
       RecommendationSettings.discoverColdStart =>
         l10n.recommendationSettingsPlays(whole),
-      _ => _number(value),
+      _ => recommendationNumber(value),
     };
   }
 
@@ -138,7 +134,7 @@ class _RecommendationSettingsScreenState
       key: ValueKey(c.name),
       children: [
         ListTile(
-          title: Text(_label(c)),
+          title: Text(recommendationLabel(c)),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

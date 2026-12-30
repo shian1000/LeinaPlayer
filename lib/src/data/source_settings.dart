@@ -131,6 +131,7 @@ class SourceSettings extends ChangeNotifier {
   static const _crossfadeKey = 'playback.crossfade_seconds';
   static const _swipePlaysNextKey = 'playback.swipe_right_plays_next';
   static const _useTrimsKey = 'playback.use_recording_trims';
+  static const _countSkipsKey = 'stats.count_skips';
   static const _pauseWhenSilentKey = 'playback.pause_when_silent';
   static const _laterQueuedListenedKey = 'later.queued_marks_listened';
   static const _levelingKey = 'playback.volume_leveling';
@@ -175,6 +176,7 @@ class SourceSettings extends ChangeNotifier {
   int _crossfadeSeconds = 0;
   bool _swipePlaysNext = true;
   bool _useTrims = true;
+  bool _countSkips = true;
   bool _pauseWhenSilent = true;
   bool _laterQueuedListened = true;
   bool _leveling = true;
@@ -270,6 +272,10 @@ class SourceSettings extends ChangeNotifier {
   /// "Pomijaj wstawki przed i po utworze": songs play from where their recording's music starts
   /// to where it ends (`recording_trims.dart`), not the whole upload.
   bool get useTrims => _useTrims;
+
+  /// Skipped songs go into the listening stats too; off with "Nie licz pominięć do statystyk"
+  /// (user's request).
+  bool get countSkips => _countSkips;
 
   /// "Pauzuj po ściszeniu do zera": the song pauses once the phone's music volume reaches zero
   /// (`silence_watch.dart`).
@@ -410,6 +416,7 @@ class SourceSettings extends ChangeNotifier {
         .clamp(0, maxCrossfadeSeconds);
     _swipePlaysNext = prefs.getBool(_swipePlaysNextKey) ?? _swipePlaysNext;
     _useTrims = prefs.getBool(_useTrimsKey) ?? _useTrims;
+    _countSkips = prefs.getBool(_countSkipsKey) ?? _countSkips;
     _pauseWhenSilent = prefs.getBool(_pauseWhenSilentKey) ?? _pauseWhenSilent;
     _laterQueuedListened =
         prefs.getBool(_laterQueuedListenedKey) ?? _laterQueuedListened;
@@ -606,6 +613,15 @@ class SourceSettings extends ChangeNotifier {
     _useTrims = value;
     notifyListeners();
     await (await SharedPreferences.getInstance()).setBool(_useTrimsKey, value);
+  }
+
+  Future<void> setCountSkips(bool value) async {
+    _countSkips = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(
+      _countSkipsKey,
+      value,
+    );
   }
 
   Future<void> setPauseWhenSilent(bool value) async {

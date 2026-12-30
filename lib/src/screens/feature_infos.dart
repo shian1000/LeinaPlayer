@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../data/recommendation_settings.dart';
 import '../data/youtube_account.dart';
 import '../l10n.dart';
 import '../widgets/feature_info.dart';
 import 'account_screen.dart';
 import 'privacy_screen.dart';
+import 'recommendation_settings_screen.dart';
 
 // The long-press explanations (sharing checklist 5.2), reviewed by the owner before going in.
 // Keep them true to the code: a change to how one of these works updates its text here.
@@ -32,6 +34,40 @@ FeatureInfoAction get _signOutGoogle => FeatureInfoAction(
 
 /// Every element with a long-press explanation, by what it explains.
 abstract final class FeatureInfos {
+  /// How songs are found alike (`similarityPoints`), with the weights as [settings] has them
+  /// now and [skipsAlikeFrom] of
+  /// `QueueFilter`. [onReturn] runs once the user is back from the weights' screen.
+  static FeatureInfo similarity(
+    RecommendationSettings? settings, {
+    required int skipsAlikeFrom,
+    VoidCallback? onReturn,
+  }) => FeatureInfo(
+    title: l10n.featureInfosSimilarityTitle,
+    what: l10n.featureInfosSimilarityWhat(skipsAlikeFrom),
+    how: [
+      l10n.featureInfosSimilarityHow,
+      for (final c in RecommendationSettings.similarity)
+        '• ${recommendationLabel(c)}: '
+            '${recommendationNumber(settings?.value(c) ?? c.defaultValue)}',
+      l10n.featureInfosSimilarityHowMore,
+    ].join('\n'),
+    actions: [
+      if (settings != null)
+        FeatureInfoAction(
+          Icons.tune,
+          l10n.featureInfosActionSimilarityWeights,
+          (context) async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const RecommendationSettingsScreen(),
+              ),
+            );
+            onReturn?.call();
+          },
+        ),
+    ],
+  );
+
   static FeatureInfo get googleAccount => FeatureInfo(
     title: l10n.featureInfosGoogleAccountTitle,
     what: l10n.featureInfosGoogleAccountWhat,

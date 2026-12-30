@@ -216,11 +216,14 @@ void main() {
     expect(allowed(filter), [true, true, false, false]);
     await filter.setSimilarShare(30);
     await filter.setSimilarAfterSkips(2);
+    expect(filter.skipsAlikeFrom, 4);
+    await filter.setSkipsAlikeFrom(6);
 
     final again = newFilter();
     await again.load();
     expect(allowed(again), [true, true, false, false]);
     expect((again.similarShare, again.similarAfterSkips), (30, 2));
+    expect(again.skipsAlikeFrom, 6);
     await again.removeSimilar(again.similar.first);
     expect(allowed(again), [true, true, true, false]);
     await again.reset();

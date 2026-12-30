@@ -118,7 +118,7 @@ Biblioteka, Ja (the profile, no avatar or drawer); Home's rows arranged by the u
 hide, rows from Biblioteka — `home_layout.dart`); Odkrywaj — one song at a time: "Dla Ciebie" (first; a deck
 from the listening stats — songs like the artists / genres / moods heard, the liked, saved and
 hidden ones, mixed with a few kept for later and random picks; `discover_deck.dart`, its own
-sliders in Ustawienia › Radio i Odkrywaj, [`discover-for-you.md`](docs/ideas/discover-for-you.md)),
+sliders in Ustawienia › Podobne i Odkrywaj, [`discover-for-you.md`](docs/ideas/discover-for-you.md)),
 all of MusicDatabase (pure random) or a mood (matched to the taste unless switched off);
 an artist page (`artist_screen.dart`, keyed by music.db's `artists.id`: their radio, top
 listened, albums, all songs, guest songs, and on request their YouTube channel — recognised by
@@ -173,14 +173,14 @@ New versions come as GitHub releases of this repo; a build with `tool/release.en
 once a day and offers a newer one in a dialog, downloaded through the browser
 ([`releases.md`](docs/agent-notes/releases.md), `app_updates.dart`).
 Playback extras: Powtarzaj (off / zatrzymaj po tym utworze — once, the sleep timer's "Koniec utworu" — / wszystkie / utwór, `PlaybackQueue.cycleRepeat`), Wyłącznik
-czasowy (song menu), a song's radio (phone-side alikeness by artist, genre — music.db's
+czasowy (song menu), a song's radio — "Podobne utwory" on screen, never "radio" (user's choice, 2026-12-30) — (phone-side alikeness by artist, genre — music.db's
 `songs.genre`, [hand-off](docs/handoffs/musicdatabase-genres.md) — moods, language, country,
 decade, album, cover ↔ original, soundtrack work, the playlists and own moods songs share —
 every playlist weighs the same, imported or not, user's decision — and a slight tilt from the
 listening stats; one place per version family; worked out in an isolate — `song_radio.dart`,
-`radio_sources.dart`; every weight, the threshold, the limits per artist / album and "Radio bez
-końca" — more songs as a radio's queue nears its end — are the user's to set in Ustawienia ›
-Radio i Odkrywaj, `RecommendationSettings`, phone only), "Pobierz" for a song or playlist (kept offline for good; a queue in
+`radio_sources.dart`; every weight, the threshold, the limits per artist / album and "Podobne
+bez końca" — more songs as a radio's queue nears its end — are the user's to set in Ustawienia ›
+Podobne i Odkrywaj, `RecommendationSettings`, phone only), "Pobierz" for a song or playlist (kept offline for good; a queue in
 `local.db` that resumes, under a foreground service — `playback/downloads.dart`; in the app's
 storage or a folder the user picked, as "Artist - Title" — Oszczędzanie danych › Miejsce na
 pobrane utwory, `download_files.dart`; re-encoded as MP3 256 kbps unless "Pobieraj jako MP3" is off —
@@ -209,7 +209,7 @@ ticked: liked, playable offline, decades, genres, languages, moods, friends who 
 within one group, every group with something ticked, each value also as "without this" (`FilterMark`);
 "Odfiltruj podobne utwory" (playing song's menu) and, off by default, skipping 1–5 similar songs in a row
 take the most similar songs out of the queue; "Ułóż podobne obok siebie" orders the queue or a playlist
-(as a sort, phone only) by similarity (`similar_songs.dart`); a radio's "Radio bez końca" then adds only songs that fit, and "Dodaj pasujące" there offers music.db's songs that fit, by the taste (`matching_songs.dart`).
+(as a sort, phone only) by similarity (`similar_songs.dart`); a radio's "Podobne bez końca" then adds only songs that fit, and "Dodaj pasujące" there offers music.db's songs that fit, by the taste (`matching_songs.dart`).
 YouTube and Spotify links shared to the app or opened with it import the playlist / album or play
 the video / track (a shared one asks first: now, next or at the end of the queue); a playlist with no link (made on the phone, a MusicDatabase folder) can be
 made on YouTube from its share sheet — the phone signs in to Google and uses the YouTube Data API
@@ -329,7 +329,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   jako następny" for a whole list of songs, for any new list's menu; `QueueToast` — the short note above the mini player after
   adding to the queue; `mood_sheet.dart` — "Dodaj do nastroju", "Nastrój dla wszystkich utworów" and `moodIcon` (the crescent moon used for moods everywhere); `queue_filter_sheet.dart` — "Filtr kolejki" and its active chips in Kolejka; `SongInfoCard` — everything about a song under the full player (also from a song's menu, `showSongInfoSheet`); `SongCover` — a song's album cover, with the cover
   filters from `cover_filters.dart`; `CollectionCover` — a playlist's or mood's cover (picked or
-  collage); `color_picker.dart`; `TextInputDialog` and
+  collage); `GenreCover` — a genre's collage; `color_picker.dart`; `TextInputDialog` and
   `PlayerNavigation` in `player_navigation.dart` — a screen opened from the full player goes into the tab under it; `dayMonthLabel` (in the app's language) and `showWorkInProgress` ("Work in progress :)" for an option asked to be shown before it's built) and `CopyableName` / `copyName` (a name copied on a long press) and `WindowTitleBar` (a theme's window title bar over the full player's cover) in `common.dart`; `listening_charts.dart` — the stats' hour chart; `summary_boards.dart` — a year's or season's summary as boards drawn at a fixed size and saved as pictures, with their own colours and fonts in `summary_style.dart`;
   `PlayerPanel` — what a tap on the full player's cover shows (`player_panel.dart`, parts like `LcdDisplay`, `SpectrumAnalyser` and `EqualizerPanel`); `equalizer_bands.dart` — Korektor's upright sliders and its presets menu (`showEqualizerPresets`); `ScrollingText` — a text that slides when it does not fit; `showShareSheet` in `share_sheet.dart`; `sleep_timer_sheet.dart` — "Wyłącznik czasowy"; `lyrics_panel.dart` — the lyrics card under the full player and its full screen; `similar_songs_sheet.dart` — "Odfiltruj podobne" and "Ułóż podobne obok siebie"; `matching_songs_sheet.dart` — "Dodaj pasujące"; `trim_sheet.dart` — "Ustaw początek i koniec" and `trimmed_track.dart` — a slider track with a trim's cut parts greyed out; `KeepScreenOn` — the screen kept on while it's shown (the lyrics' full screen; `ScreenBridge` in `MainActivity.kt`); `update_dialog.dart` — "Dostępna nowa wersja"; `feature_info.dart` — the long-press explanation sheet (`showFeatureInfo`, texts in `screens/feature_infos.dart`); `song_names.dart` — `shownTitle` / `shownArtist` /
   `shownAlbum`, a song's names as screens show them, with the Latin form when switched on).
@@ -350,7 +350,7 @@ part of `version:` in `pubspec.yaml` is bumped by hand; leave its `+1` alone.
   `song_list_import.dart`), Biblioteka's
   folders (synced), sort order, filter chips and "last opened" (`library_folders.dart`), songs saved for
   later and liked songs (`saved_songs.dart`, synced item by item with `item_sync.dart`'s `ItemSync`
-  like the later links), songs hidden with "Ukryj utwór" (`hidden_songs.dart`), artists kept off Home's "Nowe w bazie" and Odkrywaj (`showcase.dart`, from music.db), the song last played from each playlist, marked with a bookmark (`playlist_bookmarks.dart`, phone only), the last queries of song search (`search_history.dart`, phone only), dynamic playlists (`smart_playlists.dart`), Home's row layout
+  like the later links), songs hidden with "Ukryj utwór" (`hidden_songs.dart`), the songs whose covers make each genre's picture in Wyszukaj (`genre_collages.dart`, by the listening stats, kept a week, phone only), artists kept off Home's "Nowe w bazie" and Odkrywaj (`showcase.dart`, from music.db), the song last played from each playlist, marked with a bookmark (`playlist_bookmarks.dart`, phone only), the last queries of song search (`search_history.dart`, phone only), dynamic playlists (`smart_playlists.dart`), Home's row layout
   (`home_layout.dart`), the covers and texts Home's first cards and the mini player showed at the last start (`startup_covers.dart`) — all four phone only, syncing
 playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.sync`), moods
   (`moods.dart`: global ones from tag.db, the user's own synced like playlists), the queue's
@@ -420,7 +420,7 @@ playlists with MusicDatabase (`playlist_sync.dart`, used by `PlaylistLibrary.syn
   each rebuild; a notifier's change such lists don't depend on is `notifyUncounted()`.
 - App-wide state is a `ChangeNotifier` created in `main.dart` and exposed through an
   `InheritedNotifier` scope (`RecommendationSettingsScope`, `ArtistChannelsScope`, `ThemeScope`, `DatabaseSyncScope`, `SongCatalogScope`,
-  `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `QueueFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `UsbCopyScope`, `HiddenSongsScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SyncEverythingScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `SavedQueuesScope`, `HomeLayoutScope`,
+  `LocalLibraryScope`, `YouTubeLibraryScope`, `OutboxScope`, `AccountScope`, `YouTubeAccountScope`, `PlaylistLibraryScope`, `MoodLibraryScope`, `QueueFilterScope`, `LyricsOffsetsScope`, `RecordingTrimsScope`, `PlayHistoryScope`, `ListeningLogScope`, `LaterLinksScope`, `LibraryFoldersScope`, `DownloadsScope`, `UsbCopyScope`, `HiddenSongsScope`, `GenreCollagesScope`, `PlaylistBookmarksScope`, `SearchHistoryScope`, `AppUpdatesScope`, `SyncEverythingScope`, `SavedSongsScope`, `LikedSongsScope`, `SavedSongsSyncScope`, `SmartPlaylistsScope`, `SavedQueuesScope`, `HomeLayoutScope`,
   `AlbumCoversScope`, `CustomCoversScope`, `SpectraScope`,
   `PlayerScope`,
   `PlaybackQueueScope`, `MoodRecorderScope`, `ScheduledMusicScope`, `NearbyMusicScope`, `SourceSettingsScope`; plus

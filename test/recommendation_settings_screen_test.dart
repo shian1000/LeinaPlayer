@@ -16,7 +16,7 @@ void main() {
     ),
   );
 
-  testWidgets('a slider per coefficient with its value; "Radio bez końca"; '
+  testWidgets('a slider per coefficient with its value; "Podobne bez końca"; '
       'a section back to its defaults after "Czy na pewno?"', (tester) async {
     final settings = RecommendationSettings();
     await tester.runAsync(() async {
@@ -29,7 +29,7 @@ void main() {
     expect(find.text('5'), findsOneWidget);
     expect(find.text('Domyślnie: 3'), findsOneWidget);
 
-    await tester.tap(find.text('Radio bez końca'));
+    await tester.tap(find.text('Podobne bez końca'));
     await tester.pump();
     expect(settings.endlessRadio, isTrue);
     await tester.tap(find.text('Bez dwóch utworów wykonawcy pod rząd'));

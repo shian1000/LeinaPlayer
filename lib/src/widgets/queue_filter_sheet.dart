@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/combined_search.dart';
@@ -11,6 +13,7 @@ import '../playback/playback_queue.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'matching_songs_sheet.dart';
+import 'similar_songs_sheet.dart';
 import 'song_tile.dart';
 import 'themed_icon.dart';
 
@@ -107,6 +110,9 @@ class _QueueFilterSheet extends StatefulWidget {
 class _QueueFilterSheetState extends State<_QueueFilterSheet> {
   /// A group shows this many values until "Więcej".
   static const _shortList = 10;
+
+  static const _minAlikeFrom = 2;
+  static const _maxAlikeFrom = 8;
 
   /// Marks what the song playing now has.
   static const _nowPlaying = Icons.graphic_eq;
@@ -449,13 +455,39 @@ class _QueueFilterSheetState extends State<_QueueFilterSheet> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: Text(
-            l10n.queueFilterAfterSkipsNote(_filter.similarShare),
+            l10n.queueFilterAfterSkipsNote,
             style: TextStyle(
               fontSize: AppFontSize.small,
               color: palette.textSecondary,
             ),
           ),
         ),
+        // One skipped song has none to be like.
+        if (after > 1) ...[
+          SheetNote(l10n.queueFilterSkipsAlikeFrom(_filter.skipsAlikeFrom)),
+          Slider(
+            value: _filter.skipsAlikeFrom
+                .clamp(_minAlikeFrom, _maxAlikeFrom)
+                .toDouble(),
+            min: _minAlikeFrom.toDouble(),
+            max: _maxAlikeFrom.toDouble(),
+            divisions: _maxAlikeFrom - _minAlikeFrom,
+            label: '${_filter.skipsAlikeFrom}',
+            onChanged: (points) => setState(
+              () => unawaited(_filter.setSkipsAlikeFrom(points.round())),
+            ),
+          ),
+          SheetNote(l10n.queueFilterSkipsAlikeFromNote),
+        ],
+        if (after > 0) ...[
+          SimilarShareSlider(
+            share: _filter.similarShare,
+            onChanged: (share) =>
+                setState(() => unawaited(_filter.setSimilarShare(share))),
+          ),
+          SheetNote(l10n.queueFilterAfterSkipsShareNote),
+          const SimilarityInfoTile(),
+        ],
       ],
     ];
   }

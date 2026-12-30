@@ -11,7 +11,7 @@ import '../data/youtube_library.dart';
 import 'song_list_screen.dart';
 
 /// A radio as a song list, worked out by [compute] in a background isolate. Worked out again
-/// when music.db, Ustawienia › "Radio i Odkrywaj", the playlists or the moods change; not when
+/// when music.db, Ustawienia › "Podobne i Odkrywaj", the playlists or the moods change; not when
 /// plays, likes or hidden songs do, so the list doesn't reorder under the user as the radio
 /// plays (hidden songs are only left out of the rows).
 class RadioListScreen extends StatefulWidget {

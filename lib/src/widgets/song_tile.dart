@@ -631,7 +631,7 @@ class SourceIcons extends StatelessWidget {
 /// "Zapisz na później", "Polecone przez znajomego", "Przejdź do albumu" (only when the song has one), "Przejdź do
 /// wykonawców", "Udostępnij", "Wyświetl informacje o utworze". [extra] entries (e.g. "Usuń z tej
 /// playlisty") go after the queue ones.
-/// "Przejdź do radia utworu" (music.db songs). "Pobierz utwór", "Kopiuj na USB", "Wyłącznik czasowy" and
+/// "Podobne utwory" (music.db songs). "Pobierz utwór", "Kopiuj na USB", "Wyłącznik czasowy" and
 /// "Ukryj utwór" sit in a smaller block above.
 Future<void> showSongMenu(
   BuildContext context,
@@ -705,7 +705,7 @@ Future<void> showSongMenu(
       ),
       if (hit.mainSong case final song?)
         MenuSheetEntry(
-          Icons.radio,
+          Icons.join_inner,
           l10n.songTileGoToRadio,
           onTap: () => openSongRadio(context, song),
           onLongPress: () => showFeatureInfo(context, FeatureInfos.songRadio),
@@ -844,7 +844,7 @@ MenuSheetEntry? downloadEntry(BuildContext context, SearchHit hit) {
   );
 }
 
-/// "Przejdź do radia utworu": [SongRadioScreen] of [seed].
+/// "Podobne utwory": [SongRadioScreen] of [seed].
 Future<void> openSongRadio(BuildContext context, CatalogSong seed) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => SongRadioScreen(seed: seed)),

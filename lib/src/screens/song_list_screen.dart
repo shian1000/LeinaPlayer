@@ -62,7 +62,7 @@ class SongListScreen extends StatelessWidget {
   /// The songs are still being worked out: a progress indicator under the buttons.
   final bool loading;
 
-  /// The list is this music.db song's radio ([QueueOrigin.radioSeed]), so "Radio bez końca"
+  /// The list is this music.db song's radio ([QueueOrigin.radioSeed]), so "Podobne bez końca"
   /// can carry its queue on.
   final int? radioSeed;
 
