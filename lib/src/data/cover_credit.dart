@@ -23,8 +23,9 @@ String titleWithCover(String title, CoverOf? covered, {bool latin = false}) =>
 
 const _notAWordPart = r'[\p{L}\p{N}_]';
 final _bracket = RegExp(r'[\(\[【]([^()\[\]【】]*)[\)\]】]');
+// "(Justino coveris)": Lithuanian, 2026-12-31.
 final _coverWord = RegExp(
-  '(?<!$_notAWordPart)(?:cover|кавер)(?!$_notAWordPart)',
+  '(?<!$_notAWordPart)(?:cover|кавер|[ck]overis)(?!$_notAWordPart)',
   unicode: true,
   caseSensitive: false,
 );

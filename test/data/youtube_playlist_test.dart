@@ -3190,5 +3190,164 @@ void main() {
         'Cynical',
       );
     });
+
+    group('faults of the owner\'s playlists, 2026-12-31', () {
+      const artists = [
+        'Ice Cube',
+        'Nas',
+        'The Andrews Sisters',
+        'Dream Theater',
+        'Flo Rida', //
+        'Phoenix', 'Bloodywood', 'Fleetwood Mac', 'Pablopavo i Ludziki',
+      ];
+      String? named(String name) => artists
+          .where((a) => normalizeForSearch(a) == normalizeForSearch(name))
+          .firstOrNull;
+      void reads(String title, String channel, String artist, String song) =>
+          expect(parseYouTubeTrack(title, channel, artistNamed: named), (
+            artist: artist,
+            title: song,
+          ), reason: title);
+
+      test('a track number before a dash', () {
+        reads('07 - Ice Cube - Hello', 'x', 'Ice Cube', 'Hello');
+        reads(
+          '4 - End In Sight - REGOLITH OST',
+          'aji',
+          'REGOLITH OST',
+          'End In Sight',
+        );
+        reads('99 - Toto', 'x', '99', 'Toto');
+      });
+
+      test('the title before the artist', () {
+        reads(
+          'Nas is Coming - Nas (Prod. Dr. Dre)',
+          'x',
+          'Nas',
+          'Nas is Coming',
+        );
+        reads('My House -Flo Rida (AUDIO ONLY)', 'x', 'Flo Rida', 'My House');
+        reads(
+          'Tonight - Phoenix (ft. Ezra Koenig)',
+          'x',
+          'Phoenix feat. Ezra Koenig',
+          'Tonight',
+        );
+        // What follows the artist says it isn't the song itself.
+        reads(
+          'Ari - Bloodywood (REACTION)',
+          'x',
+          'Bloodywood',
+          'Ari (REACTION)',
+        );
+        reads(
+          'Dreams - Fleetwood Mac (Live)',
+          'x',
+          'Fleetwood Mac',
+          'Dreams (Live)',
+        );
+      });
+
+      test('a concert\'s place and date are the song\'s version', () {
+        for (final tail in [
+          ' - Żywiec, 29.06.2025',
+          ', Żywiec , 28.06.2025',
+          '- Żywiec , 28.06.2025)',
+          ', 10.07.2025, Żywiec',
+        ]) {
+          reads('Hey - Beksa$tail', 'x', 'Hey', 'Beksa (Live in Żywiec 2025)');
+        }
+        reads(
+          '„Karwoski”- Pablopavo i Ludziki, 10.07.2021, Jawor',
+          'x',
+          'Pablopavo i Ludziki',
+          'Karwoski (Live in Jawor 2021)',
+        );
+        reads('Hey - Sic! 29.06.2025', 'x', 'Hey', 'Sic! 29.06.2025');
+      });
+
+      test('versions in a junk bracket, upload words after the title', () {
+        reads(
+          'CHVRCHES - Miracle (Hansa Session / Audio)',
+          'CHVRCHES',
+          'CHVRCHES',
+          'Miracle (Hansa Session)',
+        );
+        reads(
+          'Duo - Puede (En Vivo - Buenos Aires | Video Oficial)',
+          'x',
+          'Duo',
+          'Puede (En Vivo - Buenos Aires)',
+        );
+        reads(
+          'Gorillaz - Ants 🔊8D AUDIO🔊',
+          'x',
+          'Gorillaz',
+          'Ants (8D AUDIO)',
+        );
+        reads(
+          'Culture Beat - Mr. Vain (Original Radio Edit)',
+          'x',
+          'Culture Beat',
+          'Mr. Vain',
+        );
+        reads(
+          'David Bowie - Life On Mars? HQ AUDIO',
+          'x',
+          'David Bowie',
+          'Life On Mars?',
+        );
+        reads(
+          'Paul Young - Come Back (Official Video) Remastered Audio HD',
+          'x',
+          'Paul Young',
+          'Come Back',
+        );
+        reads(
+          'Eddie Japan - Albert Promo',
+          'Eddie Japan',
+          'Eddie Japan',
+          'Albert',
+        );
+      });
+
+      test('names a title or channel frames', () {
+        reads('【Ado】レディメイド', 'Ado', 'Ado', 'レディメイド');
+        reads('LUVVER /// VIBES (Official video)', 'LUVVER', 'LUVVER', 'VIBES');
+        reads('Amazon Music presents: dodie - Now', 'x', 'dodie', 'Now');
+        reads(
+          'Gorillaz - Demon Days - Demon Days',
+          'x',
+          'Gorillaz',
+          'Demon Days',
+        );
+        reads(
+          'Andrews Sisters   Boogie Woogie Bugle Boy',
+          'x',
+          'Andrews Sisters',
+          'Boogie Woogie Bugle Boy',
+        );
+        reads(
+          'Metropolis - Part I: The Miracle',
+          'Dream Theater',
+          'Dream Theater',
+          'Metropolis - Part I: The Miracle',
+        );
+        reads('Paramore - Part II', 'x', 'Paramore', 'Part II');
+        reads(
+          'LiSA『紅蓮華』-MUSiC CLiP-（テレビアニメ「鬼滅の刃」 オープニングテーマ）',
+          'LiSA Official YouTube',
+          'LiSA',
+          '紅蓮華',
+        );
+        reads(
+          'Jonas Jonaitis ir Ona Onaitė "Daina"',
+          'x',
+          'Jonas Jonaitis ir Ona Onaitė',
+          'Daina',
+        );
+      });
+    });
   });
 }

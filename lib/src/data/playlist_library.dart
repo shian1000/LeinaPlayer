@@ -469,10 +469,11 @@ class PlaylistLibrary extends AccountSync {
     title,
   );
 
-  /// Writes the MusicDatabase song found by title and artist ([playlistSongByName]) into the
-  /// tracks that have none and whose video music.db doesn't know, so MusicDatabase's copy of the
-  /// playlist gets it too (owner's choice, 2026-10-31). `updated_at` stays: the playlist didn't
-  /// change for the user, and a bump would move it to the top of Biblioteka. Whether any was.
+  /// Writes the MusicDatabase song found by its video or by title and artist ([_songOf]) into the
+  /// tracks that have none, so MusicDatabase's copy of the playlist gets it too (owner's choice,
+  /// 2026-10-31; by the video since 2026-12-31, as an import does). `updated_at` stays: the
+  /// playlist didn't change for the user, and a bump would move it to the top of Biblioteka.
+  /// Whether any was.
   /// Each link is written once per run ([_linkedByName]): a server that drops the id again
   /// would otherwise make every sync's [load] send the playlist once more, endlessly.
   Future<bool> _linkByName() =>
@@ -488,11 +489,7 @@ class PlaylistLibrary extends AccountSync {
       WHERE p.deleted_at IS NULL AND ${scope.where}
         AND t.main_db_id IS NULL''', scope.args)) {
       final track = _track(row);
-      final videoId = track.playableVideoId;
-      if (videoId != null && _catalog.findByYouTubeId(videoId) != null) {
-        continue;
-      }
-      final song = playlistSongByName(track, _catalog);
+      final song = _songOf(track);
       if (song == null) continue;
       final key = '${row['playlist_id']}:${track.position}:${song.id}';
       if (!_linkedByName.add(key)) continue;

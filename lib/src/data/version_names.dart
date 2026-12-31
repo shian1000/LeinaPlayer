@@ -55,22 +55,46 @@ String titleWithVersion(String title, SongVersion? version) =>
 typedef VersionReading = ({String title, VersionKind kind, String? label});
 
 final _bracket = RegExp(r'\s*[(\[【（［]([^()\[\]【】（）［］]*)[)\]】）］]');
-// " - Live at Wembley" at the end, after a spaced dash
-final _dashSuffix = RegExp(r'\s+[-–—]\s+([^-–—()\[\]【】（）［］]+?)\s*$');
+// " - Live at Wembley": what follows a spaced dash, no bracket in it
+final _dashSuffix = RegExp(r'\s+[-–—]\s+(?=([^()\[\]【】（）［］]+)$)');
 
-// First match wins: "na żywo, akustycznie" is live, "Extended Orchestral Version" extended.
+// First match wins: "na żywo, akustycznie" is live, "Extended Orchestral Version" extended. The
+// words are those of MusicDatabase's `_KIND_WORDS`; "reconstruction" ("(Deepshader's
+// Reconstruction)"), "8D", "100% Pure Remastered" (Night Tempo's remixes), "teaser" and
+// "reaction" (never the song itself) are the phone's own, 2026-12-31.
 const _kindWords = [
-  (VersionKind.live, r'live|na zywo|koncert\w*|concert'),
-  (VersionKind.acoustic, r'acoustic|akustycz\w*|unplugged'),
+  // "(Sessions, Roughs & Outtakes)" (2026-12-26): not the released recording.
+  (
+    VersionKind.other,
+    r'outtakes?|roughs|rough (?:mix|mixes|cut|take|version)|teaser|reaction|reakcja',
+  ),
+  // A radio's too: "BBC Session", "(Hansa Session)". Not MusicDatabase's "eurovision 2021", which
+  // official uploads of the studio song say as well.
+  (
+    VersionKind.live,
+    r'live|na zywo|koncert\w*|concert|session|gyvai|uzivo|nazivo|en vivo|ao vivo|dal vivo|наживо|вживую|живьем|концерт\w*'
+        r'|канцэрт\w*|уживо',
+  ),
+  (
+    VersionKind.acoustic,
+    r'acoustic|akustycz\w*|akusti\w*|acustic\w*|acoustique|акусти\w*|unplugged',
+  ),
   // Before instrumental: "Karaoke Instrumental" is sung along to.
   (VersionKind.karaoke, r'karaoke'),
   (VersionKind.instrumental, r'instrumental|instrumentalna'),
   (VersionKind.demo, r'demo'),
-  (VersionKind.remix, r'remix|rmx|rework|bootleg|mashup|mix|dub|dubwise'),
+  (
+    VersionKind.remix,
+    r'remix|rmx|rework|bootleg|mashup|mix|dub|dubwise|slowed|sped up|nightcore'
+        r'|reconstruction|8d|pure remaster(?:ed)?',
+  ),
   (VersionKind.extended, r'extended|long version|long mix'),
   (VersionKind.edit, r'edit'),
-  // "(Sessions, Roughs & Outtakes)", "[16BIT]" (2026-12-26): not the released recording.
-  (VersionKind.other, r'version|wersja|outtakes?|roughs|(?:8|16) ?bit'),
+  (
+    VersionKind.other,
+    r'version|wersj\w*|versij\w*|verzij\w*|верси\w*|версі\w*|arrangement|aranz\w*|аранж\w*'
+        r'|(?:8|16) ?bit',
+  ),
 ];
 final _kindRes = [
   for (final (kind, words) in _kindWords)
@@ -100,7 +124,7 @@ bool namesRegionalRelease(String marker) =>
 final _sameRecording = RegExp(
   r'^(?:\d{4} )?(?:radio|album|single|original|original club|clean|explicit|explicit album|mono|stereo|lp|ep'
   r'|directors edit)'
-  r'(?: (?:edit|version|mix|cut))?$|remaster',
+  r'(?: (?:edit|version|mix|cut))?$|(?<!pure )remaster',
 );
 // Brackets other readings own: a cover credit, a featured artist
 final _otherCredit = RegExp(
@@ -145,9 +169,9 @@ VersionReading? _reading(String title, int start, int end, String marker) {
 }
 
 /// What [title] says about being a version: its last bracket naming one ("Song (Live)
-/// (Remastered)" is live), else a spaced-dash suffix ("Song - Acoustic Version"); `null` when it
-/// says nothing. A lite version of MusicDatabase's `read_version()`
-/// (`src/utils/common/version_names.py`; ADR 0003).
+/// (Remastered)" is live), else a spaced-dash suffix, the shortest naming one ("Song - Acoustic
+/// Version", "Song - Live in Paris - 1999"); `null` when it says nothing. A lite version of
+/// MusicDatabase's `read_version()` (`src/utils/common/version_names.py`; ADR 0003).
 VersionReading? readVersion(String? title) {
   if (title == null || title.isEmpty) return null;
   for (final bracket in _bracket.allMatches(title).toList().reversed) {
@@ -159,8 +183,15 @@ VersionReading? readVersion(String? title) {
     );
     if (reading != null) return reading;
   }
-  if (_dashSuffix.firstMatch(title) case final dash?) {
-    return _reading(title, dash.start, dash.end, dash.group(1)!);
+  for (final dash in _dashSuffix.allMatches(title).toList().reversed) {
+    final marker = dash.group(1)!;
+    final reading = _reading(title, dash.start, title.length, marker);
+    if (reading != null) return reading;
+    // "… - Radio Version": the release, nothing further left is a marker.
+    if (namesRelease(marker) ||
+        _otherCredit.hasMatch(versionMarkerKey(marker))) {
+      return null;
+    }
   }
   return null;
 }

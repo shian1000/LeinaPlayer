@@ -11,6 +11,8 @@ mixin _SongMatching on ChangeNotifier {
   /// The files of files.db that are a song's, by their length in seconds.
   Map<int, List<_LibraryFile>> get _libraryFiles;
   BadVideos get badVideos;
+  Map<String, int> get _additionalVideos;
+  Duration? videoDuration(String? videoId);
   CatalogSong? byId(int id);
   CatalogSong? current(int id);
   List<Project> get _projects;
@@ -275,7 +277,9 @@ mixin _SongMatching on ChangeNotifier {
         if (song.version?.kind == wanted.kind) song,
     ];
     return [
-      ...versions.where((s) => s.version!.markerKey == marker),
+      // The same marker, whichever kind MusicDatabase's owner filed it under.
+      for (final song in titledSo(wanted.title))
+        if (song.version?.markerKey == marker) song,
       ...titled,
       if (wanted.kind != VersionKind.other)
         ...versions.where((s) => s.version!.markerKey != marker),
@@ -436,40 +440,83 @@ mixin _SongMatching on ChangeNotifier {
   /// way round: then the artist's row of the same title that fits ("TOTORRO - Come to Mexico",
   /// 264 s, was taken for their 46-minute album; 2026-12-25). A recording of 20 minutes
   /// ([fullAlbumMinutes]) or more, or a title saying so ([withoutFullReleaseMarker]), is an album.
-  /// Without such a row: a long recording stays the song (a long file may be a mix kept as one),
-  /// a short one is never the album, and one of unknown length still is — the phone's own, as
-  /// the names say nothing else; MusicDatabase's `songs_for_entry()`
-  /// (`src/utils/database/song_kinds.py`) gives none. A project's whole sets go by the title alone.
-  CatalogSong? _asLongAs(Duration? duration, String title, CatalogSong? song) {
-    if (song == null ||
-        song.version != null ||
-        song.project != null ||
-        withoutFullReleaseMarker(title) != null) {
-      return song;
-    }
+  /// Without such a row: a long recording of a song of unknown length stays the song (a long
+  /// file may be a mix kept as one), a short one is never the album, and one of unknown length
+  /// still is — the phone's own, as the names say nothing else; MusicDatabase's
+  /// `songs_for_entry()` (`src/utils/database/song_kinds.py`) gives none. A project's whole sets
+  /// go by the title alone.
+  ///
+  /// A recording far from every known length of [song] ([_farFrom]) isn't silently that song
+  /// either: another row of the title that fits, else none, so it is asked for or checked
+  /// (batches 15-16 of the owner's playlists, 2026-12-31) — unless [anyLength].
+  CatalogSong? _asLongAs(
+    Duration? duration,
+    String title,
+    CatalogSong? song, {
+    bool anyLength = false,
+  }) {
+    if (song == null || withoutFullReleaseMarker(title) != null) return song;
     final known = duration != null && duration > Duration.zero;
     final whole = known && duration.inMinutes >= fullAlbumMinutes;
-    if (song.isFullAlbum == whole) return song;
-    // Not by an index: this also runs while a screen is drawn.
-    final fitting = _songs
+    bool far(CatalogSong s) =>
+        known && !anyLength && !s.isFullAlbum && _farFrom(s, duration);
+    final songFar = far(song);
+    if (!songFar &&
+        (song.isFullAlbum == whole ||
+            song.version != null ||
+            song.project != null)) {
+      return song;
+    }
+    // Not by an index made here: this also runs while a screen is drawn.
+    final fitting = (_byTitle?[song._normalizedTitle] ?? _songs)
         .where(
           (s) =>
+              s._normalizedTitle == song._normalizedTitle &&
               s.isFullAlbum == whole &&
-              s.version == null &&
-              s.project == null &&
-              s.coverOf == null &&
+              s.version?.kind == song.version?.kind &&
+              s.project == song.project &&
+              (s.coverOf == null || song.coverOf != null) &&
               s.artistIds.any(song.artistIds.contains) &&
-              s._normalizedTitle == song._normalizedTitle,
+              !far(s),
         )
         .firstOrNull;
-    return fitting ?? (known && song.isFullAlbum ? null : song);
+    return fitting ?? (songFar || known && song.isFullAlbum ? null : song);
+  }
+
+  /// Whether [duration] differs from every known length of [song] — its videos', its library
+  /// file's — by a sixth of the longer or more: 380 s for the 291 s "Flota Zjednoczonych Sił",
+  /// 217 s of a radio concert for a 275 s song. A clip's intro or an edit is mostly nearer: of
+  /// 479 right matches of known length 26 were this far (2026-12-31). MusicDatabase asks its
+  /// owner from 0.3 on (`SONG_REQUEST_FAR_LENGTH_RATIO`).
+  bool _farFrom(CatalogSong song, Duration duration) {
+    bool? near(Duration? length) {
+      if (length == null || length <= Duration.zero) return null;
+      final longer = length > duration ? length : duration;
+      return (length - duration).abs() * 6 < longer;
+    }
+
+    var far = false;
+    for (final length in [
+      videoDuration(song.youtubeVideoId),
+      song.serverFile?.duration,
+    ]) {
+      if (near(length) case final isNear?) {
+        if (isNear) return false;
+        far = true;
+      }
+    }
+    return far &&
+        !_additionalVideos.entries.any(
+          (e) => e.value == song.id && (near(videoDuration(e.key)) ?? false),
+        );
   }
 
   /// The song [id] the phone matched to a video earlier (`YouTubeLibrary.songForVideo`) — by its
   /// [title] and [duration] now, as a match remembered before [_asLongAs] may be a whole album
-  /// for one track ("Out Of Time" by Hugo Kant, 346 s, was the 56-minute one; 2026-12-26).
+  /// for one track ("Out Of Time" by Hugo Kant, 346 s, was the 56-minute one; 2026-12-26). A
+  /// clip longer than the song stays: it was matched to it on purpose.
   CatalogSong? matchedEarlier(int? id, String title, Duration? duration) =>
-      id == null ? null : _asLongAs(duration, title, byId(id));
+      id == null ? null : _asLongAs(duration, title, byId(id), anyLength: true);
 
   /// The kept answer for [key] ([_nameMatches]), else worked out now or, with [orLater], in the
   /// background.
@@ -1471,7 +1518,7 @@ mixin _SongMatching on ChangeNotifier {
   static final _versionWords = RegExp(
     r'\b(?:live|remix|mix|edit|acoustic|unplugged|instrumental|cover|karaoke|'
     r'remaster(?:ed)?|demo|version|session|rework|bootleg|mashup|sped|slowed|'
-    r'nightcore|reverb|8d|extended|piano|orchestral|a\s?cappella|na\s+żywo)\b',
+    r'nightcore|reverb|8d|teaser|reaction|extended|piano|orchestral|a\s?cappella|na\s+żywo)\b',
     caseSensitive: false,
   );
 

@@ -216,8 +216,8 @@ void main() {
       expect(
         [for (final t in await playlists.tracks(id)) t.mainDbId],
         [
-          // Found by its video: music.db's link is enough, nothing to write.
-          null,
+          // By its video, whatever its names.
+          1,
           // No artist, no guess.
           null,
           4,

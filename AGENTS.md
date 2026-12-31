@@ -159,7 +159,8 @@ Informacje o utworze's "Inne wersje", and marked there too ("Wersja",
 — never the studio row, nor a title without a marker a version (unless the marker is run on
 without a bracket: "Dancing Shoes KAMP! REMIX" is the "Kamp! remix" version, a year between them
 not counting, or the version's own `other_titles` hold that title; a language's "(English
-Version)" names the plain row music.db stores in that language)
+Version)" names the plain row music.db stores in that language) — and a recording a sixth or more off
+every known length of a song isn't that song by name (`_farFrom`)
 ([`local-library.md`](docs/agent-notes/local-library.md)).
 Changing a song's artist there is a proposal of another artist for that song (`songs.artist_id`
 with a name), never a rename of the shared artist row — that's the separate "Popraw pisownię

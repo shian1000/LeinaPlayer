@@ -364,6 +364,63 @@ void main() {
       expect(again.byId(3)!.serverFile!.duration, isNull);
     });
 
+    test('a video far from every known length of a song is not that song by '
+        'its name', () async {
+      final path = (await sync.localFile('music.db')).path;
+      await writeMusicDb(path);
+      await addVideoDurations(path, {'X2XWBcd5jn0': 245});
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.update('songs', {
+        'youtube_video_id': 'X2XWBcd5jn0',
+      }, where: 'id = 2');
+      await db.close();
+      await catalog.ensureLoaded();
+      int? video(int? seconds) => catalog
+          .findByVideoTitle(
+            'Led Zeppelin - Going to California',
+            'x',
+            duration: seconds == null ? null : Duration(seconds: seconds),
+          )
+          ?.id;
+      expect(video(null), 2);
+      expect(video(245), 2);
+      expect(video(210), 2);
+      expect(video(200), isNull);
+      expect(video(293), 2);
+      expect(video(294), isNull);
+      expect(
+        playlistSongByName(
+          const PlaylistTrack(
+            position: 0,
+            title: 'Going to California',
+            artist: 'Led Zeppelin',
+            duration: Duration(seconds: 380),
+          ),
+          catalog,
+          orLater: false,
+        ),
+        isNull,
+      );
+      // Matched on purpose: any length.
+      expect(
+        catalog
+            .matchedEarlier(
+              2,
+              'Going to California',
+              const Duration(minutes: 7),
+            )
+            ?.id,
+        2,
+      );
+      expect(
+        catalog.findByVideoTitle(
+          'Led Zeppelin - Going to California (Teaser)',
+          'x',
+        ),
+        isNull,
+      );
+    });
+
     test('a cover knows its covered artist, stays titled without the credit '
         'and is recognised by a video title with it', () async {
       final path = (await sync.localFile('music.db')).path;

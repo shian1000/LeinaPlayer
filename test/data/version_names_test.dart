@@ -76,6 +76,34 @@ void main() {
     },
   );
 
+  test('radio sessions, other languages, uploads that are never the song', () {
+    for (final (title, kind) in [
+      ('Miracle (Hansa Session)', VersionKind.live),
+      ('Song (BBC 6Music Session - June 2009)', VersionKind.live),
+      ('Зірочка (наживо на полі)', VersionKind.live),
+      ('Song (akustinė versija)', VersionKind.acoustic),
+      ("Get Back (Deepshader's Reconstruction)", VersionKind.remix),
+      ('Gideon (8D audio & rain sounds)', VersionKind.remix),
+      ('Song (slowed + reverb)', VersionKind.remix),
+      ('Plastic Love (Night Tempo 100% Pure Remastered)', VersionKind.remix),
+      ('Zaklęcie (Teaser)', VersionKind.other),
+      ('Ari Ari (REACTION)', VersionKind.other),
+      ('Besaid (Harp Arrangement)', VersionKind.other),
+    ]) {
+      expect(readVersion(title)?.kind, kind, reason: title);
+    }
+    expect(readVersion('Song - Live in Paris - 1999'), (
+      title: 'Song',
+      kind: VersionKind.live,
+      label: 'Live in Paris - 1999',
+    ));
+    expect(readVersion('Song - Live - Radio Edit'), isNull);
+    expect(
+      readCoverCredit('Raudoni vakarai ( Justino coveris)')?.title,
+      'Raudoni vakarai',
+    );
+  });
+
   test('kinds by value and their labels', () {
     expect(VersionKind.of('live'), VersionKind.live);
     expect(VersionKind.of('something new'), VersionKind.other);

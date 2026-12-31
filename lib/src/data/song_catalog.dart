@@ -854,6 +854,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   /// How long YouTube video [videoId] is, as MusicDatabase asked YouTube
   /// (`youtube_video_durations`, hand-off `video-durations-for-musicdatabaseapp.md`); `null`:
   /// unknown — a live stream, a gone video, one not asked about yet, or an older music.db.
+  @override
   Duration? videoDuration(String? videoId) =>
       videoId == null ? null : _videoDurations[videoId];
 
@@ -877,6 +878,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   /// [_soundtrackWorks], for a song's radio (the same film, game or anime).
   SoundtrackWorks get soundtrackWorks => _soundtrackWorks;
 
+  @override
   Map<String, int> _additionalVideos = const {};
 
   /// Other uploads of the same recording MusicDatabase knows (`additional_youtube_videos`,

@@ -218,7 +218,7 @@ void main() {
     );
   });
 
-  test('a song is asked for once, by name or by its video', () async {
+  test('a video is asked for once, another video of the song too', () async {
     final outbox = newOutbox();
 
     expect(
@@ -231,7 +231,19 @@ void main() {
       await outbox.requestSong(
         SongRequest.of(video('UNSEEN', 'elise trouw', 'v2'))!,
       ),
+      isTrue,
+    );
+    expect(
+      await outbox.requestSong(
+        const SongRequest(
+          title: 'Unseen',
+          artist: 'Elise Trouw',
+          source: SongRequestSource.spotify,
+          spotifyTrackId: 's1',
+        ),
+      ),
       isFalse,
+      reason: 'without a video: by the names',
     );
     expect(
       await outbox.requestSong(
@@ -252,7 +264,10 @@ void main() {
     final db = await databaseFactoryFfi.openDatabase(file.path);
     try {
       final rows = await db.query('song_requests', orderBy: 'rowid');
-      expect([for (final r in rows) r['title']], ['Unseen', 'Chromatic']);
+      expect(
+        [for (final r in rows) r['title']],
+        ['Unseen', 'UNSEEN', 'Chromatic'],
+      );
       expect(rows.first['duration_s'], isNull);
       expect(rows.first['source'], 'youtube');
       expect(rows.first['requested_at'], startsWith('2026-10-18T09:30:00'));
@@ -261,7 +276,7 @@ void main() {
     }
     expect(
       [for (final r in await outbox.waitingSongRequests()) r.title],
-      ['Unseen', 'Chromatic'],
+      ['Unseen', 'UNSEEN', 'Chromatic'],
     );
   });
 
@@ -281,11 +296,15 @@ void main() {
     final batch = [
       for (var i = 0; i < 20; i++)
         SongRequest.of(video('Song $i', 'Elise Trouw', 'b$i'))!,
-      // Asked before, by name and by video.
-      SongRequest.of(video('UNSEEN', 'elise trouw', 'v9'))!,
+      // Asked before, by video and by name (no video of its own).
+      const SongRequest(
+        title: 'UNSEEN',
+        artist: 'elise trouw',
+        source: SongRequestSource.spotify,
+      ),
       SongRequest.of(video('Other name', 'Someone', 'v1'))!,
       // Twice in the batch.
-      SongRequest.of(video('Song 3', 'Elise Trouw', 'x3'))!,
+      SongRequest.of(video('Song 3', 'Elise Trouw', 'b3'))!,
     ];
     counting.opened.clear();
     final added = await outbox.requestSongs(batch);

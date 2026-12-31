@@ -31,9 +31,10 @@ CREATE TABLE song_requests (
 
 - Written when a song not in music.db starts playing (`TrackPlayer.play` →
   `Outbox.requestSong`), only once music.db is loaded, and never for a song the owner rejected.
-- Once per song: a song already in any request (waiting, sent or refused) with the same artist and
-  title (`normalizeForSearch`) or the same YouTube video isn't asked for again. A video whose title
-  names no song ("Official Soundtrack") counts only by the video, so such requests may share names.
+- Once per video: a YouTube video already in any request (waiting, sent or refused) isn't asked for
+  again; another video of the same artist and title is (since 2026-12-31), so MusicDatabase learns
+  every video of the song — requests may share names. A song without a video (Spotify, a phone file)
+  is asked for once per artist and title (`normalizeForSearch`).
 - "Czeka na wysłanie" lists the waiting ones.
 
 ## The answer: `rejected_song_requests` in music.db

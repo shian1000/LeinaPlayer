@@ -573,10 +573,28 @@ on 688 past requests this step finds 204 right, 5 wrong (198 and 4 before) — t
 the wrong song or a version stored as the plain one. Asked with every length from 1 to 12 min,
 the title-as-artist rule still gave only one wrong song, so it isn't only the length that holds it.
 
+**Faults of the owner's playlists, batches 13-16 (2026-12-31;** all 4715 videos of batches 8-16 read
+before and after: 71 readings changed, 82 matches). *Length:* a recording a sixth or more
+off every known length of the song (its videos', its library file's — `_farFrom` in `_asLongAs`)
+isn't that song by name, but another row of the title that fits, else none; found by its video id,
+or matched by the phone earlier, it stays. Of 479 right matches of known length 26 were that far,
+mostly official clips with an intro: they are asked for, and MusicDatabase settles them. *Versions:*
+`version_names.dart` has MusicDatabase's words (sessions, "slowed", "наживо", arrangements…) and the
+phone's own "reconstruction", "8D", "pure remastered", "teaser", "reaction"; a junk bracket holding one
+keeps it ("(Hansa Session / Audio)" → "(Hansa Session)"), also after a swapped artist ("Dreams -
+Fleetwood Mac (Live)"). A concert's place and full date at the end become "(Live in Żywiec 2025)"
+(`_concertTail`), the way the owner labels such versions. *Names:* "07 - Artist - Title"
+(`_dashedTrackNumber`), "X presents: ", "Metropolis - Part I" on a known artist's channel
+(`_dashedPart`), "【Ado】title" on Ado's channel, "Title -Artist", "Title - Artist ft. X". Left, as each
+needs guessing: "Organek - ØNA, Renata Przemyk - "Jestem kobietą"" (who hosts, who sings), an album
+between artist and title, a "- Topic" upload listed under a channel with another name
+("BANGTANTV"), a title starting with a one-word artist music.db knows ("Hey Pretty" by an
+unknown Poe), a description after an artist ("… koncert "Maanam i goście"").
+
 When shown, `playlistHit()` also re-checks the video against music.db, so a song MusicDatabase
 links later shows as recognised without re-importing; failing that, exact title + artist
 (`playlistSongByName`; never for a track without an artist). `PlaylistLibrary.load` also writes
-a song found by name into `main_db_id` and marks the playlist dirty (not `updated_at`, which
+a song found by its video or by name into `main_db_id` and marks the playlist dirty (not `updated_at`, which
 would reorder Biblioteka) so MusicDatabase's copy gets it (owner's choice, 2026-10-31) — once
 per run per track, so a server dropping the id can't loop syncs. `PlaylistScreen` calls
 `SongCatalog.ensureLoaded()` itself: music.db is otherwise only read when search opens, and
@@ -785,7 +803,8 @@ Tracks not recognised as MusicDatabase songs are listed by the playlist ⋮ › 
 których nie ma w bazie danych" (`missing_tracks_screen.dart`). Its "Poproś MusicDatabase o
 dodanie" asks for all of them at once through the outbox's song requests — the same
 `SongRequest.of` / `Outbox.requestSong` decision as playing a song music.db doesn't have, so a
-song already asked for or rejected isn't asked again — and sends the outbox right away. It goes
+video already asked for or a song rejected isn't asked again (another video of a song asked for is:
+MusicDatabase puts them in one case) — and sends the outbox right away. It goes
 as one `Outbox.requestSongs` batch: the request files are read once for the whole list and the
 new requests written into one file (one `requestSong` per track read every request file each
 time — 99 tracks took ~2.5 minutes on 2026-12-01). Rejected

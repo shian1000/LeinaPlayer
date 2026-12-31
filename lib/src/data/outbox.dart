@@ -200,9 +200,9 @@ class Outbox extends ChangeNotifier {
       );
 
   /// The phone plays [song], which music.db doesn't have: MusicDatabase's owner is asked to add
-  /// it. Asked once: a song already in any request (waiting, sent or refused) by the same
-  /// artist and title, or the same YouTube video, isn't added again. Returns whether it was
-  /// added now.
+  /// it. Asked once: a video already in any request (waiting, sent or refused) isn't added
+  /// again, nor a song without a video by the same artist and title ([_isAsked]). Returns whether
+  /// it was added now.
   Future<bool> requestSong(SongRequest song) async =>
       (await requestSongs([song])).single;
 
@@ -441,8 +441,11 @@ class Outbox extends ChangeNotifier {
     if (song.youtubeVideoId case final video?) (video: video),
   ];
 
+  /// Another video of a song asked for already is asked for too: MusicDatabase puts requests of
+  /// the same names in one case, and learns that video this way ("ILLUSION - NÓŻ" beside "Illusion
+  /// - Nóż", 2026-12-31).
   static bool _isAsked(SongRequest song, Set<Object> asked) =>
-      _songKeys(song).any(asked.contains);
+      asked.contains(_songKeys(song).lastOrNull);
 
   static SongRequest _songRequestOf(Map<String, Object?> row) => SongRequest(
     title: row['title']! as String,
@@ -460,9 +463,9 @@ class Outbox extends ChangeNotifier {
         : Duration(seconds: row['duration_s']! as int),
   );
 
-  /// Whether every one of [songs] was asked for already, by name or by its video, in a request
-  /// waiting, sent or refused — as [requestSong] decides; `true` for none. "Poproś MusicDatabase
-  /// o dodanie" is shown only while it isn't.
+  /// Whether every one of [songs] was asked for already, in a request waiting, sent or refused —
+  /// as [requestSong] decides; `true` for none. "Poproś MusicDatabase o dodanie" is shown only
+  /// while it isn't.
   Future<bool> allSongsRequested(Iterable<SongRequest> songs) =>
       _inTurn(() async {
         final asked = await _reported(_songRequests);
