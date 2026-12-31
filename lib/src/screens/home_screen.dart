@@ -32,6 +32,7 @@ import '../widgets/share_sheet.dart';
 import '../widgets/collection_cover.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/genre_cover.dart';
 import '../widgets/menu_sheet.dart';
 import '../widgets/mood_sheet.dart';
 import '../widgets/scrolling_text.dart';
@@ -514,11 +515,16 @@ class _HomeSection {
           (_) => [
             for (final genre in genres.take(_rowLimit))
               _Card(
-                cover: CoverArt(
-                  seed: '#$genre',
+                cover: GenreCover(
+                  genre: genre,
                   size: _cardWidth,
-                  icon: Icons.tag,
+                  fallback: CoverArt(
+                    seed: '#$genre',
+                    size: _cardWidth,
+                    icon: Icons.tag,
+                  ),
                 ),
+                snapshotOf: 'genre:$genre',
                 title: genre,
                 subtitle: l10n.homeScreenGenre,
                 onTap: () => openGenreSongs(context, genre),

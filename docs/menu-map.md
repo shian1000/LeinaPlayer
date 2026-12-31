@@ -951,8 +951,8 @@ value its own way ("Skopiowano do schowka.").
   songs**), Albumy, do których wracasz (**→ the album's songs**), Nowe w bazie (music.db's 12
   highest ids — MusicDatabase numbers songs as they're added —, skipping artists kept off the
   showcase), Twoje gatunki (the genres of
-  what was heard, most played first; before any plays the day's genres from Wyszukaj **→ the
-  genre's songs**), Zapomniane (songs heard at least twice but not for 60 days — a line under the
+  what was heard, most played first; before any plays the day's genres from Wyszukaj; each with the
+  genre's collage, as in Wyszukaj **→ the genre's songs**), Zapomniane (songs heard at least twice but not for 60 days — a line under the
   title says so). The old sample
   rows' `sample:…` ids left in a saved layout are passed over.
 - "⋯" on every row (**implemented**): Przypnij na górze / Odepnij, Przenieś wyżej, Przenieś

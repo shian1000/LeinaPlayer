@@ -359,6 +359,7 @@ void main() {
       expect(server.listens.values.single['title'], 'B');
 
       countSkips = true;
+      clock = clock.add(const Duration(minutes: 5));
       await log.start(title: 'C', source: ListenSource.phone);
       await log.listened(const Duration(seconds: 5));
       await log.sync([server.address]);

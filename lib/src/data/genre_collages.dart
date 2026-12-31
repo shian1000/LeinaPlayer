@@ -8,7 +8,7 @@ import 'listening_log.dart';
 import 'listening_stats.dart';
 import 'song_catalog.dart';
 
-/// Which songs' covers make each genre's picture in Wyszukaj. Picked by the listening stats
+/// Which songs' covers make each genre's picture in Wyszukaj and on Home. Picked by the listening stats
 /// ([pickGenreSongs]), kept for [keptFor] so the tiles don't change with every song played;
 /// phone only.
 class GenreCollages extends ChangeNotifier {

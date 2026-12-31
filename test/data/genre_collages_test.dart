@@ -9,6 +9,7 @@ import 'package:music_database_app/src/data/local_library.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/data/source_settings.dart';
 import 'package:music_database_app/src/data/youtube_library.dart';
+import 'package:music_database_app/src/screens/home_screen.dart';
 import 'package:music_database_app/src/screens/search_screen.dart';
 import 'package:music_database_app/src/theme.dart';
 import 'package:music_database_app/src/widgets/collection_cover.dart';
@@ -192,7 +193,13 @@ void main() {
       expect(collages.songsOf('rock').first.id, 4);
     });
 
-    testWidgets('Wyszukaj shows them once its tab is', (tester) async {
+    /// [screen]'s [tiles] of the only genre, [label], in a tab hidden first and then shown.
+    Future<void> shownWithItsTab(
+      WidgetTester tester,
+      Widget screen, {
+      required String label,
+      required int tiles,
+    }) async {
       late LocalLibrary library;
       late YouTubeLibrary youTube;
       late GenreCollages collages;
@@ -228,7 +235,7 @@ void main() {
                     theme: buildAppTheme(dummifyTheme),
                     home: TickerMode(
                       enabled: tab,
-                      child: const Scaffold(body: SearchScreen()),
+                      child: Scaffold(body: screen),
                     ),
                   ),
                 ),
@@ -239,17 +246,16 @@ void main() {
       );
       await show(tab: false);
       await tester.pump();
-      expect(find.text('#rock'), findsOneWidget);
+      expect(find.text(label), findsOneWidget);
       expect(find.byType(CollectionCover), findsNothing);
       expect(collages.songsOf('rock'), isEmpty);
 
       await show(tab: true);
       await pumpUntil(
         tester,
-        () => find.byType(CollectionCover).evaluate().length == 2,
+        () => find.byType(CollectionCover).evaluate().length == tiles,
       );
-      // "Odkryj coś nowego" and Gatunki.
-      expect(find.byType(CollectionCover), findsNWidgets(2));
+      expect(find.byType(CollectionCover), findsNWidgets(tiles));
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox());
@@ -259,6 +265,23 @@ void main() {
         library.dispose();
         await close();
       });
-    });
+    }
+
+    // "Odkryj coś nowego" and Gatunki.
+    testWidgets(
+      'Wyszukaj shows them once its tab is',
+      (tester) => shownWithItsTab(
+        tester,
+        const SearchScreen(),
+        label: '#rock',
+        tiles: 2,
+      ),
+    );
+
+    testWidgets(
+      'Home\'s "Twoje gatunki" shows them too',
+      (tester) =>
+          shownWithItsTab(tester, const HomeScreen(), label: 'rock', tiles: 1),
+    );
   });
 }

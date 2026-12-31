@@ -99,7 +99,7 @@ Once it has them, the "Prywatny serwer" source should read them too, keyed on `a
   shows "Twoje playlisty". Cleared with the cover cache; its key is in
   `UserBackup.keptKeys`.
 
-## Genre collages (Wyszukaj)
+## Genre collages (Wyszukaj, Home's "Twoje gatunki")
 
 - `GenreCollages` (`data/genre_collages.dart`) picks the songs, `GenreCover` (`widgets/genre_cover.dart`)
   draws them as a `CollectionCover`. The rules were agreed with the user: the genre is the song's main
@@ -111,7 +111,7 @@ Once it has them, the "Prywatny serwer" source should read them too, keyed on `a
   are under 50 plays (a new phone, before the account's plays are synced). A genre new in music.db
   gets its songs at once, the others stay. Eight songs are kept, four shown: the rest stand in for
   one hidden or deleted since.
-- Nothing is picked or looked up before Wyszukaj is first shown (`TickerMode`): the app builds
+- Nothing is picked or looked up before a genre's tile is first shown, its tab too (`TickerMode`): the app builds
   every tab at start, and the covers would have been fetched on each cold start.
 
 ## Playlist and mood covers
