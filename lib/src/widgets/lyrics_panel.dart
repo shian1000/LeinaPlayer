@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -11,6 +10,7 @@ import '../data/latin_names.dart';
 import '../data/lyrics.dart';
 import '../data/lyrics_offsets.dart';
 import '../data/lyrics_transliteration.dart';
+import '../data/recording_tracklists.dart';
 import '../data/recordings.dart';
 import '../l10n.dart';
 import '../playback/playback_queue.dart';
@@ -22,27 +22,33 @@ import 'keep_screen_on.dart';
 import 'scrolling_text.dart';
 import 'song_names.dart';
 import 'themed_icon.dart';
+import 'tracklist_card.dart';
 
 /// The Latin text (true) or the original for [hit], as the button last switched it.
 typedef _LatinChoice = ({SearchHit hit, bool latin});
 
 /// The song's lyrics from MusicDatabase's server or else LRCLIB ([LyricsFinder]): time-synced
 /// lines follow the song (the current one highlighted, kept in view), shifted as the user set
-/// for the recording ([LyricsOffsets]), else the plain text. A card under the full player, or
+/// for the recording ([LyricsOffsets]), else the plain text. Of a recording whose songs are
+/// listed ([RecordingTracklists]) they are the song's being heard, from where it starts. A card under the full player, or
 /// the whole screen, where a pinch sizes the text.
 class LyricsPanel extends StatefulWidget {
   /// The card; [fullScreenControls] go under the lyrics once opened on the whole screen.
-  const LyricsPanel({super.key, this.fullScreenControls})
+  const LyricsPanel({super.key, this.fullScreenControls, this.finder})
     : fullScreen = false,
       _latinChoice = null;
 
   const LyricsPanel._fullScreen(
     ValueNotifier<_LatinChoice?> this._latinChoice, {
     this.fullScreenControls,
+    this.finder,
   }) : fullScreen = true;
 
   final bool fullScreen;
   final Widget? fullScreenControls;
+
+  /// [LyricsFinder.instance] unless given.
+  final LyricsFinder? finder;
 
   /// The card's choice, shared with the full screen opened from it.
   final ValueNotifier<_LatinChoice?>? _latinChoice;
@@ -59,8 +65,17 @@ class _LyricsPanelState extends State<LyricsPanel> {
   /// Kept across opens so the text never shows at another size for a frame.
   static double? _rememberedScale;
 
+  /// The song whose lyrics are shown: the one playing, or the one heard inside it.
   SearchHit? _hit;
+
+  /// `null`: nothing to look up (between the listed songs, a muted one).
   Future<Lyrics?>? _lyrics;
+  PlayerController? _player;
+  StreamSubscription<Duration>? _positions;
+
+  /// The listed songs of the recording playing, and which one is heard.
+  RecordingTracklist? _list;
+  int? _heard;
   Future<List<Uri>> Function()? _servers;
   final _lineKeys = <int, GlobalKey>{};
   final _scroll = ScrollController();
@@ -80,6 +95,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
 
   @override
   void dispose() {
+    _positions?.cancel();
     _latinChoice.removeListener(_changed);
     if (widget._latinChoice == null) _latinChoice.dispose();
     _scroll.dispose();
@@ -104,13 +120,54 @@ class _LyricsPanelState extends State<LyricsPanel> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _servers = DatabaseSyncScope.maybeOf(context)?.serverAddresses;
-    final hit = PlaybackQueueScope.of(context).current;
-    if (hit != null && !identical(hit, _hit)) {
-      _hit = hit;
-      _lyrics = LyricsFinder.instance.find(hit, servers: _servers);
-      _lineKeys.clear();
-      _shownLine = -1;
+    final player = PlayerScope.of(context);
+    if (player != _player) {
+      _player = player;
+      _positions?.cancel();
+      _positions = player.positionChanges.listen((at) {
+        if (_list?.indexAt(at) != _heard) setState(_findLyrics);
+      });
     }
+    _findLyrics();
+  }
+
+  LyricsFinder get _finder => widget.finder ?? LyricsFinder.instance;
+
+  TracklistEntry? get _entry => _heard == null ? null : _list?.entries[_heard!];
+
+  /// Where the song heard starts in the recording playing, and where the next one does.
+  Duration get _songStart => _entry?.start ?? Duration.zero;
+  Duration? get _songEnd => _heard == null
+      ? null
+      : _list?.entries.elementAtOrNull(_heard! + 1)?.start;
+
+  void _findLyrics() {
+    final playing = PlaybackQueueScope.of(context).current;
+    final recording = _player?.current?.recording;
+    final list = _list = recording == null
+        ? null
+        : RecordingTracklistsScope.maybeOf(context)?.tracklistOf(recording);
+    final heard = _heard = list?.indexAt(_player!.currentPosition);
+    final entry = _entry;
+    final SearchHit? hit;
+    if (list == null || list.isEmpty) {
+      hit = playing;
+      if (hit == null) return;
+    } else {
+      hit = entry == null || entry.muted
+          ? null
+          : tracklistHits(context, recording!, list)[heard!];
+    }
+    if (_lyrics != null && identical(hit, _hit)) return;
+    _hit = hit;
+    _lyrics = hit == null
+        ? null
+        // A name alone would find some other song's words.
+        : entry != null && entry.artist == null && !hit.inMainDatabase
+        ? Future.value()
+        : _finder.find(hit, servers: _servers);
+    _lineKeys.clear();
+    _shownLine = -1;
   }
 
   void _keepInView(int line) {
@@ -138,6 +195,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
           pageBuilder: (_, _, _) => _LyricsScreen(
             latinChoice: _latinChoice,
             controls: widget.fullScreenControls,
+            finder: widget.finder,
           ),
           transitionsBuilder: (_, animation, _, child) =>
               FadeTransition(opacity: animation, child: child),
@@ -285,7 +343,23 @@ class _LyricsPanelState extends State<LyricsPanel> {
     final found = _found(snapshot);
     final recording = _recording(found);
     final offsets = LyricsOffsetsScope.maybeOf(context);
-    final title = widget.fullScreen ? PlayerScope.of(context).current : null;
+    final playing = widget.fullScreen ? PlayerScope.of(context).current : null;
+    final inside = _entry == null ? null : _hit;
+    final title = playing == null
+        ? null
+        : inside == null
+        ? (
+            raw: '${playing.artist} - ${playing.title}',
+            title: playing.shownTitle(context),
+            rawArtist: playing.artist,
+            artist: playing.shownArtist(context),
+          )
+        : (
+            raw: '${inside.artistLabel} - ${inside.title}',
+            title: inside.shownTitle(context),
+            rawArtist: inside.artistLabel,
+            artist: inside.shownArtist(context),
+          );
     return SizedBox(
       height: widget.fullScreen ? 56 : 40,
       child: Row(
@@ -303,9 +377,9 @@ class _LyricsPanelState extends State<LyricsPanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       CopyableName(
-                        text: '${title.artist} - ${title.title}',
+                        text: title.raw,
                         child: ScrollingText(
-                          title.shownTitle(context),
+                          title.title,
                           style: const TextStyle(
                             fontSize: AppFontSize.listTitle,
                             fontWeight: FontWeight.bold,
@@ -313,9 +387,9 @@ class _LyricsPanelState extends State<LyricsPanel> {
                         ),
                       ),
                       CopyableName(
-                        text: title.artist,
+                        text: title.rawArtist,
                         child: ScrollingText(
-                          title.shownArtist(context),
+                          title.artist,
                           style: TextStyle(
                             fontSize: AppFontSize.listSubtitle,
                             color: palette.textSecondary,
@@ -335,9 +409,20 @@ class _LyricsPanelState extends State<LyricsPanel> {
           if (found != null && recording != null && offsets != null)
             _OffsetControls(
               offset: offsets.offsetOf(recording, found),
-              onShift: (by) => offsets.shift(_hit!, recording, found, by),
-              onReset: () =>
-                  offsets.set(_hit!, recording, found, Duration.zero),
+              onShift: (by) => offsets.shift(
+                _hit!,
+                recording,
+                found,
+                by,
+                inside: _entry != null,
+              ),
+              onReset: () => offsets.set(
+                _hit!,
+                recording,
+                found,
+                Duration.zero,
+                inside: _entry != null,
+              ),
             ),
           if (_offersLatin && hasNonLatinLetters(found?.text))
             _latinButton(found!),
@@ -404,6 +489,13 @@ class _LyricsPanelState extends State<LyricsPanel> {
         ],
       ),
     );
+    if (_lyrics == null) {
+      return note(
+        _entry?.muted ?? false
+            ? l10n.nowPlayingLyricsMuted
+            : l10n.nowPlayingLyricsNoSongNow,
+      );
+    }
     if (snapshot.connectionState != ConnectionState.done) {
       return note(l10n.nowPlayingLyricsSearching);
     }
@@ -414,7 +506,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
           icon: const ThemedIcon(Icons.refresh),
           label: Text(l10n.commonRetry),
           onPressed: () => setState(() {
-            _lyrics = LyricsFinder.instance.find(_hit!, servers: _servers);
+            _lyrics = _finder.find(_hit!, servers: _servers);
           }),
         ),
       );
@@ -444,10 +536,13 @@ class _LyricsPanelState extends State<LyricsPanel> {
       );
     }
     final recording = _recording(found);
-    final offset = recording == null
+    final songStart = _songStart;
+    final songEnd = _songEnd;
+    final shift = recording == null
         ? Duration.zero
         : LyricsOffsetsScope.maybeOf(context)?.offsetOf(recording, found) ??
               Duration.zero;
+    final offset = songStart + shift;
     return LayoutBuilder(
       builder: (context, constraints) => StreamBuilder<Duration>(
         stream: player.position,
@@ -470,12 +565,15 @@ class _LyricsPanelState extends State<LyricsPanel> {
                 for (final (i, line) in lyrics.synced.indexed)
                   GestureDetector(
                     key: _lineKeys.putIfAbsent(i, GlobalKey.new),
-                    // Tapping a line jumps the song there.
-                    onTap: () => player.seek(
-                      Duration(
-                        milliseconds: max(0, (line.at + offset).inMilliseconds),
-                      ),
-                    ),
+                    // Tapping a line jumps the song there, but never into the next one of a
+                    // recording that cuts this one short.
+                    onTap: songEnd != null && line.at + offset >= songEnd
+                        ? null
+                        : () => player.seek(
+                            line.at + offset < songStart
+                                ? songStart
+                                : line.at + offset,
+                          ),
                     child: Padding(
                       padding: EdgeInsets.symmetric(
                         vertical: widget.fullScreen ? 6 * _scale : 4,
@@ -566,10 +664,11 @@ class _OffsetControls extends StatelessWidget {
 
 /// The lyrics on the whole screen, over the full player.
 class _LyricsScreen extends StatelessWidget {
-  const _LyricsScreen({required this.latinChoice, this.controls});
+  const _LyricsScreen({required this.latinChoice, this.controls, this.finder});
 
   final ValueNotifier<_LatinChoice?> latinChoice;
   final Widget? controls;
+  final LyricsFinder? finder;
 
   @override
   Widget build(BuildContext context) {
@@ -589,6 +688,7 @@ class _LyricsScreen extends StatelessWidget {
             child: LyricsPanel._fullScreen(
               latinChoice,
               fullScreenControls: controls,
+              finder: finder,
             ),
           ),
         ),

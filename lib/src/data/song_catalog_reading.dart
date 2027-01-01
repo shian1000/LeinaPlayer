@@ -35,6 +35,12 @@ abstract final class _CatalogReader {
       final additionalVideos = _readAdditionalVideos(db, tables);
       final videoDurations = _readVideoDurations(db, tables);
       final videoTrims = _readVideoTrims(db, tables);
+      final videoTracklists = _readTracklists(
+        db,
+        'youtube_video_tracks',
+        'video_id',
+        RecordingSource.youtube,
+      );
       final projects = _readProjects(db);
       final works = SoundtrackWorks.read(db, tables);
       final rejected = RejectedSongRequests.read(db);
@@ -58,6 +64,7 @@ abstract final class _CatalogReader {
         additionalVideos: additionalVideos,
         videoDurations: videoDurations,
         trims: {...videoTrims, ...serverFiles.trims},
+        tracklists: {...videoTracklists, ...serverFiles.tracklists},
         projects: projects,
         works: works,
         rejected: rejected,
@@ -82,6 +89,7 @@ abstract final class _CatalogReader {
     Map<int, ServerFile> files,
     Map<int, List<_LibraryFile>> byLength,
     Map<RecordingKey, RecordingTrim> trims,
+    Map<RecordingKey, RecordingTracklist> tracklists,
     String? error,
   })
   _readServerFiles(String path) {
@@ -90,6 +98,7 @@ abstract final class _CatalogReader {
         files: const {},
         byLength: const {},
         trims: const {},
+        tracklists: const {},
         error: null,
       );
     }
@@ -131,6 +140,12 @@ abstract final class _CatalogReader {
           files: found,
           byLength: byLength,
           trims: _readFileTrims(db),
+          tracklists: _readTracklists(
+            db,
+            'file_tracks',
+            'file_id',
+            RecordingSource.server,
+          ),
           error: null,
         );
       } finally {
@@ -141,6 +156,7 @@ abstract final class _CatalogReader {
         files: const {},
         byLength: const {},
         trims: const {},
+        tracklists: const {},
         error: '$e',
       );
     }
@@ -620,6 +636,32 @@ abstract final class _CatalogReader {
         'SELECT file_id, start_ms, end_ms FROM file_trims',
       ))
         (RecordingSource.server, '${row['file_id']}'): ?_trimOf(row),
+    };
+  }
+
+  /// The songs inside recordings: music.db's `youtube_video_tracks`, files.db's `file_tracks`
+  /// (hand-off `musicdatabase-recording-tracklists.md`); empty before them.
+  static Map<RecordingKey, RecordingTracklist> _readTracklists(
+    Database db,
+    String table,
+    String idColumn,
+    RecordingSource source,
+  ) {
+    if (!_hasColumn(db, table, idColumn)) return const {};
+    final entries = <RecordingKey, List<TracklistEntry>>{};
+    for (final row in db.select(
+      'SELECT $idColumn AS recording_id, start_ms, song_id, title, artist, muted '
+      'FROM $table',
+    )) {
+      final entry = TracklistEntry.fromJson({
+        ...row,
+        'muted': row['muted'] == 1,
+      });
+      if (entry == null) continue;
+      (entries[(source, '${row['recording_id']}')] ??= []).add(entry);
+    }
+    return {
+      for (final e in entries.entries) e.key: RecordingTracklist(e.value),
     };
   }
 

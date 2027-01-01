@@ -40,6 +40,7 @@ import '../widgets/song_info.dart';
 import 'queue_screen.dart';
 import '../widgets/song_names.dart';
 import '../widgets/themed_icon.dart';
+import '../widgets/tracklist_card.dart';
 import '../widgets/trim_sheet.dart';
 import '../widgets/trimmed_track.dart';
 import '../data/recording_trims.dart';
@@ -1105,7 +1106,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   context,
                                   hit,
                                   idPrefix: '$_id › Menu (⋮)',
-                                  quickExtra: [?trimEntry(context, hit)],
+                                  quickExtra: [
+                                    ?trimEntry(context, hit),
+                                    ?tracklistEntry(
+                                      context,
+                                      hit,
+                                      controls: const _PlaybackControls(),
+                                    ),
+                                  ],
                                   extra: [?filterSimilarEntry(context, hit)],
                                 );
                               },
@@ -1121,10 +1129,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                     if (SourceSettingsScope.maybeOf(context)?.lyrics ??
                         true) ...[
                       const LyricsPanel(
-                        fullScreenControls: _LyricsScreenControls(),
+                        fullScreenControls: _PlaybackControls(),
                       ),
                       const SizedBox(height: 16),
                     ],
+                    TracklistCard(
+                      hit: queue.current!,
+                      recording: track.recording,
+                    ),
                     SongInfoCard(hit: queue.current!, track: track),
                   ],
                   const SizedBox(height: 24),
@@ -1138,9 +1150,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   }
 }
 
-/// Under the lyrics on the whole screen: the seek bar and previous / play / next.
-class _LyricsScreenControls extends StatelessWidget {
-  const _LyricsScreenControls();
+/// Under a screen over the full player (the lyrics, "Utwory w nagraniu"): the seek bar and previous / play / next.
+class _PlaybackControls extends StatelessWidget {
+  const _PlaybackControls();
 
   @override
   Widget build(BuildContext context) {

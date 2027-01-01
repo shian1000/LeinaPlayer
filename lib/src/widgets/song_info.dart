@@ -24,6 +24,7 @@ import '../theme.dart';
 import 'common.dart';
 import 'song_tile.dart';
 import 'themed_icon.dart';
+import 'tracklist_card.dart';
 import '../screens/artist_screen.dart';
 import '../data/formats.dart';
 
@@ -42,7 +43,10 @@ Future<void> showSongInfoSheet(BuildContext context, SearchHit hit) =>
           builder: (sheetContext, controller) => ListView(
             controller: controller,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            children: [SongInfoCard(hit: hit)],
+            children: [
+              TracklistCard(hit: hit),
+              SongInfoCard(hit: hit),
+            ],
           ),
         ),
       ),

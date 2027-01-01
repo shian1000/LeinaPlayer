@@ -197,15 +197,27 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     and ✕; "Wyczyść oba", "Anuluj", "Zapisz"; the whole recording plays while it's open, and
     it closes when the song changes. Per recording, sent to MusicDatabase when it knows the
     recording and the account has the `edit_recording_trims` permission — else kept on the
-    phone, as the sheet says — `recording_trims.dart`, ADR 0019; and **Odfiltruj podobne
+    phone, as the sheet says — `recording_trims.dart`, ADR 0019; **Utwory w nagraniu** ("Utwory w nagraniu: 37" once
+    listed) **→ screen** (`tracklist_screen.dart`, over the player, so Back returns to it, with the seek bar and previous / play / next at the bottom): which songs a
+    compilation holds and where each starts — "Wklej listę" (lines with a time, as under YouTube
+    videos), "Dodaj tutaj" (at the playing position), a tap on a song corrects or deletes it, the
+    bin deletes the list; kept and sent like the trim — `recording_tracklists.dart`, ADR 0021;
+    and **Odfiltruj podobne
     utwory**, also in the mini player's song menu, **→ sheet** of that name below).
   - The position bar shows the whole recording; what its trim cuts off is greyed out
     (`TrimmedTrackShape`), seeks stay inside it and the time left counts to its end.
+  - **Utwory w nagraniu** (a card between Tekst and Informacje o utworze, also in the latter's
+    sheet; only for a recording whose songs are listed — `widgets/tracklist_card.dart`): folded,
+    the song being heard; a tap on a song plays the recording from there, ⋮ **→ the song's menu**
+    with "Odtwórz sam utwór" in its top block.
   - Scrolled down: **Tekst** (**implemented**, a card right under the player, scrolling inside
     itself): the lyrics from MusicDatabase's server (`GET /lyrics/<id>`), else LRCLIB
     (`data/lyrics.dart`, kept in memory for the run; ADR 0017; songs whose language is
     `zxx` — no words — aren't looked up) — time-synced lines follow the song, the current one
     bold and kept in view inside the card, tapping a line jumps there; else the plain text;
+    in a recording whose songs are listed, the lyrics of the song being heard, timed from its
+    start ("Ten utwór jest wyciszony w tym nagraniu." / "Teraz nie gra żaden utwór z listy."
+    when there are none to show);
     "Szukam tekstu…", "Nie znalazłem tekstu tego utworu.", "Utwór instrumentalny." or no
     connection with "Spróbuj ponownie"; "Teksty: <source>" under it ("MusicDatabase (Genius)", "LRCLIB").
     Not shown at all (and neither asked) with Oszczędzanie danych › "Pobieraj teksty piosenek" off.
@@ -222,7 +234,8 @@ full screen "Witaj w Leina Player" — "Pobierać bazę danych muzyki z GitHuba?
     MusicDatabase's own shift for the recording (`offsets` of `GET /lyrics/<id>`) wins unless
     changed since the app started; once something else plays, the play's final shift goes to the
     outbox (`lyrics_offsets`) for recordings MusicDatabase knows (MusicDatabase's
-    `lyrics-offsets-for-musicdatabaseapp.md`). "Tekst na pełnym ekranie" (fullscreen icon)
+    `lyrics-offsets-for-musicdatabaseapp.md`) — not the shift of a song inside a listed recording,
+    which stays on the phone. "Tekst na pełnym ekranie" (fullscreen icon)
     opens the lyrics over the whole screen (**implemented**): the song's title and artist, the
     same buttons, bigger text a pinch sizes (remembered on the phone), the current line in the
     middle, the seek bar and previous / play / next under it; "Zwiń" or Back closes it. While

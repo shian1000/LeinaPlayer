@@ -7,6 +7,7 @@ import 'package:music_database_app/src/data/combined_search.dart';
 import 'package:music_database_app/src/data/database_sync.dart';
 import 'package:music_database_app/src/data/listening_log.dart';
 import 'package:music_database_app/src/data/local_library.dart';
+import 'package:music_database_app/src/data/recording_tracklists.dart';
 import 'package:music_database_app/src/data/song_catalog.dart';
 import 'package:music_database_app/src/playback/listening_tracker.dart';
 import 'package:music_database_app/src/playback/playback_queue.dart';
@@ -175,8 +176,10 @@ void main() {
     late StreamController<QueuePlay> played;
     late ListeningLog log;
     late ListeningTracker tracker;
+    RecordingTracklist? inside;
 
     setUp(() {
+      inside = null;
       backend = _Backend();
       player = PlayerController(backend: () => backend);
       played = StreamController<QueuePlay>.broadcast();
@@ -186,6 +189,8 @@ void main() {
         player: player,
         log: log,
         playlistUid: (id) => id == 7 ? 'uid-7' : null,
+        tracklist: () => inside,
+        hitOf: (entry) => song(entry.title),
       );
     });
 
@@ -255,6 +260,41 @@ void main() {
         expect(first.playlistUid, 'uid-7');
         expect(first.playlistName, 'Do auta');
         expect(listens.last.listened, const Duration(seconds: 2));
+      },
+    );
+
+    test(
+      'the songs listed inside a recording are plays, not the recording',
+      () async {
+        inside = RecordingTracklist(const [
+          TracklistEntry(start: Duration(seconds: 20), title: 'A'),
+          TracklistEntry(
+            start: Duration(seconds: 50),
+            title: 'Muted',
+            muted: true,
+          ),
+          TracklistEntry(start: Duration(seconds: 80), title: 'B'),
+        ]);
+        await startSong('Compilation', playlistId: 7);
+        // The host talking before the first song.
+        await positions([0, 2, 4]);
+        expect(log.current, isNull);
+        // A, a seek inside it, then the muted song.
+        await positions([20, 22, 24, 40, 42, 50, 52, 54]);
+        expect(log.current, isNull);
+        clock = clock.add(const Duration(minutes: 1));
+        // A jump over a song isn't a play of it.
+        await positions([80, 82, 84, 30, 82, 84]);
+
+        final listens = await log.listens(account: null);
+        expect([for (final l in listens) l.title], ['A', 'B']);
+        expect(listens.first.listened, const Duration(seconds: 6));
+        expect(listens.first.duration, const Duration(seconds: 30));
+        expect(listens.first.source, ListenSource.youtube);
+        expect(listens.first.playlistUid, 'uid-7');
+        // The last one lasts to the recording's end (3 min).
+        expect(listens.last.duration, const Duration(seconds: 100));
+        expect(listens.last.listened, const Duration(seconds: 6));
       },
     );
 

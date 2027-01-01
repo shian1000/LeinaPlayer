@@ -2306,6 +2306,8 @@
   "nowPlayingLyricsFailed": "Nie udało się pobrać tekstu. Brak połączenia?",
   "nowPlayingLyricsNotFound": "Nie znalazłem tekstu tego utworu.",
   "nowPlayingLyricsInstrumental": "Utwór instrumentalny.",
+  "nowPlayingLyricsMuted": "Ten utwór jest wyciszony w tym nagraniu.",
+  "nowPlayingLyricsNoSongNow": "Teraz nie gra żaden utwór z listy.",
   "nowPlayingLyricsCredit": "Teksty: {sources}",
   "@nowPlayingLyricsCredit": {
     "placeholders": {
@@ -2975,7 +2977,7 @@
   "privacyScreenIntro": "Aplikacja nie ma reklam, analityki ani raportów o awariach. Łączy się z siecią tylko wtedy, gdy wymaga tego funkcja, której używasz albo którą masz włączoną.",
   "privacyScreenLocalOnly": "Biblioteka (playlisty, nastroje, polubione, „Na później”), polecenia znajomych, statystyki słuchania, historia i ustawienia zostają tylko na telefonie — dopóki nie zalogujesz się na serwer MusicDatabase.",
   "privacyScreenServerSection": "Serwer MusicDatabase",
-  "privacyScreenServerText": "Baza utworów, Twoje pliki muzyczne (źródło „Prywatny serwer”; też okładki zapisane w tych plikach — sam początek pliku, bez muzyki), teksty piosenek (dostaje id utworu, gdy otwarty jest pełny odtwarzacz) i zgłoszenia poprawek (też przesunięcie tekstu oraz początek i koniec muzyki ustawione dla nagrania, które serwer zna). Po zalogowaniu także synchronizacja konta: playlisty, nastroje, foldery, okładki, polubione, „Na później”, linki na później (z imieniem nadawcy) i każde odtworzenie — co, kiedy, jak długo i skąd. Przy logowaniu wysyła też model telefonu (np. „Google Pixel 7a”), żeby właściciel serwera wiedział, który telefon trzyma które logowanie.",
+  "privacyScreenServerText": "Baza utworów, Twoje pliki muzyczne (źródło „Prywatny serwer”; też okładki zapisane w tych plikach — sam początek pliku, bez muzyki), teksty piosenek (dostaje id utworu, gdy otwarty jest pełny odtwarzacz) i zgłoszenia poprawek (też przesunięcie tekstu oraz początek i koniec muzyki i lista utworów wewnątrz nagrania, ustawione dla nagrania, które serwer zna). Po zalogowaniu także synchronizacja konta: playlisty, nastroje, foldery, okładki, polubione, „Na później”, linki na później (z imieniem nadawcy) i każde odtworzenie — co, kiedy, jak długo i skąd. Przy logowaniu wysyła też model telefonu (np. „Google Pixel 7a”), żeby właściciel serwera wiedział, który telefon trzyma które logowanie.",
   "privacyScreenServerNone": "nie łączy się — żaden serwer nie jest ustawiony",
   "privacyScreenGoServerAddresses": "Synchronizacja › Prywatny serwer: adresy",
   "privacyScreenGoSync": "Synchronizacja: co łączy się z serwerem",
@@ -5385,6 +5387,47 @@
   "recordingTrimToEnd": "koniec",
   "recordingTrimCleared": "wyczyszczone",
   "outboxContentsScreenRecordingTrims": "Początek i koniec muzyki ustawione dla nagrań, które MusicDatabase zna.",
+  "outboxContentsScreenTracklists": "Listy utworów wewnątrz nagrań, które MusicDatabase zna.",
+  "tracklistTitle": "Utwory w nagraniu",
+  "tracklistEntryCount": "Utwory w nagraniu: {count}",
+  "@tracklistEntryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tracklistHint": "Gdzie w tym nagraniu zaczyna się który utwór. W statystykach liczą się potem te utwory, a nie całe nagranie. Kliknij utwór, by go poprawić; gwiazdka oznacza utwór spoza bazy danych.",
+  "tracklistSent": "Lista dotyczy tylko tego nagrania i pójdzie też do MusicDatabase.",
+  "tracklistNotSent": "Lista dotyczy tylko tego nagrania. MusicDatabase go nie zna, więc zostanie na telefonie.",
+  "tracklistPhoneOnly": "Plik z telefonu: lista zostanie tylko na tym telefonie.",
+  "tracklistNoPermission": "Lista zostanie na telefonie: do wysyłania jej do MusicDatabase potrzebne jest konto z uprawnieniem do ustawiania początku i końca nagrań.",
+  "tracklistPaste": "Wklej listę",
+  "tracklistPasteHelp": "Jeden utwór w wierszu, z czasem początku – tak jak w opisach i komentarzach na YouTube.",
+  "tracklistAddHere": "Dodaj tutaj",
+  "tracklistRecognising": "Szukam utworów w bazie danych…",
+  "tracklistNothingRead": "Nie ma tu żadnego wiersza z czasem i nazwą utworu.",
+  "tracklistReplaceTitle": "Zastąpić listę?",
+  "tracklistReplaceText": "Utwory na obecnej liście: {old}. Na wklejonej: {pasted}.",
+  "@tracklistReplaceText": {
+    "placeholders": {
+      "old": {
+        "type": "int"
+      },
+      "pasted": {
+        "type": "int"
+      }
+    }
+  },
+  "tracklistReplace": "Zastąp",
+  "tracklistClearTitle": "Usuń listę",
+  "tracklistClearText": "Odtworzenia znów będą się liczyć całemu nagraniu.",
+  "tracklistEditTitle": "Popraw utwór",
+  "tracklistStart": "Początek",
+  "tracklistBadTime": "Wpisz czas, np. 4:38 albo 1:04:09",
+  "tracklistMuted": "wyciszony w tym nagraniu",
+  "tracklistMutedSwitch": "Wyciszony w tym nagraniu",
+  "tracklistPlayAlone": "Odtwórz sam utwór",
   "trimSheetTitle": "Ustaw początek i koniec",
   "trimSheetEntryOn": "Początek i koniec: {range}",
   "@trimSheetEntryOn": {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/album_requests.dart';
 import '../data/lyrics_offsets.dart';
+import '../data/recording_tracklists.dart';
 import '../data/recording_trims.dart';
 import '../data/combined_search.dart';
 import '../data/database_sync.dart';
@@ -39,6 +40,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
       List<AlbumRequest>,
       List<LyricsOffsetReport>,
       List<RecordingTrimReport>,
+      List<RecordingTracklistReport>,
     )
   >?
   _reports;
@@ -55,6 +57,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
       outbox.waitingAlbumRequests(),
       outbox.waitingLyricsOffsets(),
       outbox.waitingRecordingTrims(),
+      outbox.waitingRecordingTracklists(),
     ).wait;
   }
 
@@ -76,6 +79,7 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
               List<AlbumRequest>,
               List<LyricsOffsetReport>,
               List<RecordingTrimReport>,
+              List<RecordingTracklistReport>,
             )
           >(
             future: _reports,
@@ -87,14 +91,23 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
               if (data == null) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final (reports, found, songs, albums, offsets, trims) = data;
+              final (
+                reports,
+                found,
+                songs,
+                albums,
+                offsets,
+                trims,
+                tracklists,
+              ) = data;
               if (reports.isEmpty &&
                   found.isEmpty &&
                   corrections.isEmpty &&
                   songs.isEmpty &&
                   albums.isEmpty &&
                   offsets.isEmpty &&
-                  trims.isEmpty) {
+                  trims.isEmpty &&
+                  tracklists.isEmpty) {
                 return _Note(l10n.outboxContentsScreenAllSent);
               }
               return ListView(
@@ -175,6 +188,19 @@ class _OutboxContentsScreenState extends State<OutboxContentsScreen> {
                         subtitle: ScrollingText(
                           '${trim.artist ?? l10n.commonUnknownArtist}'
                           ' · ${recordingTrimLabel(trim.trim)}',
+                        ),
+                      ),
+                  ],
+                  if (tracklists.isNotEmpty) ...[
+                    _Note(l10n.outboxContentsScreenTracklists),
+                    for (final list in tracklists)
+                      ListTile(
+                        leading: const ThemedIcon(Icons.format_list_numbered),
+                        title: ScrollingText(list.title),
+                        subtitle: ScrollingText(
+                          list.tracklist.isEmpty
+                              ? l10n.recordingTrimCleared
+                              : l10n.songsCount(list.tracklist.entries.length),
                         ),
                       ),
                   ],

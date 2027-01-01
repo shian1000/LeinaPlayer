@@ -486,6 +486,12 @@ const iconVariants = <int, (IconData, IconData, IconData, IconFill)>{
     Symbols.format_color_fill_sharp,
     IconFill.themed,
   ), // format_color_fill
+  0xe2b9: (
+    Symbols.format_list_numbered,
+    Symbols.format_list_numbered_rounded,
+    Symbols.format_list_numbered_sharp,
+    IconFill.themed,
+  ), // format_list_numbered
   0xf0b5: (
     Symbols.forward_to_inbox,
     Symbols.forward_to_inbox_rounded,
@@ -1331,6 +1337,7 @@ const iconVariantNames = {
   'folder_off_outlined',
   'folder_outlined',
   'format_color_fill',
+  'format_list_numbered',
   'forward_to_inbox_outlined',
   'fullscreen',
   'graphic_eq',

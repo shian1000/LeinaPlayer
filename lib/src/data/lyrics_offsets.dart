@@ -153,15 +153,25 @@ class LyricsOffsets extends ChangeNotifier {
     SearchHit hit,
     RecordingKey recording,
     Lyrics lyrics,
-    Duration by,
-  ) => set(hit, recording, lyrics, offsetOf(recording, lyrics) + by);
+    Duration by, {
+    bool inside = false,
+  }) => set(
+    hit,
+    recording,
+    lyrics,
+    offsetOf(recording, lyrics) + by,
+    inside: inside,
+  );
 
+  /// [inside]: [hit] is one of the songs [recording] holds, shifted from where it starts —
+  /// kept on the phone only, as MusicDatabase reads a shift as the whole recording's.
   Future<void> set(
     SearchHit hit,
     RecordingKey recording,
     Lyrics lyrics,
-    Duration offset,
-  ) async {
+    Duration offset, {
+    bool inside = false,
+  }) async {
     final hash = lyrics.syncedHash;
     if (hash == null) return;
     final ms = offset.inMilliseconds.clamp(
@@ -172,13 +182,15 @@ class LyricsOffsets extends ChangeNotifier {
     final at = _now();
     _own[key] = Duration(milliseconds: ms);
     _changedThisRun.add(key);
-    _unreported[recording] = (
-      hit: hit,
-      lyrics: lyrics,
-      recording: recording,
-      offset: Duration(milliseconds: ms),
-      at: at,
-    );
+    if (!inside) {
+      _unreported[recording] = (
+        hit: hit,
+        lyrics: lyrics,
+        recording: recording,
+        offset: Duration(milliseconds: ms),
+        at: at,
+      );
+    }
     notifyListeners();
     const where = 'source = ? AND key = ? AND synced_hash = ?';
     final whereArgs = [recording.$1.name, recording.$2, hash];

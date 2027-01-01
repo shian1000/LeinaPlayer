@@ -2,6 +2,7 @@ import 'album_covers.dart';
 import 'cover_credit.dart';
 import 'local_library.dart';
 import 'playlist_library.dart';
+import 'recording_tracklists.dart';
 import 'song_catalog.dart';
 import 'source_settings.dart';
 import 'text_normalizer.dart';
@@ -573,6 +574,24 @@ SearchHit hitForStoredVideo(
     videoId: videoId,
   );
 }
+
+/// The song an entry of a recording's tracklist is ([playlistHit]), by music.db's current id.
+SearchHit tracklistEntryHit(
+  TracklistEntry entry,
+  SongCatalog catalog,
+  LocalLibrary library,
+  YouTubeLibrary youTube,
+) => playlistHit(
+  PlaylistTrack(
+    position: 0,
+    title: entry.title,
+    artist: entry.artist,
+    mainDbId: entry.songId == null ? null : catalog.current(entry.songId!)?.id,
+  ),
+  catalog,
+  library,
+  youTube,
+);
 
 /// The row for a playlist track: the MusicDatabase song when it was recognised (by its
 /// `main_db_id`, by the video if music.db has linked it since, or by its title and artist —

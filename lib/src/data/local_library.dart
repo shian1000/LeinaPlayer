@@ -182,7 +182,7 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
   final String? Function() _downloadFolder;
 
   /// `local.db`'s version; a backup from a newer one isn't restored (`user_backup.dart`).
-  static const schemaVersion = 29;
+  static const schemaVersion = 30;
 
   static const _foldersKey = 'local_music.folders';
   static const _lastScanKey = 'local_music.last_scan_ms';
@@ -301,6 +301,7 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
           await _createSpectraTable(db);
           await _createRecordingTrimsTable(db);
           await _createSavedQueuesTable(db);
+          await _createRecordingTracklistsTable(db);
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createYouTubeTables(db);
@@ -330,6 +331,7 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
           if (from < 27) await _createSpectraTable(db);
           if (from < 28) await _createRecordingTrimsTable(db);
           if (from < 29) await _createSavedQueuesTable(db);
+          if (from < 30) await _createRecordingTracklistsTable(db);
         },
       ),
     );
@@ -439,6 +441,19 @@ class LocalLibrary extends ChangeNotifier with ChangeCount {
         key VARCHAR NOT NULL,
         start_ms INTEGER,
         end_ms INTEGER,
+        changed_at INTEGER NOT NULL,
+        PRIMARY KEY (source, key)
+      )''');
+  }
+
+  /// Version 30: the songs inside a longer recording (`recording_tracklists.dart`), keyed like
+  /// `recordings`; `tracks` is JSON, "[]" = cleared.
+  static Future<void> _createRecordingTracklistsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE recording_tracklists (
+        source VARCHAR NOT NULL,
+        key VARCHAR NOT NULL,
+        tracks TEXT NOT NULL,
         changed_at INTEGER NOT NULL,
         PRIMARY KEY (source, key)
       )''');

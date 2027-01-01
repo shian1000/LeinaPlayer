@@ -22,6 +22,7 @@ import 'latin_names.dart';
 import 'lyrics_transliteration.dart';
 import 'playlist_library.dart';
 import 'project_names.dart';
+import 'recording_tracklists.dart';
 import 'recording_trims.dart';
 import 'recordings.dart';
 import 'song_requests.dart';
@@ -711,6 +712,7 @@ typedef _CatalogRead = ({
   Map<String, int> additionalVideos,
   Map<String, Duration> videoDurations,
   Map<RecordingKey, RecordingTrim> trims,
+  Map<RecordingKey, RecordingTracklist> tracklists,
   List<Project> projects,
   SoundtrackWorks works,
   RejectedSongRequests rejected,
@@ -864,6 +866,14 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
   /// `youtube_video_trims` for a video, files.db's `file_trims` for a server file (hand-off
   /// `musicdatabase-recording-trims.md`); `null` when it has none.
   RecordingTrim? recordingTrim(RecordingKey recording) => _trims[recording];
+
+  Map<RecordingKey, RecordingTracklist> _tracklists = const {};
+
+  /// The songs MusicDatabase says [recording] holds: music.db's `youtube_video_tracks` for a
+  /// video, files.db's `file_tracks` for a server file (hand-off
+  /// `musicdatabase-recording-tracklists.md`); `null` when it has none.
+  RecordingTracklist? recordingTracklist(RecordingKey recording) =>
+      _tracklists[recording];
 
   /// music.db's `projects` dictionary, for reading the project a name says it's from
   /// ([findByName]); empty before MusicDatabase's migration 0019.
@@ -1048,6 +1058,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
         _additionalVideos = const {};
         _videoDurations = const {};
         _trims = const {};
+        _tracklists = const {};
         _projects = const [];
         _soundtrackWorks = SoundtrackWorks.none;
         _rejectedSongRequests = RejectedSongRequests.none;
@@ -1096,6 +1107,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
       _additionalVideos = const {};
       _videoDurations = const {};
       _trims = const {};
+      _tracklists = const {};
       _projects = const [];
       _soundtrackWorks = SoundtrackWorks.none;
       _rejectedSongRequests = RejectedSongRequests.none;
@@ -1133,6 +1145,7 @@ class SongCatalog extends ChangeNotifier with ChangeCount, _SongMatching {
     _additionalVideos = read.additionalVideos;
     _videoDurations = read.videoDurations;
     _trims = read.trims;
+    _tracklists = read.tracklists;
     _projects = read.projects;
     _soundtrackWorks = read.works;
     _rejectedSongRequests = read.rejected;

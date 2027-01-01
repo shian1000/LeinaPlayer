@@ -305,6 +305,10 @@ Covers `lib/src/data/local_library.dart`, `song_catalog.dart` (and its parts
   trim, `playedLength` / `completed` keep the listening stats to the heard part. While the
   sheet is open `editingTrim` plays the whole recording. The media notification's own seek
   goes to the player directly and isn't clamped.
+- Songs inside a recording ("Utwory w nagraniu", ADR 0021, `RecordingTracklists`): the player and
+  the queue know nothing of them, they still play one song. Only `ListeningTracker` (a play per
+  listed song heard, none for the recording), `TracklistCard` and `LyricsPanel` (the heard song's
+  lyrics, from its start) go by the position.
 - "Korektor" (Ustawienia › Odtwarzanie › Korektor and the full player's panel,
   `SourceSettings.equalizer*`, default off): the same `DynamicsProcessing` as the leveling below,
   as its pre-EQ — the effect's config is fixed when it's made and two effects on one session

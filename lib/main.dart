@@ -25,6 +25,7 @@ import 'src/data/library_folders.dart';
 import 'src/data/listening_log.dart';
 import 'src/data/local_library.dart';
 import 'src/data/lyrics_offsets.dart';
+import 'src/data/recording_tracklists.dart';
 import 'src/data/recording_trims.dart';
 import 'src/data/mp3_conversion.dart';
 import 'src/data/recordings.dart';
@@ -484,6 +485,31 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     if (report != null) await _outbox.reportRecordingTrim(report);
   }
 
+  late final _recordingTracklists = RecordingTracklists(
+    _localLibrary.database,
+    serverTracklistOf: _songCatalog.recordingTracklist,
+    report: _reportTracklist,
+  );
+
+  Future<void> _reportTracklist(
+    SearchHit hit,
+    RecordingKey recording,
+    RecordingTracklist tracklist,
+    Duration? duration,
+  ) async {
+    if (!_account.hasPermission(Account.editRecordingTrims)) return;
+    final report = RecordingTracklistReport.of(
+      hit,
+      recording,
+      tracklist,
+      additionalVideos: _songCatalog.additionalVideos,
+      artistNamed: _songCatalog.artistNamed,
+      duration: duration,
+      at: DateTime.now(),
+    );
+    if (report != null) await _outbox.reportRecordingTracklist(report);
+  }
+
   RecordingTrim _trimOf(NowPlaying track) {
     final recording = track.recording;
     if (!_sourceSettings.useTrims || recording == null) {
@@ -521,6 +547,14 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
       ..._moodLibrary.userMoods,
       ..._moodLibrary.globalMoods,
     ].where((m) => m.key == key).firstOrNull,
+    tracklist: () {
+      final recording = _player.current?.recording;
+      return recording == null
+          ? null
+          : _recordingTracklists.tracklistOf(recording);
+    },
+    hitOf: (entry) =>
+        tracklistEntryHit(entry, _songCatalog, _localLibrary, _youTubeLibrary),
   );
   late final _moodRecorder = MoodRecorder(
     played: _playbackQueue.played,
@@ -759,6 +793,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _listen(_sourceSettings, _updateSilenceWatch);
     _player.trimOf = _trimOf;
     _recordingTrims.load();
+    _recordingTracklists.load();
     for (final source in [_recordingTrims, _sourceSettings, _songCatalog]) {
       _listen(source, _updateTrim);
     }
@@ -1247,6 +1282,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _serverDownloads.dispose();
     _queueFilter.dispose();
     _recordingTrims.dispose();
+    _recordingTracklists.dispose();
     _silenceWatch.dispose();
     _leveling?.dispose();
     _player.dispose();
@@ -1311,6 +1347,8 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     (child) => AlbumCoversScope(notifier: _albumCovers, child: child),
     (child) => SpectraScope(notifier: _spectra, child: child),
     (child) => RecordingTrimsScope(notifier: _recordingTrims, child: child),
+    (child) =>
+        RecordingTracklistsScope(notifier: _recordingTracklists, child: child),
     (child) => YouTubeScope(
       search: _youTubeSearch,
       audio: _youTubeAudio,

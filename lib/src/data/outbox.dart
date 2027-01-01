@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
@@ -12,6 +13,7 @@ import '../l10n.dart';
 import 'song_catalog.dart';
 import 'album_requests.dart';
 import 'lyrics_offsets.dart';
+import 'recording_tracklists.dart';
 import 'recording_trims.dart';
 import 'recordings.dart';
 import 'song_requests.dart';
@@ -323,6 +325,46 @@ class Outbox extends ChangeNotifier {
               end: ms(row['end_ms']),
             ),
             duration: ms(row['duration_ms']),
+            setAt: DateTime.parse(row['set_at']! as String),
+          ),
+        );
+        return reports..sort((a, b) => a.setAt.compareTo(b.setAt));
+      });
+
+  /// The songs inside a recording ("Utwory w nagraniu", `recording_tracklists.dart`); empty =
+  /// cleared. A waiting list of the same recording is replaced: the latest counts.
+  Future<bool> reportRecordingTracklist(RecordingTracklistReport report) =>
+      _write(
+        (db) async => db.insert(_recordingTracklists, {
+          'song_id': report.songId,
+          'title': report.title,
+          'artist': report.artist,
+          'recording_kind': report.recording.$1.name,
+          'recording_id': report.recording.$2,
+          'tracks': jsonEncode(report.tracklist.toJson()),
+          'duration_ms': report.duration?.inMilliseconds,
+          'set_at': _timestamp(report.setAt),
+        }, conflictAlgorithm: ConflictAlgorithm.replace),
+        table: _recordingTracklists,
+      );
+
+  /// The tracklists in the requests waiting to be sent, in the order they were set.
+  Future<List<RecordingTracklistReport>> waitingRecordingTracklists() =>
+      _inTurn(() async {
+        final reports = await _waitingRows(
+          _recordingTracklists,
+          (row) => RecordingTracklistReport(
+            songId: row['song_id'] as int?,
+            title: row['title']! as String,
+            artist: row['artist'] as String?,
+            recording: _recordingOf(row),
+            tracklist: RecordingTracklist.fromJson(
+              jsonDecode(row['tracks']! as String),
+            ),
+            duration: switch (row['duration_ms']) {
+              final int ms => Duration(milliseconds: ms),
+              _ => null,
+            },
             setAt: DateTime.parse(row['set_at']! as String),
           ),
         );
@@ -1127,6 +1169,7 @@ class Outbox extends ChangeNotifier {
   static const _albumRequests = 'album_requests';
   static const _lyricsOffsets = 'lyrics_offsets';
   static const _recordingTrims = 'recording_trims';
+  static const _recordingTracklists = 'recording_tracklists';
 
   // Each kind of report gets files of its own: MusicDatabase keeps a whole file unprocessed
   // while it doesn't know one of its tables, and corrections came after dead links.
@@ -1202,6 +1245,18 @@ class Outbox extends ChangeNotifier {
       recording_id TEXT NOT NULL,
       start_ms INTEGER,
       end_ms INTEGER,
+      duration_ms INTEGER,
+      set_at TEXT NOT NULL,
+      PRIMARY KEY (recording_kind, recording_id)
+    )''',
+    _recordingTracklists: '''
+    CREATE TABLE recording_tracklists (
+      song_id INTEGER,
+      title TEXT NOT NULL,
+      artist TEXT,
+      recording_kind TEXT NOT NULL,
+      recording_id TEXT NOT NULL,
+      tracks TEXT NOT NULL,
       duration_ms INTEGER,
       set_at TEXT NOT NULL,
       PRIMARY KEY (recording_kind, recording_id)
