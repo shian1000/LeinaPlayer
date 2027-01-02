@@ -471,6 +471,17 @@ class LibraryFolders extends AccountSync with SyncedItems {
         : f.copyWith(items: [...f.items.where((k) => k != itemKey)]),
   );
 
+  /// Puts [itemKey] into the folder called [name], made when there's none shown.
+  Future<void> moveToNamed(String itemKey, String name) async {
+    final wanted = normalizeForSearch(name);
+    final folder =
+        folders
+            .where((f) => normalizeForSearch(f.name) == wanted)
+            .firstOrNull ??
+        await create(name);
+    await move(itemKey, folder.id);
+  }
+
   /// Applies [change] to the folders shown; the ones it changed get a new `updated_at` and
   /// wait to be sent.
   Future<void> _update(LibraryFolder Function(LibraryFolder) change) async {

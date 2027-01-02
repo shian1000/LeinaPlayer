@@ -595,8 +595,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     platform: ChannelNearbyMusicPlatform(),
     recognize: ShazamRecognizer().recognize,
     hitFor: _hitOfRecognized,
-    createPlaylist: (name, hit) async =>
-        (await _playlistLibrary.create(name, [hit])).id,
+    createPlaylist: _createHeardPlaylist,
     addToPlaylist: _addHeardSong,
   );
   late final StreamSubscription<QueuePlay> _historySub;
@@ -606,6 +605,7 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     authToken: () => _account.token,
   )..onUnauthorized = _account.tokenRejected;
   late Future<void> _laterLinksLoaded;
+  late Future<void> _foldersLoaded;
   late final _libraryFolders = LibraryFolders(
     userName: () => _account.userName,
     authToken: () => _account.token,
@@ -825,7 +825,10 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
     _attempt('Loading play history', _playHistory.load());
     _laterLinksLoaded = _laterLinks.load();
     _attempt('Loading the YouTube account', _youTubeAccount.load());
-    _attempt('Loading Biblioteka folders', _libraryFolders.load());
+    _foldersLoaded = _attempt(
+      'Loading Biblioteka folders',
+      _libraryFolders.load(),
+    );
     _savedSongsLoaded = Future.wait([
       _attempt('Loading saved songs', _savedSongs.load()),
       _attempt('Loading liked songs', _likedSongs.load()),
@@ -1047,6 +1050,22 @@ class _MusicDatabaseAppState extends State<MusicDatabaseApp> {
             ),
       _youTubeLibrary,
     );
+  }
+
+  /// A new playlist of "Muzyka w pobliżu", in the folder of that name.
+  Future<int> _createHeardPlaylist(String name, SearchHit hit) async {
+    final id = (await _playlistLibrary.create(name, [hit])).id;
+    // Without the folder the playlist still has to take this time's next songs.
+    await _attempt(
+      'Putting a nearby music playlist into its folder',
+      _foldersLoaded.then(
+        (_) => _libraryFolders.moveToNamed(
+          LibraryFolders.playlistKey(id),
+          l10n.nearbyMusicScreenTitle,
+        ),
+      ),
+    );
+    return id;
   }
 
   Future<NearbyAdd> _addHeardSong(int playlistId, SearchHit hit) async {

@@ -389,7 +389,7 @@ system Back closes a sheet, then pops the tab, then goes to Home, then exits.
   notifications; the line under it says when the last sample was and how it went — rozpoznano /
   wciąż ten sam utwór / nic / nie udało się / Shazam prosi o przerwę, the sample asked about later), the playlist the songs go
   into this time (opens it), Zapisuj do: "Zawsze do nowej playlisty" ("Muzyka w pobliżu
-  2.12.2026 22:40", made with the first song) / "Do wybranej playlisty" (→ list), Nasłuchiwanie:
+  2.12.2026 22:40", made with the first song, in Biblioteka's folder "Muzyka w pobliżu") / "Do wybranej playlisty" (→ list), Nasłuchiwanie:
   "Co ile nasłuchiwać" (1, 2, 3 — default —, 5, 10, 15 min; 12 s recorded each time),
   Uprawnienia: Mikrofon and Powiadomienia (granted or not; a tap asks, or opens Android's app
   settings), "Ustawienia aplikacji w Androidzie", "Rozpoznane tym razem" (song rows, "<artist>

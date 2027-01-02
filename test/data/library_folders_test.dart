@@ -186,4 +186,29 @@ void main() {
     await afterDelete.load();
     expect(afterDelete.hasOwnSort(folder.id), isFalse);
   });
+
+  test('moving to a named folder makes it once, then finds it by name; a deleted one is '
+      'made again', () async {
+    final folders = LibraryFolders();
+    await folders.load();
+    final other = await folders.create('Inny');
+    final (first, second, third) = (
+      LibraryFolders.playlistKey(1),
+      LibraryFolders.playlistKey(2),
+      LibraryFolders.playlistKey(3),
+    );
+
+    await folders.moveToNamed(first, 'Muzyka w pobliżu');
+    await folders.moveToNamed(second, 'muzyka w pobliżu');
+    expect(folders.folders, hasLength(2));
+    final made = folders.folderOf(first)!;
+    expect(made.name, 'Muzyka w pobliżu');
+    expect(made.id, isNot(other.id));
+    expect(made.items, [first, second]);
+
+    await folders.delete(made.id);
+    await folders.moveToNamed(third, 'Muzyka w pobliżu');
+    expect(folders.folderOf(third)!.items, [third]);
+    expect(folders.folderOf(first), isNull);
+  });
 }

@@ -1936,7 +1936,7 @@
   "nearbyMusicScreenOpenPlaylist": "The playlist the songs go into",
   "nearbyMusicScreenSaveTo": "Save to",
   "nearbyMusicScreenNewPlaylist": "Always a new playlist",
-  "nearbyMusicScreenNewPlaylistSubtitle": "Each time it’s turned on makes a new playlist – with the first song recognised",
+  "nearbyMusicScreenNewPlaylistSubtitle": "Each time it’s turned on makes a new playlist in the “Music nearby” folder – with the first song recognised",
   "nearbyMusicScreenPickedPlaylist": "A playlist of your choice",
   "nearbyMusicScreenListeningSection": "Listening",
   "nearbyMusicScreenInterval": "How often to listen",

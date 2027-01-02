@@ -5116,7 +5116,7 @@
   "nearbyMusicScreenOpenPlaylist": "Playlista, do której trafiają utwory",
   "nearbyMusicScreenSaveTo": "Zapisuj do",
   "nearbyMusicScreenNewPlaylist": "Zawsze do nowej playlisty",
-  "nearbyMusicScreenNewPlaylistSubtitle": "Każde włączenie tworzy nową playlistę – przy pierwszym rozpoznanym utworze",
+  "nearbyMusicScreenNewPlaylistSubtitle": "Każde włączenie tworzy nową playlistę w folderze „Muzyka w pobliżu” – przy pierwszym rozpoznanym utworze",
   "nearbyMusicScreenPickedPlaylist": "Do wybranej playlisty",
   "nearbyMusicScreenListeningSection": "Nasłuchiwanie",
   "nearbyMusicScreenInterval": "Co ile nasłuchiwać",
